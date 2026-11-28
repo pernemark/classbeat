@@ -1304,8 +1304,11 @@ and 7 are not part of this).
    replacement round runs, until it holds at least `slots + max(3, ceil(0.3 × slots))` candidates
    whose use is `timing` (14 slots: 19), and, for each role of `PickPlan.required_roles()`, one per
    slot of that role **plus one** spare. `uncertain` candidates (item 2) do not count towards the
-   margin. After `MAX_ROUNDS` rounds a pool below the margin goes on as long as it can still fill
-   `slots` (one per slot of each required role); only below that is it `analysis_failed`, as before.
+   margin. A round replaces missing candidates, so it runs only while some are missing: a pool whose
+   every candidate matched goes on below the margin. After `MAX_ROUNDS` rounds a pool below the
+   margin goes on as long as it can still fill `slots` (one per slot of each required role); only
+   below that is it `analysis_failed`, as before. The margin holds for every match stage, the
+   composer's included, so both may make more song-agent rounds than before.
 2. **`uncertain` candidates are second-tier spares** (`song_match_policy`, `POLICY_VERSION`
    `song-match-3`). An `uncertain` match whose best candidate has a source gets the use `spare` and
    keeps its sources (best, then at most 2 alternates); `uncertain` without a source stays
@@ -1345,7 +1348,9 @@ and 7 are not part of this).
       pool is the user's, and the step is skipped.
    2. **Accepted with a warning.** When the search finds nothing (or is skipped, or the rounds or
       the bounds of item 3 are spent while songs are still missing), the slot keeps the song as it was
-      chosen, **untimed**: its record entry has use `untimed`, the missing reason and `warning: true`
+      chosen, **untimed** (a slot that a *refinement* swap emptied, the original timed but unsuitable
+      and its spare then missing, is not missing: the original and its outcome go back, accepted
+      with a warning as the refinement rule says, with no search for it): its record entry has use `untimed`, the missing reason and `warning: true`
       (`song_analysis_record_model`, `RECORD_VERSION` 3), and no analysis. Phase 2 and the composer's
       preview design give an untimed track MOWL's frame only (its order, length and BPM, as for
       every track, item 3 of "spotdown is the only analysis path") **with no sections, neither
