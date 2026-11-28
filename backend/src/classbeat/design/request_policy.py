@@ -81,8 +81,8 @@ def music_order(sport: str) -> tuple[str, ...]:
 
 def choose_music(sport: str, available: Collection[str]) -> str | None:
     """The first source of the sport's order that is available; ``None`` when there is none (Not
-    as asked: ``needs_spotify`` or ``song_picking_unavailable`` for cycling, ``needs_mowl_playlist``
-    for running)."""
+    as asked: ``needs_spotify`` or ``song_picking_unavailable``, running as cycling, ADR 0018
+    Amendment 7)."""
     return next((s for s in music_order(sport) if s in available), None)
 
 

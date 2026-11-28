@@ -68,10 +68,10 @@ from classbeat.agent import (
     DesignContext,
     DesignResult,
     JobStageHost,
-    design_stage,
     run_stage,
 )
 from classbeat.agent.provider import ModelProvider
+from classbeat.agent.running import design_stage_for  # the brief's sport (ADR 0018 Amendment 7)
 from classbeat.connections import OpenConnection, hold, open_connection
 from classbeat.crypto.keks import KeyRing
 from classbeat.design import corrections, music_kind, revision, sport
@@ -303,7 +303,7 @@ async def run_phase_two(
             agent, config, turns=agent.limits.max_turns, calls=agent.limits.max_tool_calls
         )
         outcome = await run_stage(
-            JobStageHost(run), provider, design_stage(ctx), ctx.first_message(), design_config
+            JobStageHost(run), provider, design_stage_for(ctx), ctx.first_message(), design_config
         )
         if not isinstance(outcome.output, DesignResult):
             raise JobFailure("internal")

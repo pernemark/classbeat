@@ -25,9 +25,9 @@ completes without enqueuing anything. ``design_from_interpretation`` then enqueu
 So two calls at the same time are serialized by the owner lock: the second sees either the job the
 first created (the same key and body: the same job id and state, no second credit) or the refusal
 the first stored, and answers it. A call after a reopened tab is the same call. A class whose
-music could not be chosen (a running class with no MOWL playlist, or a cycling class with no Spotify
-connection that can use one) stores ``needs_mowl_playlist``, ``needs_spotify`` or
-``song_picking_unavailable`` the same way, under the owner lock, without a create.
+music could not be chosen (no Spotify connection that can use one, running as cycling since ADR
+0018 Amendment 7) stores ``needs_spotify`` or ``song_picking_unavailable`` the same way, under the
+owner lock, without a create (an older row may still hold ``needs_mowl_playlist``).
 
 Two answers are never stored (#904): a class that already has a revision and no design job of this
 hand-off (designed through ``POST /api/jobs`` with its ``class_id``) is refused ``class_designed``,

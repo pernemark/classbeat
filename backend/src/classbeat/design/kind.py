@@ -199,8 +199,8 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitt
         mix_id=parsed.music.mix_id if isinstance(parsed.music, SwedebeatMusicChoice) else None,
         class_id=parsed.class_id,
         mowl_connection_id=parsed.mowl_connection_id,
-        spotify_playlist=parsed.brief.sport == "cycling"
-        and isinstance(parsed.music, SpotifyMusicChoice),
+        # Running needs the connection as cycling does (ADR 0018 Amendment 7, item 1).
+        spotify_playlist=isinstance(parsed.music, SpotifyMusicChoice),
         spotify_optional=bool(parsed.spotify_optional),
         sketch=parsed.mode == "sketch",
     )

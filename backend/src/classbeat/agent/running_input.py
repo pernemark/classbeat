@@ -133,10 +133,12 @@ def revise_message(
     request: str,
     *,
     music_changed: bool,
+    songs_changed: bool = False,
     rules: str | None = None,
 ) -> str:
-    """``model_input.revise_message`` of a running class (never songs changed: running has no
-    song picking). The same parts and nothing else: no earlier note, no other model text."""
+    """``model_input.revise_message`` of a running class: the same parts and nothing else (no
+    earlier note, no other model text). ``songs_changed`` is a Change songs (``revise_songs``),
+    which a running class takes as cycling does (ADR 0018 Amendment 7)."""
     payload: dict[str, Any] = {
         "brief": running_brief_for_model(brief),
         "music": summary,
@@ -144,5 +146,12 @@ def revise_message(
         "earlier_requests": [clean_text(r) for r in earlier_requests],
         "request": clean_text(request),
     }
-    head = model_input.REVISE_MESSAGE + (model_input.MUSIC_CHANGED if music_changed else "")
+    changed = (
+        model_input.SONGS_CHANGED
+        if songs_changed
+        else model_input.MUSIC_CHANGED
+        if music_changed
+        else ""
+    )
+    head = model_input.REVISE_MESSAGE + changed
     return head + _with_rules(rules) + _json(payload)

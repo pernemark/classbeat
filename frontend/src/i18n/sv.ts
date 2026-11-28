@@ -914,7 +914,7 @@ const sv: Catalogue = {
   'newclass.sport': 'Sport',
   'newclass.sport.cycling': 'Cykling',
   'newclass.sport.running': 'Löpning',
-  'newclass.sport.runningHint': 'Löpning tar samma musik som cykling: en spellista, valda låtar eller en SwedeBeat-mix.',
+  'newclass.sport.runningHint': 'Löpning tar samma musik som cykling, med zoner och lutning.',
   'newclass.className': 'Passets namn',
   'newclass.classLength': 'Längd',
   'newclass.otherLength': 'Annan',
@@ -1076,8 +1076,6 @@ const sv: Catalogue = {
     'Den här begäran gäller bara låtarna, så inget ändrades. Använd Byt låtar för att välja andra.',
   'job.use.newClassForSongs':
     'Den här begäran gäller bara låtarna, så inget ändrades. Det här passet använder en egen spellista. För annan musik, utforma ett nytt pass.',
-  'job.use.otherMusicRunning':
-    'Den här begäran gäller bara musiken, så inget ändrades. Ett löppass behåller sin spellista. För annan musik, utforma ett nytt pass.',
   'job.use.finishSongs':
     'Den här begäran gäller bara låtarna, så inget ändrades. Slutför eller försök om låtvalet på den här sidan först och använd sedan Byt låtar.',
   'job.use.newClassForMusicSoundless':

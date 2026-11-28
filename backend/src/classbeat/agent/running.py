@@ -243,9 +243,7 @@ def running_design_stage(ctx: DesignContext) -> Stage:
 
 
 def running_revise_stage(ctx: ReviseContext) -> Stage:
-    _require_running(ctx)
-    if ctx.songs_changed:
-        raise ValueError("a running class has no song picking")
+    _require_running(ctx)  # new songs (Change songs) too: ADR 0018 Amendment 7
     design = running_design_stage(
         DesignContext(ctx.brief, ctx.map, ctx.summary, ctx.rules, ctx.gates)
     )

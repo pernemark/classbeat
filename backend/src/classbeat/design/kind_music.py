@@ -31,8 +31,9 @@ async def admit_music_choice(
     spotify_optional: bool = False,
     sketch: bool = False,
 ) -> Refused | None:
-    """``spotify_playlist``: a cycling class on the user's Spotify playlist, which needs the
-    Spotify connection (roadmap Amendment 25, as the interpret admit); ``spotify_optional``: the
+    """``spotify_playlist``: a class on the user's Spotify playlist, which needs the Spotify
+    connection, running as cycling (roadmap Amendment 25, ADR 0018 Amendment 7, as the interpret
+    admit); ``spotify_optional``: the
     hand-off of an interpretation stored before Amendment 25, which has none."""
     refused = await music_kind.admit_music(db, ctx.user_id, soundless, class_id)
     if refused is not None:

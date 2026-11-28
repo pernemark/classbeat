@@ -868,7 +868,7 @@ export const en = {
   'newclass.sport': 'Sport',
   'newclass.sport.cycling': 'Cycling',
   'newclass.sport.running': 'Running',
-  'newclass.sport.runningHint': 'Running takes the same music as cycling: a playlist, picked songs or a SwedeBeat mix.',
+  'newclass.sport.runningHint': 'Running takes the same music as cycling, with zones and incline.',
   'newclass.className': 'Class name',
   'newclass.classLength': 'Length',
   'newclass.otherLength': 'Other',
@@ -1244,8 +1244,6 @@ export const en = {
   'job.use.changeSongs': 'This request is only about the songs, so nothing changed. Use Change songs to pick other ones.',
   'job.use.newClassForSongs':
     'This request is only about the songs, so nothing changed. This class uses your own playlist. For other music, design a new class.',
-  'job.use.otherMusicRunning':
-    'This request is only about the music, so nothing changed. A running class keeps its playlist. For other music, design a new class.',
   'job.use.finishSongs': 'This request is only about the songs, so nothing changed. Finish or retry the song pick on this page first; then use Change songs.',
   'job.use.newClassForMusicSoundless':
     'This request is only about the music, so nothing changed. This class has no music. Design a new class with a playlist.',

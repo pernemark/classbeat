@@ -243,10 +243,9 @@ export function ChatPanel({
         onChangeSongs={onChangeSongs}
         onReload={onReload}
         songs={
+          // A running class has Change songs as cycling does (ADR 0018 Amendment 7).
           summary.soundless
             ? 'soundless'
-            : summary.sport === 'running'
-            ? 'running'
             : summary.songs.state === 'approved' && summary.songs.revisionId !== null
             ? 'change'
             : summary.songs.state === 'none'

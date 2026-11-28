@@ -902,7 +902,7 @@ const da: Catalogue = {
   'newclass.sport': 'Sport',
   'newclass.sport.cycling': 'Cykling',
   'newclass.sport.running': 'Løb',
-  'newclass.sport.runningHint': 'Løb bruger den samme musik som cykling: en playliste, valgte sange eller et SwedeBeat-mix.',
+  'newclass.sport.runningHint': 'Løb bruger den samme musik som cykling, med zoner og hældning.',
   'newclass.className': 'Holdets navn',
   'newclass.classLength': 'Længde',
   'newclass.otherLength': 'Anden',
@@ -1064,8 +1064,6 @@ const da: Catalogue = {
     'Denne anmodning handler kun om sangene, så intet blev ændret. Brug Skift sange for at vælge andre.',
   'job.use.newClassForSongs':
     'Denne anmodning handler kun om sangene, så intet blev ændret. Dette hold bruger din egen playliste. For anden musik, design et nyt hold.',
-  'job.use.otherMusicRunning':
-    'Denne anmodning handler kun om musikken, så intet blev ændret. Et løbehold beholder sin playliste. For anden musik, design et nyt hold.',
   'job.use.finishSongs':
     'Denne anmodning handler kun om sangene, så intet blev ændret. Gør sangvalget på siden færdigt, eller prøv det igen, og brug derefter Skift sange.',
   'job.use.newClassForMusicSoundless':
