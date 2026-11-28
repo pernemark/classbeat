@@ -56,7 +56,12 @@ export function PlanningView({
   const hasQuestions = confirm !== null || extras.questions.length > 0 || extras.pinnedSongs.length > 0
   return (
     <div className="flex flex-wrap items-start gap-8" data-testid="planning-view">
-      <section className="flex min-w-0 flex-[999_1_40rem] flex-col gap-6">
+      {/* `interpretation` marks the reading once there is one, as `InterpretationNote` does after the
+          first version (the e2e specs wait for it before they release the design). */}
+      <section
+        className="flex min-w-0 flex-[999_1_40rem] flex-col gap-6"
+        data-testid={items !== null && items.length > 0 ? 'interpretation' : undefined}
+      >
         <div className="flex flex-col gap-2">
           <p className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t('plan.step')}</p>
           <h1 className="m-0 font-display text-4xl font-extrabold leading-tight">{t('interp.title')}</h1>

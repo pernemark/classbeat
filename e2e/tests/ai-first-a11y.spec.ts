@@ -63,12 +63,12 @@ test('a refused hand-off passes the audit', async ({ page }) => {
   await held.release()
   const stopped = page.getByTestId('handoff-stopped')
   await expect(stopped).toBeVisible(LONG)
-  // On a phone the Chat and Class panels are tabs: audit the reading first, then the refusal.
+  // Before the first version the class page is the planning layout (#1579): no Chat and Class tabs,
+  // the reading and the refusal are on one page. Audit the reading first, then the refusal.
   await page.setViewportSize({ width: 390, height: 844 })
   const reading = await audit(page, 'Reading of a refused request', page.getByTestId('interpretation'))
   expect(reading.problems).toEqual([])
-  await page.setViewportSize({ width: 390, height: 844 }) // the audit ends at 1440 px, where there are no tabs
-  await page.getByRole('tab', { name: 'Class', exact: true }).click()
+  await page.setViewportSize({ width: 390, height: 844 }) // the audit ends at 1440 px
   const refused = await audit(page, 'Refused hand-off', stopped.getByRole('link', { name: 'Go to your account' }))
   expect(refused.problems).toEqual([])
 })
