@@ -1349,12 +1349,18 @@ and 7 are not part of this).
       (`song_analysis_record_model`, `RECORD_VERSION` 3), and no analysis. Phase 2 and the composer's
       preview design give an untimed track MOWL's frame only (its order, length and BPM, as for
       every track, item 3 of "spotdown is the only analysis path") **with no sections, neither
-      spotdown's nor MOWL's** and no timing stamp, so the design validator's timing rules do not
-      apply to it; no path times a track on MOWL's sections. The song list and the class show "No
-      timing for this song" on that slot (en, sv, da). The same holds for a `fixed` song (the user's
+      spotdown's nor MOWL's**: the track is one span from its start to its end. It is **stamped
+      `unusable`** (`track_timing_calc.stamp`), so the design validator (`timing_gate`,
+      `timing_cue_policy`) refuses a beat-, bar- or drop-precise cue on it and accepts a cue only
+      near its start or end, as for any track whose analysis was discarded; no path times a track on
+      MOWL's sections, and an untimed track is never treated as `exact`. *(Architect, 2026-11-28, on
+      the Developer's report: the first wording, "no timing stamp", let the validator read an
+      untimed track as `exact`.)* The song list and the class show "No timing for this song" on that
+      slot (en, sv, da). The same holds for a `fixed` song (the user's
       own playlist, a composer's pin), which has no spare by definition.
-   3. **A bound:** at most `max(1, ⌊songs / 4⌋)` untimed songs in a list (14 songs: 3). One more is
-      `analysis_failed`, as before: a list that mostly cannot be timed is not a class.
+   3. **A bound:** at most `max(1, ⌊songs / 4⌋)` untimed songs in a list (14 songs: 3), kept songs
+      included, and at least one timed song. One more is `analysis_failed`, as before: a list that
+      mostly cannot be timed is not a class. Phase 2 checks the bound again.
    A round's provider outage, spotdown unreachable and the budget spent stay `analysis_unavailable`
    for the whole job (item 4 of "spotdown is the only analysis path"); only a song spotdown answered
    for can become untimed.
