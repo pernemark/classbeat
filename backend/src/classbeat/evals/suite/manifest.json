@@ -1,6 +1,6 @@
 {
- "suite_version": 35,
- "digest": "65efc597071d2426eb0f72d77d080fcbf2091465cd7a4ad5c0d349d67575a882",
+ "suite_version": 36,
+ "digest": "636ea25218d1e33ebc4c3f7126601859afa3f757556d2b99f22f64eb5df1d5d1",
  "rules": {
   "repeat": 3,
   "pass_share": 0.9,
