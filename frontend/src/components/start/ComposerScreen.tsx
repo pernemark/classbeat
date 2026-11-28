@@ -59,7 +59,7 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
     }),
   )
   const [request, setRequest] = useState(draft.request)
-  // What the instructor picked. A running class has playlists only, so "No music" is hidden while it is running
+  // What the instructor picked. A running class has no "No music" yet (ADR 0018 Amendment 7), so it is hidden while running
   // but kept here: a flip back to cycling, by the words or by hand, brings it back (#1558).
   const [picked, setPicked] = useState(draft.tags)
   const [toggle, setToggle] = useState(draft.sport)

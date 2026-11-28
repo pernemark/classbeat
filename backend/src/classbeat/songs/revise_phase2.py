@@ -81,8 +81,6 @@ async def run_revise_phase_two(
         )
         try:
             brief = Brief.model_validate(base.brief)
-            if brief.sport != "cycling":
-                raise JobFailure("invalid_input")  # ADR 0018: running has no song picking
             base_draft = stored_draft(base.content, brief.sport)
         except ValidationError:
             raise JobFailure("internal") from None

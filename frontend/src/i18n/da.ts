@@ -902,7 +902,7 @@ const da: Catalogue = {
   'newclass.sport': 'Sport',
   'newclass.sport.cycling': 'Cykling',
   'newclass.sport.running': 'Løb',
-  'newclass.sport.runningHint': 'Løb bruger en playliste fra MOWL, med zoner og hældning.',
+  'newclass.sport.runningHint': 'Løb bruger den samme musik som cykling: en playliste, valgte sange eller et SwedeBeat-mix.',
   'newclass.className': 'Holdets navn',
   'newclass.classLength': 'Længde',
   'newclass.otherLength': 'Anden',
@@ -1945,6 +1945,8 @@ const da: Catalogue = {
   'start.spotify.needed': 'Et hold med musik kræver Spotify: classbeat finder sangene dér og gemmer playlisten dér. {link} først.',
   'start.spotify.unavailable': 'Valg af sange er ikke tilgængeligt for din konto, så et hold med musik kan ikke startes her.',
   'start.spotify.noMusicHint': 'Vil du køre uden musik, så vælg "{name}" på musiklisten.',
+  'start.blocked.connect': 'Design mit hold venter på Spotify: forbind din Spotify-konto, så classbeat kan finde sangene og lave playlisten.',
+  'start.blocked.consent': 'Design mit hold venter på dig: tillad arbejdsplaylisten i dine Spotify-indstillinger først. Hvis du har tilladt den før, er vilkårene ændret.',
   'start.destination':
     'Holdet gemmes i dit MOWL-konto som et privat træningspas, først når du har godkendt det.',
   'start.design': 'Design mit hold',
@@ -2077,6 +2079,7 @@ const da: Catalogue = {
   'interp.reason.game_placement': 'Spillet passede ikke, hvor du bad om det.',
   'interp.reason.game_duration': 'Spillets længde passede ikke.',
   'interp.reason.needs_mowl_playlist': 'Løbehold kræver en playliste fra din MOWL-musik.',
+  'interp.reason.no_music_cycling_only': '"Ingen musik" findes kun til cykelhold indtil videre; et løbehold skal have musik.',
   'interp.reason.two_sports':
     'Et hold er enten cykling eller løb. Bed om det ene, og lav det andet som sit eget hold.',
   'interp.reason.needs_spotify': 'Et hold med musik kræver din Spotify-konto.',

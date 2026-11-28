@@ -914,7 +914,7 @@ const sv: Catalogue = {
   'newclass.sport': 'Sport',
   'newclass.sport.cycling': 'Cykling',
   'newclass.sport.running': 'Löpning',
-  'newclass.sport.runningHint': 'Löpning använder en spellista från MOWL, med zoner och lutning.',
+  'newclass.sport.runningHint': 'Löpning tar samma musik som cykling: en spellista, valda låtar eller en SwedeBeat-mix.',
   'newclass.className': 'Passets namn',
   'newclass.classLength': 'Längd',
   'newclass.otherLength': 'Annan',
@@ -1958,6 +1958,8 @@ const sv: Catalogue = {
   'start.spotify.needed': 'Ett pass med musik kräver Spotify: classbeat hittar låtarna där och sparar spellistan där. {link} först.',
   'start.spotify.unavailable': 'Att välja låtar är inte tillgängligt för ditt konto, så ett pass med musik kan inte startas här.',
   'start.spotify.noMusicHint': 'Vill du köra utan musik, välj "{name}" i musiklistan.',
+  'start.blocked.connect': 'Utforma mitt pass väntar på Spotify: anslut ditt Spotify-konto så att classbeat kan hitta låtarna och skapa spellistan.',
+  'start.blocked.consent': 'Utforma mitt pass väntar på dig: tillåt arbetsspellistan i dina Spotify-inställningar först. Om du har tillåtit den tidigare har villkoren ändrats.',
   'start.destination':
     'Passet sparas i ditt MOWL-konto, som ett privat träningspass, först när du har godkänt det.',
   'start.design': 'Utforma mitt pass',
@@ -2090,6 +2092,7 @@ const sv: Catalogue = {
   'interp.reason.game_placement': 'Spelet passade inte där du bad om det.',
   'interp.reason.game_duration': 'Speltiden passade inte.',
   'interp.reason.needs_mowl_playlist': 'Löppass kräver en spellista från din MOWL-musik.',
+  'interp.reason.no_music_cycling_only': '"Ingen musik" finns bara för cykelpass än så länge; ett löppass behöver musik.',
   'interp.reason.two_sports':
     'Ett pass är antingen cykling eller löpning. Be om ett av dem och gör det andra som ett eget pass.',
   'interp.reason.needs_spotify': 'Ett pass med musik kräver ditt Spotify-konto.',

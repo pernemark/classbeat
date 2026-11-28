@@ -218,8 +218,13 @@ export function ChatPanel({
       })
   }
 
+  // Before the first version there is nothing to change: the reading above takes corrections ("Anything to
+  // correct?"), so no disabled form is shown here (owner, 2026-11-28), only the history when there is one.
+  const noVersion = summary.currentRevisionId === null
+  const shown = messages.filter((m) => requestJobId === null || m.jobId !== requestJobId)
+  if (noVersion && shown.length === 0) return null
   const blocked =
-    summary.currentRevisionId === null
+    noVersion
       ? t('class.chat.noVersion')
       : !canChange && !studio
         ? t('class.chat.unavailable')
@@ -231,7 +236,7 @@ export function ChatPanel({
     <section className="panel chat" aria-labelledby="chat-title">
       <PageHeading size="section" as="h2" titleId="chat-title" title={t('class.chat.title')} />
       <History
-        messages={messages.filter((m) => requestJobId === null || m.jobId !== requestJobId)}
+        messages={shown}
         numbers={numbers}
         openJobId={running?.id ?? null}
         onView={onView}
@@ -252,35 +257,39 @@ export function ChatPanel({
       {revising && running ? (
         <ReviseRun key={running.id} jobId={running.id} onFinished={onReload} />
       ) : null}
-      {blocked !== null ? <Notice>{blocked}</Notice> : null}
-      <form onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
-        {problem ? <Notice kind="error">{problem}</Notice> : null}
-        {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-        {action.upgrade ? <UpgradeLink /> : null}
-        <div className="field">
-          <label htmlFor="change-request">{t('class.chat.label')}</label>
-          <textarea
-            id="change-request"
-            rows={3}
-            value={request}
-            disabled={blocked !== null || revising}
-            onChange={(e) => {
-              setRequest(e.target.value)
-            }}
-            aria-describedby="change-request-hint"
-          />
-          <p id="change-request-hint" className="field__hint">
-            {t('class.chat.hint', { max: MAX_REQUEST_CHARS })}
-          </p>
-        </div>
-        <button
-          type="submit"
-          className="button"
-          disabled={action.busy || blocked !== null || revising}
-        >
-          {t('class.chat.title')}
-        </button>
-      </form>
+      {noVersion ? null : (
+        <>
+        {blocked !== null ? <Notice>{blocked}</Notice> : null}
+        <form onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
+          {problem ? <Notice kind="error">{problem}</Notice> : null}
+          {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+          {action.upgrade ? <UpgradeLink /> : null}
+          <div className="field">
+            <label htmlFor="change-request">{t('class.chat.label')}</label>
+            <textarea
+              id="change-request"
+              rows={3}
+              value={request}
+              disabled={blocked !== null || revising}
+              onChange={(e) => {
+                setRequest(e.target.value)
+              }}
+              aria-describedby="change-request-hint"
+            />
+            <p id="change-request-hint" className="field__hint">
+              {t('class.chat.hint', { max: MAX_REQUEST_CHARS })}
+            </p>
+          </div>
+          <button
+            type="submit"
+            className="button"
+            disabled={action.busy || blocked !== null || revising}
+          >
+            {t('class.chat.title')}
+          </button>
+        </form>
+        </>
+      )}
     </section>
   )
 }

@@ -20,10 +20,10 @@ the checks that are not the brief's own validation:
   first revision exists (or whose brief is stored) is refused ``invalid_input`` when its brief's
   sport is not the class's (``admit_brief``); the final store checks it again in its fenced
   transaction (``check_stored``), so two queued jobs of different sports cannot both land.
-- **Running v1 designs on an existing MOWL playlist only** (section 2, Amendment 2): no Spotify
-  song picking and no Swedebeat mix. The input models refuse those combinations
-  (``DesignDraftInput``, ``DesignWithSongsInput``), and the song kinds refuse a running brief
-  again in the worker.
+- **Running takes the same music as cycling** (Amendment 7): a Spotify playlist, picked songs or
+  a SwedeBeat mix. Only "No music" (and the composer's sketch, which designs with none) stays
+  cycling only until a running no-music stage exists: ``DesignDraftInput`` refuses a running
+  brief with no music, and the no-music kinds refuse it again in the worker.
 """
 
 import logging

@@ -29,10 +29,10 @@ from classbeat.plan_gates import PlanGates
 ALL_SPORTS: Final = ("cycling", "running")
 # The music of a class, first available wins. Cycling has no default music (roadmap Amendment 25):
 # without the user's own choice (the "No music" one is an override), a name the request gives or
-# a song pick it has nothing, and is Not as asked ``needs_spotify``. Running takes the MOWL
-# playlists only (ADR 0018) and, with none, is Not as asked ``needs_mowl_playlist``.
+# a song pick it has nothing, and is Not as asked ``needs_spotify``. Running takes the same music
+# in the same order (ADR 0018 Amendment 7). ``needs_mowl_playlist`` is kept for older stored rows.
 CYCLING_MUSIC: Final = ("override", "name_match", "pick")
-RUNNING_MUSIC: Final = ("override", "name_match", "first_playlist")
+RUNNING_MUSIC: Final = CYCLING_MUSIC
 NEEDS_MOWL_PLAYLIST: Final = "needs_mowl_playlist"
 NEEDS_SPOTIFY: Final = "needs_spotify"
 # The same Not as asked for a cycling class with no music, when the account cannot pick songs at all

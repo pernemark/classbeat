@@ -24,8 +24,8 @@ export interface MusicOffer {
   running: boolean
 }
 
-/** What the instructor can pick; a running class has playlists only (as on the advanced form). "No music" is
- * always the last row of a cycling class (#1543: no switch hides it). */
+/** What the instructor can pick: the same for running and cycling (ADR 0018 Amendment 7), except "No music", the
+ * last row of a cycling class only (#1543: no switch hides it) until running has a no-music design. */
 export function musicRows(t: TFunction, offer: MusicOffer): MusicRow[] {
   const rows: MusicRow[] = offer.playlists.map((p) => ({
     key: `playlist:${p.spotifyPlaylistId}`,
@@ -33,7 +33,6 @@ export function musicRows(t: TFunction, offer: MusicOffer): MusicRow[] {
     source: t('start.music.src.playlist'),
     override: { source: 'mowl_spotify_playlist', spotify_playlist_id: p.spotifyPlaylistId },
   }))
-  if (offer.running) return rows
   if (offer.swedebeat.kind === 'ready') {
     for (const mix of offer.mixes) {
       rows.push({
@@ -47,7 +46,9 @@ export function musicRows(t: TFunction, offer: MusicOffer): MusicRow[] {
   if (offer.songs.kind === 'ready') {
     rows.push({ key: 'pick', title: t('start.music.pick'), source: t('start.music.pickHint'), override: { source: 'pick' } })
   }
-  rows.push({ key: 'none', title: t('music.none'), source: t('music.noneHint'), override: { source: 'none' } })
+  if (!offer.running) {
+    rows.push({ key: 'none', title: t('music.none'), source: t('music.noneHint'), override: { source: 'none' } })
+  }
   return rows
 }
 

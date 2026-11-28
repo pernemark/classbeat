@@ -26,14 +26,13 @@ against the authenticated user and failing closed:
   (which validates a running spec as running) (``invalid_input``). A running spec carries the
   library's ``"sport": "running"`` (``RunningDraft.to_spec``), a cycling one no ``"sport"``, so
   the spec's sport is always the brief's;
-- a running revision was designed on an existing MOWL playlist (ADR 0018 section 2, Amendment
-  2): its music is a ``mowl_spotify_playlist`` without picked songs; a Swedebeat mix or a
-  ``song_list_id`` is ``invalid_input`` (the library would refuse new music anyway, and Save never
-  attaches anything);
+- a running revision takes the same music as a cycling one (ADR 0018 Amendment 7): a Spotify
+  playlist, picked songs or a SwedeBeat mix, each already a playlist in MOWL (Save never attaches
+  anything; the library's running save takes any such ``PlaylistID``);
 - the revision's music is ``{"source": "none"}`` (a soundless class, ADR 0007 amendment of
   2026-11-03, items 1 and 8) **exactly when** the class's stored ``music_source`` is ``none``
   (``invalid_input`` otherwise, both ways: Save keys on both, and the two must agree); a running
-  class with a ``none`` revision is ``invalid_input`` (running v1 above);
+  class with a ``none`` revision is ``invalid_input`` (no running no-music design yet, Amendment 7);
 - the revision's ``music.link_id`` names a ``mowl_playlist_links`` row of the user of the
   revision's source (``spotify`` for a playlist, ``swedebeat`` for a mix, ADR 0016 section 3)
   (``music_unlinked``: the MOWL account changed since the revision was designed, section 9).
@@ -77,7 +76,6 @@ from classbeat.design.revision import (
     MUSIC_SOURCE,
     NoRevisionMusic,
     RevisionMusic,
-    SpotifyRevisionMusic,
 )
 from classbeat.design.revision_hash import revision_hash
 from classbeat.design.revision_ready import revision_ready
@@ -220,10 +218,8 @@ async def revision(
         music = SAVED_MUSIC.validate_json(json.dumps(row.music))
     except ValidationError:
         return Refusal("music_unlinked")
-    if sport == class_sport.RUNNING and not (
-        isinstance(music, SpotifyRevisionMusic) and music.song_list_id is None
-    ):
-        return Refusal("invalid_input")  # running v1: an existing MOWL playlist only
+    if sport == class_sport.RUNNING and isinstance(music, NoRevisionMusic):
+        return Refusal("invalid_input")  # no running no-music design yet (ADR 0018 Amendment 7)
     soundless = isinstance(music, NoRevisionMusic)
     if soundless != music_kind.is_none(row.music_source):
         return Refusal("invalid_input")  # the revision's music and the class's must agree

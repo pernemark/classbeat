@@ -224,9 +224,7 @@ def content_and_music(
         music = NoRevisionMusic(source=NO_MUSIC_SOURCE)
     elif music_map is None:
         raise JobFailure("internal")  # a music step always has its map
-    elif running and (step.mix is not None or song_list_id is not None):
-        raise JobFailure("internal")  # running v1: an existing MOWL playlist only (ADR 0018)
-    elif step.mix is not None:
+    elif step.mix is not None:  # ADR 0018 Amendment 7: a running class takes a mix as cycling does
         if song_list_id is not None:
             raise JobFailure("internal")  # a mix is never picked songs
         music = SwedebeatRevisionMusic(

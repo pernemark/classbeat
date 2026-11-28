@@ -20,7 +20,7 @@ export function composerSpotifyGate(
   tags: MusicTags,
   running: boolean,
 ): ComposerGate {
-  const gate = spotifyGate(songs, swedebeat, gateOverride(tags), running)
+  const gate = spotifyGate(songs, swedebeat, gateOverride(tags))
   const open = !running && tags.kind === 'playlists' && attachedPlaylists(tags).length === 0
   if (gate === null || !open || gate.need === 'unavailable') return { gate, songsLater: false }
   return { gate: null, songsLater: gate.need === 'connect' }

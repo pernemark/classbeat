@@ -294,8 +294,6 @@ async def run_phase_two(
     agent: AgentConfig,
     config: SongConfig,
 ) -> Complete:
-    if given.brief.sport != "cycling":
-        raise JobFailure("invalid_input")  # ADR 0018: the input refuses it; never a running pick
     p, final, step = await final_music(run, keyring, given, config)
     try:
         rules = rule_set_for(given.brief)

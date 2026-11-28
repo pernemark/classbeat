@@ -40,10 +40,6 @@ describe('the composer Spotify gate', () => {
     }
   }
   it.each(cases)('%s', (_name, availability, swedebeat, state, expected) => {
-    expect(spotifyGate(availability, swedebeat, gateOverride(state), false)).toEqual(expected)
-  })
-
-  it('does not gate a running class, which has playlists only', () => {
-    expect(spotifyGate(CONSENT, OFF, gateOverride(TAGGED), true)).toBeNull()
+    expect(spotifyGate(availability, swedebeat, gateOverride(state))).toEqual(expected)
   })
 })

@@ -112,11 +112,12 @@ class DesignDraftInput(ModelJobInput):
         return self
 
     @model_validator(mode="after")
-    def _running_on_a_mowl_playlist(self) -> Self:
-        """ADR 0018 section 2: a running class designs on an existing MOWL playlist only (no
-        Swedebeat mix in v1)."""
-        if self.brief.sport == "running" and not isinstance(self.music, SpotifyMusicChoice):
-            raise ValueError("a running class designs on a MOWL playlist only")
+    def _running_has_music(self) -> Self:
+        """ADR 0018 Amendment 7: a running class takes the same music as cycling (a Spotify
+        playlist, picked songs or a SwedeBeat mix). Only "No music" and the composer's sketch stay
+        cycling only until a running no-music stage exists."""
+        if self.brief.sport == "running" and isinstance(self.music, NoMusicChoice):
+            raise ValueError("a running class has no no-music design yet")
         return self
 
     @model_validator(mode="after")

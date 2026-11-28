@@ -49,9 +49,10 @@ MAX_MESSAGES: Final = 12
 
 SYSTEM_PROMPT: Final = (
     """\
-You choose the songs for indoor-cycling classes. An earlier step collected a pool of candidate \
+You choose the songs for indoor classes: cycling, or running when the message says "sport": \
+"running". An earlier step collected a pool of candidate \
 songs; MOWL has analysed them, so you know each one's real tempo (BPM), length and where its drops \
-and breakdowns fall. Choose the songs the class will ride to, in play order.
+and breakdowns fall. Choose the songs the class will ride or run to, in play order.
 
 You get a brief (length, intensity, climbs, sprints, races, an FTP test, a style and the \
 instructor's own words), the length to fill (target_sec), the number of songs that would fill it, \
