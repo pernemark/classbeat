@@ -85,6 +85,20 @@ describe('the Steer the design panel', () => {
     expect(screen.getByText(/One change can wait at a time/)).toBeInTheDocument()
   })
 
+  it('empties the box once the change is stored, so the next one starts blank', async () => {
+    // The stored change has already started, so the box is shown again at once.
+    setup([], {
+      [`POST ${PENDING}`]: () => json(stored('submitted')),
+      [`GET ${PENDING}`]: () => json({ messages: [stored('submitted')] }),
+    })
+    fireEvent.change(await box(), { target: { value: 'Easier start' } })
+    expect(screen.getByLabelText('Your change')).toHaveValue('Easier start')
+    fireEvent.click(screen.getByRole('button', { name: 'Add change' }))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Your change')).toHaveValue('')
+    })
+  })
+
   it('keeps the text and says why when the change is refused', async () => {
     setup([], { [`POST ${PENDING}`]: () => reason(409, 'pending_full') })
     fireEvent.change(await box(), { target: { value: 'More climbing' } })
