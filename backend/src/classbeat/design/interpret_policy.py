@@ -83,7 +83,7 @@ class Offer:
 @dataclass(frozen=True)
 class Resolved:
     brief: Brief
-    music: Music | None  # None: a running class with no MOWL playlist
+    music: Music | None  # None: no music it can take (needs_spotify, song_picking_unavailable)
     items: list[InterpretationItem] = field(default_factory=lambda: list[InterpretationItem]())
 
 

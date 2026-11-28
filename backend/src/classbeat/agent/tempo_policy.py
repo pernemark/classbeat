@@ -12,8 +12,8 @@ into the cooldown, so the model may keep them.
 Only numbers the model already has reach it: the BPM of two songs from ``get_pool``, their
 positions and their roles (a fixed set), and one fixed sentence. Never an id or free text.
 
-Pure: no I/O. The song stage applies to cycling only (ADR 0018: running has no song picking), so
-the guidance is the cycling song stage's alone.
+Pure: no I/O. The song stage applies to cycling and running alike (ADR 0018 Amendment 7), and
+crossfade compatibility does not depend on the sport.
 """
 
 import math

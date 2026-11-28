@@ -27,6 +27,7 @@ from classbeat.agent.running import DESIGN_SYSTEM_PROMPT, REVISE_SYSTEM_PROMPT
 from classbeat.agent.schemas import RunningDraft
 from classbeat.agent.stage import prompt_version
 from classbeat.design import sport
+from classbeat.design.kind import DesignDraftInput
 from classbeat.models.versions import all_prompt_versions
 from classbeat.songs.inputs import DesignWithSongsInput
 from ctx import make_context
@@ -71,13 +72,16 @@ async def running_class(renv: ReviseEnv) -> tuple[UUID, UUID, UUID]:
     return UUID(made.json()["class_id"]), job_id, renv.denv.revisions(job_id)[0].id
 
 
-async def test_a_running_class_on_a_mowl_playlist_needs_no_spotify_connection(
+async def test_a_running_class_on_a_spotify_playlist_needs_the_connection_as_cycling(
     renv: ReviseEnv, fake_mowl: FakeMowlMusic
 ) -> None:
-    """Amendment 25's ``needs_spotify`` is for cycling: running uses MOWL playlists only."""
+    """Amendment 25's ``needs_spotify`` holds for running too (ADR 0018 Amendment 7, item 1)."""
     renv.sql("DELETE FROM connections WHERE owner_id = :o AND provider = 'spotify'", o=renv.owner)
-    made = await create(renv, design_body(renv, RUN))
-    assert made.status_code == 201, made.text
+    for brief in (RUN, BRIEF):
+        refused = await create(renv, design_body(renv, brief))
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"]["reason"] in ("needs_spotify", "song_picking_unavailable")
+    assert jobs(renv) == 0
 
 
 # --- no switch (ADR 0018 Amendment 6, #1544) ------------------------------------------------
@@ -228,20 +232,27 @@ async def test_a_running_class_cannot_be_created_with_a_bike_only_field(
     assert jobs(renv) == 0
 
 
-async def test_a_running_class_designs_on_a_mowl_playlist_only(renv: ReviseEnv) -> None:
-    mix = {"source": "mowl_swedebeat_mix", "mix_id": "mix-1"}
-    refused = await create(renv, design_body(renv, RUN, music=mix))
-    assert refused.status_code == 422, refused.text
+async def test_a_running_class_takes_a_mix_and_picked_songs_but_not_no_music(
+    renv: ReviseEnv,
+) -> None:
+    """ADR 0018 Amendment 7: the same music as cycling, except "No music" (item 4)."""
+    none = await create(renv, design_body(renv, RUN, music={"source": "none"}))
+    assert none.status_code == 422, none.text
     assert jobs(renv) == 0
-    with pytest.raises(ValueError, match="cycling classes only"):
-        DesignWithSongsInput.model_validate(
-            {
-                "title": "Tuesday run",
-                "brief": RUN,
-                "mowl_connection_id": str(renv.browser.connection_id),
-                "spotify_connection_id": str(renv.browser.connection_id),
-            }
-        )
+    mix = {"source": "mowl_swedebeat_mix", "mix_id": "mix-1"}
+    on_mix = design_body(renv, RUN, music=mix)["input"]
+    assert DesignDraftInput.model_validate(on_mix).music.model_dump() == mix
+    with pytest.raises(ValueError, match="no no-music design"):
+        DesignDraftInput.model_validate(design_body(renv, RUN, music={"source": "none"})["input"])
+    picked = DesignWithSongsInput.model_validate(
+        {
+            "title": "Tuesday run",
+            "brief": RUN,
+            "mowl_connection_id": str(renv.browser.connection_id),
+            "spotify_connection_id": str(renv.browser.connection_id),
+        }
+    )
+    assert picked.brief.sport == "running"
 
 
 async def test_the_sport_of_a_designed_class_never_changes(

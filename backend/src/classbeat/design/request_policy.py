@@ -29,10 +29,10 @@ from classbeat.plan_gates import PlanGates
 ALL_SPORTS: Final = ("cycling", "running")
 # The music of a class, first available wins. Cycling has no default music (roadmap Amendment 25):
 # without the user's own choice (the "No music" one is an override), a name the request gives or
-# a song pick it has nothing, and is Not as asked ``needs_spotify``. Running takes the MOWL
-# playlists only (ADR 0018) and, with none, is Not as asked ``needs_mowl_playlist``.
+# a song pick it has nothing, and is Not as asked ``needs_spotify``. Running takes the same music
+# in the same order (ADR 0018 Amendment 7). ``needs_mowl_playlist`` is kept for older stored rows.
 CYCLING_MUSIC: Final = ("override", "name_match", "pick")
-RUNNING_MUSIC: Final = ("override", "name_match", "first_playlist")
+RUNNING_MUSIC: Final = CYCLING_MUSIC
 NEEDS_MOWL_PLAYLIST: Final = "needs_mowl_playlist"
 NEEDS_SPOTIFY: Final = "needs_spotify"
 # The same Not as asked for a cycling class with no music, when the account cannot pick songs at all
@@ -81,8 +81,8 @@ def music_order(sport: str) -> tuple[str, ...]:
 
 def choose_music(sport: str, available: Collection[str]) -> str | None:
     """The first source of the sport's order that is available; ``None`` when there is none (Not
-    as asked: ``needs_spotify`` or ``song_picking_unavailable`` for cycling, ``needs_mowl_playlist``
-    for running)."""
+    as asked: ``needs_spotify`` or ``song_picking_unavailable``, running as cycling, ADR 0018
+    Amendment 7)."""
     return next((s for s in music_order(sport) if s in available), None)
 
 

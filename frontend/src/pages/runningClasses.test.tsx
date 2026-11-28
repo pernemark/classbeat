@@ -185,7 +185,8 @@ describe('a running class page', () => {
     expect(screen.queryByTestId('sport')).toBeNull()
   })
 
-  it('words a music-only request for running without offering Change songs', async () => {
+  it('words a music-only request for running on its own playlist as cycling, without Change songs', async () => {
+    // ADR 0018 Amendment 7: running takes the same music as cycling, so it reads the same way.
     const REVISE_JOB = 'b1111111-1111-4111-8111-111111111111'
     fakeApi({
       ...runningClass({}, [message(1, 'user', 'Different songs please')]),
@@ -193,8 +194,8 @@ describe('a running class page', () => {
     })
     renderAt(`/classes/${CLASS_ID}`)
     const outcome = await screen.findByTestId('use-change-songs')
-    expect(outcome).toHaveTextContent('A running class keeps its playlist')
-    expect(outcome).not.toHaveTextContent('Use Change songs')
+    expect(outcome).toHaveTextContent('This class uses your own playlist')
+    expect(outcome).not.toHaveTextContent('A running class keeps its playlist')
     expect(within(outcome).queryByRole('button')).toBeNull()
   })
 })

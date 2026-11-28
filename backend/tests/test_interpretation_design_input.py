@@ -88,13 +88,29 @@ def test_what_the_form_gave_is_a_hint_unless_it_is_a_pick(
         assert got[0] is DESIGN_WITH_SONGS  # pyright: ignore[reportIndexIssue]
 
 
-def test_without_spotify_or_song_picking_a_running_class_or_a_mix_stays_design_draft() -> None:
+def test_a_running_class_on_the_users_playlist_is_the_pick_pipeline_as_cycling() -> None:
+    """ADR 0018 Amendment 7: running's playlist is put in class order as cycling's (Amendment 26),
+    and a song pick with a hint is the pick pipeline too."""
+    kind, made = planned(PLAYLIST, RUNNING, spotify=True)
+    assert kind is DESIGN_WITH_SONGS
+    assert isinstance(made, DesignWithSongsInput)
+    assert made.brief.sport == "running"
+    assert made.source is not None
+    assert made.source.model_dump() == PLAYLIST
+    kind, made = planned({"source": "pick"}, {**RUNNING, "music_taste": TASTE}, spotify=True)
+    assert kind is DESIGN_WITH_SONGS
+    assert isinstance(made, DesignWithSongsInput)
+    assert (made.brief.sport, made.source) == ("running", None)
+
+
+def test_without_spotify_or_song_picking_a_mix_stays_design_draft() -> None:
     mix = {"source": "mowl_swedebeat_mix", "mix_id": "mix-1"}
     for music, brief, spotify, picking in (
         (PLAYLIST, CYCLING, False, True),  # stored before Amendment 25 only: the old design
         (PLAYLIST, CYCLING, True, False),  # the kill switch of Spotify writes: no new playlist
-        (PLAYLIST, RUNNING, True, True),  # ADR 0018: no song picking for running
+        (PLAYLIST, RUNNING, True, False),  # running as cycling (ADR 0018 Amendment 7)
         (mix, CYCLING, True, True),
+        (mix, RUNNING, True, True),  # a running class on a mix (ADR 0018 Amendment 7)
         ({"source": "none"}, CYCLING, True, True),
     ):
         kind, made = planned(music, brief, spotify=spotify, song_picking=picking)
@@ -105,18 +121,22 @@ def test_without_spotify_or_song_picking_a_running_class_or_a_mix_stays_design_d
         assert made.spotify_optional is (True if music == PLAYLIST and not spotify else None)
 
 
-def test_a_cycling_class_with_no_music_stores_the_reason_its_interpretation_gave() -> None:
+@pytest.mark.parametrize("brief", [CYCLING, RUNNING], ids=["cycling", "running"])
+def test_a_class_with_no_music_stores_the_reason_its_interpretation_gave(
+    brief: dict[str, Any],
+) -> None:
+    """Running as cycling (ADR 0018 Amendment 7): never ``needs_mowl_playlist`` any more."""
     for reason in ("needs_spotify", "song_picking_unavailable"):
         item = {"path": "music", "origin": "not_as_asked", "reason_code": reason, "value": None}
         row = StoredInterpretation(
             job_id=uuid.uuid4(),
-            brief=CYCLING,
+            brief=brief,
             music=None,
             items=[item],  # pyright: ignore[reportArgumentType]
         )
         assert design_input(row, {}, CLASS, song_picking=True) == reason
-    running = StoredInterpretation(job_id=uuid.uuid4(), brief=RUNNING, music=None, items=[])
-    assert design_input(running, {}, CLASS, song_picking=False) == "needs_mowl_playlist"
+    bare = StoredInterpretation(job_id=uuid.uuid4(), brief=brief, music=None, items=[])
+    assert design_input(bare, {}, CLASS, song_picking=False) == "needs_spotify"
 
 
 # --- the music decision (ADR 0038 amendment of 2026-11-24, decisions 5 and 6, #1495) ---------

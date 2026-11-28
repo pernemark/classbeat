@@ -6,7 +6,6 @@ import {
   songsOnlyChange,
   songsOnlyOwnPlaylist,
   songsOnlyPickPending,
-  musicOnlyRunning,
   musicOnlySoundless,
   stageLabel,
 } from '../../api/jobMessages'
@@ -20,7 +19,7 @@ import { Button } from '../ui/button'
 import { UncertainAttach } from './UncertainAttach'
 
 /** Where the class's songs stand, for the answer to a request that only asks for other songs. */
-export type SongsWay = 'change' | 'own' | 'pending' | 'running' | 'soundless'
+export type SongsWay = 'change' | 'own' | 'pending' | 'soundless'
 
 /** The live progress of the class's running change, from the job's events. */
 export function ReviseRun({ jobId, onFinished }: { jobId: string; onFinished: () => void }) {
@@ -146,11 +145,9 @@ export function Unanswered({
             ? songsOnlyChange()
             : songs === 'soundless'
               ? musicOnlySoundless()
-              : songs === 'running'
-                ? musicOnlyRunning()
-                : songs === 'own'
-                  ? songsOnlyOwnPlaylist()
-                  : songsOnlyPickPending()}
+              : songs === 'own'
+                ? songsOnlyOwnPlaylist()
+                : songsOnlyPickPending()}
         </p>
         {canChangeSongs ? (
           <Button

@@ -510,11 +510,11 @@ def _picked_music(link_id: UUID) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("music", ["mix", "picked"])
-async def test_a_running_class_with_new_music_is_never_saved(
+async def test_a_running_class_on_a_mix_or_picked_songs_is_saved_as_a_running_program(
     senv: SaveEnv, fake_programs: FakeMowlPrograms, save_browser: Any, music: str
 ) -> None:
-    """Running v1 saves on an existing MOWL playlist only (ADR 0018 Amendment 2): a revision on
-    a Swedebeat mix or on picked songs is ``invalid_input`` at creation and in the worker."""
+    """ADR 0018 Amendment 7, item 3: a running revision on a Swedebeat mix or on picked songs is
+    saved as cycling's is, each a playlist already in MOWL: Save attaches nothing."""
     saved = await senv.running_class()
     link = senv.sql(
         "INSERT INTO mowl_playlist_links (id, owner_id, source, source_id, playlist_id) "
@@ -524,10 +524,32 @@ async def test_a_running_class_with_new_music_is_never_saved(
     body = _mix_music(link) if music == "mix" else _picked_music(link)
     revision = senv.plant_revision(saved.owner, saved.class_id, link, RUNNING_DRAFT, music=body)
     browser = await save_browser(saved)
-    refused = await browser.save(revision_id=str(revision))
+    made = await browser.save(revision_id=str(revision))
+    assert made.status_code == 201, made.text
+    job_id = UUID(made.json()["id"])
+    await senv.run_next()
+    assert (senv.row(job_id).state, senv.row(job_id).error_category) == ("completed", None)
+    [program] = fake_programs.owned(TOKEN_A)
+    assert program.body["ActivityTypeID"] == workout.RUNNING_ACTIVITY_TYPE
+    assert program.body["PlaylistID"] == (777 if music == "mix" else LINKED_PLAYLIST)
+    assert (program.body["IsPublic"], program.public) == (False, False)
+    assert len(fake_programs.writes) == WRITES  # the save's own requests: no attach
+    assert all("/v1/Spotify" not in r and "Swedebeat" not in r for r in fake_programs.requests)
+
+
+async def test_a_running_class_with_no_music_is_never_saved(
+    senv: SaveEnv, fake_programs: FakeMowlPrograms, save_browser: Any
+) -> None:
+    """ADR 0018 Amendment 7, item 4: no running no-music design yet, so a running revision with
+    ``{"source": "none"}`` is ``invalid_input`` at creation and in the worker."""
+    owner, connection = await senv.owner()
+    # A soundless class whose music agrees, so only the running rule can refuse it.
+    saved = senv.plant(owner, connection, RUNNING_DRAFT, brief=RUNNING_BRIEF, soundless=True)
+    browser = await save_browser(saved)
+    refused = await browser.save()
     assert refused.status_code == 409, refused.text
     assert refused.json()["detail"]["reason"] == "invalid_input"
-    job_id = senv.job(saved, revision_id=str(revision))
+    job_id = senv.job(saved)
     await senv.run_next()
     assert (senv.row(job_id).state, senv.row(job_id).error_category) == ("failed", "invalid_input")
     assert (fake_programs.lists, fake_programs.write_count, fake_programs.programs) == (0, 0, {})

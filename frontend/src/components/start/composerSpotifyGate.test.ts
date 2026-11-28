@@ -29,9 +29,15 @@ describe('the composer start gate', () => {
     expect(composerSpotifyGate(OFF, NO_MIX, NO_TAGS, false).gate).toEqual({ need: 'unavailable', blocking: true })
   })
 
-  it('has nothing to say with Spotify ready, for "No music" or for a running class', () => {
+  it('has nothing to say with Spotify ready or for "No music"', () => {
     expect(composerSpotifyGate(READY, NO_MIX, NO_TAGS, false)).toEqual({ gate: null, songsLater: false })
     expect(composerSpotifyGate(NEEDS, NO_MIX, NO_MUSIC, false)).toEqual({ gate: null, songsLater: false })
-    expect(composerSpotifyGate(NEEDS, NO_MIX, NO_TAGS, true)).toEqual({ gate: null, songsLater: false })
+    expect(composerSpotifyGate(READY, NO_MIX, NO_TAGS, true)).toEqual({ gate: null, songsLater: false })
+  })
+
+  it('gates a running class as cycling, with no sketch first (ADR 0018 Amendment 7)', () => {
+    expect(composerSpotifyGate(NEEDS, NO_MIX, NO_TAGS, true)).toEqual({ gate: { need: 'connect', blocking: true }, songsLater: false })
+    expect(composerSpotifyGate(CONSENT, NO_MIX, NO_TAGS, true).gate).toEqual({ need: 'consent', blocking: true })
+    expect(composerSpotifyGate(NEEDS, NO_MIX, TAGGED, true).gate).toEqual({ need: 'connect', blocking: true })
   })
 })

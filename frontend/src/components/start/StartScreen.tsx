@@ -27,6 +27,7 @@ import { MusicSourcePicker } from './MusicSourcePicker'
 import { musicRows } from './musicSources'
 import { SpotifyPrompt } from './SpotifyPrompt'
 import { spotifyConnectionId, spotifyGate, type SpotifyGate } from './spotifyGate'
+import { useBlockedToast } from './useBlockedToast'
 
 /**
  * `/classes/new`: describe the class in your own words (ADR 0029 section 5, plan section D). The
@@ -76,7 +77,8 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const spotify = spotifyConnectionId(source.songs)
   // A class with music needs Spotify (roadmap Amendment 25): say so before the request is sent.
-  const gate = spotifyGate(source.songs, source.swedebeat, chosen?.override ?? null, running)
+  const gate = spotifyGate(source.songs, source.swedebeat, chosen?.override ?? null)
+  useBlockedToast(gate) // the button is disabled: say why and how to fix it (owner, 2026-11-28)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

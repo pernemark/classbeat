@@ -7,6 +7,7 @@ import { CookieNotice } from './components/CookieNotice'
 import { Card } from './components/forms'
 import { RequireAuth } from './components/RequireAuth'
 import { AppShell } from './components/shell/AppShell'
+import { Toaster } from './components/ui/toast'
 import { useT } from './i18n/I18n'
 import { EmailChangePage } from './pages/EmailChangePage'
 import { EmailRevertPage } from './pages/EmailRevertPage'
@@ -200,6 +201,7 @@ export function App({ initialLocation }: { initialLocation?: Location }) {
             </Suspense>
           </AppShell>
           <CookieNotice />
+          <Toaster />
         </GuardProvider>
       </RouterProvider>
     </SessionProvider>

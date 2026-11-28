@@ -459,3 +459,48 @@ longer ask when they disagree.
 unevaluated route is designed with a logged warning until the owner records a running eval
 (`docs/runbooks/running-evals.md`). `feature_off` and `running_not_evaluated` are no longer answers for a
 running class; the web keeps their sentences for older jobs' messages.
+
+## Amendment 7 (2026-11-28, owner decision): running takes the same music as cycling
+
+Status: accepted (owner, 2026-11-28, in chat).
+
+**Context.** Owner, 2026-11-28: "A cycle class is no different than a running class. Only difference is how
+the design would look. For mowl it is just a flag toggle." Until now running designed on an existing MOWL
+playlist only: section 2 deferred song picking for running, Amendment 3 refused a new playlist or mix
+attach for running, Amendment 4 refused "No music", and Amendment 6 items 6 and 7 kept a running revision's
+music to a MOWL playlist link with no picked songs and no mix. In practice that also meant the start
+screen never asked a running request for Spotify or the pool consent while cycling did, for the same
+music and the same data flow (a playlist is always timed on spotdown, whatever the sport).
+
+**Decision.** This replaces section 2's song-picking deferral, Amendment 3's refusal of new music for
+running, and the music clauses of Amendment 6 items 6 and 7. Amendment 4 stands for now (below).
+
+1. **The same music, by the same rules.** A running class takes what a cycling class takes: the user's
+   Spotify playlist (in class order, Amendment 26 of the roadmap), picked songs (ADR 0008, the pool and its
+   consent), or a SwedeBeat mix. The interpretation's music order is cycling's
+   (`request_policy.RUNNING_MUSIC` is `CYCLING_MUSIC`): no "first MOWL playlist" default, and a running
+   request with no music it can take is Not as asked `needs_spotify` or `song_picking_unavailable`, as for
+   cycling. The start screen, the composer and the Advanced form gate a running request on Spotify and the
+   pool consent exactly as a cycling one (`spotifyGate` has no sport).
+2. **Only the design differs.** The running draft schema, prompts, zones, gradient, the running TSS and
+   `ActivityTypeID` 1 on save stay as they are; games, climbs, sprints, races, the FTP test, cadence and the
+   ride's shape stay cycling only. The song stages tell the model the sport (`"sport": "running"` in their
+   facts; a cycling message is unchanged), and their prompts name running classes.
+3. **Saving.** A running revision on a mix or on picked songs is saved like a cycling one: each is a
+   playlist already in MOWL, and the library's running save takes any such `PlaylistID` (`check_save`).
+4. **"No music" and the composer's sketch stay cycling only for now** (Amendment 4): both design with no
+   music on the soundless stage, which has a cycling schema. A running request with "No music" is Not as
+   asked `no_music_cycling_only`, the UI does not offer it for running, and a composer reading of a running
+   class takes the older route with its music. A running no-music design and revise stage (prompts and
+   schema, with evals) is the next step and lifts this.
+5. **Older rows.** `needs_mowl_playlist` stays a known reason code for interpretations stored before this
+   amendment; nothing new writes it.
+
+**Alternatives.** Keep running on MOWL playlists only: the owner rejected it, and it left running and
+cycling with different consent and Spotify rules for the same data flow. Do everything at once, "No
+music" included: that needs a new running no-music prompt and its evals, so it is split off.
+
+**Consequences.** A running instructor can have songs picked, use a SwedeBeat mix, or have their playlist
+put in class order, and is asked for Spotify and the pool consent when cycling would be. The owner's
+live check of a running save (Amendment 6 item 8) should include one running class on picked songs and
+one on a SwedeBeat mix before the first deploy that offers them.

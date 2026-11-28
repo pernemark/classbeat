@@ -25,16 +25,15 @@ export function spotifyConnectionId(songs: SongsAvailability): string | undefine
 
 /**
  * What stops the request, or null. `override` is the chosen music row (null: classbeat chooses from the
- * request). A running class has MOWL playlists only (ADR 0018). `off` (song picking is not available) has
+ * request). Running and cycling need the same (ADR 0018 Amendment 7). `off` (song picking is not available) has
  * nothing to connect; only when its status could not be read (`unreachable`) the server answers.
  */
 export function spotifyGate(
   songs: SongsAvailability,
   swedebeat: SwedebeatMixAvailability,
   override: MusicOverride | null,
-  running: boolean,
 ): SpotifyGate | null {
-  if (running || songs.kind === 'ready') return null
+  if (songs.kind === 'ready') return null
   if (override !== null && (override.source === 'none' || override.source === 'mowl_swedebeat_mix')) return null
   if (songs.kind === 'off') {
     if (songs.unreachable === true) return null

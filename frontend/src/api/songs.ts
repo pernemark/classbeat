@@ -2,7 +2,7 @@ import { get, post } from './client'
 import { count, flag, list, object, optionalCount, optionalText, text } from './decode'
 import { isTrackLink } from './classes'
 import { decodeInterpretationItems, type InterpretationItem } from './interpretationItems'
-import { decodeJob, type Brief, type Job } from './jobs'
+import { decodeJob, type Brief, type Job, type RunningBrief } from './jobs'
 import { decodeDraftContent, type DraftContent } from './draftTypes'
 
 // Song picking (ADR 0008 sections 4 to 6 and 9): the song list a job waits on, the approval, and
@@ -212,7 +212,8 @@ export async function approveSongs(
 export interface PickInput {
   title?: string
   class_id?: string
-  brief: Brief
+  /** A running brief too: running takes the same music as cycling (ADR 0018 Amendment 7). */
+  brief: Brief | RunningBrief
   mode: 'pick' | 'resume'
   /** Ask for changes: keep the other songs of this list and replace the slots named. */
   seed?: { song_list_revision_id: string; replace: number[] }

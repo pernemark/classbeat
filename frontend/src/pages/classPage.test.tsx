@@ -61,8 +61,10 @@ describe('the class page', () => {
     })
     renderAt(PAGE)
     expect(await screen.findByText(/This class has no version yet/)).toBeInTheDocument()
-    expect(screen.getByText('There is no version to change yet.')).toBeInTheDocument()
-    expect(screen.getByLabelText('What should change?')).toBeDisabled()
+    // No disabled "Change it" form before the first version (owner, 2026-11-28; issue #1578).
+    expect(screen.queryByText('There is no version to change yet.')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('What should change?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: /change/i })).not.toBeInTheDocument()
     expect(screen.getByText('There is no version yet.')).toBeInTheDocument()
   })
 

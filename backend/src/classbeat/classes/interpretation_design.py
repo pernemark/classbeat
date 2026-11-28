@@ -10,7 +10,6 @@ from classbeat.agent.brief import Brief
 from classbeat.design import DESIGN_DRAFT, two_sports_policy
 from classbeat.design.interpret_kind import InterpretRequestInput
 from classbeat.design.interpret_music_policy import (
-    NEEDS_MOWL_PLAYLIST,
     NEEDS_SPOTIFY,
     stored_no_music_reason,
 )
@@ -43,10 +42,8 @@ def _sketched(row: StoredInterpretation, brief: Brief) -> bool:
 
 
 def _no_music(row: StoredInterpretation) -> str:
-    """Why a class with no music has no design: a running class has MOWL playlists only; a
-    cycling one needs Spotify (or song picking)."""
-    if row.brief.get("sport") == "running":
-        return NEEDS_MOWL_PLAYLIST
+    """Why a class with no music has no design: it needs Spotify (or song picking), running and
+    cycling alike (ADR 0018 Amendment 7)."""
     return stored_no_music_reason(row.items)
 
 
@@ -63,8 +60,9 @@ def design_input(
     ``composer``: the composer is available now; a cycling class whose interpret job was
     admitted with it and that has music, or whose music is undecided, gets a sketch (ADR 0038
     section 4), a ``design_draft`` with no music in mode ``sketch``. A soundless class keeps its
-    soundless design, and a running class its design on a MOWL playlist (the sketch's stage is the
-    soundless one, cycling only). A class with no music that takes the older route (the composer
+    soundless design, and a running class takes the older route with its music (the sketch's
+    stage is the soundless one, cycling only until a running no-music stage exists, ADR 0018
+    Amendment 7). A class with no music that takes the older route (the composer
     is not available now) is refused as before, and so is one read for the composer with no
     Spotify (a song pick or a Spotify playlist, ``Offer.composed``): ``needs_spotify``
     (Amendment 25). A song pick with no hint of what to play is refused ``music_unanswered``
@@ -91,10 +89,10 @@ def design_input(
         if row.music is None:  # undecided, but not a sketch: the older route needs the music
             return _no_music(row)
         pick = row.music.get("source") == "pick"
-        # Amendment 26: a cycling class on the user's playlist gets a new one in class order. One
-        # stored with no Spotify (only before Amendment 25) keeps its write-free design_draft.
-        playlist = row.music.get("source") == PLAYLIST
-        own_playlist = playlist and brief.sport == "cycling"
+        # Amendment 26: a class on the user's playlist gets a new one in class order, running as
+        # cycling (ADR 0018 Amendment 7). One stored with no Spotify (only before Amendment 25)
+        # keeps its write-free design_draft.
+        own_playlist = row.music.get("source") == PLAYLIST
         own = own_playlist and song_picking
         if (
             given.composer is True

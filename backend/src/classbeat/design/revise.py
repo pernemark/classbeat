@@ -169,8 +169,6 @@ async def run(job_run: JobRun) -> Complete:
     base_draft = loaded.draft  # strict, a retired game already a regular interval (ADR 0029)
     if isinstance(music, NoMusicChoice):
         return await run_soundless(job_run, given, loaded, runtime, sketch=sketch)
-    if brief.sport == sport.RUNNING and isinstance(music, SwedebeatMusicChoice):
-        raise JobFailure("internal")  # running v1 has no mix (ADR 0018)
     if isinstance(music, SwedebeatMusicChoice):
         await mixadmit.still_on(job_run, runtime.swedebeat_enabled)  # before anything is called
     model = await group_model(runtime, job_run, given.route_key, "design")  # before any MOWL call

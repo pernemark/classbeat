@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
 import { getClass } from '../api/classes'
 import { getConnections } from '../api/connections'
-import type { Brief } from '../api/jobs'
+import type { Brief, RunningBrief } from '../api/jobs'
 import { isClassBusy } from '../api/songMessages'
 import { dateTime } from '../i18n/format'
 
@@ -32,7 +32,8 @@ export const MAX_BRIEF_TEXT = 2000
  * original form is kept in this tab; without it the brief is rebuilt from the song list's asked
  * time, so the follow-up still asks for the same length.
  */
-export function followUpBrief(kept: Brief | null, targetSec: number, note: string): Brief {
+/** A running brief stays a running brief (ADR 0018 Amendment 7: running picks songs as cycling does). */
+export function followUpBrief(kept: Brief | RunningBrief | null, targetSec: number, note: string): Brief | RunningBrief {
   const extra = note.trim()
   if (kept !== null) {
     const joined = extra === '' ? kept.text : kept.text === '' ? extra : `${kept.text}\n${extra}`

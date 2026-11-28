@@ -69,7 +69,8 @@ export function tagsFromKept(kept: readonly string[], offered: readonly Playlist
   return { kind: 'playlists', tags }
 }
 
-/** A running class has playlists only (ADR 0018), so "No music" does not carry over to it. */
+/** A running class takes the same music as cycling except "No music" (ADR 0018 Amendment 7), which does not carry
+ * over to it. */
 export function forSport(state: MusicTags, running: boolean): MusicTags {
   return running && state.kind === 'none' ? NO_TAGS : state
 }

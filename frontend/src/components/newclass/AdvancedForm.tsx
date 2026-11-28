@@ -9,6 +9,7 @@ import { MixTiles } from './MixTiles'
 import { Choice } from './Choice'
 import { createError } from './createError'
 import { formGate, planJob } from './jobPlan'
+import { useBlockedToast } from '../start/useBlockedToast'
 import { startPlanned, type AttemptKeys } from './startJob'
 import { SpotifyPrompt } from '../start/SpotifyPrompt'
 import { PlanNudge } from '../plans/PlanNudge'
@@ -23,7 +24,6 @@ import { StylePicker } from './StylePicker'
 import { summaryRows } from './summary'
 import { usePlanAllowance } from './usePlanAllowance'
 import { Notice, useAction } from '../forms'
-import { Card, CardTitle } from '../ui/card'
 import { FIELD_CARD, FieldCard } from '../start/FieldCard'
 import { cn } from '../../lib/cn'
 import { EFFORTS, sketchProfile } from '../../lib/sketch'
@@ -86,7 +86,8 @@ export function AdvancedForm({
   // after a lost answer returns the same job instead of starting a second one.
   const attempt = useRef<{ fingerprint: string; keys: AttemptKeys } | null>(null)
   // A class with music needs Spotify (roadmap Amendment 25): say so before anything is sent.
-  const gate = formGate({ music, running, noMusic, playlist, mixId, songs }, swedebeat)
+  const gate = formGate({ music, noMusic, playlist, mixId, songs }, swedebeat)
+  useBlockedToast(gate) // the button is disabled: say why and how to fix it (owner, 2026-11-28)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -135,12 +136,12 @@ export function AdvancedForm({
     racesOn,
     running,
     noMusic,
-    picking: !running && !noMusic && music === 'pick' && songs.kind === 'ready',
-    onMix: !running && !noMusic && music === 'swedebeat_mix' && swedebeat.kind === 'ready',
+    picking: !noMusic && music === 'pick' && songs.kind === 'ready',
+    onMix: !noMusic && music === 'swedebeat_mix' && swedebeat.kind === 'ready',
     chosenMix: mixes.find((m) => m.mixId === mixId),
     chosenPlaylist: playlists.find((p) => p.spotifyPlaylistId === playlist),
   })
-  const onSwedebeatMix = !running && !noMusic && music === 'swedebeat_mix' && swedebeat.kind === 'ready'
+  const onSwedebeatMix = !noMusic && music === 'swedebeat_mix' && swedebeat.kind === 'ready'
   const profile = sketchProfile({
     length: whole(length),
     effort: intensity,
@@ -149,14 +150,6 @@ export function AdvancedForm({
     races: running || !racesOn ? 0 : whole(races),
   })
 
-  if (playlists.length === 0 && running) {
-    return (
-      <Card>
-        <CardTitle>{t('newclass.noPlaylists.title')}</CardTitle>
-        <p className="m-0 text-muted">{t('newclass.noPlaylists.body')}</p>
-      </Card>
-    )
-  }
   const section = 'flex flex-col gap-4'
   return (
     <form
@@ -182,7 +175,8 @@ export function AdvancedForm({
             value={running ? 'running' : 'cycling'}
             onValueChange={(next) => {
               setSport(next)
-              if (next === 'running') setMusic('playlist')
+              // Running takes the same music as cycling, except "No music" (ADR 0018 Amendment 7).
+              if (next === 'running' && music === 'none') setMusic('playlist')
             }}
           >
             {running ? <p className="m-0 text-[0.9375rem] text-muted">{t('newclass.sport.runningHint')}</p> : null}
@@ -199,17 +193,15 @@ export function AdvancedForm({
           <LengthChoice length={length} onChange={setLength} maxMinutes={allowed?.maxMinutes ?? null} />
         </FieldCard>
         <FieldCard title={t('newclass.music')} className={section}>
-          {running ? null : (
-            <MusicChoice
-              songs={songs}
-              swedebeat={swedebeat}
-              soundless
-              spotifyNoted={gate?.need === 'connect'}
-              value={music}
-              onChange={setMusic}
-            />
-          )}
-          {!noMusic && (running || music === 'playlist') ? (
+          <MusicChoice
+            songs={songs}
+            swedebeat={swedebeat}
+            soundless={!running}
+            spotifyNoted={gate?.need === 'connect'}
+            value={music}
+            onChange={setMusic}
+          />
+          {!noMusic && music === 'playlist' ? (
             <PlaylistTiles playlists={playlists} value={playlist} onChange={setPlaylist} covers={covers} />
           ) : null}
           {onSwedebeatMix ? <MixTiles mixes={mixes} value={mixId} onChange={setMixId} /> : null}

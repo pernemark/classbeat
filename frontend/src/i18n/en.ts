@@ -868,7 +868,7 @@ export const en = {
   'newclass.sport': 'Sport',
   'newclass.sport.cycling': 'Cycling',
   'newclass.sport.running': 'Running',
-  'newclass.sport.runningHint': 'Running uses a playlist from MOWL, with zones and incline.',
+  'newclass.sport.runningHint': 'Running takes the same music as cycling, with zones and incline.',
   'newclass.className': 'Class name',
   'newclass.classLength': 'Length',
   'newclass.otherLength': 'Other',
@@ -920,6 +920,8 @@ export const en = {
   'start.spotify.needed': 'A class with music needs Spotify: classbeat finds the songs there and saves the playlist there. {link} first.',
   'start.spotify.unavailable': 'Choosing songs is not available on your account, so a class with music cannot be started here.',
   'start.spotify.noMusicHint': 'To ride without music, choose "{name}" in the music list.',
+  'start.blocked.connect': 'Design my class is waiting for Spotify: connect your Spotify account so classbeat can find the songs and make the playlist.',
+  'start.blocked.consent': 'Design my class is waiting for you: allow the working playlist in your Spotify settings first. If you allowed it before, its terms have changed.',
   'start.destination': 'The class is saved to your MOWL account, as a private workout, only after you approve it.',
   'start.design': 'Design my class',
   'start.error.empty': 'Describe your class first.',
@@ -1051,6 +1053,7 @@ export const en = {
   'interp.reason.game_placement': 'The game did not fit where you asked.',
   'interp.reason.game_duration': 'The game length did not fit.',
   'interp.reason.needs_mowl_playlist': 'Running needs a playlist from your MOWL music.',
+  'interp.reason.no_music_cycling_only': '"No music" is for cycling classes only for now; a running class needs music.',
   'interp.reason.two_sports':
     'A class is either cycling or running. Ask for one of them, and make the other one as a class of its own.',
   'interp.reason.needs_spotify': 'A class with music needs your Spotify account.',
@@ -1241,8 +1244,6 @@ export const en = {
   'job.use.changeSongs': 'This request is only about the songs, so nothing changed. Use Change songs to pick other ones.',
   'job.use.newClassForSongs':
     'This request is only about the songs, so nothing changed. This class uses your own playlist. For other music, design a new class.',
-  'job.use.otherMusicRunning':
-    'This request is only about the music, so nothing changed. A running class keeps its playlist. For other music, design a new class.',
   'job.use.finishSongs': 'This request is only about the songs, so nothing changed. Finish or retry the song pick on this page first; then use Change songs.',
   'job.use.newClassForMusicSoundless':
     'This request is only about the music, so nothing changed. This class has no music. Design a new class with a playlist.',

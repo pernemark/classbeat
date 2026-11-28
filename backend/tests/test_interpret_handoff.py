@@ -180,7 +180,11 @@ async def test_a_quota_refusal_rolls_back_the_create_and_is_stored(ienv: Interpr
         ("cycling", "needs_spotify", "needs_spotify"),
         ("cycling", "song_picking_unavailable", "song_picking_unavailable"),
         ("cycling", None, "needs_spotify"),  # an interpretation stored with no code
-        ("running", "needs_mowl_playlist", "needs_mowl_playlist"),
+        # ADR 0018 Amendment 7: running as cycling; an older row's ``needs_mowl_playlist`` item is
+        # still read, but the hand-off never writes that code again (item 5).
+        ("running", "needs_spotify", "needs_spotify"),
+        ("running", "song_picking_unavailable", "song_picking_unavailable"),
+        ("running", "needs_mowl_playlist", "needs_spotify"),
     ],
 )
 async def test_a_class_with_no_music_stores_what_it_needs(

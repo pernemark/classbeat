@@ -220,7 +220,8 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel, /) -> Adm
             return soundless
     if parsed.mode == "resume":
         return await _admit_resume(db, ctx, parsed)
-    # ADR 0018: the input is cycling only; a class whose sport is fixed as running is refused.
+    # ADR 0018 section 1: a class's sport is fixed once stored; a brief of the other sport is
+    # refused (Amendment 7: song picking is for running and cycling alike).
     fixed = await sport.admit_brief(db, ctx, parsed.brief, parsed.class_id)
     if fixed is not None:
         return fixed

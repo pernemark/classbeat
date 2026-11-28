@@ -105,6 +105,11 @@ RELEASED: dict[int, str] = {
     # #1544: the sport in the interpret prompt, ``two_sports`` in its schema, four sport cases
     # (a run, a ride and a run, running as context, the form's sport against the request).
     35: "65efc597071d2426eb0f72d77d080fcbf2091465cd7a4ad5c0d349d67575a882",
+    # #1578: running takes the same music as cycling; the song stages' facts carry
+    # ``"sport": "running"`` for a running class and their prompts name running classes.
+    36: "636ea25218d1e33ebc4c3f7126601859afa3f757556d2b99f22f64eb5df1d5d1",
+    # #1578: a running Change songs (``revise_songs``) is told the songs changed, as cycling is.
+    37: "dbc1787b1759a2c5a2071218a790e25546e80a1d9df7e71132abace8e9accbb3",
 }
 
 SUITE = load_suite()
