@@ -14,6 +14,9 @@ import { UpgradeLink } from '../plans/UpgradeLink'
 import { HandoffStatus } from './HandoffStatus'
 import { HistoryPanel } from './HistoryPanel'
 import { RequestBlock } from './RequestBlock'
+import { PlanningView } from './PlanningView'
+import { DesigningView } from './DesigningView'
+import { useSubmitPending } from '../../hooks/useSubmitPending'
 import { readingOf, requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
 import { Workspace, type WorkspaceTab } from './Workspace'
@@ -102,8 +105,15 @@ export function ClassBody({
   const request = requestOf(messages)
   const items = readingOf(shown.status === 'ready' ? shown.revision : null, handoff.items)
   const job = summary.openJob
+  // Before the first version the page uses the whole screen (owner, 2026-11-28): the reading while
+  // nothing is designing, the progress and "Steer the design" while the first design runs.
+  const planning = summary.currentRevisionId === null && design === null
+  const designingFirst = summary.currentRevisionId === null && design !== null
+  const early = planning ? 'reading' : designingFirst ? (isSongKind(design.kind) ? 'songs' : 'designing') : null
+  // A change queued while designing becomes a revision once the first version is there.
+  useSubmitPending(classId, summary.currentRevisionId !== null, job === null, reload)
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+    <div className={`mx-auto flex w-full flex-col gap-5 ${early === null ? 'max-w-6xl' : 'max-w-[88rem]'}`}>
       <p className="m-0">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
@@ -121,6 +131,7 @@ export function ClassBody({
         onDelete={() => {
           setDeleting(true)
         }}
+        early={early}
       />
       <UncertainWrite classId={summary.id} version={save.version} onDecided={save.decided} onChanged={reload} />
       {player.offered ? (
@@ -142,116 +153,149 @@ export function ClassBody({
         onDeleted={onDeleted}
         onReload={reload}
       />
-      <Workspace
-        tab={tab}
-        onTab={setTab}
-        chat={
-          <>
-            <RequestBlock request={request} items={items} extras={handoff.extras} confirm={handoff.confirmation} />
-            <ChatPanel
-              summary={summary}
-              revisions={revisions}
-              messages={messages}
-              canChange={canChange}
-              studio={studio}
-              requestJobId={request?.jobId ?? null}
-              onReload={reload}
-              onView={setChosen}
-              onChangeSongs={() => {
-                goTo(CHANGE_SONGS_ID)
+      {planning ? (
+        <PlanningView
+          request={request}
+          items={items}
+          extras={handoff.extras}
+          confirm={handoff.confirmation}
+          status={
+            <>
+              <HandoffStatus classId={classId} handoff={handoff} />
+              {job !== null && job.kind !== 'interpret_request' ? <JobNotice job={job} /> : null}
+              {useError ? <Notice kind="error">{useError}</Notice> : null}
+            </>
+          }
+        />
+      ) : designingFirst ? (
+        <DesigningView
+          classId={classId}
+          version={summary}
+          items={items}
+          design={
+            <DesignInPlace
+              key={design.id}
+              jobId={design.id}
+              onChanged={reload}
+              onCompleted={() => {
+                setDesigned(true)
+                reload()
               }}
             />
-          </>
-        }
-        work={
-          <>
-            <p role="status" className="sr-only">
-              {designed && summary.currentRevisionId !== null ? t('ws.ready') : ''}
-            </p>
-            {design !== null ? (
-              <DesignInPlace
-                key={design.id}
-                jobId={design.id}
-                onChanged={reload}
-                onCompleted={() => {
-                  setDesigned(true)
-                  reload()
-                }}
-              />
-            ) : null}
-            <HandoffStatus classId={classId} handoff={handoff} />
-            {job !== null && design === null && job.kind !== 'revise_draft' && job.kind !== 'interpret_request' ? (
-              <JobNotice job={job} />
-            ) : null}
-            {useError ? <Notice kind="error">{useError}</Notice> : null}
-            {useUpgrade ? <UpgradeLink /> : null}
-            {summary.currentRevisionId === null && design === null ? (
-              <Notice>
-                {t('class.page.noVersion')}{' '}
-                {job === null ? <Link to="/classes/new">{t('class.list.design')}</Link> : null}
-              </Notice>
-            ) : null}
-            {viewing !== undefined && !viewing.isCurrent ? (
-              <NotCurrent
-                viewing={viewing.number}
-                current={summary.currentRevisionNumber}
-                busy={busy}
-                working={using}
-                onUse={() => {
-                  use(viewing)
-                }}
-                onBack={() => {
-                  setChosen(null)
-                }}
-              />
-            ) : null}
-            {shown.status === 'loading' ? <p className="m-0">{t('class.page.loadingVersion')}</p> : null}
-            {shown.status === 'failed' ? <Notice kind="error">{t('class.page.versionFailed')}</Notice> : null}
-            {shown.status === 'ready' ? (
-              <RevisionView
-                revision={shown.revision}
-                pageTitle={summary.title}
-                musicChanged={!summary.soundless && answeredBy?.change?.musicChanged === true}
-                songs={songs}
-                classId={classId}
-              />
-            ) : null}
-            <StudioPanel summary={summary} view={studioView} studioList={studio} />
-            <SpotifyEditorLink summary={summary} />
-            {shown.status === 'ready' ? <PlannedSongs segments={shown.revision.segments} songs={songs} /> : null}
-            {summary.beatOne.available && viewingId === summary.currentRevisionId ? (
-              <BeatOnePanel
-                key={summary.beatOne.revisionId ?? 'none'}
+          }
+        />
+      ) : (
+        <Workspace
+          tab={tab}
+          onTab={setTab}
+          chat={
+            <>
+              <RequestBlock request={request} items={items} extras={handoff.extras} confirm={handoff.confirmation} />
+              <ChatPanel
                 summary={summary}
-                busy={busy}
-                onReload={reload}
-              />
-            ) : null}
-            {summary.playlist !== null ? <PlaylistLine playlist={summary.playlist} /> : null}
-            {summary.sport === 'running' ? null : <SwedebeatSection summary={summary} onReload={reload} />}
-            <ChangeMusic
-              summary={summary}
-              request={request?.body ?? null}
-              canChangeSongs={canChangeSongs}
-              onChangeSongs={() => {
-                goTo(CHANGE_SONGS_ID)
-              }}
-            />
-            {legacySongs ? <ChangeSongs summary={summary} /> : null}
-            <div id="versions" className="scroll-mt-4">
-              <HistoryPanel
-                classId={summary.id}
                 revisions={revisions}
-                viewingId={viewingId}
+                messages={messages}
+                canChange={canChange}
+                studio={studio}
+                requestJobId={request?.jobId ?? null}
+                onReload={reload}
                 onView={setChosen}
-                onUse={use}
-                onCanChange={setCanChange}
-                busy={using || busy}
+                onChangeSongs={() => {
+                  goTo(CHANGE_SONGS_ID)
+                }}
               />
-            </div>
-          </>
-        }
-      />
+            </>
+          }
+          work={
+            <>
+              <p role="status" className="sr-only">
+                {designed && summary.currentRevisionId !== null ? t('ws.ready') : ''}
+              </p>
+              {design !== null ? (
+                <DesignInPlace
+                  key={design.id}
+                  jobId={design.id}
+                  onChanged={reload}
+                  onCompleted={() => {
+                    setDesigned(true)
+                    reload()
+                  }}
+                />
+              ) : null}
+              <HandoffStatus classId={classId} handoff={handoff} />
+              {job !== null && design === null && job.kind !== 'revise_draft' && job.kind !== 'interpret_request' ? (
+                <JobNotice job={job} />
+              ) : null}
+              {useError ? <Notice kind="error">{useError}</Notice> : null}
+              {useUpgrade ? <UpgradeLink /> : null}
+              {summary.currentRevisionId === null && design === null ? (
+                <Notice>
+                  {t('class.page.noVersion')}{' '}
+                  {job === null ? <Link to="/classes/new">{t('class.list.design')}</Link> : null}
+                </Notice>
+              ) : null}
+              {viewing !== undefined && !viewing.isCurrent ? (
+                <NotCurrent
+                  viewing={viewing.number}
+                  current={summary.currentRevisionNumber}
+                  busy={busy}
+                  working={using}
+                  onUse={() => {
+                    use(viewing)
+                  }}
+                  onBack={() => {
+                    setChosen(null)
+                  }}
+                />
+              ) : null}
+              {shown.status === 'loading' ? <p className="m-0">{t('class.page.loadingVersion')}</p> : null}
+              {shown.status === 'failed' ? <Notice kind="error">{t('class.page.versionFailed')}</Notice> : null}
+              {shown.status === 'ready' ? (
+                <RevisionView
+                  revision={shown.revision}
+                  pageTitle={summary.title}
+                  musicChanged={!summary.soundless && answeredBy?.change?.musicChanged === true}
+                  songs={songs}
+                  classId={classId}
+                />
+              ) : null}
+              <StudioPanel summary={summary} view={studioView} studioList={studio} />
+              <SpotifyEditorLink summary={summary} />
+              {shown.status === 'ready' ? <PlannedSongs segments={shown.revision.segments} songs={songs} /> : null}
+              {summary.beatOne.available && viewingId === summary.currentRevisionId ? (
+                <BeatOnePanel
+                  key={summary.beatOne.revisionId ?? 'none'}
+                  summary={summary}
+                  busy={busy}
+                  onReload={reload}
+                />
+              ) : null}
+              {summary.playlist !== null ? <PlaylistLine playlist={summary.playlist} /> : null}
+              {summary.sport === 'running' ? null : <SwedebeatSection summary={summary} onReload={reload} />}
+              <ChangeMusic
+                summary={summary}
+                request={request?.body ?? null}
+                canChangeSongs={canChangeSongs}
+                onChangeSongs={() => {
+                  goTo(CHANGE_SONGS_ID)
+                }}
+              />
+              {legacySongs ? <ChangeSongs summary={summary} /> : null}
+              <div id="versions" className="scroll-mt-4">
+                <HistoryPanel
+                  classId={summary.id}
+                  revisions={revisions}
+                  viewingId={viewingId}
+                  onView={setChosen}
+                  onUse={use}
+                  onCanChange={setCanChange}
+                  busy={using || busy}
+                />
+              </div>
+            </>
+          }
+        />
+      )}
     </div>
   )
 }

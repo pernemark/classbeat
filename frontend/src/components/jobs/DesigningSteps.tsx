@@ -13,7 +13,16 @@ export function stepNumber(steps: readonly Step[], current: string | null): numb
  * The checklist of the Designing page: done, current and coming steps in plain words, built from
  * the job's stage events. State is told by icon and by text, never by colour alone.
  */
-export function DesigningSteps({ steps, current }: { steps: readonly Step[]; current: string | null }) {
+export function DesigningSteps({
+  steps,
+  current,
+  times = {},
+}: {
+  steps: readonly Step[]
+  current: string | null
+  /** A step's time to show beside it ("0:52"): how long it took, or has taken so far. */
+  times?: Readonly<Record<string, string>>
+}) {
   const t = useT()
   const at = steps.findIndex((s) => s.stage === current)
   return (
@@ -36,10 +45,13 @@ export function DesigningSteps({ steps, current }: { steps: readonly Step[]; cur
             ) : (
               <Circle aria-hidden="true" size={18} className="shrink-0" />
             )}
-            <span>
+            <span className="flex-1">
               {s.label}
               {done ? <span className="sr-only">{t('job.steps.done')}</span> : null}
             </span>
+            {(done || now) && times[s.stage] !== undefined ? (
+              <span className="shrink-0 text-[0.875rem] tabular-nums text-muted">{times[s.stage]}</span>
+            ) : null}
           </li>
         )
       })}

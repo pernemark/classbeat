@@ -9,6 +9,9 @@ const WAITING: Progress = {
   operation: null,
   cancelRequested: false,
   waitingForSlot: true,
+  startedAt: null,
+  stageStarts: [],
+  stageTools: {},
 }
 
 describe('foldEvent and the mix-slot wait (#572)', () => {
