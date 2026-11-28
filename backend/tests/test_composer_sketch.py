@@ -131,27 +131,34 @@ async def test_two_handoffs_at_once_admit_one_sketch_and_one_credit(
     assert skenv.ienv.credits() == before + 1
 
 
-async def test_a_running_composer_class_keeps_its_design_on_a_mowl_playlist(
+async def test_a_running_composer_class_takes_the_older_route_with_its_music(
     skenv: SketchEnv,
 ) -> None:
-    """The sketch's stage is the soundless one, cycling only: a running class is not sketched."""
+    """The sketch's stage is the soundless one, cycling only: a running class is not sketched
+    and takes the older route with its music, as cycling would (ADR 0018 Amendment 7, item 4)."""
     from classbeat.classes.interpretation_design import design_input
     from classbeat.design.interpretation_row import StoredInterpretation
+    from classbeat.songs.kind import DESIGN_WITH_SONGS
 
+    playlist = {"source": "mowl_spotify_playlist", "spotify_playlist_id": "0123456789abcdefABCDEF"}
     row = StoredInterpretation(
         job_id=UUID(int=1),
         brief={"sport": "running", "length_min": 30, "text": "a run"},
-        music={"source": "mowl_spotify_playlist", "spotify_playlist_id": "0123456789abcdefABCDEF"},
+        music=playlist,
         items=[],
     )
     given = {
         "request": "a 30 minute run",
         "mowl_connection_id": str(UUID(int=2)),
+        "spotify_connection_id": str(UUID(int=4)),
         "composer": True,
     }
-    planned = design_input(row, given, UUID(int=3), song_picking=False, composer=True)
+    planned = design_input(row, given, UUID(int=3), song_picking=True, composer=True)
     assert not isinstance(planned, str)
-    assert planned[1].model_dump().get("mode") is None
+    kind, made = planned
+    assert kind is DESIGN_WITH_SONGS  # the playlist in class order, never a sketch
+    assert made.model_dump().get("mode") == "pick"
+    assert made.model_dump()["source"] == playlist
 
 
 # --- a chat change of a sketch -----------------------------------------------------------------

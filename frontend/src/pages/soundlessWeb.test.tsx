@@ -104,14 +104,18 @@ describe('the new-class form and No music', () => {
     expect(screen.getByRole('radio', { name: 'No music' })).toBeInTheDocument()
   })
 
-  it('keeps the No playlists found card for a Running class, which has no No music', async () => {
-    // Before #1543 the card showed for every class while the flag was off; now cycling always has No music.
-    fakeApi(newClassRoutes({}, []))
+  it('keeps the form for a Running class with no MOWL playlists: it takes the same music as cycling', async () => {
+    // Before ADR 0018 Amendment 7 a running class needed a MOWL playlist and showed a No playlists found card.
+    fakeApi(newClassRoutes({ swedebeat: { enabled: true, available: true, uses_swedebeat: true } }, []))
     renderAt('/classes/new/advanced')
     await screen.findByLabelText('Class name')
     expect(screen.queryByText('No playlists found')).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Running' }))
-    expect(await screen.findByText('No playlists found')).toBeInTheDocument()
+    expect(await screen.findByRole('radio', { name: 'Swedebeat mix' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'My playlist' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'No music' })).toBeNull()
+    expect(screen.queryByText('No playlists found')).toBeNull()
+    expect(screen.getByLabelText('Class name')).toBeInTheDocument()
   })
 
   it('is hidden for Running, and a Running class never sends none', async () => {

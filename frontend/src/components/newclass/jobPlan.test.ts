@@ -57,9 +57,23 @@ describe('planJob', () => {
     ['a Swedebeat mix: a design on the mix', values('swedebeat_mix', READY), draft({ source: 'mowl_swedebeat_mix', mix_id: 'M1' })],
     ['No music: a soundless design', values('none', READY), draft({ source: 'none' })],
     [
-      'a running class: the MOWL playlist, never a song job',
+      'a running class, own playlist: a source job as cycling (ADR 0018 Amendment 7)',
       values('playlist', READY, { running: true, brief: RUNNING }),
-      draft(PLAYLIST, RUNNING),
+      {
+        kind: 'source',
+        pick: { ...pick, brief: RUNNING, source: PLAYLIST },
+        fallback: draft(PLAYLIST, RUNNING).draft,
+      },
+    ],
+    [
+      'a running class, Pick for me: a pick as cycling',
+      values('pick', READY, { running: true, brief: RUNNING }),
+      { kind: 'pick', pick: { ...pick, brief: RUNNING } },
+    ],
+    [
+      'a running class, a Swedebeat mix: a design on the mix',
+      values('swedebeat_mix', READY, { running: true, brief: RUNNING }),
+      draft({ source: 'mowl_swedebeat_mix', mix_id: 'M1' }, RUNNING),
     ],
   ]
   it.each(cases)('%s', (_name, given, expected) => {
@@ -74,7 +88,13 @@ describe('formGate', () => {
     ['no Spotify, a playlist, mixes offered: still connect first', values('playlist', NEEDS), MIXES, connect],
     ['no Spotify, "No music"', values('none', NEEDS), NO_MIXES, null],
     ['no Spotify, a Swedebeat mix', values('swedebeat_mix', NEEDS), MIXES, null],
-    ['no Spotify, a running class', values('playlist', NEEDS, { running: true, brief: RUNNING }), NO_MIXES, null],
+    ['no Spotify, a running class: connect first, as cycling', values('playlist', NEEDS, { running: true, brief: RUNNING }), NO_MIXES, connect],
+    [
+      'working playlist not allowed, a running pick: consent, as cycling',
+      values('pick', CONSENT, { running: true, brief: RUNNING }),
+      NO_MIXES,
+      { need: 'consent', blocking: true },
+    ],
     ['working playlist not allowed, a playlist: the connection is enough', values('playlist', CONSENT), NO_MIXES, null],
     ['Spotify ready', values('playlist', READY), NO_MIXES, null],
     ['Spotify not offered here', values('playlist', OFF), NO_MIXES, null],
