@@ -210,8 +210,8 @@ async def test_an_untimed_song_is_designed_on_mowls_frame_as_one_span_stamped_un
 ) -> None:
     """One song ``residual_too_large``, no spare of its role, and the search finds nothing: the
     list is stored with that slot untimed ("No timing for this song"), and phase 2 designs it on
-    MOWL's frame only: one span, no energy, no drop or breakdown, stamped unusable; every other track is on
-    spotdown's sections, stamped. The class completes."""
+    MOWL's frame only: one span, no energy, no drop or breakdown, stamped unusable; every other
+    track is on spotdown's sections, stamped. The class completes."""
     from songtools import choose_turns, pool_turns
     from test_spotdown_song_analysis_job import search_turns, tag
 
