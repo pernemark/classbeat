@@ -354,7 +354,7 @@ describe('the hand-off from the start screen', () => {
     expect(screen.queryByText('Your request could not be read.')).toBeNull()
   })
 
-  it('waits while the reading job runs and says so in the status pill', async () => {
+  it('waits while the reading job runs and marks Reading in the stages', async () => {
     fakeApi(
       routes(
         { [INTERPRETATION]: () => reason(409, 'not_ready') },
@@ -363,6 +363,8 @@ describe('the hand-off from the start screen', () => {
     )
     renderAt(PAGE)
     expect(await screen.findByText('Reading your request.')).toBeInTheDocument()
-    expect(screen.getByTestId('class-header')).toHaveTextContent('Reading your request')
+    // Before the first version the header shows the stages in place of the status pill (#1579).
+    const stages = within(screen.getByTestId('class-header')).getByRole('navigation', { name: 'Where your class is' })
+    expect(within(stages).getByText('Reading', { exact: false }).closest('li')).toHaveAttribute('aria-current', 'step')
   })
 })

@@ -54,18 +54,19 @@ function everyRequestStaysOnTheOrigin(api: { calls: { path: string }[] }) {
 }
 
 describe('the class page', () => {
-  it('says so when the class has no version yet and offers no chat', async () => {
+  it('says so when the class has no version yet, in the planning layout with no chat', async () => {
     fakeApi({
       ...SESSION_ROUTES,
       ...classRoutes({ cls: { current_revision_id: null, current_revision_number: null, revision_count: 0 }, revisions: [] }),
     })
     renderAt(PAGE)
     expect(await screen.findByText(/This class has no version yet/)).toBeInTheDocument()
-    // No disabled "Change it" form before the first version (owner, 2026-11-28; issue #1578).
+    expect(screen.getByTestId('planning-view')).toBeInTheDocument()
+    // No disabled "Change it" form and no chat before the first version (owner, 2026-11-28; #1578, #1579).
     expect(screen.queryByText('There is no version to change yet.')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('What should change?')).not.toBeInTheDocument()
     expect(screen.queryByRole('form', { name: /change/i })).not.toBeInTheDocument()
-    expect(screen.getByText('There is no version yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Chat' })).not.toBeInTheDocument()
   })
 
   it('shows the version with its chart, length, TSS, segments and warnings, and never as HTML', async () => {

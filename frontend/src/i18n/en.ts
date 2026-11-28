@@ -1012,7 +1012,7 @@ export const en = {
   'plan.request': 'Your request, as you wrote it',
   'plan.questions': 'Before we design',
   'plan.side': 'Summary and actions',
-  'plan.decides': 'classbeat decides',
+  'plan.decides': 'Decided by classbeat',
   'ride.guess': 'Part lengths are a first guess',
   'ride.minute': '{minute}′',
   'ride.part': '{n} · {title}',

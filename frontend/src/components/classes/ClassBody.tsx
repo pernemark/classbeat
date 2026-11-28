@@ -164,6 +164,11 @@ export function ClassBody({
               <HandoffStatus classId={classId} handoff={handoff} />
               {job !== null && job.kind !== 'interpret_request' ? <JobNotice job={job} /> : null}
               {useError ? <Notice kind="error">{useError}</Notice> : null}
+              {job === null && items === null ? (
+                <Notice>
+                  {t('class.page.noVersion')} <Link to="/classes/new">{t('class.list.design')}</Link>
+                </Notice>
+              ) : null}
             </>
           }
         />
@@ -228,12 +233,6 @@ export function ClassBody({
               ) : null}
               {useError ? <Notice kind="error">{useError}</Notice> : null}
               {useUpgrade ? <UpgradeLink /> : null}
-              {summary.currentRevisionId === null && design === null ? (
-                <Notice>
-                  {t('class.page.noVersion')}{' '}
-                  {job === null ? <Link to="/classes/new">{t('class.list.design')}</Link> : null}
-                </Notice>
-              ) : null}
               {viewing !== undefined && !viewing.isCurrent ? (
                 <NotCurrent
                   viewing={viewing.number}

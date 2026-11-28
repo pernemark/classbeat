@@ -112,7 +112,9 @@ describe('the class workspace', () => {
     })
     renderAt(PAGE)
     const asked = await screen.findByRole('region', { name: 'As you asked' })
-    expect(within(asked).getByText('Climbs: 2')).toBeInTheDocument()
+    // The summary card shows each line as a tile: the label and its value.
+    expect(within(asked).getByText('Climbs')).toBeInTheDocument()
+    expect(within(asked).getByText('2')).toBeInTheDocument()
     expect(await screen.findByText('classbeat could not start this design. Nothing was charged and your request is kept.')).toBeInTheDocument()
   })
 
@@ -167,7 +169,7 @@ describe('the class workspace', () => {
     expect(screen.queryByTestId('interpretation')).toBeNull()
   })
 
-  it('opens on Chat for a class with no version and no design yet', async () => {
+  it('shows the planning layout, not the Chat and Class panels, for a class with no version and no design yet', async () => {
     fakeApi({
       ...SESSION_ROUTES,
       ...classRoutes({
@@ -176,7 +178,9 @@ describe('the class workspace', () => {
       }),
     })
     renderAt(PAGE)
-    expect(await screen.findByRole('tab', { name: 'Chat' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByTestId('planning-view')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Chat' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Chat' })).toBeNull()
   })
 
   it('writes nothing to MOWL until the confirmation is answered', async () => {

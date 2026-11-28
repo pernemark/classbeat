@@ -71,13 +71,14 @@ describe('the composer workspace while the request is being read', () => {
     renderAt(PAGE)
     expect(await screen.findByTestId('composer-workspace')).toBeInTheDocument()
     expect((await screen.findAllByText(/The composer is paused here right now/)).length).toBeGreaterThan(0)
-    expect(screen.queryByText('This class has no version yet.')).toBeNull()
+    expect(screen.queryByText(/This class has no version yet/)).toBeNull()
   })
 
   it('keeps the old class page for a class the answer says is not a composer class', async () => {
     setup({ cls: { composer: false } })
     renderAt(PAGE)
-    await screen.findByText('This class has no version yet.')
+    // The ordinary class page: the planning layout, not the composer workspace.
+    await screen.findByTestId('planning-view')
     expect(screen.queryByTestId('composer-workspace')).toBeNull()
   })
 })
