@@ -76,8 +76,14 @@ def chosen() -> ChosenList:
 class Fake:
     """The stage's side effects: the budget row, spotdown's answers and the documents."""
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, unusable: set[str]) -> None:
+    def __init__(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        unusable: set[str],
+        unfit: frozenset[str] = frozenset(),
+    ) -> None:
         self.unusable = unusable  # songs whose analysis is unusable (residual_too_large)
+        self.unfit = unfit  # songs timed approximate that do not fit their slot (too_short)
         self.asked: list[list[str]] = []
 
         async def open_analysis(_run: object) -> tuple[float, bool, float]:
@@ -90,6 +96,8 @@ class Fake:
         def outcome_of(_song: object, got: Got, _sections: object) -> SongOutcome | Missing:
             if got.reason in self.unusable:
                 return Missing("residual_too_large")
+            if got.reason in self.unfit:
+                return SongOutcome("spotdown", None, Fit(False, ("too_short",)))
             return SongOutcome("spotdown", None, Fit(True, ()))
 
         monkeypatch.setattr(pick_analyse.budget, "open_analysis", open_analysis)
@@ -230,3 +238,39 @@ async def test_the_rounds_are_shared_so_a_song_missing_after_them_is_untimed(
     assert refined.songs[2].spotify_id == spare  # the song in the slot now, untimed
     assert untimed_positions(record) == [2]
     assert record[KEY]["rounds"] == 1
+
+
+async def test_a_refinement_spare_that_comes_back_missing_puts_the_original_back_warned(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """ADR 0040, the #1577 amendment, item 4.2: song 2 is timed but does not fit (``too_short``);
+    its one spare is unusable. The slot is not missing: the original and its outcome go back,
+    accepted with a warning, with no search for it, no swap recorded and nothing untimed."""
+    spare = sid("spare-climb")
+    Fake(monkeypatch, {spare}, unfit=frozenset({LISTED[2]}))
+    search = Search(found=[(sid("new-climb"), "climb", "timing")])
+    with caplog.at_level(logging.INFO, logger="classbeat.songs.pick_analyse"):
+        refined, record = await analyse(pool(LISTED, [(spare, "climb", "timing")]), search)
+    assert search.calls == []  # no search, so no pool write
+    assert refined.songs[2].spotify_id == LISTED[2]  # the original, back in its slot
+    entry = next(e for e in record[KEY]["songs"] if e["position"] == 2)
+    assert (entry["use"], entry["warning"]) == ("spotdown", True)
+    assert entry["fit"] == {"fits": False, "reasons": ["too_short"]}
+    assert record[KEY]["swaps"] == []  # the original is back: no swap to undo
+    assert untimed_positions(record) == []
+    (line,) = [r for r in caplog.records if r.getMessage() == "spotdown song analysis"]
+    assert (line.__dict__["restored"], line.__dict__["searches"]) == (1, 0)
+
+
+async def test_a_spare_for_a_missing_song_that_is_missing_too_stays_on_the_missing_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other path: song 2 has no timing; its spare comes back missing too. Nothing good was
+    swapped out, so the slot goes on to a search, then untimed (never the first song back)."""
+    spare = sid("spare-climb")
+    Fake(monkeypatch, {LISTED[2], spare})
+    search = Search()
+    refined, record = await analyse(pool(LISTED, [(spare, "climb", "timing")]), search)
+    assert search.calls == [(["climb"], 2)]
+    assert untimed_positions(record) == [2]
+    assert refined.songs[2].spotify_id == spare

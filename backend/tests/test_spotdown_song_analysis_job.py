@@ -392,6 +392,27 @@ async def test_the_attempt_cap_spent_ends_analysis_unavailable(
     assert songenv.row(job_id).approval_revision_id is None
 
 
+async def test_a_run_that_resumes_the_attempt_keeps_the_analysis_clock(
+    songenv: SongEnv, spotdown: FakeSpotdown
+) -> None:
+    """#1577 item 3: ``analysis_started_at`` is set once in an attempt (``COALESCE``), so a run
+    that resumes it keeps the clock: an attempt whose analysis started 1501 s ago is past the cap,
+    and this run makes no analysis request."""
+    rider = await songenv.rider()
+    songenv.script = script()
+    job_id = await songenv.created(rider)
+    songenv.sql(
+        "INSERT INTO spotdown_song_budgets (owner_id, job_id, analysis_started_at) "
+        "VALUES (:o, :j, now() - interval '1501 seconds')",
+        o=rider.user_id,
+        j=job_id,
+    )
+    row = await songenv.run(job_id)
+    assert (row.state, ending(songenv, job_id)) == ("queued", "analysis_unavailable")
+    assert starts(spotdown) == []  # past the cap before the first request
+    assert songenv.row(job_id).approval_revision_id is None
+
+
 async def test_the_analysis_start_is_set_once_on_the_databases_clock(
     songenv: SongEnv, spotdown: FakeSpotdown
 ) -> None:

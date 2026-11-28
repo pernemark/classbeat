@@ -28,7 +28,9 @@ stage. It always runs: there is no switch, no MOWL-sections timing and no fallba
 5. **Refinement** (``track_fit_policy.plan_round``): at most ``track_fit_policy.MAX_ROUNDS``
    rounds, at most a third of the list per round, the worst first; each unsuitable song is replaced
    alone by a spare. What still does not fit after the last round, or has no spare, is accepted
-   with a warning. The missing and refinement rounds and the searches share
+   with a warning; so is the original when its spare comes back missing (``Refine.restore``: the
+   song swapped out and its outcome go back, the swap is dropped, no search runs for it). The
+   missing and refinement rounds and the searches share
    ``song_match_policy.MAX_ROUNDS`` rounds in all.
 6. The record (``song_analysis_record_model``) goes into the list's provenance.
 
@@ -162,11 +164,14 @@ async def _analyse(
             song = state.songs[position]
             sections = state.pool[song.spotify_id].sections if song.spotify_id in state.pool else ()
             made = outcome_of(song, g, sections)
-            if isinstance(made, Missing):
-                gone[position] = made.reason
-                log.reasons[made.reason] += 1
-            else:
-                state.outcomes[position] = made
+            if not isinstance(made, Missing):
+                state.settle(position, made)
+                continue
+            log.reasons[made.reason] += 1
+            if state.restore(position):  # a refinement spare: the original goes back, warned
+                log.restored += 1
+                continue
+            gone[position] = made.reason
         todo = []
         if gone and (rounds >= match_policy.MAX_ROUNDS or _spent(session)):
             for position, reason in gone.items():  # no round left: accepted untimed
@@ -187,7 +192,7 @@ async def _analyse(
         rounds += 1
         for position in step.replace:
             want = state.replace(
-                position, rounds, chosen.target_sec, state.fits()[position].reasons
+                position, rounds, chosen.target_sec, state.fits()[position].reasons, refit=True
             )
             if want is None:
                 state.warn(position)  # no spare: accepted as it is

@@ -46,7 +46,13 @@ class Refine:
     """The list while it is refined. A ``fixed`` position (the user's own song, a pinned one) is
     analysed but never replaced: missing, it has no spare (accepted untimed, within the bound of
     ``song_untimed_policy``; the #1577 amendment, item 4); unsuitable, it is accepted with a
-    warning."""
+    warning.
+
+    A **refinement** swap (``refit=True``) remembers what it swapped out: the analysed song, its
+    outcome and the slot's swap record before it (``refits``). When that spare then comes back
+    missing, ``restore`` puts them back, accepted with a warning: the slot had a timed song, so it
+    is not missing (no further spare, no search, never untimed; ADR 0040, the #1577 amendment, item
+    4.2). A swap because a song was missing remembers nothing: its original had no timing."""
 
     def __init__(
         self,
@@ -59,6 +65,8 @@ class Refine:
         self.outcomes: dict[int, SongOutcome] = {}
         self.swaps: dict[int, RefineSwap] = {}
         self.tried: set[str] = {s.spotify_id for s in songs}  # never a spare again
+        # What a refinement swap took out of a slot, until its spare has an outcome.
+        self.refits: dict[int, tuple[ChosenSong, SongOutcome, RefineSwap | None]] = {}
 
     def fits(self) -> list[Fit]:
         """Each position's fit; a song warned, or kept (no outcome), fits."""
@@ -81,15 +89,42 @@ class Refine:
     def untimed_count(self) -> int:
         return sum(o.use == UNTIMED for o in self.outcomes.values())
 
+    def settle(self, position: int, outcome: SongOutcome) -> None:
+        """The song in the slot has an analysis outcome: a refinement swap there is kept."""
+        self.outcomes[position] = outcome
+        self.refits.pop(position, None)
+
+    def restore(self, position: int) -> bool:
+        """Undo the refinement swap at ``position`` whose spare is missing: the song swapped out,
+        its outcome (with a warning) and the slot's swap record as they were. ``False``: the slot
+        had no refinement swap pending (its song is missing)."""
+        held = self.refits.pop(position, None)
+        if held is None:
+            return False
+        song, o, swap = held
+        self.songs[position] = song
+        self.outcomes[position] = SongOutcome(o.use, o.analysed, o.fit, warning=True)
+        if swap is None:
+            self.swaps.pop(position, None)
+        else:
+            self.swaps[position] = swap
+        return True
+
     def warn(self, position: int) -> None:
         o = self.outcomes[position]
         self.outcomes[position] = SongOutcome(o.use, o.analysed, o.fit, warning=True)
 
     def replace(
-        self, position: int, round_no: int, target_sec: int, reasons: Sequence[str]
+        self,
+        position: int,
+        round_no: int,
+        target_sec: int,
+        reasons: Sequence[str],
+        *,
+        refit: bool = False,
     ) -> Want | None:
         """Swap in a spare and give its ``Want``; ``None``: there is no spare (nothing changed), as
-        for a ``fixed`` position."""
+        for a ``fixed`` position. ``refit``: a refinement swap of an analysed song (``restore``)."""
         if position in self.fixed:
             return None
         song = self.songs[position]
@@ -104,6 +139,11 @@ class Refine:
             return None
         t = spares[pick]
         was = self.swaps.get(position)
+        analysed = self.outcomes.get(position)
+        if refit and analysed is not None:
+            self.refits[position] = (song, analysed, was)
+        else:
+            self.refits.pop(position, None)
         if was is None:  # the original as it was chosen (what an undo needs)
             self.swaps[position] = RefineSwap(
                 song.spotify_id, song.title, song.artist, tuple(reasons), round_no

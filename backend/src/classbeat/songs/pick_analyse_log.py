@@ -24,6 +24,7 @@ class AnalysisLog:
     reasons: Counter[str] = field(default_factory=lambda: Counter[str]())  # missing reasons
     no_spare: Counter[str] = field(default_factory=lambda: Counter[str]())  # roles without one
     searches: int = 0
+    restored: int = 0  # refinement swaps undone: the spare missing, the original back
     state: Refine | None = None
 
     def extra(self) -> dict[str, Any]:
@@ -42,6 +43,7 @@ class AnalysisLog:
             "no_spare_roles": dict(sorted(self.no_spare.items())),
             "spares_left": left,
             "searches": self.searches,
+            "restored": self.restored,
             "untimed": untimed,
         }
 

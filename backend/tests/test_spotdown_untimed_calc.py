@@ -283,3 +283,18 @@ def test_the_attempt_cap_is_25_minutes() -> None:
     assert clock.over_cap(1500.1)
     assert clock.over_cap(1490.0, 15.0)  # a wait that would pass it is not made
     assert not clock.over_cap(1400.0, 60.0)
+
+
+async def test_phase_two_checks_the_untimed_bound_again() -> None:
+    """Defence in depth (#1577): a stored record with more untimed songs than the bound (2 of 4:
+    the bound is 1) is ``analysis_failed`` in stage D before anything is read (no client is
+    made: the netguard would refuse any request)."""
+    from types import SimpleNamespace
+
+    from classbeat.songs import phase2_spotdown
+
+    run: Any = SimpleNamespace(lease=SimpleNamespace(job_id="job-1"))
+    analysis = {"map": a_map()}
+    with pytest.raises(JobFailure) as failed:
+        await phase2_spotdown._with_spotdown(run, IDS, record_of(1, 2), analysis)  # pyright: ignore[reportPrivateUsage]
+    assert failed.value.category == "analysis_failed"
