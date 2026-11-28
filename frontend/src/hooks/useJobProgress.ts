@@ -46,6 +46,19 @@ const INITIAL: Progress = {
   stageTools: {},
 }
 
+/**
+ * A stage that starts again (a retried attempt) keeps its first start, so the time of the earlier
+ * attempt is not lost, and the steps recorded after it are dropped: they start again in order.
+ */
+export function startStage(
+  starts: Progress['stageStarts'],
+  stage: string,
+  at: number | null,
+): Progress['stageStarts'] {
+  const seen = starts.findIndex((s) => s.stage === stage)
+  return seen < 0 ? [...starts, { stage, at }] : starts.slice(0, seen + 1)
+}
+
 export function foldEvent(progress: Progress, event: JobEvent): Progress {
   const { payload } = event
   switch (event.kind) {
@@ -62,7 +75,7 @@ export function foldEvent(progress: Progress, event: JobEvent): Progress {
       return {
         ...progress,
         stage: stage ?? progress.stage,
-        stageStarts: stage === null ? progress.stageStarts : [...progress.stageStarts, { stage, at: eventTime(payload) }],
+        stageStarts: stage === null ? progress.stageStarts : startStage(progress.stageStarts, stage, eventTime(payload)),
         stageTools: stage === null ? progress.stageTools : {},
       }
     }

@@ -72,6 +72,8 @@ export function Designing({
   for (const s of timed) if (s.seconds !== null) times[s.stage] = clock(s.seconds)
   const currentSeconds = [...timed].reverse().find((s) => s.stage === current)?.seconds ?? null
   const left = estimate(steps, current, currentSeconds)
+  // `startedAt` is the server's time and `now` the browser's: a clock that differs by seconds shifts
+  // the figure by as much, so it is never negative (clamped) and is shown to the second, not as a promise.
   const elapsed = progress.startedAt === null ? null : Math.max(0, (now - progress.startedAt) / 1000)
   const activity = ACTIVITY.filter((a) => (progress.stageTools[a.tool] ?? 0) > 0).map((a) =>
     t(a.key, { count: progress.stageTools[a.tool] ?? 0 }),
