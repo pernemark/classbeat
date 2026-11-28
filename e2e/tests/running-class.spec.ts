@@ -66,6 +66,9 @@ test('the new-class form: Running hides the bike-only knobs, Cycling brings them
   await expect(sport.getByRole('radio', { name: 'Cycling' })).toBeChecked()
   await expect(form.getByLabel('Climbs', { exact: true })).toBeVisible()
   await expect(form.getByLabel('FTP test')).toBeVisible()
+  const pick = form.getByRole('radio', { name: 'Pick for me', exact: true })
+  const mix = form.getByRole('radio', { name: 'Swedebeat mix', exact: true })
+  const choices = { pick: await pick.count(), mix: await mix.count() }
 
   await sport.getByRole('radio', { name: 'Running' }).click()
   await expect(sport.getByRole('radio', { name: 'Running' })).toBeChecked()
@@ -73,8 +76,10 @@ test('the new-class form: Running hides the bike-only knobs, Cycling brings them
   for (const label of ['Climbs', 'Sprints', 'Races', 'FTP test']) {
     await expect(form.getByLabel(label, { exact: true })).toHaveCount(0)
   }
-  await expect(form.getByRole('radio', { name: 'Pick for me', exact: true })).toHaveCount(0)
-  await expect(form.getByRole('radio', { name: 'Swedebeat mix', exact: true })).toHaveCount(0)
+  // Running takes the same music as cycling, except "No music" (ADR 0018 Amendment 7).
+  await expect(pick).toHaveCount(choices.pick)
+  await expect(mix).toHaveCount(choices.mix)
+  await expect(form.getByRole('radio', { name: 'No music', exact: true })).toHaveCount(0)
 
   await sport.getByRole('radio', { name: 'Cycling' }).click()
   await expect(form.getByLabel('Climbs', { exact: true })).toBeVisible()
@@ -95,7 +100,7 @@ test('design a running class, save it, change it and update the same program', a
   await expect(zoneTime.getByRole('listitem')).toHaveCount(5)
   await expect(zoneTime.getByText('Z5 VO2max')).toBeVisible()
   await expect(zoneTime.getByText('Z6')).toHaveCount(0)
-  // Sanity check only: Change songs needs approved songs, which a running class never has.
+  // Sanity check only: Change songs needs approved songs, and this class is on the user's playlist.
   await expect(page.getByRole('button', { name: 'Change songs' })).toHaveCount(0)
 
   // Save: the fake MOWL holds a running program (ActivityTypeID 1, segments 0).
