@@ -10,6 +10,7 @@ cycling's prompt versions, schemas and first message pinned to what they were be
 flag's core rule; the running rule profiles; the diff of two running drafts; the compose default.
 """
 
+import dataclasses
 import json
 import re
 import uuid
@@ -32,7 +33,7 @@ from classbeat.agent.model_input import MusicData
 from classbeat.agent.provider import ToolCall
 from classbeat.agent.records import Provenance
 from classbeat.agent.revise import SYSTEM_PROMPT as CYCLING_REVISE_PROMPT
-from classbeat.agent.revise import ReviseContext, ReviseResult, SongsRequested, revise_stage
+from classbeat.agent.revise import Kept, ReviseContext, ReviseResult, SongsRequested, revise_stage
 from classbeat.agent.running import (
     DESIGN_SYSTEM_PROMPT,
     REVISE_SYSTEM_PROMPT,
@@ -369,6 +370,18 @@ def test_a_running_change_songs_revises_on_the_running_stage(data: MusicData) ->
     assert cycling_input.SONGS_CHANGED not in plain
     with pytest.raises(ValueError, match="running"):
         revise_stage(ctx)  # the cycling stage never takes a running class
+
+
+def test_a_running_revise_with_an_edit_overlay_fails_closed(data: MusicData) -> None:
+    """The editor's overlay is cycling's (#1451): a running revise that carries one is refused
+    before any model message, with or without new songs."""
+    for songs_changed in (False, True):
+        ctx = dataclasses.replace(
+            revise_ctx(data, songs_changed=songs_changed),
+            kept=Kept("fixed", lambda result, _map: (result, None)),
+        )
+        with pytest.raises(ValueError, match="edit overlay"):
+            ctx.first_message()
 
 
 # --- what the model sees -------------------------------------------------------------------------

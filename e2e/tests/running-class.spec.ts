@@ -66,9 +66,13 @@ test('the new-class form: Running hides the bike-only knobs, Cycling brings them
   await expect(sport.getByRole('radio', { name: 'Cycling' })).toBeChecked()
   await expect(form.getByLabel('Climbs', { exact: true })).toBeVisible()
   await expect(form.getByLabel('FTP test')).toBeVisible()
+  // Spotify is connected and Swedebeat is not (the mix choice needs it, swedebeat-preference.spec).
   const pick = form.getByRole('radio', { name: 'Pick for me', exact: true })
   const mix = form.getByRole('radio', { name: 'Swedebeat mix', exact: true })
-  const choices = { pick: await pick.count(), mix: await mix.count() }
+  const noMusic = form.getByRole('radio', { name: 'No music', exact: true })
+  await expect(pick).toBeVisible()
+  await expect(mix).toHaveCount(0)
+  await expect(noMusic).toBeVisible()
 
   await sport.getByRole('radio', { name: 'Running' }).click()
   await expect(sport.getByRole('radio', { name: 'Running' })).toBeChecked()
@@ -77,9 +81,9 @@ test('the new-class form: Running hides the bike-only knobs, Cycling brings them
     await expect(form.getByLabel(label, { exact: true })).toHaveCount(0)
   }
   // Running takes the same music as cycling, except "No music" (ADR 0018 Amendment 7).
-  await expect(pick).toHaveCount(choices.pick)
-  await expect(mix).toHaveCount(choices.mix)
-  await expect(form.getByRole('radio', { name: 'No music', exact: true })).toHaveCount(0)
+  await expect(pick).toBeVisible() // the old rule hid it for running
+  await expect(mix).toHaveCount(0)
+  await expect(noMusic).toHaveCount(0)
 
   await sport.getByRole('radio', { name: 'Cycling' }).click()
   await expect(form.getByLabel('Climbs', { exact: true })).toBeVisible()
