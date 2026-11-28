@@ -1289,6 +1289,85 @@ it." The Architect's reversible defaults:
    "#1296 accepted" stays the owner's). Their text is left as written. Breaking change: the upgrade steps are in
    the runbook, section 5d.
 
+### Amendment (2026-11-28, owner decision on #1577): one rejected song no longer fails a Spotify pick (amends §8, the stage A and stage B amendments, and items 4 and 5 of "spotdown is the only analysis path")
+
+A pick on the pre-production stack ended `analysis_failed` after about 10 minutes because one of 14
+analysed songs came back `unusable` (`residual_too_large`, 2.052 s against 2.0 s) and its slot had
+no spare. The match stage had dropped 26 of 44 candidates (21 of them `uncertain`) without a
+replacement round, and 485 of the 600 s budget had gone on ordinary poll pauses. **Owner decision
+(2026-11-28):** a slot with no spare first gets a replacement search; if that finds nothing, the list
+is accepted with a warning on that slot instead of failing the class. The rest are the Architect's
+reversible defaults. `RESIDUAL_MAX_S` and spotdown's match thresholds are unchanged (#1577 items 5
+and 7 are not part of this).
+
+1. **A spare margin at the match stage** (`song_swap_calc.short`). The pool is short, and a
+   replacement round runs, until it holds at least `slots + max(3, ceil(0.3 × slots))` candidates
+   whose use is `timing` (14 slots: 19), and, for each role of `PickPlan.required_roles()`, one per
+   slot of that role **plus one** spare. `uncertain` candidates (item 2) do not count towards the
+   margin. After `MAX_ROUNDS` rounds a pool below the margin goes on as long as it can still fill
+   `slots` (one per slot of each required role); only below that is it `analysis_failed`, as before.
+2. **`uncertain` candidates are second-tier spares** (`song_match_policy`, `POLICY_VERSION`
+   `song-match-3`). An `uncertain` match whose best candidate has a source gets the use `spare` and
+   keeps its sources (best, then at most 2 alternates); `uncertain` without a source stays
+   `missing`. A `spare` candidate is in the pool playlist, so MOWL gives its frame, and is analysed
+   only when it fills a slot: the alignment, not the metadata match, then decides
+   (`timing_class_policy` already gives an `uncertain` recording match `approximate` timing within
+   the residual bound, and `unusable` otherwise). `ranked_spares` orders `timing` before `spare`,
+   then by confidence. This replaces item 5's "`uncertain` … make the song missing" for the match;
+   an `uncertain` candidate is still never timed without its own analysis.
+3. **The budget counts only abnormal waits** (supersedes the stage A amendment's item 2 and stage B
+   item 3 for the poll pauses). `WAIT_SECONDS` (600 s per attempt, `spotdown_song_budgets`) is
+   charged only for retry pauses and `rate_limited` waits. Ordinary poll pauses are bounded instead
+   by:
+   - a **stall timeout**, `STALL_SECONDS` (300 s): a round of analyses in which no song reaches an
+     end (ready, or a final failure) for that long ends `analysis_unavailable`; the clock restarts
+     whenever any song of the round ends. Spotdown's single worker takes about 35 s a song, so a slow
+     but moving round of 14 never stalls;
+   - an **attempt cap**, `ATTEMPT_SECONDS` (1500 s): wall-clock time since the analysis stage's
+     first use in the attempt (`spotdown_song_budgets.analysis_started_at`, the database's clock, set
+     once and cleared with the budget, item 4 of "spotdown is the only analysis path"), so the model
+     stages and the pool write before it do not spend it, while a replacement search inside it
+     (item 4) does. A poll or a wait that would pass it is not made and the job ends
+     `analysis_unavailable`. A run that resumes the attempt keeps the clock, as it keeps the budget.
+     1500 s leaves room for the 3 rounds of a 14-song list at today's throughput
+     (magpern/spotdown#114 tracks spotdown's).
+4. **No spare: a replacement search, then a warning** (supersedes item 5's "then `analysis_failed`"
+   for the analysis stage). When an analysed song is missing (no source, an `unusable` timing, an
+   anchor `disagree`, a document that does not map) and `spare_for` finds no spare for its slot:
+   1. **Replacement search** (a pick from a brief only, `songs.pick`): the song agent's replacement
+      round of the match stage for the roles of those slots (`pick_pool` with `replace`, then
+      `/v2/match`), the usable new candidates appended to the pool playlist (the existing
+      `write_pool` and MOWL attach of the job, under a key of their own for the round, then
+      `load_music` with its sync wait), so a new song has MOWL's frame like every other; then
+      `spare_for` again and the spare is analysed in the next round. It shares the stage's rounds
+      (`MAX_ROUNDS` in all, counting the missing and refinement rounds and the searches) and the
+      bounds of item 3. The composer and a list from the user's own playlist have no search: their
+      pool is the user's, and the step is skipped.
+   2. **Accepted with a warning.** When the search finds nothing (or is skipped, or the rounds or
+      the bounds of item 3 are spent while songs are still missing), the slot keeps the song as it was
+      chosen, **untimed**: its record entry has use `untimed`, the missing reason and `warning: true`
+      (`song_analysis_record_model`, `RECORD_VERSION` 3), and no analysis. Phase 2 and the composer's
+      preview design give an untimed track MOWL's frame only (its order, length and BPM, as for
+      every track, item 3 of "spotdown is the only analysis path") **with no sections, neither
+      spotdown's nor MOWL's** and no timing stamp, so the design validator's timing rules do not
+      apply to it; no path times a track on MOWL's sections. The song list and the class show "No
+      timing for this song" on that slot (en, sv, da). The same holds for a `fixed` song (the user's
+      own playlist, a composer's pin), which has no spare by definition.
+   3. **A bound:** at most `max(1, ⌊songs / 4⌋)` untimed songs in a list (14 songs: 3). One more is
+      `analysis_failed`, as before: a list that mostly cannot be timed is not a class.
+   A round's provider outage, spotdown unreachable and the budget spent stay `analysis_unavailable`
+   for the whole job (item 4 of "spotdown is the only analysis path"); only a song spotdown answered
+   for can become untimed.
+5. **The cause is logged** (counts and codes only, the rule of item 4 of "spotdown is the only
+   analysis path": never a title, a source, a ref, a key). The match log adds `missing_by_status`
+   and `spares` (by use). The analysis log, on success and on every `analysis_failed` or
+   `analysis_unavailable` the stage raises, carries the stage (`match`, `analyse`, `search`), the
+   reason codes counted (for example `{"residual_too_large": 1}`), the roles of the slots without a
+   spare, the spares left per role, the searches made and the untimed songs.
+6. **Versions.** `song_match_policy.POLICY_VERSION` `song-match-3` and the record's version 3
+   change what a stored record can hold; a record of version 2 still reads (every entry `spotdown`).
+   `POLICY_VERSIONS` of the map are unchanged: a timed track's map does not change.
+
 ## Status
 
 Accepted. §12 took effect on 2026-11-20, when the owner accepted #1296.
