@@ -8,17 +8,19 @@ original as it was chosen (what an undo needs) and the first reasons.
 """
 
 from collections.abc import Mapping, Sequence
+from typing import Final
 
 from classbeat.agent.choose_songs import ChosenSong
 from classbeat.agent.songs import PoolTrack
 from classbeat.jobs import JobFailure
 from classbeat.songs.pick_analyse_batch import Want
 from classbeat.songs.pick_match import MatchedPool
-from classbeat.spotdown.song_analysis_record_model import RefineSwap, SongOutcome
+from classbeat.spotdown.song_analysis_record_model import UNTIMED, RefineSwap, SongOutcome, untimed
 from classbeat.spotdown.song_refine_calc import Slot, spare_for
 from classbeat.spotdown.track_fit_policy import Fit
 
 FITS = Fit(True, ())
+ANALYSED: Final = frozenset({"timing", "spare"})  # the uses whose sources are analysed
 
 
 def slot_of(song: ChosenSong | PoolTrack) -> Slot:
@@ -30,11 +32,11 @@ def want_of(
 ) -> Want | None:
     """The song's analysis request, or ``None``. ``song.new`` (or ``fixed``: a song of the user's
     own playlist or a composer's pinned song, matched by stage A although not new) and
-    ``use == "timing"`` are defence in depth: a kept song is never matched (stage A leaves it out
-    of the pool), and only a ``timing`` match carries sources;
-    ``test_a_replace_analyses_only_its_new_song`` runs a replace."""
+    ``use`` ``timing`` or ``spare`` (an ``uncertain`` match with a source, #1577) are defence in
+    depth: a kept song is never matched (stage A leaves it out of the pool), and only those uses
+    carry sources; ``test_a_replace_analyses_only_its_new_song`` runs a replace."""
     match = matched.matches.get(song.spotify_id)
-    if not (song.new or fixed) or match is None or match.use != "timing" or not match.sources:
+    if not (song.new or fixed) or match is None or match.use not in ANALYSED or not match.sources:
         return None
     explicit = matched.explicit_of(song.spotify_id)
     return Want(position, song.spotify_id, match.sources, float(song.length_sec), explicit)
@@ -42,8 +44,9 @@ def want_of(
 
 class Refine:
     """The list while it is refined. A ``fixed`` position (the user's own song, a pinned one) is
-    analysed but never replaced: missing, it has no spare (``analysis_failed``); unsuitable, it is
-    accepted with a warning."""
+    analysed but never replaced: missing, it has no spare (accepted untimed, within the bound of
+    ``song_untimed_policy``; the #1577 amendment, item 4); unsuitable, it is accepted with a
+    warning."""
 
     def __init__(
         self,
@@ -65,6 +68,18 @@ class Refine:
             fit = None if o is None or o.warning else o.fit
             out.append(FITS if fit is None else fit)
         return out
+
+    def extend(self, matched: MatchedPool, pool: Mapping[str, PoolTrack]) -> None:
+        """A replacement search grew the pool (``pick_search``): its spares are eligible now."""
+        self.matched, self.pool = matched, pool
+
+    def untime(self, position: int, reason: str) -> None:
+        """The song stays in its slot with no timing and a warning (``reason``: why it is
+        missing)."""
+        self.outcomes[position] = untimed(reason)
+
+    def untimed_count(self) -> int:
+        return sum(o.use == UNTIMED for o in self.outcomes.values())
 
     def warn(self, position: int) -> None:
         o = self.outcomes[position]

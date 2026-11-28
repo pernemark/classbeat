@@ -200,3 +200,43 @@ async def test_a_video_aligned_to_another_track_first_is_aligned_to_the_picked_o
     assert not analysis_ids & earlier  # aligned to the picked tracks, never to the other ones
     [(_, step, _)] = hooked
     assert tt.classes(step.data.analysis["map"]) == {n: "approximate" for n in range(8)}
+
+
+# --- an untimed song (ADR 0040, the #1577 amendment, item 4.2) ---------------------------------
+
+
+async def test_an_untimed_song_is_designed_on_mowls_frame_with_no_sections_and_no_stamp(
+    songenv: SongEnv, fake: FakeSpotdown, hooked: list[Any]
+) -> None:
+    """One song ``residual_too_large``, no spare of its role, and the search finds nothing: the
+    list is stored with that slot untimed ("No timing for this song"), and phase 2 designs it on
+    MOWL's frame only: one span, no energy, no drop or breakdown, no stamp; every other track is on
+    spotdown's sections, stamped. The class completes."""
+    from songtools import choose_turns, pool_turns
+    from test_spotdown_song_analysis_job import search_turns, tag
+
+    doc = youtube_doc(vid(10), float(mowl_bpm(song_id(10))), residual=2.052)
+    doc["alignment"]["reference"]["id"] = reference_id(song_id(10))
+    fake.documents[f"youtube:{vid(10)}"] = doc
+    tag(songenv, "not_found", *range(14, 20))
+    songenv.script = {
+        "model": "fake-model",
+        "turns": [*pool_turns(), *choose_turns(), *search_turns("recovery")],
+    }
+    listed, _ = await designed(songenv)
+    timing = [s.get("timing") for s in listed.content["songs"]]
+    assert timing == ["approximate"] * 3 + ["untimed"] + ["approximate"] * 4
+    [(_, step, before)] = hooked
+    m = step.data.analysis["map"]
+    assert tt.classes(m) == {n: "approximate" for n in range(8) if n != 3}
+    assert tt.TIMING_KEY not in m["tracks"][3]
+    assert tt.SOURCE_KEY not in m["tracks"][3]
+    assert m["tracks"][3] == before["map"]["tracks"][3]  # MOWL's frame: order, length, BPM
+    spans = [s for s in m["songs"] if s["track"] == 4]
+    assert len(spans) == 1
+    assert (spans[0]["loudness"], spans[0]["energy"]) == (None, None)
+    numbers = {s["song"] for s in spans}
+    assert not [e for e in m["events"] if e["song"] in numbers and e["kind"] != "track"]
+    analysed = {e["analysis_id"] for e in listed.provenance[KEY]["songs"] if "analysis_id" in e}
+    phase_two = [r for r in reads(fake)[-7:]]
+    assert {r.rsplit("/", 1)[1] for r in phase_two} == analysed  # nothing read for the untimed

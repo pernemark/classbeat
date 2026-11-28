@@ -6,10 +6,15 @@ a candidate, the bounded reactions and the per-class bounds. Pure: no I/O.
 
 - ``timing``: ``matched`` (a ``confident`` best candidate). The analysis stage analyses its source
   (best, then at most ``MAX_ALTERNATES`` alternates).
-- ``missing``: everything else a single track can end with: ``uncertain``, ``not_found``,
-  ``source_unavailable`` and a ``provider_error`` still there after its one retry. A missing song
-  gets a spare, then a replacement round (``song_swap_calc``), then ``analysis_failed``. A song is
-  never kept on MOWL's sections.
+- ``spare``: ``uncertain`` with a best candidate (ADR 0040, the #1577 amendment, item 2): a
+  second-tier spare. It keeps its sources (best, then at most ``MAX_ALTERNATES`` alternates), is in
+  the pool playlist (MOWL gives its frame) and is analysed only when it fills a slot: the
+  alignment, not the metadata match, then decides (``timing_class_policy``). It does not count
+  towards the spare margin (``song_swap_calc.short``).
+- ``missing``: everything else a single track can end with: ``uncertain`` without a candidate,
+  ``not_found``, ``source_unavailable`` and a ``provider_error`` still there after its one retry.
+  A missing song gets a spare, then a replacement round (``song_swap_calc``). A song is never kept
+  on MOWL's sections.
 
 **Reactions** (``reaction``): ``rate_limited`` waits its (clamped) ``retry_after_s`` and asks
 again, not counted as an attempt; ``provider_error`` is retried once after ``RETRY_PAUSE_SECONDS``;
@@ -17,10 +22,13 @@ every other outcome is final. **Provider outage** (``provider_outage``): at leas
 ``OUTAGE_MIN_TRACKS`` tracks and at least half of a batch still ``provider_error`` after the
 retry: the job ends ``analysis_unavailable`` (retryable), no swaps.
 
-**The budget** (``remaining``, ``wait_for``): a song job waits for spotdown (retry pauses and
-``rate_limited`` waits) at most ``WAIT_SECONDS`` (the "about 10 min" of section 8) **in all, over
-every run of one attempt** (``classbeat.songs.pick_match_budget``); a wait that does not fit is not
-made and ends the job ``analysis_unavailable``. At most ``MAX_ROUNDS`` replacement rounds and
+**The budget** (``remaining``, ``wait_for``): a song job waits for spotdown **only for retry
+pauses and ``rate_limited`` waits** at most ``WAIT_SECONDS`` (the "about 10 min" of section 8) **in
+all, over every run of one attempt** (``classbeat.songs.pick_match_budget``); a wait that does not
+fit is not made and ends the job ``analysis_unavailable``. The analysis stage's ordinary poll
+pauses are not charged: ``analysis_clock_policy`` bounds them (a stall timeout and an attempt cap;
+the #1577 amendment, item 3). At most ``MAX_ROUNDS`` rounds (the match stage's replacement rounds;
+in the analysis stage the missing and refinement rounds and the searches in all) and
 ``MAX_PASSES`` requests per batch.
 """
 
@@ -35,7 +43,7 @@ from classbeat.spotdown.failure_policy import (
 )
 from classbeat.spotdown.match_model import Candidate
 
-POLICY_VERSION: Final = "song-match-2"
+POLICY_VERSION: Final = "song-match-3"  # 3: ``uncertain`` with a candidate is a spare (#1577)
 WAIT_SECONDS: Final = 600.0
 RETRY_PAUSE_SECONDS: Final = 5.0
 OUTAGE_MIN_TRACKS: Final = 3
@@ -43,9 +51,9 @@ MAX_ALTERNATES: Final = 2
 MAX_ROUNDS: Final = 3
 MAX_PASSES: Final = 6  # one request, its retry, and rate_limited waits (each inside the budget)
 
-Use = Literal["timing", "missing"]
+Use = Literal["timing", "spare", "missing"]
 Reaction = Literal["final", "retry", "wait"]
-USES: Final[frozenset[str]] = frozenset({"timing", "missing"})
+USES: Final[frozenset[str]] = frozenset({"timing", "spare", "missing"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,17 +81,18 @@ def track_match(outcome: MatchOutcome) -> TrackMatch:
             outcome.matcher_version,
             (outcome.best, *outcome.alternates[:MAX_ALTERNATES]),
         )
-    # uncertain, not_found, source_unavailable, provider_error after its retry, or a job-only
-    # status that ``/v2/match`` never sends: the song is missing. (``rate_limited`` past the budget
-    # never gets here: the caller ends the job ``analysis_unavailable``.)
-    if isinstance(outcome, UncertainMatch):
+    if isinstance(outcome, UncertainMatch):  # a candidate: a second-tier spare (#1577)
         return TrackMatch(
-            "missing",
+            "spare",
             "uncertain",
             outcome.best.band,
             outcome.best.recording_match_confidence,
             outcome.matcher_version,
+            (outcome.best, *outcome.alternates[:MAX_ALTERNATES]),
         )
+    # uncertain without a candidate, not_found, source_unavailable, provider_error after its retry,
+    # or a job-only status that ``/v2/match`` never sends: the song is missing. (``rate_limited``
+    # past the budget never gets here: the caller ends the job ``analysis_unavailable``.)
     return TrackMatch("missing", outcome.status)
 
 

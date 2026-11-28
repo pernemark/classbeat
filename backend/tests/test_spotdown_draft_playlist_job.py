@@ -6,7 +6,9 @@ a track's match status is a ``[<status>]`` token in its title, a job's end a sou
 
 - every track of the playlist is matched, analysed and read again (stage D), and designed on
   spotdown's sections only; the draft keeps its own record (``music.spotdown.record``);
-- a track spotdown cannot match or time has no spare: ``analysis_failed``, no revision;
+- a track spotdown cannot match or time has no spare: it stays untimed (#1577: MOWL's frame, no
+  sections, no stamp) within a quarter of the playlist, else ``analysis_failed`` and no revision;
+  a track spotdown cannot align (a local file) is ``analysis_failed``;
 - spotdown unreachable (each kind) ends in its ``outage_policy`` category with its line logged;
 - a revise and a refit read the same analyses again (the record carry) and keep the field; a
   playlist that changed since is ``music_changed``; a base without the field is ``music_changed``
@@ -33,7 +35,7 @@ from classbeat.jobs.runner import Execution, RunConfig, execute
 from classbeat.songs import draft_spotdown, playlist_spotdown, spotdown_carry
 from classbeat.songs import phase2_spotdown as stage_d
 from classbeat.spotdown import outage_policy
-from classbeat.spotdown.song_analysis_record_model import KEY, timing_marks
+from classbeat.spotdown.song_analysis_record_model import KEY, timing_marks, untimed_positions
 from classbeat.spotdown.song_match_record_model import KEY as MATCH_KEY
 from designtools import BRIEF, FakeMowlMusic
 from jobapi import new_key
@@ -159,29 +161,57 @@ async def test_a_track_with_no_bpm_yet_is_still_timed_on_spotdown(
     assert [u["index"] for u in draft.music["unknown_bpm"]] == [2]  # still told
 
 
-MISSING = ["not_found", "uncertain", "source_unavailable", "provider_error"]
+MISSING = ["not_found", "source_unavailable", "provider_error"]
+
+
+def untimed_design(field: dict[str, Any]) -> list[int]:
+    """The draft's untimed tracks: in the record, and absent from the tracks on spotdown."""
+    found = untimed_positions(field["record"])
+    assert field["tracks"] == [n for n in range(TRACKS) if n not in found]
+    return found
 
 
 @pytest.mark.parametrize("status", MISSING)
-async def test_a_track_spotdown_cannot_match_fails_the_design(
-    renv: ReviseEnv, spotdown: FakeSpotdown, fake_mowl: FakeMowlMusic, status: str
+async def test_a_track_spotdown_cannot_match_stays_untimed_in_the_design(
+    renv: ReviseEnv,
+    spotdown: FakeSpotdown,
+    fake_mowl: FakeMowlMusic,
+    designed_maps: list[dict[int, Any]],
+    status: str,
 ) -> None:
     tag(fake_mowl, status, 3)
     job_id, row = await designing(renv)
-    assert (row.state, ending(renv, job_id)) == ("failed", "analysis_failed")
-    assert drafts(renv, job_id) == []  # never a draft on MOWL's sections
-    assert not any(s.path == "/v2/analyses" for s in spotdown.seen)
+    assert (row.state, row.error_category) == ("completed", None)
+    (draft,) = drafts(renv, job_id)
+    assert untimed_design(draft.music["spotdown"]) == [3]
+    assert designed_maps == [{n: "approximate" for n in range(TRACKS) if n != 3}]  # no stamp on 3
+    assert sum(s.path == "/v2/analyses" for s in spotdown.seen) == TRACKS - 1
 
 
-async def test_a_track_spotdown_cannot_time_fails_the_design(
-    renv: ReviseEnv, spotdown: FakeSpotdown
+async def test_a_track_spotdown_cannot_time_stays_untimed_and_a_revise_carries_it(
+    renv: ReviseEnv, spotdown: FakeSpotdown, designed_maps: list[dict[int, Any]]
 ) -> None:
     for kind in ("vid", "alt"):
         video = f"{kind}{5:08d}"
         spotdown.documents[f"youtube:{video}"] = youtube_doc(video, 140.0, residual=2.5)
+    class_id, draft = await designed(renv)
+    (position,) = untimed_design(draft.music["spotdown"])
+    row = await revised(renv, class_id, draft)
+    assert (row.state, row.error_category) == ("completed", None)
+    second = renv.sql("SELECT * FROM class_revisions WHERE id = :r", r=renv.current(class_id)).one()
+    assert second.music["spotdown"] == draft.music["spotdown"]  # the record carried, untimed too
+    expected = {n: "approximate" for n in range(TRACKS) if n != position}
+    assert designed_maps == [expected, expected]
+
+
+async def test_more_untimed_tracks_than_a_quarter_fail_the_design(
+    renv: ReviseEnv, spotdown: FakeSpotdown, fake_mowl: FakeMowlMusic
+) -> None:
+    for n in (1, 3, 5):  # 3 of 8: over the bound of 2
+        tag(fake_mowl, "not_found", n)
     job_id, row = await designing(renv)
     assert (row.state, ending(renv, job_id)) == ("failed", "analysis_failed")
-    assert drafts(renv, job_id) == []
+    assert drafts(renv, job_id) == []  # never a draft on MOWL's sections
 
 
 async def test_a_track_spotdown_cannot_align_fails_the_design(

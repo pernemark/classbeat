@@ -8,7 +8,9 @@
 - **Every wait is charged to the job's budget before it is made** (``pick_match_budget``) and made
   only when it fits in what is left of ``WAIT_SECONDS`` over every run of the attempt; a wait that
   does not fit ends the job ``analysis_unavailable`` (item 4), as does a ``rate_limited`` track
-  still there after ``MAX_PASSES``.
+  still there after ``MAX_PASSES``. (The analysis stage's ``wait`` charges only its retry pauses
+  and ``rate_limited`` waits, never its poll pauses: the #1577 amendment, item 3. ``Session`` also
+  carries that stage's attempt clock, ``analysis_clock_policy``.)
 - **Idempotency-Key**: from the job, the replacement round, the batch, the pass and the tracks
   asked (hashed), so a run that repeats a request gets spotdown's first answer, and a new pass
   (after a wait or for the retry) is a new request. ``client_ref`` is the track's index in the
@@ -23,8 +25,8 @@ import contextlib
 import hashlib
 import json
 import time
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Final
 
 from classbeat.agent.pick_pool import PoolPick
@@ -47,9 +49,21 @@ class Session:
     run: JobRun
     client: SpotdownClient
     spent: float  # seconds the job has waited for spotdown, over all its runs
+    clock: Callable[[], float] = field(default=time.monotonic, repr=False)
+    # The clock's reading at the analysis stage's first use in the attempt (its attempt cap,
+    # ``analysis_clock_policy``); ``None`` in the match stage.
+    analysis_start: float | None = None
 
     def left(self) -> float:
         return policy.remaining(self.spent)
+
+    def analysing(self, elapsed: float) -> None:
+        """The analysis stage started ``elapsed`` seconds ago (the database's clock)."""
+        self.analysis_start = self.clock() - max(elapsed, 0.0)
+
+    def analysis_elapsed(self) -> float:
+        """Seconds since the analysis stage's first use in the attempt; 0 before it."""
+        return 0.0 if self.analysis_start is None else self.clock() - self.analysis_start
 
 
 async def _sleep(run: JobRun, seconds: float) -> None:
@@ -62,10 +76,13 @@ async def _sleep(run: JobRun, seconds: float) -> None:
         await run.checkpoint()
 
 
-async def wait(session: Session, seconds: float) -> None:
-    """Charge ``seconds`` to the job's budget, then wait them (the analysis stage too)."""
-    await budget.charge(session.run, seconds)  # before the wait: a stopped run has spent it
-    session.spent += seconds
+async def wait(session: Session, seconds: float, charged: float | None = None) -> None:
+    """Charge ``charged`` (default: all of ``seconds``) to the job's budget, then wait
+    ``seconds``. The analysis stage charges only its retry pauses and ``rate_limited`` waits, not
+    its poll pauses (the #1577 amendment, item 3)."""
+    cost = seconds if charged is None else min(charged, seconds)
+    await budget.charge(session.run, cost)  # before the wait: a stopped run has spent it
+    session.spent += max(cost, 0.0)
     await _sleep(session.run, seconds)
     await session.run.checkpoint()
 

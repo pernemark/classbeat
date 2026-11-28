@@ -1246,6 +1246,7 @@ const da: Catalogue = {
   'songs.list.bpm': '{bpm} BPM',
   'songs.list.new': 'Ny',
   'songs.list.timingApproximate': 'Omtrentlig timing',
+  'songs.list.untimed': 'Ingen timing for denne sang',
   'songs.list.explicit': 'Eksplicit tekst',
   'songs.list.replace': 'Erstat',
   'songs.list.replaceLabel': 'Erstat {title}',

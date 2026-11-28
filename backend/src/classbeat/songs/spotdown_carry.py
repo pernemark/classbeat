@@ -10,7 +10,8 @@ The base recorded the tracks it had on spotdown's sections and where their stage
 1. a list is read through the job's own class (``song_list.load``, its hash checked again) and
    the music MOWL analysed now must be exactly its tracks, in order; for a record, the music's
    fingerprint must be the base's (``fingerprint``: the same tracks and lengths, in order);
-2. the base must have had **every** track on spotdown's sections;
+2. the base must have had **every** track on spotdown's sections, but those its record accepted
+   untimed (#1577: they have no sections at all and are read again as such);
 3. ``phase2_spotdown.listed_music``: each analysis read again by its id and verified, exactly as
    stage D does in phase 2.
 
@@ -22,6 +23,8 @@ draft was designed on; there is no fallback to MOWL's sections). Everything stag
 swallowed.
 """
 
+from collections.abc import Mapping
+from typing import Any
 from uuid import UUID
 
 from classbeat.design.music import MusicStep
@@ -31,6 +34,13 @@ from classbeat.songs import song_list
 from classbeat.songs.phase2_spotdown import listed_music, spotdown_music
 from classbeat.songs.seed import class_of
 from classbeat.songs.song_list import SongListRevision
+from classbeat.spotdown.song_sections_calc import untimed_at
+
+
+def timed(songs: int, record: Mapping[str, Any]) -> list[int]:
+    """The positions a base on ``record`` has on spotdown's sections: all but the untimed."""
+    untimed = untimed_at(record)
+    return [p for p in range(songs) if p not in untimed]
 
 
 async def _list(
@@ -43,7 +53,7 @@ async def _list(
     tracks = step.data.analysis["map"]["tracks"]
     if tuple(str(t.get("spotify_id")) for t in tracks) != stored.track_ids:
         raise JobFailure("music_changed")  # not the list's music (a playlist changed since)
-    if sections.tracks != list(range(len(stored.track_ids))):
+    if sections.tracks != timed(len(stored.track_ids), stored.provenance):
         raise JobFailure("music_changed")  # the base had only some tracks on spotdown
     return stored
 
@@ -57,7 +67,7 @@ async def _recorded(
     if step.fingerprint != fingerprint:
         raise JobFailure("music_changed")  # the playlist changed since the base was designed
     ids = [str(t.get("spotify_id")) for t in step.data.analysis["map"]["tracks"]]
-    if sections.tracks != list(range(len(ids))):
+    if sections.tracks != timed(len(ids), sections.record):
         raise JobFailure("music_changed")  # the base had only some tracks on spotdown
     return await listed_music(run, ids, sections.record, step)
 

@@ -33,4 +33,23 @@ describe('the composer segment list', () => {
     expect(marks[0]?.textContent).toBe('Timing approximate')
     expect(marks[0]?.parentElement?.textContent).toContain('Song 2')
   })
+
+  it('marks an untimed song "No timing for this song" (#1577)', () => {
+    render(
+      <SegmentList
+        segments={[segment('One', 240), segment('Two', 240)]}
+        songs={[song(1, 0, 'untimed'), song(2, 240, 'approximate')]}
+        hasList
+        attached={0}
+        canSwap={false}
+        swapping={false}
+        onSwap={() => undefined}
+      />,
+    )
+    const marks = screen.getAllByTestId('song-untimed')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]?.textContent).toBe('No timing for this song')
+    expect(marks[0]?.parentElement?.textContent).toContain('Song 1')
+    expect(screen.getAllByTestId('song-timing-approximate')).toHaveLength(1)
+  })
 })

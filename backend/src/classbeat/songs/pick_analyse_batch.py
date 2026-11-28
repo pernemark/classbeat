@@ -8,10 +8,15 @@ chosen list's songs at once, with the reactions of ``song_analysis_policy``.
   (a digest of the Spotify id; no Spotify id leaves). A cache hit is ready at once.
 - The songs go in **rounds**: every song that has a request to make makes it, every queued job is
   polled, then the run waits once, for the longest pause any of them asked for (a retry pause, a
-  ``rate_limited`` wait, the poll pace of ``poll_pace_calc.poll_delay``). **Every wait is charged
-  to the job's budget before it is made** (``pick_match_batch.wait``, the budget the match stage
-  shares) and made only when it fits what is left; a wait that does not fit ends the job
-  ``analysis_unavailable`` (the budget is spent, item 4).
+  ``rate_limited`` wait, the poll pace of ``poll_pace_calc.poll_delay``). **Only the retry pauses
+  and ``rate_limited`` waits are charged to the job's budget**, before the wait
+  (``pick_match_batch.wait``, the budget the match stage shares), and made only when they fit
+  what is left; one that does not fit ends the job ``analysis_unavailable`` (the budget is spent,
+  item 4). **The poll pauses are not charged** (the #1577 amendment, item 3); they are bounded by
+  ``analysis_clock_policy``: no song of the round reaching an end for ``STALL_SECONDS`` (the clock
+  restarts at every end), or a request, a poll or a wait that would pass the attempt cap
+  (``ATTEMPT_SECONDS`` since the stage's first use in the attempt), ends the job
+  ``analysis_unavailable``; that request, poll or wait is not made.
 - **Idempotency-Key**: from the job, the refinement round, the position, the request's number for
   that song and the source asked (hashed). ``client_ref`` is the position.
 - A document is used only when it is the analysis asked for (its id, a ``youtube`` source with
@@ -27,6 +32,7 @@ from dataclasses import dataclass, field
 
 from classbeat.songs import pick_unavailable
 from classbeat.songs.pick_match_batch import Session, wait
+from classbeat.spotdown import analysis_clock_policy as clock_policy
 from classbeat.spotdown import song_analysis_policy as policy
 from classbeat.spotdown import song_match_policy
 from classbeat.spotdown.failure_policy import AnalysisReady, Pending, TrackFailure, Unreachable
@@ -125,11 +131,14 @@ async def analyse_tracks(session: Session, wants: Sequence[Want], round_no: int)
     open_ = {w.position: _Track(w) for w in wants if w.sources}
     ends: dict[int, Got] = {w.position: Got(reason="no_source") for w in wants if not w.sources}
     polls = 0
+    last_end = session.clock()  # the stall clock: the round's start, then its latest end
     while open_:
-        pause = 0.0
+        pause = 0.0  # retry pauses and rate_limited waits: charged
         queued = False
         for position, track in list(open_.items()):
             await session.run.checkpoint()
+            if clock_policy.over_cap(session.analysis_elapsed()):
+                raise await pick_unavailable.unavailable(session.run)  # the attempt cap
             result = await _step(session, round_no, track)
             if result is None:
                 queued = True
@@ -137,23 +146,32 @@ async def analyse_tracks(session: Session, wants: Sequence[Want], round_no: int)
             if isinstance(result, Got):
                 ends[position] = result
                 del open_[position]
+                last_end = session.clock()
                 continue
             reaction = policy.react(result, track.tried, len(track.want.sources))
             track.tried = reaction.tried
             if reaction.step == "missing":
                 ends[position] = Got(reason=reaction.reason)
                 del open_[position]
+                last_end = session.clock()
                 continue
             track.asks = True
             pause = max(pause, reaction.pause)
         if not open_:
             break
+        polling = 0.0  # the poll pace: not charged
         if queued:
-            pause = max(pause, poll_delay(polls, None, song_match_policy.WAIT_SECONDS))
+            polling = poll_delay(polls, None, song_match_policy.WAIT_SECONDS)
             polls += 1
-        pause_s = song_match_policy.wait_for(pause, session.left())
-        if pause_s is None:
+        charged = song_match_policy.wait_for(pause, session.left()) if pause > 0 else 0.0
+        if charged is None:
             raise await pick_unavailable.unavailable(session.run)  # the budget is spent
+        pause_s = max(charged, polling)
+        since_end = session.clock() - last_end
+        if clock_policy.stalled(since_end, pause_s) or clock_policy.over_cap(
+            session.analysis_elapsed(), pause_s
+        ):
+            raise await pick_unavailable.unavailable(session.run)  # a stall or the attempt cap
         if pause_s > 0:
-            await wait(session, pause_s)
+            await wait(session, pause_s, charged)
     return ends

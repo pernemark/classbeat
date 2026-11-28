@@ -28,7 +28,7 @@ from sqlalchemy import text
 
 from classbeat import egress_spotdown
 from classbeat.db import user_session
-from classbeat.songs import pick, pick_match, pick_match_batch, pick_match_budget
+from classbeat.songs import pick, pick_match, pick_match_batch, pick_match_budget, pick_round
 from classbeat.spotdown import outage_policy
 from classbeat.spotdown import song_match_policy as policy
 from classbeat.spotdown.client import SpotdownClient
@@ -77,7 +77,9 @@ def tag(songenv: SongEnv, status: str, *songs: int) -> None:
 def match_only(monkeypatch: pytest.MonkeyPatch) -> None:
     """The analysis stage (SD-P6 stage B) leaves the chosen list as it is."""
 
-    async def chosen_as_is(_run: object, _matched: object, _map: object, chosen: Any) -> Any:
+    async def chosen_as_is(
+        _run: object, _matched: object, _map: object, chosen: Any, *_a: Any, **_k: Any
+    ) -> Any:
         return chosen, {}
 
     monkeypatch.setattr(pick, "analyse_list", chosen_as_is)
@@ -242,16 +244,17 @@ async def test_a_replacement_round_never_adds_a_song_that_is_excluded(
 async def test_at_most_three_rounds_then_analysis_failed_for_a_short_list(
     songenv: SongEnv, spotdown: FakeSpotdown
 ) -> None:
-    gone = [0, 1, 3, 5, 8, 9, 13]  # 7 usable of 14: one song short of 8
-    tag(songenv, "not_found", *gone, *range(14, 20))  # and every new candidate missing too
+    """Both climbs missing and every new candidate missing too: after 3 rounds the pool cannot
+    fill the list's climb slot (``song_swap_calc.fills``): ``analysis_failed``."""
+    tag(songenv, "not_found", 4, 5, *range(14, 20))
     rider = await songenv.rider()
-    shown = [n for n in POOL if n not in gone] + gone  # the missing ones after the usable ones
+    shown = [n for n in POOL if n not in (4, 5)]
     songenv.script = script(
         *pool_turns(),
-        *round_turns(role="warmup"),
-        *round_turns(role="warmup"),  # nothing new: every candidate was seen
-        *round_turns(role="warmup"),
-        *chosen(shown),
+        *round_turns(),
+        *round_turns(),  # nothing new: every candidate was seen
+        *round_turns(),
+        *chosen(shown, [(0, "warmup")]),
     )
     job_id, state, category = await ended(songenv, rider)
     assert (state, category) == ("failed", "analysis_failed")  # not retried, no list from MOWL
@@ -259,24 +262,53 @@ async def test_at_most_three_rounds_then_analysis_failed_for_a_short_list(
     assert len(matches(spotdown)) == 2  # the pool, then round 1's new candidates
 
 
-async def test_uncertain_and_a_lone_provider_error_are_missing_songs_the_spares_replace(
+async def test_a_pool_below_the_margin_gets_a_round_and_goes_on_when_it_can_fill(
     songenv: SongEnv, spotdown: FakeSpotdown
 ) -> None:
-    tag(songenv, "uncertain", 2)
-    tag(songenv, "provider_error", 6, 7)
+    """#1577 item 1: 14 candidates for 8 slots need 11 ``timing`` ones; with 4 missing the round
+    runs (once: its candidates are missing too, and the next ones are all seen); 10 can still fill
+    8 slots, so the pick goes on after the rounds."""
+    tag(songenv, "not_found", 0, 1, 2, 3, *range(14, 20))  # the warm-ups and builds
     rider = await songenv.rider()
-    eligible = [n for n in POOL if n not in (2, 6, 7)]
-    songs = [(0, "warmup"), (1, "build"), (4, "climb"), (10, "recovery"), (5, "sprint"),
-             (8, "sprint"), (11, "recovery"), (12, "cooldown")]  # fmt: skip
+    eligible = [n for n in POOL if n not in (0, 1, 2, 3)]
+    songs = [(4, "warmup"), (5, "build"), (8, "climb"), (10, "recovery"), (6, "sprint"),
+             (7, "sprint"), (11, "recovery"), (12, "cooldown")]  # fmt: skip
+    songenv.script = script(
+        *pool_turns(),
+        *round_turns(role="warmup"),
+        *round_turns(role="warmup"),
+        *round_turns(role="warmup"),
+        *chosen(eligible, songs),
+    )
+    _, revision = await listed(songenv, rider)
+    record = revision.provenance[KEY]
+    assert (record["rounds"], record["missing"]) == (3, 4)
+    assert len(matches(spotdown)) == 2  # the pool, then round 1's new candidates
+
+
+async def test_uncertain_is_a_spare_and_a_lone_provider_error_a_missing_song(
+    songenv: SongEnv, spotdown: FakeSpotdown
+) -> None:
+    """#1577 item 2: ``uncertain`` with a candidate stays in the pool as a spare (its use
+    ``spare``); a ``provider_error`` after its retry is missing and left out."""
+    tag(songenv, "uncertain", 2)
+    tag(songenv, "provider_error", 1, 3)
+    rider = await songenv.rider()
+    eligible = [n for n in POOL if n not in (1, 3)]
+    songs = [(0, "warmup"), (2, "build"), (4, "climb"), (10, "recovery"), (6, "sprint"),
+             (7, "sprint"), (11, "recovery"), (12, "cooldown")]  # fmt: skip
     songenv.script = script(*pool_turns(), *chosen(eligible, songs))
     job_id, revision = await listed(songenv, rider)
     assert ids(revision) == [song_id(n) for n, _ in songs]
     record = revision.provenance[KEY]
-    assert {s["status"] for s in record["songs"]} == {"matched"}  # the missing are not in the list
-    assert record["missing"] == 3
+    assert record["songs"][1]["use"] == "spare"  # the uncertain build, in the list
+    assert record["songs"][1]["status"] == "uncertain"
+    assert record["missing"] == 2
+    pool = songenv.fake.playlists[songenv.pool(rider.user_id).playlist_id].entries
+    assert f"spotify:track:{song_id(2)}" in pool  # MOWL gives its frame
     # One retry of the two, after a pause charged to the job's budget.
     _, retry = matches(spotdown)
-    assert [t["client_ref"] for t in retry["tracks"]] == ["t6", "t7"]
+    assert [t["client_ref"] for t in retry["tracks"]] == ["t1", "t3"]
     assert tuple(budget_row(songenv, job_id)) == (policy.RETRY_PAUSE_SECONDS, False)
 
 
@@ -433,7 +465,8 @@ CALLS = [
     (policy, "wait_for", False, "limited"),
     (pick_match, "short", False, "short"),
     (pick_match, "to_replace", False, "short"),
-    (pick_match, "run_stage", True, "short"),
+    (pick_round, "run_stage", True, "short"),  # the agent round, shared with the search
+    (pick_match, "fills", False, "short"),
     (pick_match, "pair_swaps", False, "round"),
     (pick_match, "match_record", False, "plain"),
 ]

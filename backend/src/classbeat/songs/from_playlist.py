@@ -15,9 +15,10 @@ and choice with the playlist itself, and hands over to the pick's own wait and p
    more than 40), for the connected Spotify account and both connection generations;
 4. spotdown's stages A and B on every song of that list (``playlist_spotdown``; ADR 0040
    amendment "spotdown is the only analysis path", #1386): a song spotdown cannot match or time
-   has no spare and ends the job ``analysis_failed``; spotdown unreachable is
+   has no spare and stays untimed with a warning ("No timing for this song", #1577), at most
+   ``song_untimed_policy.bound`` of them, else ``analysis_failed``; spotdown unreachable is
    ``analysis_unavailable``. The records go into the list's provenance, so phase 2 designs every
-   song on spotdown's sections (stage D), never on MOWL's;
+   song on spotdown's sections (stage D), never on MOWL's (an untimed one on none);
 5. ``pick.await_approval``: the same final fenced transaction (Spotify held, the MOWL link still
    current, the revision and its hash) and the same ``waiting_for_approval``.
 
@@ -39,7 +40,7 @@ from classbeat.songs import playlist_list_policy, song_list
 from classbeat.songs.inputs import DesignWithSongsInput
 from classbeat.songs.pick import await_approval, generations
 from classbeat.songs.playlist_spotdown import playlist_spotdown
-from classbeat.spotdown.song_analysis_record_model import timing_marks
+from classbeat.spotdown.song_analysis_record_model import timing_marks, untimed_positions
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,7 @@ async def run_source_phase_one(
             provenance={**_provenance(analysis_map), **records},
             generations=generations(spotify, step),
             approximate=frozenset(p for p, _, _ in timing_marks(records)),
+            untimed=frozenset(untimed_positions(records)),  # "No timing for this song", #1577
         )
     except BaseException:
         step.close()

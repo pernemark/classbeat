@@ -56,9 +56,12 @@ class Song(BaseModel):
     cover: str | None = None  # v: 2 (ADR 0013 section 9); absent in v: 1
     source: SongSource | None = Field(default=None, exclude_if=lambda v: v is None)  # v: 3
     # ADR 0040 section 3: a song whose timing is approximate (a YouTube match, SD-P6), for the
-    # page's "timing approximate" label. Left out of the dump when absent, so every other list
-    # is stored and hashed as before.
-    timing: Literal["approximate"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    # page's "timing approximate" label, or ``untimed`` (#1577: accepted with no timing), for its
+    # "No timing for this song". Left out of the dump when absent, so every other list is stored
+    # and hashed as before.
+    timing: Literal["approximate", "untimed"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     # ADR 0040 section 6 (#1340): ``True`` for a song that may have explicit lyrics (Spotify's flag
     # or spotdown's ``content.explicit`` says so), for the page's "Explicit" tag. Report only.
     # Never ``False``: left out of the dump when absent, so every other list is stored and hashed

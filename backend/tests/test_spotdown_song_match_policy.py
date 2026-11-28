@@ -68,10 +68,24 @@ def test_a_matched_track_is_for_timing_with_its_alternates_as_sources() -> None:
     assert "youtube:" not in repr(made)
 
 
+def test_an_uncertain_match_with_a_candidate_is_a_spare_with_its_sources() -> None:
+    """#1577 item 2: a second-tier spare, analysed only when it fills a slot (best, then at most
+    two alternates); ``uncertain`` with no candidate stays missing."""
+    alternates = tuple(source(f"alt{n}", 0.6, "uncertain") for n in range(3))
+    made = policy.track_match(UncertainMatch(source("u", 0.7, "uncertain"), alternates, "yt-1"))
+    assert (made.use, made.status, made.band, made.confidence) == (
+        "spare", "uncertain", "uncertain", 0.7,
+    )  # fmt: skip
+    assert [s.source for s in made.sources] == ["youtube:u", "youtube:alt0", "youtube:alt1"]
+    assert "youtube:" not in repr(made)
+    assert policy.track_match(TrackFailure("uncertain")).use == "missing"  # no candidate
+    assert policy.POLICY_VERSION == "song-match-3"
+
+
 @pytest.mark.parametrize(
     ("outcome", "use"),
     [
-        (UncertainMatch(source("u", 0.7, "uncertain"), (), "youtube-1"), "missing"),
+        (TrackFailure("uncertain"), "missing"),  # no candidate (#1577: with one, it is a spare)
         (TrackFailure("provider_error"), "missing"),  # after its one retry
         (TrackFailure("not_found"), "missing"),
         (TrackFailure("source_unavailable"), "missing"),
@@ -80,9 +94,9 @@ def test_a_matched_track_is_for_timing_with_its_alternates_as_sources() -> None:
 )
 def test_every_other_status_is_missing_never_kept_on_sections(outcome: object, use: str) -> None:
     made = policy.track_match(outcome)  # pyright: ignore[reportArgumentType]
-    assert made.use == use  # the song is missing: a spare, a round, then analysis_failed
+    assert made.use == use  # the song is missing: a spare, a round, a search, then untimed
     assert made.sources == ()
-    assert {"timing", "missing"} == policy.USES  # there is no ``sections`` use
+    assert {"timing", "spare", "missing"} == policy.USES  # there is no ``sections`` use
 
 
 def test_reactions_retry_a_provider_error_once_and_wait_for_a_rate_limit() -> None:
@@ -123,34 +137,39 @@ def test_the_budget_is_ten_minutes_and_a_wait_that_does_not_fit_is_not_made() ->
 
 
 def cand(n: int, role: str, use: str = "timing", confidence: float | None = 0.9) -> Candidate:
-    status = {"timing": "matched", "missing": "not_found"}[use]
+    status = {"timing": "matched", "spare": "uncertain", "missing": "not_found"}[use]
     return Candidate(f"id{n}", role, f"Song {n}", f"Band {n}", use, status, confidence)  # pyright: ignore[reportArgumentType]
 
 
 NEED = {"climb": 2, "sprint": 4, "cooldown": 2}
 
 
-def test_spares_fill_the_list_without_a_round() -> None:
-    found = [cand(0, "climb"), cand(1, "sprint"), cand(2, "sprint"), cand(3, "cooldown")]
-    found += [cand(n, "warmup") for n in range(4, 8)]
+def test_spares_with_their_margin_fill_the_list_without_a_round() -> None:
+    """#1577 item 1: 8 slots need 8 + 3 timing candidates and one spare per required role."""
+    found = [cand(0, "climb"), cand(1, "climb"), cand(2, "sprint"), cand(3, "sprint")]
+    found += [cand(4, "sprint"), cand(5, "cooldown"), cand(6, "cooldown")]
+    found += [cand(n, "warmup") for n in range(7, 11)]  # 11 timing
     assert not short(found, 8, NEED)
-    assert short(found[:-1], 8, NEED)  # one song short
-    no_climb = [cand(9, "warmup"), *found[1:]]
-    assert short(no_climb, 8, NEED)  # a role the plan needs is lacking
+    assert short(found[:-1], 8, NEED)  # one under the margin
+    no_climb_spare = [cand(20, "warmup"), *found[1:]]
+    assert short(no_climb_spare, 8, NEED)  # a required role without its spare
     missing_only = [cand(10, "climb", "missing"), *found[1:]]
     assert short(missing_only, 8, NEED)  # a missing candidate is never usable
+    as_spare = [cand(10, "climb", "spare"), *found[1:]]
+    assert short(as_spare, 8, NEED)  # nor does an uncertain spare count to the margin
 
 
 def test_a_round_replaces_only_the_shortfall_and_pairs_by_role() -> None:
-    found = [cand(1, "sprint"), cand(2, "sprint"), cand(3, "cooldown")]
-    found += [cand(n, "warmup") for n in range(4, 9)]  # 8 usable, no climb
+    found = [cand(1, "sprint"), cand(2, "sprint"), cand(3, "sprint"), cand(4, "cooldown")]
+    found += [cand(5, "cooldown"), cand(6, "climb")]
+    found += [cand(n, "warmup") for n in range(7, 11)]  # 10 timing, one climb
     missing = [
         cand(20, "climb", "missing"),
         cand(21, "climb", "missing"),
         cand(22, "sprint", "missing"),
     ]
     wanted = to_replace(missing, found, 8, NEED)
-    assert [c.spotify_id for c in wanted] == ["id20"]  # one climb slot lacking, nothing more
+    assert [c.spotify_id for c in wanted] == ["id20"]  # one climb (its spare) lacking: the margin
     fresh = [cand(30, "sprint"), cand(31, "climb", "missing"), cand(32, "climb")]
     swaps, left = pair_swaps(wanted, fresh, 2)
     assert swaps == {"id32": Swap("id20", "Song 20", "Band 20", "not_found", 2)}
@@ -168,9 +187,11 @@ def test_ranked_spares_timing_first_then_confidence_then_pool_order() -> None:
         cand(4, "sprint", "timing", 0.99),
         cand(5, "climb", "timing", 0.86),
         cand(6, "climb", "timing", 0.97),
+        cand(7, "climb", "spare", 0.84),  # uncertain: after every timing one (#1577)
+        cand(8, "climb", "spare", 0.7),
     ]
     spares = ranked_spares(found, {"id6"}, "climb")
-    assert [c.spotify_id for c in spares] == ["id2", "id1", "id5"]
+    assert [c.spotify_id for c in spares] == ["id2", "id1", "id5", "id7", "id8"]
 
 
 # --- the record ---------------------------------------------------------------------------------
@@ -203,6 +224,6 @@ def test_the_record_holds_codes_and_numbers_and_the_swap_never_a_source() -> Non
         }
     ]
     assert record["matcher_versions"] == ["youtube-1"]
-    assert (record["v"], record["policy_version"], record["rounds"]) == (2, "song-match-2", 1)
+    assert (record["v"], record["policy_version"], record["rounds"]) == (2, "song-match-3", 1)
     assert "youtube:" not in repr(record)
     assert "vidAAAAAAAA" not in repr(record)

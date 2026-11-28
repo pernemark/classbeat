@@ -59,3 +59,26 @@ def test_the_page_gets_the_mark_only_for_an_approximate_song() -> None:
     assert "timing" not in song_out()
     assert "timing" not in song_out(timing=None)
     assert song_out(timing="approximate")["timing"] == "approximate"
+
+
+def test_an_untimed_song_keeps_its_own_mark_from_build_to_the_page() -> None:
+    """#1577: a song accepted with no timing is ``untimed`` ("No timing for this song"), never
+    also ``approximate``; ``Untimed`` or any other spelling is refused."""
+    songs = tuple(
+        ChosenSong(f"TimingTrack{n:011d}", f"Song {n}", "A Band", role, 120.0, 300, True, None)
+        for n, role in enumerate(("warmup", "build", "cooldown"))
+    )
+    made = song_list.build(
+        ChosenList(songs, 882, 900, 9.0, "pick", 0, ""),
+        account="spotify-user",
+        provenance={},
+        approximate=frozenset({0, 1}),
+        untimed=frozenset({1}),
+    )
+    raw = made.content.model_dump(mode="json")
+    assert [s.get("timing") for s in raw["songs"]] == ["approximate", "untimed", None]
+    assert SongListContent.model_validate(raw).model_dump(mode="json") == raw
+    raw["songs"][1]["timing"] = "Untimed"
+    with pytest.raises(ValidationError):
+        SongListContent.model_validate(raw)
+    assert song_out(timing="untimed")["timing"] == "untimed"

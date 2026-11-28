@@ -6,8 +6,9 @@ network, no real account, no real model.
 - a fill's list carries the match and analysis records, every song ``approximate``; its preview
   is designed on spotdown's sections (stage D in phase 1) and phase 2 reads them again;
 - a pinned song spotdown cannot match is Not as asked ``pinned_not_found`` and not in the list; a
-  pinned song spotdown cannot analyse has no spare (``analysis_failed``), an unsuitable one is
-  kept at its slot with a warning;
+  pinned song spotdown cannot analyse has no spare and stays at its slot untimed with a warning
+  (#1577; the preview designs it on MOWL's frame with no sections), an unsuitable one is kept at
+  its slot with a warning;
 - a change carries the waiting list's entries; a waiting list without them is ``analysis_failed``;
 - spotdown unreachable when the preview's analyses are read is ``analysis_unavailable``.
 """
@@ -152,17 +153,18 @@ async def test_a_pinned_song_spotdown_cannot_match_is_not_as_asked(
     assert ("pinned_songs.0", "pinned_not_found") in unmet
 
 
-async def test_a_pinned_song_spotdown_cannot_analyse_has_no_spare(
+async def test_a_pinned_song_spotdown_cannot_analyse_stays_untimed_with_a_warning(
     cenv: ComposerEnv, spotdown: FakeSpotdown
 ) -> None:
+    """#1577 item 4.2: a pinned song has no spare by definition; it stays at its slot with no
+    timing ("No timing for this song") and the preview is designed on it with MOWL's frame."""
     rider, class_id = await pinned_class(cenv)
     bad_docs(spotdown, PINNED, residual=2.5)
-    made = await cenv.fill(rider, class_id)
-    job_id = UUID(made.json()["job_id"])
-    cenv.songenv.script = pinned_script()
-    row = await cenv.songenv.run(job_id)
-    assert (row.state, ending(cenv, job_id)) == ("failed", "analysis_failed")
-    assert row.approval_revision_id is None
+    _, list_id, _ = await cenv.waiting(rider, class_id, pinned_script())
+    content = cenv.content(list_id)
+    (pinned,) = [s for s in content["songs"] if s["spotify_id"] == song_id(PINNED)]
+    assert pinned["timing"] == "untimed"
+    assert [s.get("timing") for s in content["songs"]].count("untimed") == 1
 
 
 async def test_an_unsuitable_pinned_song_stays_at_its_slot_with_a_warning(

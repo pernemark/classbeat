@@ -20,7 +20,6 @@ fake Spotify, the fake MOWL pool, the fake model and the fake spotdown, in proce
 import json
 import logging
 from collections.abc import Callable
-from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -39,6 +38,7 @@ from classbeat.spotdown import (
     outage_policy,
     song_analysis_policy,
     song_match_policy,
+    song_untimed_policy,
     track_facts_calc,
     track_fit_policy,
 )
@@ -144,9 +144,10 @@ def songs_of(revision: Any) -> list[str]:
 
 
 def labelled(revision: Any) -> list[int]:
-    """The positions labelled ``timing approximate``: exactly the songs spotdown times."""
+    """The positions labelled ``timing approximate``: exactly the songs spotdown times (an
+    untimed one, #1577, is labelled "No timing for this song")."""
     songs = revision.content["songs"]
-    assert {s.get("timing") for s in songs} <= {"approximate", None}
+    assert {s.get("timing") for s in songs} <= {"approximate", "untimed", None}
     return [p for p, s in enumerate(songs) if s.get("timing") == "approximate"]
 
 
@@ -329,28 +330,79 @@ async def test_rate_limited_waits_inside_the_budget_and_asks_again(
     spent = songenv.sql(
         "SELECT spent_seconds FROM spotdown_song_budgets WHERE job_id = :j", j=job_id
     ).scalar_one()
-    assert spent == pytest.approx(sum(waits))  # every wait charged
+    assert spent == pytest.approx(45.0)  # the rate_limited wait charged, no poll pause (#1577)
 
 
-async def test_the_budget_spent_ends_analysis_unavailable(
+async def test_poll_pauses_go_on_when_the_budget_is_nearly_spent(
     songenv: SongEnv,
     spotdown: FakeSpotdown,
     waits: list[float],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def nearly_spent(_run: object) -> tuple[float, bool]:
-        return 599.0, False  # one second left: no poll pause fits
+    """#1577 item 3: only retry pauses and rate_limited waits are charged; a poll pause is not, so
+    one second left of the budget still polls the list to its end."""
 
-    stage_budget = SimpleNamespace(
-        open=nearly_spent,
-        charge=pick_match_budget.charge,
-        mark_unavailable=pick_match_budget.mark_unavailable,
-    )
-    monkeypatch.setattr(pick_analyse, "budget", stage_budget)  # the match stage's stays
+    async def nearly_spent(run: Any) -> tuple[float, bool, float]:
+        await real(run)
+        return 599.0, False, 0.0
+
+    real = pick_match_budget.open_analysis
+    monkeypatch.setattr(pick_match_budget, "open_analysis", nearly_spent)
+    job_id, revision = await run_on(songenv)
+    assert labelled(revision) == list(range(8))
+    assert waits  # the poll pauses were made...
+    assert budget_row(songenv, job_id).spent_seconds == 0.0  # ...and none was charged
+
+
+async def test_a_rate_limited_wait_that_does_not_fit_the_budget_ends_analysis_unavailable(
+    songenv: SongEnv,
+    spotdown: FakeSpotdown,
+    waits: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def nearly_spent(run: Any) -> tuple[float, bool, float]:
+        await real(run)
+        return 590.0, False, 0.0  # 10 s left: the 45 s wait does not fit
+
+    real = pick_match_budget.open_analysis
+    monkeypatch.setattr(pick_match_budget, "open_analysis", nearly_spent)
+    ends(spotdown, vid(4), "rate_limited", "done")
     job_id, state, category = await ended(songenv)
     assert (state, category) == ("queued", "analysis_unavailable")
-    assert waits == []
+    assert 45.0 not in waits
     assert songenv.row(job_id).approval_revision_id is None
+
+
+async def test_the_attempt_cap_spent_ends_analysis_unavailable(
+    songenv: SongEnv,
+    spotdown: FakeSpotdown,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run that resumes the attempt keeps its clock: 1500 s since the analysis started."""
+
+    async def late(run: Any) -> tuple[float, bool, float]:
+        spent, unavailable, _ = await real(run)
+        return spent, unavailable, 1501.0
+
+    real = pick_match_budget.open_analysis
+    monkeypatch.setattr(pick_match_budget, "open_analysis", late)
+    job_id, state, category = await ended(songenv)
+    assert (state, category) == ("queued", "analysis_unavailable")
+    assert starts(spotdown) == []  # no request past the cap
+    assert songenv.row(job_id).approval_revision_id is None
+
+
+async def test_the_analysis_start_is_set_once_on_the_databases_clock(
+    songenv: SongEnv, spotdown: FakeSpotdown
+) -> None:
+    job_id, _ = await run_on(songenv)
+    row = songenv.sql(
+        "SELECT analysis_started_at, analysis_started_at <= now() AS past "
+        "FROM spotdown_song_budgets WHERE job_id = :j",
+        j=job_id,
+    ).one()
+    assert row.analysis_started_at is not None
+    assert row.past
 
 
 # (how, the attempt's ending): spotdown cut off after the match got through
@@ -497,8 +549,12 @@ def _raiser(error: type[BaseException], is_async: bool) -> Callable[..., Any]:
 # (module, attribute, async, a scenario so the call is reached: None, a song to make unsuitable so
 # the refinement runs (4), "ratelimit" (a rate-limited read) or "shared" (the match stage's own)
 CALLS = [
-    (pick_match_budget, "open", True, None),
+    (pick_match_budget, "open_analysis", True, None),
     (pick_analyse, "SpotdownClient", False, None),
+    (pick_analyse, "pool_of", False, None),
+    (pick_analyse_batch.clock_policy, "stalled", False, None),
+    (pick_analyse_batch.clock_policy, "over_cap", False, None),
+    (song_untimed_policy, "accepts", False, None),
     (pick_analyse, "analysed_pool", False, None),
     (pick_analyse, "analyse_tracks", True, None),
     (pick_analyse, "outcome_of", False, None),
@@ -530,9 +586,9 @@ CALLS = [
     (track_facts_calc, "track_facts", False, None),
     # shared with the match stage: raises only once the analysis stage has started
     (song_match_policy, "provider_outage", False, "shared"),
-    (song_match_policy, "wait_for", False, "shared"),
+    (song_match_policy, "wait_for", False, "ratelimit"),  # only a retry or rate_limited wait
     (pick_analyse, "Session", False, None),
-    (pick_analyse, "_log_done", False, None),
+    (pick_analyse, "log_done", False, None),
 ]
 
 
@@ -667,41 +723,138 @@ async def test_approve_starts_phase_two_with_a_fresh_budget(songenv: SongEnv) ->
 
 
 # The sprint at position 4 is song 6; its spares are 8, then 9, then none. The recovery at
-# position 3 (song 10) has no spare at all.
-# (songs whose sources are all lost, MAX_ROUNDS or None, the job's state, its category)
+# position 3 (song 10) has no spare at all. A slot with no spare gets a replacement search, then
+# its song stays untimed (ADR 0040, the #1577 amendment, item 4).
+# (songs whose sources are all lost, MAX_ROUNDS or None, the search finds a song, the job's state,
+# the untimed positions)
 MISSING = [
-    ([6], None, "waiting_for_approval", None),
-    ([6, 8], None, "waiting_for_approval", None),  # two spare rounds fit in the three
-    ([6, 8, 9], None, "failed", "analysis_failed"),  # no spare for the third: item 5
-    ([10], None, "failed", "analysis_failed"),  # no spare at all
-    ([6], 1, "waiting_for_approval", None),
-    ([6, 8], 1, "failed", "analysis_failed"),  # a second round is over the limit (a spare left)
+    ([6], None, False, "waiting_for_approval", []),
+    ([6, 8], None, False, "waiting_for_approval", []),  # two spare rounds fit in the three
+    ([6, 8, 9], None, False, "waiting_for_approval", [4]),  # no spare, the search finds none
+    ([10], None, True, "waiting_for_approval", []),  # no spare at all: the search finds one
+    ([10], None, False, "waiting_for_approval", [3]),
+    ([6], 1, False, "waiting_for_approval", []),
+    ([6, 8], 1, False, "waiting_for_approval", [4]),  # a second round is over the limit
 ]
 
 
+def search_turns(role: str) -> list[dict[str, Any]]:
+    """A replacement search's ``pick_pool`` stage: ``beta`` finds songs 10 to 19 (refs 0 to 9);
+    it submits 14 to 19 (new to the job)."""
+    return [
+        turn(call("search_tracks", {"query": "beta"}, expect={"ok": True})),
+        turn(call("submit_pool", entries(*[(r, role) for r in range(4, 10)]),
+                  expect={"accepted": True})),
+    ]  # fmt: skip
+
+
+def tag(songenv: SongEnv, status: str, *songs: int) -> None:
+    """The fake spotdown answers ``status`` for these songs' match."""
+    for n in songs:
+        songenv.fake.catalogue[song_id(n)]["name"] += f" [{status}]"
+
+
 @pytest.mark.parametrize(
-    ("lost", "limit", "state", "category"),
+    ("lost", "limit", "finds", "state", "untimed"),
     MISSING,
     ids=lambda v: "-".join(map(str, v)) if isinstance(v, list) else str(v),
 )
-async def test_a_song_that_stays_missing_ends_analysis_failed_and_makes_no_list(
+async def test_a_song_that_stays_missing_is_replaced_searched_for_or_untimed(
     songenv: SongEnv,
     spotdown: FakeSpotdown,
     monkeypatch: pytest.MonkeyPatch,
     lost: list[int],
     limit: int | None,
+    finds: bool,
     state: str,
-    category: str | None,
+    untimed: list[int],
 ) -> None:
     for n in lost:
         ends(spotdown, vid(n), "source_unavailable")
         ends(spotdown, alt(n), "source_unavailable")
     if limit is not None:
         monkeypatch.setattr(song_match_policy, "MAX_ROUNDS", limit)
-    job_id, got_state, got_category = await ended(songenv)
-    assert got_state == state
-    if category is None:
-        assert songenv.row(job_id).approval_revision_id is not None  # a list for approval
-    else:
-        assert got_category == category
-        assert songenv.row(job_id).approval_revision_id is None  # nothing stored or shown
+    searched = 10 in lost or lost == [6, 8, 9]
+    if searched and not finds:
+        tag(songenv, "not_found", *range(14, 20))  # the search's songs are all missing
+    rider = await songenv.rider()
+    role = "recovery" if 10 in lost else "sprint"
+    songenv.script = {
+        "model": "fake-model",
+        "turns": [*pool_turns(), *choose_turns(), *(search_turns(role) if searched else [])],
+    }
+    job_id = await songenv.created(rider)
+    row = await songenv.run(job_id)
+    assert row.state == state, (row.state, row.error_category)
+    revision = songenv.revision(songenv.row(job_id).approval_revision_id)
+    songs = revision.content["songs"]
+    assert [p for p, s in enumerate(songs) if s.get("timing") == "untimed"] == untimed
+    for p in untimed:
+        assert entry(revision, p) == {
+            "position": p, "use": "untimed", "reason": "source_unavailable", "warning": True,
+        }  # fmt: skip
+    assert labelled(revision) == [p for p in range(8) if p not in untimed]
+    if finds:
+        assert songs_of(revision)[3] == song_id(14)  # the search's song, analysed
+        assert swap_reasons(revision) == {3: ["source_unavailable"]}
+        pool = songenv.fake.playlists[songenv.pool(rider.user_id).playlist_id].entries
+        assert pool[-6:] == [f"spotify:track:{song_id(n)}" for n in range(14, 20)]  # appended
+
+
+async def test_an_unusable_song_with_no_spare_is_replaced_by_the_search_then_by_nothing(
+    songenv: SongEnv, spotdown: FakeSpotdown, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The #1577 pick: one song ``residual_too_large`` and no spare of its role. The search's
+    song takes the slot (the swap recorded); the pool playlist is written a second time under a
+    key of its own, and the first write is never replayed."""
+    spotdown.documents[f"youtube:{vid(10)}"] = youtube_doc(vid(10), bpm(10), residual=2.052)
+    rider = await songenv.rider()
+    songenv.script = {
+        "model": "fake-model",
+        "turns": [*pool_turns(), *choose_turns(), *search_turns("recovery")],
+    }
+    with caplog.at_level(logging.INFO):
+        job_id, revision_id, _ = await songenv.waiting(rider)
+    revision = songenv.revision(revision_id)
+    assert songs_of(revision)[3] == song_id(14)
+    assert swap_reasons(revision) == {3: ["residual_too_large"]}
+    assert labelled(revision) == list(range(8))
+    keys = songenv.sql(
+        "SELECT idempotency_key, state FROM external_operations WHERE job_id = :j "
+        "AND kind = 'spotify_replace_items' ORDER BY created_at",
+        j=job_id,
+    ).all()
+    assert [k.state for k in keys] == ["succeeded", "succeeded"]
+    assert len({k.idempotency_key for k in keys}) == 2  # each write its own key
+    (line,) = [r for r in caplog.records if r.getMessage() == "spotdown song analysis"]
+    assert (line.__dict__["searches"], line.__dict__["untimed"]) == (1, 0)
+    assert line.__dict__["reasons"] == {"residual_too_large": 1}
+    assert line.__dict__["no_spare_roles"] == {"recovery": 1}
+
+
+async def test_more_untimed_songs_than_the_bound_end_analysis_failed(
+    songenv: SongEnv, spotdown: FakeSpotdown, caplog: pytest.LogCaptureFixture
+) -> None:
+    """8 songs: at most 2 untimed. The two recoveries have no spare and the search finds nothing
+    (2 untimed); the cooldown's spare is unusable too and the second search finds nothing: 3 is
+    not a class."""
+    for n in (10, 11, 12):
+        spotdown.documents[f"youtube:{vid(n)}"] = youtube_doc(vid(n), bpm(n), residual=2.5)
+    for n in (13,):  # the cooldown's spare is unusable too
+        spotdown.documents[f"youtube:{vid(n)}"] = youtube_doc(vid(n), bpm(n), residual=2.5)
+    tag(songenv, "not_found", *range(14, 20))
+    rider = await songenv.rider()
+    songenv.script = {
+        "model": "fake-model",
+        "turns": [
+            *pool_turns(), *choose_turns(), *search_turns("recovery"), *search_turns("cooldown"),
+        ],
+    }  # fmt: skip
+    with caplog.at_level(logging.INFO):
+        job_id = await songenv.created(rider)
+        row = await songenv.run(job_id)
+    assert (row.state, row.error_category) == ("failed", "analysis_failed")
+    assert row.approval_revision_id is None
+    (line,) = [r for r in caplog.records if r.getMessage() == "spotdown song analysis ended"]
+    assert line.__dict__["category"] == "analysis_failed"
+    assert line.__dict__["untimed"] == 3

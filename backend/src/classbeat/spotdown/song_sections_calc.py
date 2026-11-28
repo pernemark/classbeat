@@ -21,6 +21,12 @@ of ``mowl.spotify.build_map``. For each song the list's stage-B record marks
   ``approximate`` is applied: ``unusable`` or an unknown class gives ``None`` (the caller fails
   the song; no stamp), and a ``youtube`` source is never ``exact``.
 
+- ``untimed_at`` and ``frame_only`` (ADR 0040, the #1577 amendment, item 4.2): a song the record
+  accepted **untimed** (exactly one entry, an ``untimed`` use, ``untimed_positions``) keeps MOWL's
+  frame only (its order, length and BPM) with **no sections at all**: neither spotdown's nor
+  MOWL's (the track is one span with no loudness, so no energy, drop or breakdown), and no stamp,
+  so the design validator's timing rules do not apply to it. No path times it on MOWL's sections.
+
 Every other track, section and event of the map is kept as it was, in order; only the section
 numbers (``song``) after the track move. A map whose order is not the library's raises
 ``ValueError``.
@@ -37,7 +43,12 @@ from mowl import spotify
 from classbeat.agent import track_timing_calc
 from classbeat.spotdown import feature_trust_policy as ft
 from classbeat.spotdown.provenance_read_calc import audio_identity, sha256_of, source_kind
-from classbeat.spotdown.song_analysis_record_model import KEY, timing_marks
+from classbeat.spotdown.song_analysis_record_model import (
+    KEY,
+    UNTIMED,
+    timing_marks,
+    untimed_positions,
+)
 from classbeat.spotdown.timing_class_policy import TimingDecision
 from classbeat.spotdown.timing_inputs_model import TimingClass
 
@@ -72,6 +83,16 @@ def entries_by_position(provenance: Mapping[str, Any]) -> dict[int, Mapping[str,
         if isinstance(position, int) and not isinstance(position, bool):
             found.setdefault(position, []).append(entry)  # pyright: ignore[reportArgumentType]
     return {p: e[0] for p, e in found.items() if len(e) == 1}
+
+
+def untimed_at(provenance: Mapping[str, Any]) -> frozenset[int]:
+    """The positions accepted untimed, each with exactly one entry (strict, as ``recorded``)."""
+    entries = entries_by_position(provenance)
+    return frozenset(
+        p
+        for p in untimed_positions(provenance)
+        if p in entries and entries[p].get("use") == UNTIMED
+    )
 
 
 def recorded(provenance: Mapping[str, Any]) -> list[Recorded]:
@@ -181,6 +202,11 @@ def with_sections(
         *({**e, "song": renumbered[e["song"]]} for e in ev_after),
     ]
     return out
+
+
+def frame_only(m: Mapping[str, Any], index: int) -> dict[str, Any]:
+    """A copy of ``m`` whose track ``index`` has no sections: MOWL's frame only, no stamp."""
+    return with_sections(m, index, ())
 
 
 def apply_track(

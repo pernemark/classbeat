@@ -6,13 +6,16 @@ The list is the user's: nothing is chosen, so there are **no spares and no repla
 
 1. **Stage A** (``pick_match_batch.match_picks``, the pick's batches, waits, keys and outage rule,
    inside the job's budget, ``pick_match_budget``): every distinct song of the list, by its title,
-   artists and MOWL's length. A song that is not ``matched`` (``uncertain``, ``not_found``, a
-   track's ``provider_error`` after its retry, ...) is **missing**, and a missing song of the
-   user's list has no spare: ``analysis_failed`` (item 5).
-2. **Stage B** (``pick_analyse.analyse_list``): every song is analysed as a ``fixed`` position
-   (``pick_refine.Refine``): an analysis that is missing or not ``approximate`` is
-   ``analysis_failed``; one that does not fit its slot is accepted with a warning. The list itself
-   (order, ids, titles, roles) never changes.
+   artists and MOWL's length. ``matched`` and ``uncertain`` with a source (a ``spare``,
+   ``song_match_policy``) are analysed; any other song (``not_found``, a track's
+   ``provider_error`` after its retry, ...) has no source.
+2. **Stage B** (``pick_analyse.analyse_list``, with no replacement search): every song is
+   analysed as a ``fixed`` position (``pick_refine.Refine``). A song of the user's list has no
+   spare by definition, so one with no source, or whose analysis is missing or not
+   ``approximate``, stays **untimed** in its slot with a warning (ADR 0040, the #1577 amendment,
+   item 4.2), at most ``song_untimed_policy.bound`` of them, else ``analysis_failed``; one that
+   does not fit its slot is accepted with a warning. The list itself (order, ids, titles, roles)
+   never changes.
 3. The match and analysis records go into the list's provenance, as a pick's, so phase 2's stage D
    (``phase2_spotdown``) reads every song's analysis again; it never designs on MOWL's sections.
 
@@ -69,10 +72,10 @@ async def _matched(run: JobRun, chosen: ChosenList) -> MatchedPool:
         )
         for p in picks
     }  # fmt: skip
-    missing = sum(not usable(c) for c in candidates.values())
-    if missing:
-        raise JobFailure(outage_policy.FAILED)  # the user's song has no spare (item 5)
-    return MatchedPool(eligible=tuple(picks), matches=matches, candidates=candidates)
+    missing = sum(not usable(c) for c in candidates.values())  # untimed in stage B (#1577)
+    return MatchedPool(
+        eligible=tuple(picks), matches=matches, candidates=candidates, missing=missing
+    )
 
 
 async def playlist_spotdown(
