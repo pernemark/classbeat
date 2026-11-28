@@ -21,11 +21,11 @@ const stored = (status: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 })
 
-function setup(messages: unknown[] = [], over: Record<string, unknown> = {}, flag = true) {
+function setup(messages: unknown[] = [], over: Record<string, unknown> = {}, flag: boolean | object = true) {
   let list = messages
   const api = fakeApi({
     ...SESSION_ROUTES,
-    'GET /api/connections': { connections: [], composer_flow: flag },
+    'GET /api/connections': typeof flag === 'boolean' ? { connections: [], composer_flow: flag } : flag,
     [`GET ${PENDING}`]: () => json({ messages: list }),
     [`POST ${PENDING}`]: (body) => {
       const sent = body as { message_id: string; body: string }
@@ -44,13 +44,26 @@ function setup(messages: unknown[] = [], over: Record<string, unknown> = {}, fla
 const box = () => screen.findByLabelText('Your change')
 
 describe('the Steer the design panel', () => {
-  it('is not shown when the composer is off for this account', async () => {
-    const api = setup([], {}, false)
+  // #1581 review: with the flag off the pending list answers 409 `feature_off`, which the browser logs
+  // as a console error on the running class page. The list is read only once the flag is known on.
+  it.each([
+    ['off for this account', false],
+    ['still loading', () => new Promise(() => undefined)],
+    ['unreadable', () => reason(503, 'unavailable')],
+  ] as const)('is not shown and reads no pending message while the composer flag is %s', async (_why, flag) => {
+    const api = setup([], {}, flag)
     await waitFor(() => {
       expect(api.to('GET', '/api/connections').length).toBeGreaterThan(0)
     })
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(screen.queryByTestId('steer-panel')).toBeNull()
+    expect(api.calls.filter((c) => c.path.startsWith(PENDING))).toHaveLength(0)
+  })
+
+  it('reads the pending messages once the flag is known to be on', async () => {
+    const api = setup()
+    await box()
+    expect(api.to('GET', PENDING)).toHaveLength(1)
   })
 
   it('fills the box from the quick changes, one after another', async () => {

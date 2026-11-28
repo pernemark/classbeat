@@ -16,12 +16,13 @@ const QUICK: readonly CatalogueKey[] = ['steer.chip.warmup', 'steer.chip.fewer',
  * prompts"). A change is stored as a pending chat message (ADR 0038 section 8); the class page submits
  * it once the first version is there, so it becomes a revision. The server keeps one pending message
  * per class, so the next change can be added when this one has started. Needs `composer_flow` (the
- * pending-message API refuses `feature_off` without it): a failed or off flag hides the panel.
+ * pending-message API refuses `feature_off` without it): a failed or off flag hides the panel, and the
+ * pending list is read only once the flag is known to be on (not while it loads).
  */
 export function SteerPanel({ classId, version }: { classId: string; version: unknown }) {
   const t = useT()
   const on = useComposerFlag(true, false) === true
-  const pending = usePendingMessages(classId, version)
+  const pending = usePendingMessages(classId, version, on)
   const [text, setText] = useState('')
   const { send, busy, error } = useSendMessage(classId, pending.refresh)
   if (!on) return null

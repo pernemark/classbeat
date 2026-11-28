@@ -19,10 +19,13 @@ const message = (id: string, status: string) => ({
 const SUBMIT = (id: string) => `POST ${PENDING}/${id}/submit`
 const submits = (api: ReturnType<typeof fakeApi>) => api.calls.filter((c) => c.method === 'POST')
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
+// The pending-message API needs `composer_flow`; the hook reads the flag first (the e2e stack has it off).
+const FLAG = (on: boolean) => ({ 'GET /api/connections': { connections: [], composer_flow: on } })
+const ON = FLAG(true)
 
 describe('useSubmitPending', () => {
   it('submits the waiting change once the class has a version and no running job, then tells the page', async () => {
-    const api = fakeApi({ [`GET ${PENDING}`]: { messages: [message(ID, 'pending')] }, [SUBMIT(ID)]: message(ID, 'submitted') })
+    const api = fakeApi({ ...ON, [`GET ${PENDING}`]: { messages: [message(ID, 'pending')] }, [SUBMIT(ID)]: message(ID, 'submitted') })
     const done = vi.fn()
     renderHook(() => {
       useSubmitPending(CLASS_ID, true, true, done)
@@ -46,7 +49,7 @@ describe('useSubmitPending', () => {
   })
 
   it('submits nothing when no message is pending (submitted and failed ones are left alone)', async () => {
-    const api = fakeApi({ [`GET ${PENDING}`]: { messages: [message(ID, 'submitted'), message(ID2, 'failed')] } })
+    const api = fakeApi({ ...ON, [`GET ${PENDING}`]: { messages: [message(ID, 'submitted'), message(ID2, 'failed')] } })
     const done = vi.fn()
     renderHook(() => {
       useSubmitPending(CLASS_ID, true, true, done)
@@ -60,7 +63,7 @@ describe('useSubmitPending', () => {
   })
 
   it('starts when the job ends and the version appears, not before', async () => {
-    const api = fakeApi({ [`GET ${PENDING}`]: { messages: [message(ID, 'pending')] }, [SUBMIT(ID)]: message(ID, 'submitted') })
+    const api = fakeApi({ ...ON, [`GET ${PENDING}`]: { messages: [message(ID, 'pending')] }, [SUBMIT(ID)]: message(ID, 'submitted') })
     const { rerender } = renderHook(
       ({ hasVersion, idle }) => {
         useSubmitPending(CLASS_ID, hasVersion, idle, vi.fn())
@@ -77,6 +80,7 @@ describe('useSubmitPending', () => {
 
   it('tries each message id once from the page, and tells the page also when the submit is refused', async () => {
     const api = fakeApi({
+      ...ON,
       [`GET ${PENDING}`]: () => json({ messages: [message(ID, 'pending')] }),
       [SUBMIT(ID)]: () => reason(409, 'class_busy'),
     })
@@ -100,7 +104,7 @@ describe('useSubmitPending', () => {
   })
 
   it('leaves the message pending when the list cannot be read', async () => {
-    const api = fakeApi({ [`GET ${PENDING}`]: () => reason(409, 'feature_off') })
+    const api = fakeApi({ ...ON, [`GET ${PENDING}`]: () => reason(503, 'unavailable') })
     const done = vi.fn()
     renderHook(() => {
       useSubmitPending(CLASS_ID, true, true, done)
@@ -110,6 +114,26 @@ describe('useSubmitPending', () => {
     })
     await settle()
     expect(submits(api)).toHaveLength(0)
+    expect(done).not.toHaveBeenCalled()
+  })
+
+  // #1581 review: the running class page logged a 409 `feature_off` because the pending list was read
+  // with `composer_flow` off. Only a flag known to be on lets the hook read or submit anything.
+  it.each([
+    ['off', FLAG(false)],
+    ['still loading', { 'GET /api/connections': () => new Promise(() => undefined) }],
+    ['unreadable', { 'GET /api/connections': () => reason(503, 'unavailable') }],
+  ])('reads and submits nothing while the composer flag is %s', async (_why, flag) => {
+    const api = fakeApi({ ...flag, [`GET ${PENDING}`]: { messages: [message(ID, 'pending')] }, [SUBMIT(ID)]: message(ID, 'submitted') })
+    const done = vi.fn()
+    renderHook(() => {
+      useSubmitPending(CLASS_ID, true, true, done)
+    })
+    await waitFor(() => {
+      expect(api.to('GET', '/api/connections')).toHaveLength(1)
+    })
+    await settle()
+    expect(api.calls.filter((c) => c.path.startsWith(PENDING))).toHaveLength(0)
     expect(done).not.toHaveBeenCalled()
   })
 })
