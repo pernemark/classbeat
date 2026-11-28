@@ -6,8 +6,8 @@ a track's match status is a ``[<status>]`` token in its title, a job's end a sou
 
 - every track of the playlist is matched, analysed and read again (stage D), and designed on
   spotdown's sections only; the draft keeps its own record (``music.spotdown.record``);
-- a track spotdown cannot match or time has no spare: it stays untimed (#1577: MOWL's frame, no
-  sections, no stamp) within a quarter of the playlist, else ``analysis_failed`` and no revision;
+- a track spotdown cannot match or time has no spare: it stays untimed (#1577: MOWL's frame, one
+  span, stamped ``unusable``) within a quarter of the playlist, else ``analysis_failed`` and no revision;
   a track spotdown cannot align (a local file) is ``analysis_failed``;
 - spotdown unreachable (each kind) ends in its ``outage_policy`` category with its line logged;
 - a revise and a refit read the same analyses again (the record carry) and keep the field; a
@@ -179,12 +179,14 @@ async def test_a_track_spotdown_cannot_match_stays_untimed_in_the_design(
     designed_maps: list[dict[int, Any]],
     status: str,
 ) -> None:
-    tag(fake_mowl, status, 3)
+    # Track 1: the script's one cue ("Go!", 14:30 in) is on track 3, which an unusable stamp would
+    # refuse away from its start and end (``test_spotdown_untimed_calc`` checks that rule).
+    tag(fake_mowl, status, 1)
     job_id, row = await designing(renv)
     assert (row.state, row.error_category) == ("completed", None)
     (draft,) = drafts(renv, job_id)
-    assert untimed_design(draft.music["spotdown"]) == [3]
-    assert designed_maps == [{n: "approximate" for n in range(TRACKS) if n != 3}]  # no stamp on 3
+    assert untimed_design(draft.music["spotdown"]) == [1]
+    assert designed_maps == [{n: "unusable" if n == 1 else "approximate" for n in range(TRACKS)}]
     assert sum(s.path == "/v2/analyses" for s in spotdown.seen) == TRACKS - 1
 
 
@@ -200,7 +202,7 @@ async def test_a_track_spotdown_cannot_time_stays_untimed_and_a_revise_carries_i
     assert (row.state, row.error_category) == ("completed", None)
     second = renv.sql("SELECT * FROM class_revisions WHERE id = :r", r=renv.current(class_id)).one()
     assert second.music["spotdown"] == draft.music["spotdown"]  # the record carried, untimed too
-    expected = {n: "approximate" for n in range(TRACKS) if n != position}
+    expected = {n: "unusable" if n == position else "approximate" for n in range(TRACKS)}
     assert designed_maps == [expected, expected]
 
 

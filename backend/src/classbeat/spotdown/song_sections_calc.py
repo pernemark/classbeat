@@ -24,8 +24,12 @@ of ``mowl.spotify.build_map``. For each song the list's stage-B record marks
 - ``untimed_at`` and ``frame_only`` (ADR 0040, the #1577 amendment, item 4.2): a song the record
   accepted **untimed** (exactly one entry, an ``untimed`` use, ``untimed_positions``) keeps MOWL's
   frame only (its order, length and BPM) with **no sections at all**: neither spotdown's nor
-  MOWL's (the track is one span with no loudness, so no energy, drop or breakdown), and no stamp,
-  so the design validator's timing rules do not apply to it. No path times it on MOWL's sections.
+  MOWL's (the track is one span from its start to its end, with no loudness, so no energy, drop or
+  breakdown). It is **stamped ``unusable``** (``track_timing_calc.stamp``, source
+  ``UNTIMED_SOURCE``), so the design validator refuses a beat-, bar- or drop-precise cue on it
+  and accepts a cue only within the margin of the span's start or end
+  (``track_timing_calc.anchors``); it is never read as ``exact``. No path times it on MOWL's
+  sections.
 
 Every other track, section and event of the map is kept as it was, in order; only the section
 numbers (``song``) after the track move. A map whose order is not the library's raises
@@ -57,6 +61,9 @@ REFERENCE_KIND: Final = "spotify"
 SECTION_SOURCES: Final = frozenset({"youtube"})
 MAX_LENGTH_DIFF_S: Final = 1.0  # the reference's length against the track's on Spotify
 _MOVED: Final = ("start", "end", "first_downbeat", "first_phrase")
+# The stamp's source of an untimed track: no analysis, no source kind. Not in
+# ``track_timing_calc.EXACT_SOURCES`` (nor could any source lift ``unusable``).
+UNTIMED_SOURCE: Final = "none"
 
 
 def reference_id(spotify_id: str) -> str:
@@ -205,8 +212,10 @@ def with_sections(
 
 
 def frame_only(m: Mapping[str, Any], index: int) -> dict[str, Any]:
-    """A copy of ``m`` whose track ``index`` has no sections: MOWL's frame only, no stamp."""
-    return with_sections(m, index, ())
+    """A copy of ``m`` whose track ``index`` has no sections (MOWL's frame only, one span from its
+    start to its end), stamped ``unusable``."""
+    framed = with_sections(m, index, ())
+    return track_timing_calc.stamp(framed, index, "unusable", UNTIMED_SOURCE)
 
 
 def apply_track(

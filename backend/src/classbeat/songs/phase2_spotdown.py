@@ -10,10 +10,11 @@ what stage B recorded in the list's provenance (``spotdown_analysis``).
 For **every song** of the list, in order:
 
 0. a song the record accepted **untimed** (``song_sections_calc.untimed_at``; ADR 0040, the #1577
-   amendment, item 4.2) keeps MOWL's frame only, with no sections at all and no stamp
+   amendment, item 4.2) keeps MOWL's frame only, one span with no sections, stamped ``unusable``
    (``song_sections_calc.frame_only``): nothing is read from spotdown for it, and the design
-   validator's timing rules do not apply to it. More than ``song_untimed_policy`` allows is
-   ``analysis_failed`` (stage B bounded it already: defence in depth);
+   validator refuses a precise cue on it and accepts one only near its start or end. More than
+   ``song_untimed_policy`` allows is ``analysis_failed`` (stage B bounded it already: defence in
+   depth);
 1. every other song has a recorded entry (``song_sections_calc.recorded``): a song without one is
    ``analysis_failed`` (a designed track always has a stamp or is untimed);
 2. ``GET /v2/analyses/{id}`` of the recorded analysis (global: no ``cache_scope``), after a
@@ -104,7 +105,7 @@ async def _with_spotdown(
         if rec is None and position in untimed:
             if str(m["tracks"][position].get("spotify_id")) != spotify_id:
                 raise JobFailure(outage_policy.INTERNAL)  # ``phase2.check_music`` checked it
-            m = frame_only(m, position)  # MOWL's frame, no sections, no stamp (#1577)
+            m = frame_only(m, position)  # MOWL's frame, one span, stamped unusable (#1577)
             continue
         if rec is None:
             raise JobFailure(outage_policy.FAILED)  # a designed track has a stamp or is untimed

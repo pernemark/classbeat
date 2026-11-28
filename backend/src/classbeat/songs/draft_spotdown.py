@@ -16,7 +16,7 @@ MOWL's map is the **frame** (track order, MOWL's length, Spotify's BPM) and its 
    budget (``spotdown_song_budgets``) is kept, as for any failure after stage A (#1438);
 3. stage D on that record (``phase2_spotdown.listed_music``): every track read again by its
    analysis id, verified against the track and rebuilt on spotdown's sections, then stamped; an
-   untimed one keeps MOWL's frame with no sections and no stamp.
+   untimed one keeps MOWL's frame, one span, stamped ``unusable``.
 
 The record is kept in the draft itself (``music.spotdown.record``,
 ``revision_spotdown_model``): the playlist has no ``song_list`` revision. A revise or refit reads

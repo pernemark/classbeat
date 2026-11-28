@@ -8,7 +8,7 @@ list that was analysed (by its position; a kept song carries its seed list's ent
 - ``use``: ``spotdown`` (an ``approximate`` analysis is the song's timing) or, since version 3,
   ``untimed`` (ADR 0040, the #1577 amendment, item 4: a song with no usable analysis and no spare,
   accepted with a warning): its ``reason`` (the missing reason code), ``warning: true`` and no
-  analysis. Phase 2 gives an untimed track MOWL's frame only, with no sections and no stamp
+  analysis. Phase 2 gives an untimed track MOWL's frame only, one span stamped ``unusable``
   (``song_sections_calc``). A record of version 2 still reads: every entry of it is ``spotdown``;
 - for an analysis: its id, the analyser (name, version, config hash), the audio identity, the
   source **kind** only, the timing class with its reason and evidence (``timing_class_policy``),

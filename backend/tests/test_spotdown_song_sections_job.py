@@ -205,12 +205,12 @@ async def test_a_video_aligned_to_another_track_first_is_aligned_to_the_picked_o
 # --- an untimed song (ADR 0040, the #1577 amendment, item 4.2) ---------------------------------
 
 
-async def test_an_untimed_song_is_designed_on_mowls_frame_with_no_sections_and_no_stamp(
+async def test_an_untimed_song_is_designed_on_mowls_frame_as_one_span_stamped_unusable(
     songenv: SongEnv, fake: FakeSpotdown, hooked: list[Any]
 ) -> None:
     """One song ``residual_too_large``, no spare of its role, and the search finds nothing: the
     list is stored with that slot untimed ("No timing for this song"), and phase 2 designs it on
-    MOWL's frame only: one span, no energy, no drop or breakdown, no stamp; every other track is on
+    MOWL's frame only: one span, no energy, no drop or breakdown, stamped unusable; every other track is on
     spotdown's sections, stamped. The class completes."""
     from songtools import choose_turns, pool_turns
     from test_spotdown_song_analysis_job import search_turns, tag
@@ -223,15 +223,30 @@ async def test_an_untimed_song_is_designed_on_mowls_frame_with_no_sections_and_n
         "model": "fake-model",
         "turns": [*pool_turns(), *choose_turns(), *search_turns("recovery")],
     }
-    listed, _ = await designed(songenv)
+
+    def without_cues() -> None:
+        """The design's one cue ("Go!") falls on the untimed track, away from its start and end:
+        the validator refuses it there (``test_spotdown_untimed_calc``), so this design has none."""
+
+        def blank(node: Any) -> None:
+            if isinstance(node, dict):
+                node.pop("cue", None)
+                for value in node.values():
+                    blank(value)
+            elif isinstance(node, list):
+                for value in node:
+                    blank(value)
+
+        blank(songenv.script)
+
+    listed, _ = await designed(songenv, without_cues)
     timing = [s.get("timing") for s in listed.content["songs"]]
     assert timing == ["approximate"] * 3 + ["untimed"] + ["approximate"] * 4
     [(_, step, before)] = hooked
     m = step.data.analysis["map"]
-    assert tt.classes(m) == {n: "approximate" for n in range(8) if n != 3}
-    assert tt.TIMING_KEY not in m["tracks"][3]
-    assert tt.SOURCE_KEY not in m["tracks"][3]
-    assert m["tracks"][3] == before["map"]["tracks"][3]  # MOWL's frame: order, length, BPM
+    assert tt.classes(m) == {n: "unusable" if n == 3 else "approximate" for n in range(8)}
+    frame = {k: v for k, v in m["tracks"][3].items() if k not in (tt.TIMING_KEY, tt.SOURCE_KEY)}
+    assert frame == before["map"]["tracks"][3]  # MOWL's frame: order, length, BPM
     spans = [s for s in m["songs"] if s["track"] == 4]
     assert len(spans) == 1
     assert (spans[0]["loudness"], spans[0]["energy"]) == (None, None)

@@ -3,8 +3,9 @@
 - the record's ``untimed`` entry (version 3; a version 2 record still reads), and its strict
   reading (``untimed_positions``, ``song_sections_calc.untimed_at``);
 - the bound (``song_untimed_policy``): at most ``max(1, songs // 4)`` and one timed song;
-- MOWL's frame only for an untimed track: no sections at all and no stamp (``frame_only``), so
-  the design validator's timing rules do not read it;
+- MOWL's frame only for an untimed track: one span with no sections, stamped ``unusable``
+  (``frame_only``), so the design validator refuses a precise cue on it and accepts one only near
+  its start or end;
 - a kept untimed song is carried into a "Change songs" list and counts to its bound;
 - the analysis stage's time bounds (``analysis_clock_policy``).
 No network, no database: invented values only.
@@ -19,6 +20,8 @@ from mowl import spotify
 from classbeat.agent import ChosenList
 from classbeat.agent import track_timing_calc as tt
 from classbeat.agent.choose_songs import ChosenSong
+from classbeat.agent.stage import ToolError
+from classbeat.agent.timing_gate import refuse_precise
 from classbeat.design.revision_spotdown_model import sections_of
 from classbeat.jobs import JobFailure
 from classbeat.songs import pick_analyse
@@ -37,7 +40,12 @@ from classbeat.spotdown.song_analysis_record_model import (
     untimed_positions,
 )
 from classbeat.spotdown.song_carry_calc import with_kept
-from classbeat.spotdown.song_sections_calc import apply_track, frame_only, untimed_at
+from classbeat.spotdown.song_sections_calc import (
+    UNTIMED_SOURCE,
+    apply_track,
+    frame_only,
+    untimed_at,
+)
 from classbeat.spotdown.timing_class_policy import TimingDecision
 from classbeat.spotdown.track_fit_policy import Fit
 
@@ -141,22 +149,53 @@ def a_map() -> dict[str, Any]:
     return spotify.build_map(rows, sections)
 
 
-def test_an_untimed_track_keeps_the_frame_with_no_sections_and_no_stamp() -> None:
+def test_an_untimed_track_keeps_the_frame_as_one_span_stamped_unusable() -> None:
     m = a_map()
     out = frame_only(m, 1)
     track = [s for s in out["songs"] if s["track"] == 2]
     assert len(track) == 1  # one span over the whole track: neither spotdown's nor MOWL's
     assert (track[0]["loudness"], track[0]["energy"]) == (None, None)
     assert not [e for e in out["events"] if e["song"] == track[0]["song"] and e["kind"] != "track"]
-    assert out["tracks"][1] == m["tracks"][1]  # the frame: title, artist, BPM, length, id
-    assert tt.TIMING_KEY not in out["tracks"][1]
-    assert tt.SOURCE_KEY not in out["tracks"][1]
-    assert tt.classes(out) == {}  # no stamp: the validator's timing rules do not read it
+    framed = {k: v for k, v in out["tracks"][1].items() if k not in (tt.TIMING_KEY, tt.SOURCE_KEY)}
+    assert framed == m["tracks"][1]  # the frame: title, artist, BPM, length, id
+    assert out["tracks"][1][tt.TIMING_KEY] == "unusable"
+    assert out["tracks"][1][tt.SOURCE_KEY] == UNTIMED_SOURCE
+    assert tt.classes(out) == {1: "unusable"}  # never read as exact
+    assert tt.anchors(out, 1, "unusable") == (track[0]["start"], track[0]["end"])
     others = [s for s in m["songs"] if s["track"] != 2]
     assert [(s["track"], s["start"], s["loudness"]) for s in out["songs"] if s["track"] != 2] == [
         (s["track"], s["start"], s["loudness"]) for s in others
     ]
     assert out["duration"] == m["duration"]
+
+
+def _fitted(*secs: int) -> dict[str, Any]:
+    intervals = [{"sec": sec, "zone": 2, "rpm": [85, 95], "standing": False} for sec in secs]
+    return {"segments": [{"name": "Main", "kind": "main", "intervals": intervals}]}
+
+
+def _untimed_second_track() -> tuple[dict[str, Any], int]:
+    """The map with track 2 (index 1) untimed, and where its span starts (whole seconds)."""
+    out = frame_only(a_map(), 1)
+    (span,) = [s for s in out["songs"] if s["track"] == 2]
+    return out, round(span["start"])
+
+
+def test_a_countdown_on_an_untimed_track_is_refused() -> None:
+    """The validator (``timing_gate.refuse_precise``) reads the track as ``unusable``: a
+    countdown at its start is a precise cue, refused whatever its place."""
+    m, start = _untimed_second_track()
+    with pytest.raises(ToolError) as refused:
+        refuse_precise(["", "Countdown from five", ""], _fitted(start, 60, 120), m)
+    assert "track 1" in " ".join(refused.value.messages)
+    assert "unusable" in " ".join(refused.value.messages)
+
+
+def test_a_section_level_cue_at_an_untimed_tracks_start_is_accepted_and_mid_track_is_not() -> None:
+    m, start = _untimed_second_track()
+    refuse_precise(["", "Seated climb, build steadily", ""], _fitted(start, 60, 120), m)
+    with pytest.raises(ToolError):  # 60 s into the span: no anchor there (no section, no event)
+        refuse_precise(["", "", "Seated climb, build steadily"], _fitted(start, 60, 120), m)
 
 
 def test_a_design_records_only_the_stamped_tracks_and_a_revise_expects_them() -> None:
