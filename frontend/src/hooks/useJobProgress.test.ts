@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { JobEvent } from '../api/jobEvents'
 import { foldEvent, type Progress } from './useJobProgress'
 
 const WAITING: Progress = {
@@ -35,7 +34,7 @@ const T1 = '2026-11-28T10:00:40.000Z'
 const MS0 = Date.parse(T0)
 const MS1 = Date.parse(T1)
 const fold = (events: [string, Record<string, unknown>][], from: Progress = INITIAL_PROGRESS) =>
-  events.reduce((p, [kind, payload], i) => foldEvent(p, { seq: i + 1, kind, payload } as JobEvent), from)
+  events.reduce((p, [kind, payload], i) => foldEvent(p, { seq: i + 1, kind, payload }), from)
 const INITIAL_PROGRESS: Progress = { ...WAITING, waitingForSlot: false }
 
 describe('foldEvent and the server times of the events (#1579)', () => {
