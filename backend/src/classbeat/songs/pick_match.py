@@ -114,6 +114,19 @@ class MatchedPool:
             runs=(*self.runs, found.outcome),
         )
 
+    def searched(self, found: Found) -> "MatchedPool":
+        """This pool with a replacement search's matches and stage run, but none of its picks
+        (it found nothing usable, or the pool is full): a later search never asks them again."""
+        return MatchedPool(
+            eligible=self.eligible,
+            matches={**self.matches, **found.matches},
+            candidates=self.candidates,
+            swaps=self.swaps,
+            rounds=self.rounds,
+            missing=self.missing,
+            runs=(*self.runs, found.outcome),
+        )
+
     def counts(self) -> dict[str, dict[str, int]]:
         """``missing_by_status`` and ``spares`` (by use) for the log: codes and counts only."""
         missing = Counter(m.status for m in self.matches.values() if m.use == "missing")

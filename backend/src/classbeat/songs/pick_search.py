@@ -22,7 +22,6 @@ swallowed. Only counts are logged, by the caller.
 """
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Any, Final
 
 from classbeat.agent import AgentConfig, PickPlan
@@ -73,7 +72,7 @@ class PoolSearch:
         )
         grown = self.matched.extended(found)
         if len(grown.eligible) == len(self.matched.eligible):  # nothing usable, or no room
-            self.matched = replace(self.matched, runs=grown.runs, matches=grown.matches)
+            self.matched = self.matched.searched(found)
             return None
         track_ids = tuple(p.spotify_id for p in grown.playlist)
         playlist_id, wrapper = await write_pool_playlist(
