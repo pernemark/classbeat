@@ -7,8 +7,8 @@ a track's match status is a ``[<status>]`` token in its title, a job's end a sou
 - every track of the playlist is matched, analysed and read again (stage D), and designed on
   spotdown's sections only; the draft keeps its own record (``music.spotdown.record``);
 - a track spotdown cannot match or time has no spare: it stays untimed (#1577: MOWL's frame, one
-  span, stamped ``unusable``) within a quarter of the playlist, else ``analysis_failed`` and no revision;
-  a track spotdown cannot align (a local file) is ``analysis_failed``;
+  span, stamped ``unusable``) within a quarter of the playlist, else ``analysis_failed`` and no
+  revision; a track spotdown cannot align (a local file) is ``analysis_failed``;
 - spotdown unreachable (each kind) ends in its ``outage_policy`` category with its line logged;
 - a revise and a refit read the same analyses again (the record carry) and keep the field; a
   playlist that changed since is ``music_changed``; a base without the field is ``music_changed``
