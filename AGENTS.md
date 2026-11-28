@@ -48,6 +48,11 @@ head after the Sonnet rounds, never an Opus Developer.
   each with scope, acceptance criteria and dependencies ("Depends on #n").
 - A PR closes one issue (`Closes #n` in the body) and states its scope, its acceptance
   criteria and how they were tested.
+- **Exception: a small owner-driven change needs no issue** (owner, 2026-11-28, roadmap Amendment
+  40). A change the owner asks for directly that fits in one PR and is not part of a milestone's
+  split: the PR body starts `Owner-driven: no issue (roadmap Amendment 40).`, quotes the owner's
+  words with the date, and states scope, acceptance criteria and testing; the branch is
+  `owner-<YYYY-MM-DD>-<slug>`. The review gate is unchanged.
 - A milestone is done when all its issues are closed and its "done when" in the roadmap holds.
 - **No fixed limit on open PRs** (owner, 2026-11-21, roadmap Amendment 34; it replaces the earlier
   limit of four). The Architect uses sound judgement: open work only as fast as it can be reviewed,
@@ -158,7 +163,8 @@ a red `main` is fixed forward first, before other merges.
 
 ## Branches, worktrees and commits
 
-- Every task is a feature branch `<issue>-<slug>` and a PR. One writing agent per branch.
+- Every task is a feature branch `<issue>-<slug>` (an owner-driven change with no issue:
+  `owner-<YYYY-MM-DD>-<slug>`, roadmap Amendment 40) and a PR. One writing agent per branch.
 - Each writer needs an isolated checkout. In Codex Cloud, assign one issue branch per
   task and use its supplied checkout. Follow the [cloud setup](docs/codex.md#codex-cloud).
 - Local parallel developers each work in their own worktree: `scripts/worktree.sh new <issue> <slug>`

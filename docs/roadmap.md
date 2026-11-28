@@ -1,5 +1,23 @@
 # classbeat roadmap: a class designer for Intelligent Cycling (MOWL) as a web app
 
+## Amendment 40 (2026-11-28, owner decision: a small owner-driven change needs no issue)
+
+The owner, 2026-11-28: "if you'd rather skip issues for small owner-driven changes, I can add that
+exception to AGENTS.md" — "that sound like a good idea. Do it". This narrows "one issue per PR"
+(Amendment 34's "Unchanged" list and the orchestration paragraph of the plan).
+
+- **What counts.** A change the owner asks for directly (in a session, on a PR or in an issue
+  comment) that fits in one PR and is not part of a milestone's issue split: a fix or a small
+  feature, an owner rule, a doc. Milestone work keeps one issue per PR.
+- **The PR carries what the issue would.** Its body starts `Owner-driven: no issue (roadmap
+  Amendment 40).`, quotes the owner's words with the date, and states the scope, the acceptance
+  criteria and how they were tested. The branch is `owner-<YYYY-MM-DD>-<slug>`. When the change
+  depends on another PR, the body says "Depends on #n" as an issue would.
+- **Unchanged:** the review gate (a fresh Reviewer, `PASS` on the current head, green CI), merging
+  with `--match-head-commit`, Conventional Commits, one writing agent per branch, and
+  `docs/status.md` on every merge. An owner-driven change that turns out larger than one PR, or that
+  needs a security-critical design, gets issues after all.
+
 ## Amendment 39 (2026-11-26, owner decision: running is always available, the sport toggle follows the request, two sports are refused politely; issue #1544)
 
 The owner, 2026-11-26: "If user says it is a running class, switch to running." "Maybe a switch in UI user
