@@ -21,7 +21,16 @@ function QuestionLine({ question }: { question: ReadingQuestion }) {
  * (`ReadingQuestions`): the assumed answers pre-selected, "Design this class" and "Update the
  * reading". The confirm screen shows even when the reading asked nothing.
  */
-export function ReadingExtras({ extras, confirm = null }: { extras: Extras; confirm?: Confirmation | null }) {
+export function ReadingExtras({
+  extras,
+  confirm = null,
+  actionsTarget = null,
+}: {
+  extras: Extras
+  confirm?: Confirmation | null
+  /** Where the confirm buttons go in the planning layout (`ReadingQuestions`). */
+  actionsTarget?: HTMLElement | null
+}) {
   const t = useT()
   const { pinnedSongs, questions } = extras
   if (pinnedSongs.length === 0 && questions.length === 0 && confirm === null) return null
@@ -43,7 +52,7 @@ export function ReadingExtras({ extras, confirm = null }: { extras: Extras; conf
         </section>
       ) : null}
       {confirm !== null ? (
-        <ReadingQuestions key={confirm.interpretJobId} questions={questions} confirm={confirm} />
+        <ReadingQuestions key={confirm.interpretJobId} questions={questions} confirm={confirm} actionsTarget={actionsTarget} />
       ) : questions.length > 0 ? (
         <section aria-label={t('interp.questions')} className="flex flex-col gap-1">
           <h4 className="m-0 text-sm font-semibold uppercase tracking-wide text-muted">{t('interp.questions')}</h4>

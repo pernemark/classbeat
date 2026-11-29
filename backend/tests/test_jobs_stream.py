@@ -3,10 +3,12 @@
 
 import asyncio
 import contextlib
+import re
 import uuid
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from authtools import Env
@@ -25,6 +27,7 @@ from eventtools import (
     lease_of_env,
     login,
     parse,
+    parse_with_time,
     seeded,
     signed_in,
     until,
@@ -51,6 +54,22 @@ async def test_the_stream_replays_after_the_last_id_and_ends_on_the_terminal_eve
     assert [s for s, _, _ in parse(await collect(env, owner, job_id, after=2))] == [3, 4]
     assert await collect(env, owner, job_id, after=4) == []  # a reconnect after the end
     assert await collect(env, owner, job_id, after=99) == []
+
+
+async def test_every_frame_carries_the_time_the_event_was_stored_and_nothing_else_changes(
+    env: Env, jobs_admin: Connection
+) -> None:
+    owner = await env.user()
+    job_id = seeded(jobs_admin, owner)
+    add_event(jobs_admin, owner, job_id, "completed", {"revision_id": str(REVISION)})
+    finish(jobs_admin, job_id)
+    stored = jobs_admin.execute(
+        text("SELECT seq, created_at FROM job_events WHERE job_id = :j ORDER BY seq"), {"j": job_id}
+    ).all()
+    frames = parse_with_time(await collect(env, owner, job_id))
+    assert [(seq, at) for seq, _, _, at in frames] == [(r.seq, r.created_at) for r in stored]
+    assert frames[1][2] == {"attempt": 1}  # the payload is the model's own, plus ``at`` only
+    assert frames[3][2] == {"revision_id": str(REVISION)}
 
 
 async def test_the_stream_ends_after_waiting_for_approval_and_resumes_after_it(
@@ -283,10 +302,10 @@ async def test_the_endpoint_replays_the_owners_events_and_resumes(
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.headers["cache-control"] == "no-store"
-    assert response.text.startswith("id: 1\nevent: queued\ndata: {}\n\n")
-    assert response.text.endswith(
-        f'id: 4\nevent: completed\ndata: {{"revision_id":"{REVISION}"}}\n\n'
-    )
+    first_frame, *_, last_frame = chunks(response.text)
+    assert re.fullmatch(r'id: 1\nevent: queued\ndata: \{"at":"[^"]+"\}\n\n', first_frame)
+    done = rf'id: 4\nevent: completed\ndata: \{{"revision_id":"{REVISION}","at":"[^"]+"\}}\n\n'
+    assert re.fullmatch(done, last_frame)
     resumed = await env.client.get(url, headers={**cookie, "Last-Event-ID": "3"})
     assert [s for s, _, _ in parse(chunks(resumed.text))] == [4]
     first = await env.client.get(url + "?after=2", headers=cookie)

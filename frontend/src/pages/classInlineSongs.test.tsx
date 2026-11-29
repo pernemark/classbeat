@@ -64,10 +64,11 @@ afterEach(() => {
 })
 
 describe('song approval inside the workspace', () => {
-  it('lists the songs in the Class panel, under the page title, without a link to the job page', async () => {
+  it('lists the songs in the designing view, under the page title, without a link to the job page', async () => {
     fakeApi(waitingRoutes())
     renderAt(PAGE)
-    const work = await screen.findByRole('region', { name: 'Class' })
+    // No version yet: the songs wait inside the designing layout, which has no Chat and Class tabs (#1579).
+    const work = await screen.findByTestId('designing-view')
     const inline = await within(work).findByTestId('inline-songs')
     expect(within(inline).getByRole('heading', { level: 2, name: 'Songs for your class' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
@@ -77,8 +78,7 @@ describe('song approval inside the workspace', () => {
     expect(within(inline).getByText('Hills <b>bold</b>')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Review the songs' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Open the class' })).toBeNull()
-    // The class opens on its Class tab, where the songs are.
-    expect(screen.getByRole('tab', { name: 'Class' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: 'Class' })).toBeNull()
   })
 
   it('approves with the revision id and the hash only, then shows the designing state in place', async () => {

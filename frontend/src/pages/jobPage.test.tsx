@@ -129,7 +129,7 @@ describe('the Designing page', () => {
     })
     renderAt(`/jobs/${JOB_ID}`)
     await waitFor(() => {
-      expect(screen.getByTestId('progress')).toHaveTextContent('The designer has checked its draft 1 time(s).')
+      expect(screen.getByTestId('progress')).toHaveTextContent('The designer has checked its draft once.')
     })
     expect(screen.getByTestId('progress')).not.toHaveTextContent('Other mixes')
   })
@@ -191,7 +191,7 @@ describe('the Designing page', () => {
     await waitFor(() => {
       expect(screen.getByTestId('progress')).toHaveTextContent('Building your class')
     })
-    expect(screen.getByTestId('progress')).toHaveTextContent('checked its draft 1 time')
+    expect(screen.getByTestId('progress')).toHaveTextContent('Checked 1 draft of the ride against the music')
   })
 
   it('does not reconnect after a terminal event and then shows the read-only draft as text', async () => {
