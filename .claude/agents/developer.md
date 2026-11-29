@@ -21,7 +21,8 @@ and the roadmap sections and ADRs it names before writing code.
   reproduce. Keep command output short (`tail`, `-q`).
 - Commits and the PR title follow Conventional Commits; no `Co-Authored-By` trailer.
 - Open the PR with `gh pr create`, body: Scope, Acceptance criteria (each with how it's
-  tested), `Closes #<issue>`, and the footer
+  tested), `Closes #<issue>` (an owner-driven change with no issue starts the body
+  `Owner-driven: no issue (roadmap Amendment 40).` and quotes the owner instead), and the footer
   `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - When the Architect runs several Developers at once, open the PR as a **draft** (`gh pr create --draft`).
   CI skips drafts and its `ci` gate shows red there (owner, 2026-11-15), so run the lint, type checks and targeted tests locally before

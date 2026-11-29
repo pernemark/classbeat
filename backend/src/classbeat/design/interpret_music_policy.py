@@ -8,9 +8,10 @@ ready; there is no default music (roadmap Amendment 25). A playlist, named or ch
 without a Spotify connection (``spotify``) it is not taken, and a class with no music left is Not
 as asked ``needs_spotify``, or ``song_picking_unavailable`` when song picking is off for the user
 (nothing to connect: the Spotify page is hidden). A Swedebeat mix and "No music" need no Spotify. A
-running class uses MOWL playlists only (ADR 0018), the first one by default; with none it has no
-music and is Not as asked ``needs_mowl_playlist``. One ``music`` item records the source chosen (a
-closed value), after a Not as asked item for a choice a running class could not take.
+running class takes the same music by the same rules (ADR 0018 Amendment 7), except "No
+music", which has no running design yet: it is Not as asked ``no_music_cycling_only``. One
+``music`` item records the source chosen (a closed value), after a Not as asked item for a choice
+the class could not take.
 
 The music is the design input's own shape (``{"source": ...}``; ``{"source": "pick"}`` for a song
 pick), so the hand-off enqueues it unchanged. An id never reaches a model: the interpreter sees the
@@ -24,7 +25,8 @@ from classbeat.agent.interpretation_record import InterpretationItem, Origin, ke
 from classbeat.agent.interpreted import StatedMusic
 from classbeat.design import request_policy
 
-NEEDS_MOWL_PLAYLIST: Final = request_policy.NEEDS_MOWL_PLAYLIST
+NEEDS_MOWL_PLAYLIST: Final = request_policy.NEEDS_MOWL_PLAYLIST  # older stored rows only
+CYCLING_ONLY: Final = "no_music_cycling_only"  # "No music" on running (ADR 0018 Amendment 7)
 NEEDS_SPOTIFY: Final = request_policy.NEEDS_SPOTIFY
 SONG_PICKING_UNAVAILABLE: Final = request_policy.SONG_PICKING_UNAVAILABLE
 
@@ -49,14 +51,15 @@ def without_spotify_is_refused(
 ) -> bool:
     """Whether an interpretation with no Spotify connection can only end Not as asked
     ``needs_spotify``, so ``admit`` refuses it before any model call. It cannot when the music is
-    "No music" or a Swedebeat mix, when the sport is (or may be read as: no sport was chosen, and
-    running is always offered, #1544) running, which has MOWL playlists only (ADR 0018), or when
-    the request may name a Swedebeat mix (``mixes``). Never
+    "No music" or a Swedebeat mix, or when the request may name a Swedebeat mix (``mixes``). The
+    sport makes no difference: running takes the same music as cycling (ADR 0018 Amendment 7).
+    ``sport_override`` is kept for the callers. Never
     with the composer available (``composer``): its sketch needs no Spotify, and the song search
     asks for the connection when it is needed (ADR 0038 amendment of 2026-11-24, decision 6)."""
     if composer:
         return False
-    if music_source in ("none", "mowl_swedebeat_mix") or sport_override != "cycling":
+    del sport_override  # the same rule for both sports (ADR 0018 Amendment 7)
+    if music_source in ("none", "mowl_swedebeat_mix"):
         return False
     return not (music_source is None and mixes)
 
@@ -97,36 +100,25 @@ def choose(
     picking: bool = True,
 ) -> Music | None:
     """The music, or None (nothing to take: ``needs_spotify`` or, with ``picking`` off,
-    ``song_picking_unavailable`` for cycling; ``needs_mowl_playlist`` for running); the items go to
-    ``out``."""
+    ``song_picking_unavailable``, for either sport); the items go to ``out``. Running takes the
+    same music as cycling (ADR 0018 Amendment 7) except "No music" (``no_music_cycling_only``)."""
     running = sport == request_policy.ALL_SPORTS[1]
     available: dict[str, Music] = {}
     if override is not None:
         source = override.get("source")
-        if running and source != "mowl_spotify_playlist":
-            out.append(_item("not_as_asked", source, NEEDS_MOWL_PLAYLIST))
-        elif running or source != "mowl_spotify_playlist" or spotify:
+        if running and source == "none":
+            out.append(_item("not_as_asked", source, CYCLING_ONLY))
+        elif source != "mowl_spotify_playlist" or spotify:
             available["override"] = override
     if named is not None and named.value < len(options):
         option = options[named.value]
-        if running and option.kind != "playlist":
-            if named.origin == "explicit" and "override" not in available:
-                out.append(_item("not_as_asked", "mix", NEEDS_MOWL_PLAYLIST))
-        elif running or option.kind != "playlist" or spotify:
+        if option.kind != "playlist" or spotify:
             available["name_match"] = _choice(option)
     if pick_ready:
         available["pick"] = {"source": "pick"}
-    if running:
-        first = next((o for o in options if o.kind == "playlist"), None)
-        if first is not None:
-            available["first_playlist"] = _choice(first)
     chosen = request_policy.choose_music(sport, available)
     if chosen is None:
-        out.append(
-            _item(
-                "not_as_asked", None, NEEDS_MOWL_PLAYLIST if running else no_music_reason(picking)
-            )
-        )
+        out.append(_item("not_as_asked", None, no_music_reason(picking)))
         return None
     origin: Origin = "default"
     quote = None

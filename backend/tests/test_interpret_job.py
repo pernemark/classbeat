@@ -80,13 +80,13 @@ async def test_a_spotify_connection_that_is_not_the_users_is_refused(ienv: Inter
 
 
 NO_SPOTIFY: list[tuple[dict[str, Any], str]] = [
-    # #1544: running is always offered, so with no sport chosen the request may be read as a run
-    # (MOWL playlists only): it is read, and a cycling reading ends ``needs_spotify`` at the
-    # hand-off, still with no credit. Only a sport chosen as cycling is refused before the model.
-    ({}, "admitted"),  # free text, no music choice
+    # ADR 0018 Amendment 7: running takes the same music as cycling, so the sport makes no
+    # difference: a request that can only end with no music is refused before the model, whatever
+    # sport is chosen or read. "No music" and a Swedebeat mix need no Spotify.
+    ({}, "refused"),  # free text, no music choice
     (
         {"music_override": {"source": "mowl_spotify_playlist", "spotify_playlist_id": PLAYLIST}},
-        "admitted",
+        "refused",
     ),
     (
         {
@@ -97,7 +97,14 @@ NO_SPOTIFY: list[tuple[dict[str, Any], str]] = [
     ),
     ({"music_override": {"source": "none"}}, "admitted"),  # "No music"
     ({"music_override": {"source": "mowl_swedebeat_mix", "mix_id": "mix-1"}}, "admitted"),
-    ({"sport_override": "running"}, "admitted"),  # MOWL playlists only (ADR 0018)
+    ({"sport_override": "running"}, "refused"),  # as cycling (ADR 0018 Amendment 7)
+    (
+        {
+            "sport_override": "running",
+            "music_override": {"source": "mowl_swedebeat_mix", "mix_id": "mix-1"},
+        },
+        "admitted",
+    ),
     ({"sport_override": "cycling"}, "refused"),
 ]
 

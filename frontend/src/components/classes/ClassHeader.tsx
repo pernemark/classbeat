@@ -14,6 +14,7 @@ import { SaveActions, SaveNotices, SaveStatus } from './SavePanel'
 import { SendToPlayerActions } from './SendToPlayer'
 import type { SaveFlow } from './useSaveFlow'
 import type { PlayerFlow } from './useSendToPlayer'
+import { ClassStages, type ClassStage } from './ClassStages'
 
 // The confirmation, progress and outcome of a send load when a send has something to show.
 const SendToPlayerNotices = lazy(() => import('./SendToPlayerNotices'))
@@ -37,6 +38,7 @@ export function ClassHeader({
   deleting,
   onGoTo,
   onDelete,
+  early = null,
   notAsked = [],
 }: {
   summary: ClassSummary
@@ -52,6 +54,11 @@ export function ClassHeader({
   onDelete: () => void
   /** The shown version's Not as asked items, so a difference is seen before Save. */
   notAsked?: readonly InterpretationItem[]
+  /**
+   * Before the first version (owner, 2026-11-28): the stage the class is at. The header then shows the
+   * stages instead of the save and send actions and their notices, which have nothing to act on yet.
+   */
+  early?: ClassStage | null
 }) {
   const t = useT()
   const status = classStatus(summary)
@@ -64,8 +71,8 @@ export function ClassHeader({
         intro={versionLine}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <SaveActions flow={flow} />
-            <SendToPlayerActions flow={player} />
+            {early === null ? <SaveActions flow={flow} /> : null}
+            {early === null ? <SendToPlayerActions flow={player} /> : null}
             {canChangeSongs ? (
               <Button
                 variant="secondary"
@@ -76,12 +83,14 @@ export function ClassHeader({
                 {t('class.page.changeSongs')}
               </Button>
             ) : null}
-            <DuplicateClass
-              classId={summary.id}
-              title={summary.title}
-              revisionId={viewingId}
-              versionNumber={versionNumber}
-            />
+            {early === null ? (
+              <DuplicateClass
+                classId={summary.id}
+                title={summary.title}
+                revisionId={viewingId}
+                versionNumber={versionNumber}
+              />
+            ) : null}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" aria-label={t('class.page.moreActions')}>
@@ -108,24 +117,29 @@ export function ClassHeader({
           </div>
         }
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip tone={status.tone}>{status.label}</Chip>
-        {summary.sport === 'running' ? <Chip data-testid="sport">{t('class.page.running')}</Chip> : null}
-        {summary.soundless ? <Chip data-testid="soundless">{t('class.page.noMusic')}</Chip> : null}
-      </div>
-      <SaveStatus flow={flow} />
-      <NotAskedBefore items={notAsked} before="save" />
-      {player.showsState ? (
-        <Suspense fallback={null}>
-          <PlayerSentState summary={summary} />
-        </Suspense>
-      ) : null}
-      <SaveNotices flow={flow} />
-      {player.active ? (
-        <Suspense fallback={null}>
-          <SendToPlayerNotices flow={player} />
-        </Suspense>
-      ) : null}
+      {early !== null ? <ClassStages current={early} /> : null}
+      {early !== null ? null : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip tone={status.tone}>{status.label}</Chip>
+            {summary.sport === 'running' ? <Chip data-testid="sport">{t('class.page.running')}</Chip> : null}
+            {summary.soundless ? <Chip data-testid="soundless">{t('class.page.noMusic')}</Chip> : null}
+          </div>
+          <SaveStatus flow={flow} />
+          <NotAskedBefore items={notAsked} before="save" />
+          {player.showsState ? (
+            <Suspense fallback={null}>
+              <PlayerSentState summary={summary} />
+            </Suspense>
+          ) : null}
+          <SaveNotices flow={flow} />
+          {player.active ? (
+            <Suspense fallback={null}>
+              <SendToPlayerNotices flow={player} />
+            </Suspense>
+          ) : null}
+        </>
+      )}
     </header>
   )
 }

@@ -77,8 +77,9 @@ export function validateForm(t: TFunction, v: FormValues): { problem: string } |
   const name = v.title.trim()
   let problem: string | null = null
   if (name === '' || name.length > 100) problem = t('newclass.invalid.name')
-  else if (!noMusic && (running || v.music === 'playlist') && v.playlist === '') problem = t('newclass.invalid.playlist')
-  else if (!running && !noMusic && v.music === 'swedebeat_mix' && v.mixId === '') problem = t('newclass.invalid.mix')
+  // Running takes the same music as cycling (ADR 0018 Amendment 7): the same checks.
+  else if (!noMusic && v.music === 'playlist' && v.playlist === '') problem = t('newclass.invalid.playlist')
+  else if (!noMusic && v.music === 'swedebeat_mix' && v.mixId === '') problem = t('newclass.invalid.mix')
   else if (!inRange(parts.length_min, 10, 180)) problem = t('newclass.invalid.length')
   else if (v.maxMinutes !== null && parts.length_min > v.maxMinutes) problem = lengthSentence(t, v.maxMinutes)
   else if (!inRange(parts.climbs, 0, 10)) problem = t('newclass.invalid.climbs')

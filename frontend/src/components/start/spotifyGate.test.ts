@@ -25,7 +25,7 @@ describe('spotifyGate', () => {
     ['not connected, "No music"', NEEDS, NO_MIXES, NONE, false, null],
     ['not connected, a Swedebeat mix', NEEDS, MIXES, MIX, false, null],
     ['not connected, mixes on: the request may name a mix', NEEDS, MIXES, null, false, { need: 'connect', blocking: false }],
-    ['not connected, a running class', NEEDS, NO_MIXES, null, true, null],
+    ['not connected, a running class: as cycling (ADR 0018 Amendment 7)', NEEDS, NO_MIXES, null, true, connect],
     ['connected, working playlist not allowed, request left to classbeat', CONSENT, NO_MIXES, null, false, { need: 'consent', blocking: true }],
     ['connected, working playlist not allowed, a playlist', CONSENT, NO_MIXES, PLAYLIST, false, null],
     ['connected, working playlist not allowed, "No music"', CONSENT, NO_MIXES, NONE, false, null],
@@ -36,11 +36,12 @@ describe('spotifyGate', () => {
     ['song picking unavailable, "No music"', OFF, NO_MIXES, NONE, false, null],
     ['song picking unavailable, a Swedebeat mix', OFF, MIXES, MIX, false, null],
     ['song picking unavailable, mixes on: the request may name a mix', OFF, MIXES, null, false, { need: 'unavailable', blocking: false }],
-    ['song picking unavailable, a running class', OFF, NO_MIXES, null, true, null],
+    ['song picking unavailable, a running class: as cycling', OFF, NO_MIXES, null, true, unavailable],
     ['status could not be read: the server answers', UNREACHABLE, NO_MIXES, null, false, null],
   ]
-  it.each(cases)('%s', (_name, songs, swedebeat, override, running, expected) => {
-    expect(spotifyGate(songs, swedebeat, override, running)).toEqual(expected)
+  // `running` stays in the table to show the sport makes no difference (ADR 0018 Amendment 7).
+  it.each(cases)('%s', (_name, songs, swedebeat, override, _running, expected) => {
+    expect(spotifyGate(songs, swedebeat, override)).toEqual(expected)
   })
 })
 

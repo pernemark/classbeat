@@ -101,6 +101,7 @@ export const REASONS: Record<string, CatalogueKey> = {
   shape_off: 'interp.reason.shape_off',
   shape_untagged: 'interp.reason.shape_untagged',
   cycling_only: 'interp.reason.cycling_only',
+  no_music_cycling_only: 'interp.reason.no_music_cycling_only',
   shape_too_large: 'interp.reason.shape_too_large',
 }
 

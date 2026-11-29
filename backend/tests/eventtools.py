@@ -76,15 +76,26 @@ def chunks(body: str) -> list[str]:
     return [part + "\n\n" for part in body.split("\n\n") if part]
 
 
-def parse(frames: list[str]) -> list[tuple[int, str, dict[str, Any]]]:
+def parse_with_time(frames: list[str]) -> list[tuple[int, str, dict[str, Any], datetime]]:
+    """The frames as (seq, kind, payload, at).
+
+    Every frame must carry ``at`` (ISO 8601, with a zone); the payload is returned without it, so
+    it compares to what the event stored."""
     out = []
     for item in frames:
         if item.startswith(":"):
             continue
         lines = item.strip("\n").split("\n")
         assert [line.split(": ", 1)[0] for line in lines] == ["id", "event", "data"]
-        out.append((int(lines[0][4:]), lines[1][7:], json.loads(lines[2][6:])))
+        payload = json.loads(lines[2][6:])
+        at = datetime.fromisoformat(payload.pop("at"))
+        assert at.tzinfo is not None
+        out.append((int(lines[0][4:]), lines[1][7:], payload, at))
     return out
+
+
+def parse(frames: list[str]) -> list[tuple[int, str, dict[str, Any]]]:
+    return [(seq, kind, payload) for seq, kind, payload, _ in parse_with_time(frames)]
 
 
 async def signed_in(_: None = None) -> bool:

@@ -131,7 +131,7 @@ def test_the_sport_override_is_stated() -> None:
     assert "sport" in got.brief.explicit
 
 
-def test_a_running_class_drops_bike_knobs_and_games_and_uses_a_playlist() -> None:
+def test_a_running_class_drops_bike_knobs_and_games_and_takes_the_named_mix() -> None:
     offer = Offer(sports=("cycling", "running"), options=OPTIONS, pick_ready=True)
     got = resolve(
         read(
@@ -149,15 +149,33 @@ def test_a_running_class_drops_bike_knobs_and_games_and_uses_a_playlist() -> Non
     items = by_path(got.items)
     assert items["climbs"][0].reason_code == "cycling_only"
     assert items["games.0"][0].reason_code == "game_on_running"
-    assert [i.reason_code for i in items["music"]] == ["needs_mowl_playlist", None]
-    assert got.music == {"source": "mowl_spotify_playlist", "spotify_playlist_id": PLAYLIST}
+    # ADR 0018 Amendment 7: running takes a mix as cycling does, never a first MOWL playlist.
+    assert [i.reason_code for i in items["music"]] == [None]
+    assert got.music == {"source": "mowl_swedebeat_mix", "mix_id": "mix-1"}
 
 
-def test_a_running_class_with_no_playlist_has_no_music() -> None:
-    offer = Offer(sports=("cycling", "running"), options=(OPTIONS[1],))
+def test_a_running_class_with_no_music_it_can_take_is_needs_spotify_as_cycling() -> None:
+    # ADR 0018 Amendment 7: no first MOWL playlist default, even with playlists offered.
+    offer = Offer(sports=("cycling", "running"), options=OPTIONS)
     got = resolve(read(sport=stated("running")), REQUEST, offer)
     assert got.music is None
-    assert by_path(got.items)["music"][-1].reason_code == "needs_mowl_playlist"
+    assert by_path(got.items)["music"][-1].reason_code == "needs_spotify"
+
+
+def test_a_running_class_picks_songs_and_takes_the_users_playlist_as_cycling() -> None:
+    offer = Offer(sports=("cycling", "running"), options=OPTIONS, spotify=True, pick_ready=True)
+    picked = resolve(read(sport=stated("running")), REQUEST, offer)
+    assert picked.music == {"source": "pick"}
+    chosen = resolve(read(sport=stated("running")), REQUEST, offer, music_override=PLAYLIST_CHOICE)
+    assert chosen.music == PLAYLIST_CHOICE
+
+
+def test_no_music_on_a_running_class_is_not_as_asked_cycling_only() -> None:
+    offer = Offer(sports=("cycling", "running"), options=OPTIONS, spotify=True, pick_ready=True)
+    got = resolve(read(sport=stated("running")), REQUEST, offer, music_override={"source": "none"})
+    assert got.music != {"source": "none"}
+    codes = [(i.origin, i.reason_code) for i in by_path(got.items)["music"]]
+    assert ("not_as_asked", "no_music_cycling_only") in codes
 
 
 def test_games_are_kept_closed_and_a_short_one_is_held_to_the_floor() -> None:
@@ -240,16 +258,16 @@ def test_an_index_beyond_the_options_is_no_match() -> None:
 @pytest.mark.parametrize(
     ("kwargs", "refused"),
     [
-        # #1544: running is always offered, so with no sport chosen the request may be read as
-        # running (MOWL playlists only) and is never refused before the reading; only a sport
-        # chosen as cycling can be (``running_offered`` is gone with the switch).
-        ({}, False),
-        ({"music_source": "mowl_spotify_playlist"}, False),
+        # ADR 0018 Amendment 7: running takes the same music as cycling, so the sport makes no
+        # difference: a request that can only end with no music is refused before the reading.
+        ({}, True),
+        ({"music_source": "mowl_spotify_playlist"}, True),
         ({"sport_override": "cycling"}, True),
         ({"sport_override": "cycling", "music_source": "mowl_spotify_playlist"}, True),
         ({"sport_override": "cycling", "music_source": "none"}, False),
         ({"sport_override": "cycling", "music_source": "mowl_swedebeat_mix"}, False),
-        ({"sport_override": "running"}, False),
+        ({"sport_override": "running"}, True),
+        ({"sport_override": "running", "music_source": "mowl_swedebeat_mix"}, False),
         ({"sport_override": "cycling", "mixes": True}, False),  # may name a Swedebeat mix
         ({"sport_override": "cycling", "mixes": True, "music_source": "pick"}, True),
     ],
@@ -303,10 +321,10 @@ def test_a_cycling_class_with_no_music_says_whether_spotify_could_help(
     assert by_path(got.items)["music"][-1].reason_code == reason
 
 
-def test_a_running_class_with_no_playlist_is_never_a_spotify_matter() -> None:
-    offer = Offer(sports=("cycling", "running"), song_picking=False)
+def test_a_running_class_with_no_music_says_whether_spotify_could_help_as_cycling() -> None:
+    offer = Offer(sports=("cycling", "running"), options=OPTIONS, song_picking=False)
     got = resolve(read(), REQUEST, offer, sport_override="running")
-    assert by_path(got.items)["music"][-1].reason_code == "needs_mowl_playlist"
+    assert by_path(got.items)["music"][-1].reason_code == "song_picking_unavailable"
 
 
 @pytest.mark.parametrize(

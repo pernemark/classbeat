@@ -57,7 +57,7 @@ from classbeat.agent.schemas import RunningDraft
 from classbeat.agent.stage import ToolError
 from classbeat.agent.stored_draft import stored_draft
 from classbeat.context import UserContext
-from classbeat.design import chat, mixadmit, music_kind, revision, revision_refit, sport
+from classbeat.design import chat, mixadmit, music_kind, revision, revision_refit
 from classbeat.design.games_policy import RETIRED, has_retired_game
 from classbeat.design.kind import (
     CLASS_MUSIC_SOURCE,
@@ -224,8 +224,6 @@ async def run(job_run: JobRun) -> Complete:
         raise JobFailure("invalid_input")  # defence in depth: admit refuses it ``game_retired``
     if music_kind.is_none(row.music_source) or isinstance(music, NoMusicChoice):
         raise JobFailure("invalid_input")  # defence in depth: admit refuses a soundless class
-    if brief.sport == sport.RUNNING and isinstance(music, SwedebeatMusicChoice):
-        raise JobFailure("internal")  # running v1 has no mix (ADR 0018)
     if isinstance(music, SwedebeatMusicChoice):
         await mixadmit.still_on(job_run, runtime.swedebeat_enabled)  # before anything is called
     await job_run.stage("music")

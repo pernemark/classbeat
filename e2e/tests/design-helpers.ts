@@ -93,9 +93,10 @@ export async function chooseLength(form: Locator, minutes: number): Promise<void
   await form.getByLabel('Length in minutes').fill(String(minutes))
 }
 
-/** Open the Advanced form. A cycling class on a playlist needs Spotify (roadmap Amendment 25): when
- *  the form asks for it, the fake Spotify is connected first and the form opened again. */
-async function openAdvancedForCycling(page: Page): Promise<Locator> {
+/** Open the Advanced form. A class on a playlist needs Spotify (roadmap Amendment 25; running as
+ *  cycling, ADR 0018 Amendment 7): when the form asks for it, the fake Spotify is connected first and
+ *  the form opened again. */
+export async function openAdvancedWithSpotify(page: Page): Promise<Locator> {
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.getByRole('link', { name: 'New class' }).click()
     await page.getByRole('link', { name: /^Advanced/ }).click()
@@ -108,7 +109,7 @@ async function openAdvancedForCycling(page: Page): Promise<Locator> {
 }
 
 export async function startDesign(page: Page, title: string, playlistName: string, climbs = '1'): Promise<string> {
-  const form = await openAdvancedForCycling(page)
+  const form = await openAdvancedWithSpotify(page)
   await form.getByLabel('Class name').fill(title)
   await choosePlaylist(form, playlistName)
   await chooseLength(form, 30)

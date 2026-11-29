@@ -18,6 +18,19 @@ export interface Progress {
    * reason `analysis_slot`, #572). Cleared when a worker claims it again.
    */
   waitingForSlot: boolean
+  /** When the first attempt was claimed (ms since the epoch, the server's clock), or null. */
+  startedAt: number | null
+  /** When each stage started, in order (ms, the server's clock): the page shows step times and an estimate. */
+  stageStarts: readonly { stage: string; at: number | null }[]
+  /** The tools the current stage has called, by name, with how often (reset at each stage). */
+  stageTools: Readonly<Record<string, number>>
+}
+
+/** The server's time of an event (`at`, ISO 8601), or null when it has none. */
+function eventTime(payload: Record<string, unknown>): number | null {
+  if (typeof payload.at !== 'string') return null
+  const ms = Date.parse(payload.at)
+  return Number.isNaN(ms) ? null : ms
 }
 
 const INITIAL: Progress = {
@@ -28,6 +41,22 @@ const INITIAL: Progress = {
   operation: null,
   cancelRequested: false,
   waitingForSlot: false,
+  startedAt: null,
+  stageStarts: [],
+  stageTools: {},
+}
+
+/**
+ * A stage that starts again (a retried attempt) keeps its first start, so the time of the earlier
+ * attempt is not lost, and the steps recorded after it are dropped: they start again in order.
+ */
+export function startStage(
+  starts: Progress['stageStarts'],
+  stage: string,
+  at: number | null,
+): Progress['stageStarts'] {
+  const seen = starts.findIndex((s) => s.stage === stage)
+  return seen < 0 ? [...starts, { stage, at }] : starts.slice(0, seen + 1)
 }
 
 export function foldEvent(progress: Progress, event: JobEvent): Progress {
@@ -39,14 +68,22 @@ export function foldEvent(progress: Progress, event: JobEvent): Progress {
         retry: null,
         waitingForSlot: false,
         attempt: typeof payload.attempt === 'number' ? payload.attempt : progress.attempt,
+        startedAt: progress.startedAt ?? eventTime(payload),
       }
-    case 'stage_started':
+    case 'stage_started': {
+      const stage = typeof payload.stage === 'string' ? payload.stage : null
       return {
         ...progress,
-        stage: typeof payload.stage === 'string' ? payload.stage : progress.stage,
+        stage: stage ?? progress.stage,
+        stageStarts: stage === null ? progress.stageStarts : startStage(progress.stageStarts, stage, eventTime(payload)),
+        stageTools: stage === null ? progress.stageTools : {},
       }
-    case 'tool_called':
-      return { ...progress, toolCalls: progress.toolCalls + 1 }
+    }
+    case 'tool_called': {
+      const tool = typeof payload.tool === 'string' ? payload.tool : null
+      const stageTools = tool === null ? progress.stageTools : { ...progress.stageTools, [tool]: (progress.stageTools[tool] ?? 0) + 1 }
+      return { ...progress, toolCalls: progress.toolCalls + 1, stageTools }
+    }
     case 'retry_scheduled':
       return { ...progress, retry: typeof payload.category === 'string' ? payload.category : '' }
     case 'external_operation':

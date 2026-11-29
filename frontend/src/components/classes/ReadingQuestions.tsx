@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MY_PLAYLISTS_INDEX } from '../../api/readingExtras'
 import { useComposerFlag } from '../../hooks/composer/useComposerFlag'
 import type { ReadingQuestion } from '../../api/readingExtras'
@@ -107,7 +108,16 @@ function QuestionBlock({
  * is read again (no class credit). A reading with no music question still offers "No music", and
  * the closed "Use one of my playlists" answer shows a playlist picker. Nothing is sent before.
  */
-export function ReadingQuestions({ questions, confirm }: { questions: readonly ReadingQuestion[]; confirm: Confirmation }) {
+export function ReadingQuestions({
+  questions,
+  confirm,
+  actionsTarget = null,
+}: {
+  questions: readonly ReadingQuestion[]
+  confirm: Confirmation
+  /** The planning layout's side panel (owner, 2026-11-28): the buttons show there, the answers stay here. */
+  actionsTarget?: HTMLElement | null
+}) {
   const t = useT()
   const [answers, setAnswers] = useState<ConfirmAnswers>(() => initialAnswers(questions))
   // The same answer the server's re-read admit uses (`composer_available`): `GET /api/connections`' `composer_flow`; a failed read hides the option.
@@ -124,6 +134,20 @@ export function ReadingQuestions({ questions, confirm }: { questions: readonly R
       if (refused !== null) setError(rereadErrorText(t, refused))
     })
   }
+  const side = actionsTarget !== null
+  const actions = (
+    <>
+      {error !== null ? <Notice kind="error">{error}</Notice> : null}
+      <div className={side ? 'flex flex-col gap-2.5' : 'flex flex-wrap gap-2'}>
+        <Button className={side ? 'min-h-14 text-[1.0625rem] font-bold' : undefined} disabled={sending || dirty || blocked} onClick={confirm.onDesign}>
+          {t('interp.confirm.design')}
+        </Button>
+        <Button variant="secondary" disabled={sending || !dirty || blocked} onClick={update}>
+          {t('interp.confirm.update')}
+        </Button>
+      </div>
+    </>
+  )
   return (
     <form
       aria-label={t('interp.confirm.title')}
@@ -168,15 +192,7 @@ export function ReadingQuestions({ questions, confirm }: { questions: readonly R
           setAnswers({ ...answers, note: e.target.value })
         }}
       />
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={sending || dirty || blocked} onClick={confirm.onDesign}>
-          {t('interp.confirm.design')}
-        </Button>
-        <Button variant="secondary" disabled={sending || !dirty || blocked} onClick={update}>
-          {t('interp.confirm.update')}
-        </Button>
-      </div>
+      {actionsTarget === null ? actions : createPortal(actions, actionsTarget)}
     </form>
   )
 }

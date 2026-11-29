@@ -77,6 +77,21 @@ describe('the hand-off from the start screen', () => {
     expect(asked[0]?.body).toEqual({ interpret_job_id: READING }) // the reading the instructor confirmed
   })
 
+  it('puts Design this class in the planning layout side panel, and clicking it starts the design (#1579)', async () => {
+    const api = fakeApi(routes({ [INTERPRETATION]: reading(), [DESIGN]: () => ({ job_id: DESIGN_JOB }), ...designJob }))
+    renderAt(PAGE)
+    const button = await screen.findByRole('button', { name: 'Design this class' })
+    expect(screen.getByTestId('planning-view')).toContainElement(button)
+    const side = screen.getByRole('complementary', { name: 'Summary and actions' })
+    expect(side).toContainElement(button) // not under the questions: the panel stays in view
+    expect(api.to('POST', `${CLASS_PATH}/design-from-interpretation`)).toHaveLength(0)
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(api.to('POST', `${CLASS_PATH}/design-from-interpretation`)).toHaveLength(1)
+    })
+    expect(api.to('POST', `${CLASS_PATH}/design-from-interpretation`)[0]?.body).toEqual({ interpret_job_id: READING })
+  })
+
   it('waits for the confirmation again on reopening (the hand-off itself stays idempotent)', async () => {
     const api = fakeApi(routes({ [INTERPRETATION]: reading(), [DESIGN]: { job_id: DESIGN_JOB } }))
     const first = renderAt(PAGE)
@@ -354,7 +369,7 @@ describe('the hand-off from the start screen', () => {
     expect(screen.queryByText('Your request could not be read.')).toBeNull()
   })
 
-  it('waits while the reading job runs and says so in the status pill', async () => {
+  it('waits while the reading job runs and marks Reading in the stages', async () => {
     fakeApi(
       routes(
         { [INTERPRETATION]: () => reason(409, 'not_ready') },
@@ -363,6 +378,8 @@ describe('the hand-off from the start screen', () => {
     )
     renderAt(PAGE)
     expect(await screen.findByText('Reading your request.')).toBeInTheDocument()
-    expect(screen.getByTestId('class-header')).toHaveTextContent('Reading your request')
+    // Before the first version the header shows the stages in place of the status pill (#1579).
+    const stages = within(screen.getByTestId('class-header')).getByRole('navigation', { name: 'Where your class is' })
+    expect(within(stages).getByText('Reading', { exact: false }).closest('li')).toHaveAttribute('aria-current', 'step')
   })
 })

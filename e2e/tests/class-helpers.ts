@@ -1,6 +1,15 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { signInThroughUi, signUpThroughUi, uniqueEmail } from './helpers'
-import { chooseLength, connectMowl, choosePlaylist, fakeControl, getJob, jobId, startDesign } from './design-helpers'
+import {
+  chooseLength,
+  connectMowl,
+  choosePlaylist,
+  fakeControl,
+  getJob,
+  jobId,
+  openAdvancedWithSpotify,
+  startDesign,
+} from './design-helpers'
 import { useModelScript, type ModelScript } from './model-script'
 
 // Shared by class-save.spec.ts and class-usage.spec.ts (M3b T2, ADR 0007 section 13): sign up,
@@ -90,12 +99,11 @@ export async function designAndOpen(page: Page, title: string, playlistName: str
   return id
 }
 
-/** Open the new-class form and choose Running (always offered since #1544), then
- *  fill it for the recorded running script (30 minutes, one playlist) and start the design. */
+/** Open the new-class form (with Spotify, which a running class on a playlist needs as cycling does,
+ *  ADR 0018 Amendment 7) and choose Running (always offered since #1544), then fill it for the
+ *  recorded running script (30 minutes, one playlist) and start the design. */
 export async function startRunningDesign(page: Page, title: string, playlistName: string): Promise<string> {
-  await page.getByRole('link', { name: 'New class' }).click()
-  await page.getByRole('link', { name: /^Advanced/ }).click()
-  const form = page.getByRole('form', { name: 'New class' })
+  const form = await openAdvancedWithSpotify(page)
   await form.getByRole('radio', { name: 'Running', exact: true }).click()
   await form.getByLabel('Class name').fill(title)
   await choosePlaylist(form, playlistName)

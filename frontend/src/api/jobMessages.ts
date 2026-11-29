@@ -232,9 +232,6 @@ export const songsOnlyChange = (): string => t('job.use.changeSongs')
 /** The same for a class whose music is a playlist of the user's own: it has no Change songs. */
 export const songsOnlyOwnPlaylist = (): string => t('job.use.newClassForSongs')
 
-/** The same for a running class: it is built on one MOWL playlist and has no song picking at all. */
-export const musicOnlyRunning = (): string => t('job.use.otherMusicRunning')
-
 /** The same while the class's own song pick is not done (waiting, expired, stopped). */
 export const songsOnlyPickPending = (): string => t('job.use.finishSongs')
 

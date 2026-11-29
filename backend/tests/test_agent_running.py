@@ -10,6 +10,7 @@ cycling's prompt versions, schemas and first message pinned to what they were be
 flag's core rule; the running rule profiles; the diff of two running drafts; the compose default.
 """
 
+import dataclasses
 import json
 import re
 import uuid
@@ -32,7 +33,7 @@ from classbeat.agent.model_input import MusicData
 from classbeat.agent.provider import ToolCall
 from classbeat.agent.records import Provenance
 from classbeat.agent.revise import SYSTEM_PROMPT as CYCLING_REVISE_PROMPT
-from classbeat.agent.revise import ReviseContext, ReviseResult, SongsRequested, revise_stage
+from classbeat.agent.revise import Kept, ReviseContext, ReviseResult, SongsRequested, revise_stage
 from classbeat.agent.running import (
     DESIGN_SYSTEM_PROMPT,
     REVISE_SYSTEM_PROMPT,
@@ -71,11 +72,13 @@ RUN = {"sport": "running", "length_min": 30, "intensity": "moderate"}
 # #1040 (tempo adjacency): choose_songs changed once more, on purpose: a tempo guidance line.
 # #1133 (music taste): pick_pool changed on purpose: the find_songs tool and its guidance.
 # #1493 (the ride shape): design and revise changed on purpose: the section tag and the shape rules.
+# #1578 (ADR 0018 Amendment 7): pick_pool and choose_songs changed on purpose: the song stages are
+# shared by both sports now, and their prompts name running classes ("sport": "running").
 CYCLING_PROMPT_VERSIONS = {
     "design": "f35eca26e771544373e63fcef1e36d6a36ad4a05e060837d65e04c1bec722f83",
     "revise": "c5e9582a5641f81cc1689a46f8bdbbd80e353b51c7db36c90c2e058c26d34632",
-    "pick_pool": "e1887da4f5959cc9adb94ae3a3d332161dda107364c7f7c6363ad8ea1b826a75",
-    "choose_songs": "74882603467ec87dc133b32addc24491c2f0e68d45f6a7c92f4d9f49f2a560ac",
+    "pick_pool": "9f8f8cb50e7556f6dc678d64fa0599ac0c90f47a8dcd5d6d7b47570acebc1089",
+    "choose_songs": "8aa6e04016ab4e6c2af0e319bb362b748a94a261343658e059ab0925d4978f4c",
 }
 # Words of cycling's that a running prompt must never use (ADR 0018 section 2).
 CYCLING_WORDS = re.compile(
@@ -348,8 +351,37 @@ def test_a_running_revise_ends_with_a_result_or_songs_requested(data: MusicData)
     songs = dispatch(stage, ToolCall("c", "songs_requested", {}))
     assert songs.final
     assert isinstance(songs.output, SongsRequested)
-    with pytest.raises(ValueError, match="no song picking"):
-        running_revise_stage(revise_ctx(data, songs_changed=True))
+
+
+def test_a_running_change_songs_revises_on_the_running_stage(data: MusicData) -> None:
+    """ADR 0018 Amendment 7: running takes picked songs as cycling does, so Change songs
+    (``revise_songs``, ``songs_changed``) revises a running class on its own stage and prompt."""
+    ctx = revise_ctx(data, songs_changed=True)
+    stage = revise_stage_for(ctx)
+    assert stage.system == REVISE_SYSTEM_PROMPT
+    done = dispatch(stage, ToolCall("c", "submit_draft", {"draft": running_draft(), "note": "x"}))
+    assert isinstance(done.output, ReviseResult)
+    assert isinstance(done.output.result.draft, RunningDraft)
+    message = ctx.first_message()
+    assert message.startswith(cycling_input.REVISE_MESSAGE + cycling_input.SONGS_CHANGED)
+    assert cycling_input.MUSIC_CHANGED not in message
+    assert payload(message)["brief"]["sport"] == "running"
+    plain = revise_ctx(data).first_message()
+    assert cycling_input.SONGS_CHANGED not in plain
+    with pytest.raises(ValueError, match="running"):
+        revise_stage(ctx)  # the cycling stage never takes a running class
+
+
+def test_a_running_revise_with_an_edit_overlay_fails_closed(data: MusicData) -> None:
+    """The editor's overlay is cycling's (#1451): a running revise that carries one is refused
+    before any model message, with or without new songs."""
+    for songs_changed in (False, True):
+        ctx = dataclasses.replace(
+            revise_ctx(data, songs_changed=songs_changed),
+            kept=Kept("fixed", lambda result, _map: (result, None)),
+        )
+        with pytest.raises(ValueError, match="edit overlay"):
+            ctx.first_message()
 
 
 # --- what the model sees -------------------------------------------------------------------------

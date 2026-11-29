@@ -40,11 +40,13 @@ from classbeat.models.versions import all_prompt_versions
 # crossfade between adjacent tempos and on the tempo_jumps note of check_song_list.
 # #1493 (the ride shape): design, revise, soundless_design and soundless_revise changed on purpose
 # (suite version 31): the section tag on a segment and the shape rules.
+# #1578 (ADR 0018 Amendment 7, item 2): pick_pool and choose_songs changed on purpose (suite
+# version 36): the song stages serve running too, and their prompts name running classes.
 PINNED = {
     "design": "f35eca26e771544373e63fcef1e36d6a36ad4a05e060837d65e04c1bec722f83",
     "revise": "c5e9582a5641f81cc1689a46f8bdbbd80e353b51c7db36c90c2e058c26d34632",
-    "pick_pool": "e1887da4f5959cc9adb94ae3a3d332161dda107364c7f7c6363ad8ea1b826a75",
-    "choose_songs": "74882603467ec87dc133b32addc24491c2f0e68d45f6a7c92f4d9f49f2a560ac",
+    "pick_pool": "9f8f8cb50e7556f6dc678d64fa0599ac0c90f47a8dcd5d6d7b47570acebc1089",
+    "choose_songs": "8aa6e04016ab4e6c2af0e319bb362b748a94a261343658e059ab0925d4978f4c",
     # The running stages (ADR 0018), listed since E1 (#465) under their own keys.
     "running_design": "34ab4d8266807dce71af20b22115d6b103afbcea73c4e2abeefae41a3cdcea96",
     "running_revise": "5b5a99c92433da84c0ff8cacfd71e8b4c0081e02d53e13d316839923b9024e0a",

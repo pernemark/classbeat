@@ -45,6 +45,8 @@ def song_facts(
         "songs": n,
         "crossfade_sec": crossfade_sec,
     }
+    if brief.sport == "running":  # ADR 0018 Amendment 7; a cycling message stays as it was
+        facts["sport"] = "running"
     if brief.music_taste is not None:
         facts["music_taste"] = taste_view(brief.music_taste)
     if mode == "replace":

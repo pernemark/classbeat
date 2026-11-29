@@ -44,9 +44,11 @@ MAX_RESULTS: Final = 10
 MAX_RANGE_MESSAGES: Final = 10
 
 SYSTEM_PROMPT: Final = """\
-You pick candidate songs for indoor-cycling classes. The instructor describes a class; you search \
-Spotify for songs that could work in it, and hand back a pool of candidates. A second step then \
-analyses the pool's real tempo and length and chooses the final songs, so give it room to choose.
+You pick candidate songs for indoor classes: cycling, or running when the message says "sport": \
+"running" (a treadmill class; the songs carry the runners' pace). The instructor describes a \
+class; you search Spotify for songs that could work in it, and hand back a pool of candidates. \
+A second step then analyses the pool's real tempo and length and chooses the final songs, so give \
+it room to choose.
 
 You get a brief (length, intensity, climbs, sprints, races, an FTP test, a style and the \
 instructor's own words), the number of songs the class needs, and the pool size to hand back. In \

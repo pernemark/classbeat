@@ -16,7 +16,8 @@ from sqlalchemy import text
 
 from classbeat.agent import AgentConfig, Brief, JobStageHost, run_stage
 from classbeat.agent.provider import ModelProvider
-from classbeat.agent.revise import ReviseContext, ReviseResult, revise_stage
+from classbeat.agent.revise import ReviseContext, ReviseResult
+from classbeat.agent.running import revise_stage_for
 from classbeat.agent.stored_draft import stored_draft
 from classbeat.crypto.keks import KeyRing
 from classbeat.design import (
@@ -81,8 +82,6 @@ async def run_revise_phase_two(
         )
         try:
             brief = Brief.model_validate(base.brief)
-            if brief.sport != "cycling":
-                raise JobFailure("invalid_input")  # ADR 0018: running has no song picking
             base_draft = stored_draft(base.content, brief.sport)
         except ValidationError:
             raise JobFailure("internal") from None
@@ -117,7 +116,7 @@ async def run_revise_phase_two(
             kept=kept,
         )
         outcome = await run_stage(
-            JobStageHost(run), provider, revise_stage(ctx), ctx.first_message(), stage
+            JobStageHost(run), provider, revise_stage_for(ctx), ctx.first_message(), stage
         )
         if not isinstance(outcome.output, ReviseResult):
             raise JobFailure("internal")
@@ -143,7 +142,7 @@ async def run_revise_phase_two(
             extra=stated.items,
             stated=bool(brief.explicit or brief.shape),
         )
-        change = diff.summarize(base.content, draft.content)
+        change = diff.summarize(base.content, draft.content, brief.sport)  # ADR 0018 Amendment 7
         mowl_playlist_id = step.data.playlist_id
         source = json.dumps(music_source(final), sort_keys=True, ensure_ascii=False)
 

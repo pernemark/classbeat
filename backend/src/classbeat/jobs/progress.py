@@ -20,7 +20,7 @@ from classbeat.db import user_session
 
 _STATE = text("SELECT state FROM jobs WHERE id = :job_id AND owner_id = :owner_id")
 _EVENTS = text(
-    "SELECT seq, kind, payload FROM job_events "
+    "SELECT seq, kind, payload, created_at FROM job_events "
     "WHERE job_id = :job_id AND owner_id = :owner_id AND seq > :after ORDER BY seq LIMIT :limit"
 )
 # ``sport``: the class's stored brief's (ADR 0018; absent = cycling), to read the content with.
@@ -38,6 +38,9 @@ class StoredEvent:
     seq: int
     kind: str
     payload: dict[str, Any]
+    # When the event was stored (the server's clock): the page shows how long each step took and
+    # estimates the rest (owner, 2026-11-28). None for an event built without one.
+    at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +63,7 @@ async def read_page(
         if state is None:
             return None
         rows = (await db.execute(_EVENTS, {**params, "after": after, "limit": limit})).all()
-    return Page(state, [StoredEvent(r.seq, r.kind, r.payload) for r in rows])
+    return Page(state, [StoredEvent(r.seq, r.kind, r.payload, r.created_at) for r in rows])
 
 
 @dataclass(frozen=True, slots=True)

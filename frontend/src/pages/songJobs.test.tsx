@@ -535,6 +535,14 @@ describe('a request that only asks for other songs (use_change_songs)', () => {
     expect(panel).toHaveFocus()
   })
 
+  it('offers Change songs to a running class on picked songs as to cycling (ADR 0018 Amendment 7)', async () => {
+    fakeApi(routes({ songs: SONGS, sport: 'running' }))
+    renderAt(`/classes/${CLASS_ID}`)
+    const outcome = await screen.findByTestId('use-change-songs')
+    expect(outcome).toHaveTextContent('Use Change songs to pick other ones.')
+    expect(within(outcome).getByRole('button', { name: 'Change songs' })).toBeInTheDocument()
+  })
+
   it('on a phone, from the Chat tab, the button opens the Class tab and focuses the panel', async () => {
     fakeApi(routes({ songs: SONGS }))
     renderAt(`/classes/${CLASS_ID}`)

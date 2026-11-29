@@ -82,9 +82,12 @@ def test_music_order_per_sport() -> None:
     assert rp.choose_music("cycling", {"pick"}) == "pick"
     # No default music for cycling (roadmap Amendment 25): not a first playlist, not silence.
     assert rp.choose_music("cycling", {"first_playlist", "soundless"}) is None
+    # Running takes cycling's order (ADR 0018 Amendment 7): no first MOWL playlist default.
+    assert rp.RUNNING_MUSIC == rp.CYCLING_MUSIC
     assert rp.choose_music("running", everything) == "override"
-    assert rp.choose_music("running", {"pick", "soundless"}) is None  # needs a MOWL playlist
-    assert rp.choose_music("running", {"first_playlist"}) == "first_playlist"
+    assert rp.choose_music("running", {"pick", "name_match"}) == "name_match"
+    assert rp.choose_music("running", {"pick", "soundless"}) == "pick"
+    assert rp.choose_music("running", {"first_playlist", "soundless"}) is None
 
 
 def test_a_brief_that_states_nothing_has_no_interpretation() -> None:

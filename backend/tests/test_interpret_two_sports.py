@@ -14,7 +14,7 @@ from uuid import UUID
 
 import pytest
 
-from interprettools import REQUEST, InterpretEnv
+from interprettools import PLAYLIST, REQUEST, InterpretEnv
 
 pytestmark = pytest.mark.usefixtures("jenv")
 
@@ -48,7 +48,8 @@ async def test_both_sports_end_the_reading_with_no_design_job_and_no_credit(
     ienv: InterpretEnv,
 ) -> None:
     no_running_row(ienv)
-    class_id, job_id = await ienv.interpreted(BOTH, spotify=False, sport_override="running")
+    # With Spotify and a playlist chosen: running needs them as cycling does (ADR 0018 Amendment 7).
+    class_id, job_id = await ienv.interpreted(BOTH, sport_override="running")
     stored = ienv.interpretation(class_id)
     assert stored["refusal"] == {"reason": "two_sports", "counts": {}}
     assert stored["items"][0] == {
@@ -80,11 +81,12 @@ async def test_both_sports_end_the_reading_with_no_design_job_and_no_credit(
 async def test_a_run_needs_no_switch_and_is_designed_as_running(ienv: InterpretEnv) -> None:
     no_running_row(ienv)
     reading = {"sport": {"value": "running", "origin": "explicit", "quote": "run"}}
-    class_id, _ = await ienv.interpreted(reading, request="A 45 min run", spotify=False)
+    class_id, _ = await ienv.interpreted(reading, request="A 45 min run")
     stored = ienv.interpretation(class_id)
     assert stored["brief"]["sport"] == "running"
     assert stored.get("refusal") is None
-    assert stored["music"]["source"] == "mowl_spotify_playlist"  # a MOWL playlist (ADR 0018)
+    # The playlist the user chose, by cycling's rules (ADR 0018 Amendment 7).
+    assert stored["music"] == {"source": "mowl_spotify_playlist", "spotify_playlist_id": PLAYLIST}
 
 
 async def test_the_forms_sport_against_the_request_asks_which_sport(ienv: InterpretEnv) -> None:
@@ -112,7 +114,7 @@ async def test_the_forms_sport_against_the_request_asks_which_sport(ienv: Interp
 
 async def test_agreeing_sports_ask_nothing_about_the_sport(ienv: InterpretEnv) -> None:
     reading = {"sport": {"value": "running", "origin": "explicit", "quote": "run"}}
-    class_id, _ = await ienv.interpreted(reading, spotify=False, sport_override="running")
+    class_id, _ = await ienv.interpreted(reading, sport_override="running")
     stored = ienv.interpretation(class_id)
     assert all(q["topic"] != "sport" for q in stored.get("questions", []))
 
@@ -135,9 +137,7 @@ async def test_no_sport_sent_the_reading_decides_and_nothing_is_recorded_as_chos
             }
         ],
     }
-    class_id, _ = await ienv.interpreted(
-        reading, request="A 45 min class we run on Tuesdays", spotify=False
-    )
+    class_id, _ = await ienv.interpreted(reading, request="A 45 min class we run on Tuesdays")
     stored = ienv.interpretation(class_id)
     assert stored["brief"].get("sport", "cycling") == "cycling"
     assert [i["origin"] for i in stored["items"] if i["path"] == "sport"] == ["inferred"]

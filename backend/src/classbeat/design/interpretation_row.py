@@ -6,7 +6,7 @@
 - ``job_id``: the ``interpret_request`` job that wrote it. The hand-off derives its idempotency
   key from it (``handoff_key``);
 - ``brief`` (the class's stored form) and ``music`` (the design input's, ``{"source": "pick"}`` for
-  a song pick, ``None`` for a running class with no MOWL playlist): what the hand-off enqueues,
+  a song pick, ``None`` for a class with no music it can take): what the hand-off enqueues,
   unchanged;
 - ``items``: the interpretation items (``agent.interpretation_record``, bounded there);
 - ``pinned_songs`` (ADR 0038 section 3, #1185): the composer's part of the reading

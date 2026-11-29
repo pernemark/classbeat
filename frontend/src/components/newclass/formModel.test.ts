@@ -82,10 +82,17 @@ describe('validateForm', () => {
     expect(problem(values)).toBe(key)
   })
 
-  it('needs no playlist for No music, and none for a mix choice while running', () => {
+  it('needs no playlist for No music', () => {
     expect(problem({ noMusic: true, playlist: '' })).toBeNull()
-    expect(problem({ running: true, music: 'swedebeat_mix', playlist: 'p1' })).toBeNull()
-    expect(problem({ running: true, playlist: '' })).toBe('newclass.invalid.playlist')
+  })
+
+  // ADR 0018 Amendment 7: running takes the same music as cycling, by the same checks.
+  it.each([false, true])('checks the music the same way, running %s', (running) => {
+    expect(problem({ running, music: 'pick', playlist: '' })).toBeNull()
+    expect(problem({ running, music: 'swedebeat_mix', playlist: '', mixId: 'm1' })).toBeNull()
+    expect(problem({ running, music: 'swedebeat_mix', playlist: 'p1', mixId: '' })).toBe('newclass.invalid.mix')
+    expect(problem({ running, music: 'playlist', playlist: '' })).toBe('newclass.invalid.playlist')
+    expect(problem({ running, music: 'playlist', playlist: 'p1' })).toBeNull()
   })
 
   it('refuses a length over the plan cap with the cap sentence', () => {

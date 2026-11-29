@@ -193,8 +193,8 @@ class ReviseContext:
 
     def first_message(self) -> str:
         if self.brief.sport == "running":  # ADR 0018: the running brief, never the cycling one
-            if self.songs_changed or self.kept is not None:
-                raise ValueError("a running class has no song picking and no edit overlay")
+            if self.kept is not None:  # the editor's overlay is cycling's (#1451)
+                raise ValueError("a running class has no edit overlay")
             return with_explicit(
                 running_input.revise_message(
                     self.brief,
@@ -203,6 +203,7 @@ class ReviseContext:
                     self.earlier_requests,
                     self.request,
                     music_changed=self.music_changed,
+                    songs_changed=self.songs_changed,  # ADR 0018 Amendment 7
                     rules=self.rules.section() if self.rules else None,
                 ),
                 self.brief,
