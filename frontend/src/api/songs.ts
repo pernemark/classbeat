@@ -46,9 +46,10 @@ export interface Song {
   source?: SongSource | null
   /**
    * `approximate` when the song's timing is known only to about 2 s (a YouTube match, ADR 0040
-   * section 3), shown as "timing approximate"; absent or null otherwise.
+   * section 3), shown as "timing approximate"; `untimed` when the song was accepted with no timing
+   * (#1577), shown as "No timing for this song"; absent or null otherwise.
    */
-  timing?: 'approximate' | null
+  timing?: 'approximate' | 'untimed' | null
   /** `true` when the song has explicit lyrics (#1340, report only); absent or null when unknown or not. */
   explicit?: true | null
 }
@@ -127,7 +128,7 @@ function decodeSong(value: unknown): Omit<Song, 'startSec'> {
     cover: optionalText(item, 'cover'),
     openSpotify: trackLink(optionalText(item, 'open_spotify')),
     source: decodeSource(item.source),
-    timing: item.timing === 'approximate' ? 'approximate' : null,
+    timing: item.timing === 'approximate' || item.timing === 'untimed' ? item.timing : null,
     explicit: item.explicit === true ? true : null,
   }
 }

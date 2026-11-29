@@ -44,6 +44,22 @@ def fails_with(category: str) -> Any:
     return registry_for(run)
 
 
+async def test_a_retryable_ending_also_clears_the_analysis_start(jenv: JobsEnv) -> None:
+    """#1577: the attempt cap's clock (``analysis_started_at``) belongs to the attempt too."""
+    owner, job_id = jenv.job(max_attempts=3)
+    plant(jenv, owner, job_id)
+    jenv.sql(
+        "UPDATE spotdown_song_budgets SET analysis_started_at = now() - interval '20 minutes' "
+        "WHERE job_id = :j",
+        j=job_id,
+    )
+    await run_next(jenv, fails_with("analysis_unavailable"))
+    started = jenv.sql(
+        "SELECT analysis_started_at FROM spotdown_song_budgets WHERE job_id = :j", j=job_id
+    ).scalar_one()
+    assert started is None
+
+
 @pytest.mark.parametrize("category", sorted(RETRYABLE))
 async def test_a_retryable_ending_resets_the_budget_and_the_flag(
     jenv: JobsEnv, category: str

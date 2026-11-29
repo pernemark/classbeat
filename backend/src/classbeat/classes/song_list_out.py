@@ -56,9 +56,12 @@ class SongOut(BaseModel):
     # A composer's list (v: 3): pinned, an attached playlist (its position in the request's
     # music_sources) or search (ADR 0038 section 10.2).
     source: SongSourceOut | None = None
-    # ADR 0040 section 3: "approximate" for a song whose timing is approximate; left out of the
-    # answer otherwise, so every other list reads exactly as before.
-    timing: Literal["approximate"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    # ADR 0040 section 3: "approximate" for a song whose timing is approximate, "untimed" for one
+    # accepted with no timing (#1577); left out of the answer otherwise, so every other list reads
+    # exactly as before.
+    timing: Literal["approximate", "untimed"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     # ADR 0040 section 6 (#1340): true when the song may have explicit lyrics (the page's
     # "Explicit" tag, report only); left out of the answer otherwise.
     explicit: Literal[True] | None = Field(default=None, exclude_if=lambda v: v is None)

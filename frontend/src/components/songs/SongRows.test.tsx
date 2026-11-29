@@ -30,6 +30,11 @@ describe('the timing approximate label', () => {
     expect(decoded.songs.map((s) => s.timing)).toEqual(['approximate', null, null, null, null])
   })
 
+  it('reads untimed as its own mark; a case variant is none', () => {
+    const decoded = list([row(1, { timing: 'untimed' }), row(2, { timing: 'Untimed' }), row(3)])
+    expect(decoded.songs.map((s) => s.timing)).toEqual(['untimed', null, null])
+  })
+
   it('marks only the approximate song in the list', () => {
     render(<SongRows songs={list([row(1), row(2, { timing: 'approximate' }), row(3, { new: true })]).songs} />)
     const marks = screen.getAllByTestId('song-timing-approximate')
@@ -48,6 +53,34 @@ describe('the timing approximate label', () => {
     expect(en['songs.list.timingApproximate']).toBe('Timing approximate')
     expect(sv['songs.list.timingApproximate']).toBe('Ungefärlig timing')
     expect(da['songs.list.timingApproximate']).toBe('Omtrentlig timing')
+  })
+})
+
+// ADR 0040, the #1577 amendment: a song accepted with no timing (no spare, no replacement found)
+// stays in its slot with a warning, "No timing for this song"; it never also reads as approximate.
+describe('the no timing mark', () => {
+  it('marks only the untimed song in the list, beside the approximate one', () => {
+    render(
+      <SongRows songs={list([row(1, { timing: 'approximate' }), row(2, { timing: 'untimed', new: true }), row(3)]).songs} />,
+    )
+    const marks = screen.getAllByTestId('song-untimed')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]?.textContent).toBe('No timing for this song')
+    expect(marks[0]?.closest('[data-testid="song"]')?.textContent).toContain('Song 2')
+    expect(marks[0]?.closest('[data-testid="song"]')?.textContent).not.toContain('Timing approximate')
+    expect(screen.getAllByTestId('song-timing-approximate')).toHaveLength(1)
+    expect(screen.getByText('New')).toBeTruthy()
+  })
+
+  it('shows no mark for a list without it', () => {
+    render(<SongRows songs={list([row(1), row(2, { timing: 'approximate' })]).songs} />)
+    expect(screen.queryByTestId('song-untimed')).toBeNull()
+  })
+
+  it('is worded in en, sv and da', () => {
+    expect(en['songs.list.untimed']).toBe('No timing for this song')
+    expect(sv['songs.list.untimed']).toBe('Ingen timing för den här låten')
+    expect(da['songs.list.untimed']).toBe('Ingen timing for denne sang')
   })
 })
 

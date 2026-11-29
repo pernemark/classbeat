@@ -3,10 +3,12 @@ each track's class"). Input shaping only: the model's draft stays a proposal and
 ``timing_gate`` enforces the class. Pure: no I/O.
 
 Only a track that is not ``exact`` is marked, with ``"timing": "approximate"`` or
-``"unusable"``: in the music summary's tracks (with ``timing_note``, what the marks mean), in a
-track's detail and on each interval of the fitted timeline whose track carries one. A map that
-marks no track (every map before SD-P6, every mix) gives the summary, the detail and the
-timeline back unchanged, so such a class's model input is byte-identical to before.
+``"unusable"`` (an untimed track of a Spotify list, #1577, is ``unusable`` and one section, from
+``song_sections_calc.frame_only``; the note says so): in the music summary's tracks (with
+``timing_note``, what the marks mean), in a track's detail and on each interval of the fitted
+timeline whose track carries one. A map that marks no track (every map before SD-P6, every mix)
+gives the summary, the detail and the timeline back unchanged, so such a class's model input is
+byte-identical to before.
 """
 
 from collections.abc import Mapping, Sequence
@@ -18,7 +20,8 @@ from classbeat.agent.track_timing_calc import classes
 TIMING_NOTE: Final = (
     'A track with "timing": "approximate" plays a recording whose timing is known to about 2 s: '
     "use its BPM, sections and energy, and its drops and breakdowns as about 2 s either way. "
-    'A track with "timing": "unusable" has its sections only. On either, give a cue only on an '
+    'A track with "timing": "unusable" has its sections only, and one with no timing at all is '
+    "a single section from its start to its end. On either, give a cue only on an "
     "interval that starts within 2 s of a section start or end (on an approximate track also of "
     "a drop or breakdown), and never a countdown, a beat or bar count or a drop hit there. In "
     "such a cue a number is only a zone, gear, level, round, interval or set number, minutes, "

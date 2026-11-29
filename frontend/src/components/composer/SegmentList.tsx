@@ -2,11 +2,11 @@ import { Repeat } from 'lucide-react'
 import type { DraftSegment } from '../../api/draftTypes'
 import { kindLabel } from '../../api/classMessages'
 import type { Song, SongSource } from '../../api/songs'
+import { TimingMark } from '../songs/TimingMark'
 import { useT } from '../../i18n/I18n'
 import { songRows } from '../../lib/composer/songRows'
 import { clock } from '../../lib/workout'
 import { Button } from '../ui/button'
-import { Chip } from '../ui/chip'
 
 // The server stores no playlist names: an attached playlist is "your playlist", numbered when more
 // than one is attached (the position in the request).
@@ -73,11 +73,7 @@ export function SegmentList({
                       </span>
                     ) : null}
                   </p>
-                  {song.timing === 'approximate' ? (
-                    <Chip tone="warn" data-testid="song-timing-approximate">
-                      {t('songs.list.timingApproximate')}
-                    </Chip>
-                  ) : null}
+                  <TimingMark timing={song.timing} />
                   {canSwap ? (
                     <Button
                       variant="secondary"

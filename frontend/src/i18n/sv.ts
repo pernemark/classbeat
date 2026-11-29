@@ -1267,6 +1267,7 @@ const sv: Catalogue = {
   'songs.list.bpm': '{bpm} BPM',
   'songs.list.new': 'Ny',
   'songs.list.timingApproximate': 'Ungefärlig timing',
+  'songs.list.untimed': 'Ingen timing för den här låten',
   'songs.list.explicit': 'Explicit text',
   'songs.list.replace': 'Byt ut',
   'songs.list.replaceLabel': 'Byt ut {title}',

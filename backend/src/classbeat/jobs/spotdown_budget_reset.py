@@ -1,7 +1,8 @@
 """Reset of a job's spotdown wait budgets and outage flags (ADR 0040 amendment "spotdown is the only
 analysis path", item 4; #1352, #1354).
 
-The song stages keep the seconds a job has waited for spotdown and whether an outage was found in
+The song stages keep the seconds a job has waited for spotdown, whether an outage was found and
+when the analysis stage started in the attempt (its attempt cap, #1577) in
 ``spotdown_song_budgets`` (``classbeat.songs.pick_match_budget``); the studio track and mix
 analysis keeps its own in ``spotdown_studio_budgets`` (``design.track_spotdown_budget``, #1353).
 A budget belongs to **one attempt**: it is reset only when
@@ -23,7 +24,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _RESET = text(
-    "UPDATE spotdown_song_budgets SET spent_seconds = 0, unavailable = false "
+    "UPDATE spotdown_song_budgets SET spent_seconds = 0, unavailable = false, "
+    "analysis_started_at = NULL "
     "WHERE owner_id = :owner_id AND job_id = :job_id"
 )
 _RESET_STUDIO = text(

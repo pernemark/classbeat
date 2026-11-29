@@ -8,11 +8,13 @@ is the only analysis path", items 3 to 5; ADR 0038 sections 5 and 6; #1386), aro
    out is never added by a round (``exclude``), so it is never written, analysed or offered again
    (#1188 review F1). A **pinned** song that is missing is not in the pool any more, so the choice
    makes it Not as asked ``pinned_not_found``, as for a pinned song MOWL could not analyse.
-2. **Stage B** (``pick_analyse.analyse_list``), after the choice and the favoured rule: every new
-   song is analysed and refined (replaced alone by a spare when missing or unsuitable); a pinned
-   song is analysed as a ``fixed`` position, never replaced (missing: ``analysis_failed``;
-   unsuitable: accepted with a warning). A swap's kept songs carry their waiting list's entries
-   (``pick_analyse.kept_timing``, in ``composer``).
+2. **Stage B** (``pick_analyse.analyse_list``, with no replacement search: the composer's pool is
+   the user's), after the choice and the favoured rule: every new song is analysed and refined
+   (replaced alone by a spare when missing or unsuitable; with no spare left, untimed with a
+   warning, ADR 0040, the #1577 amendment, item 4.2); a pinned song is analysed as a ``fixed``
+   position, never replaced (missing: untimed; unsuitable: accepted with a warning). More untimed
+   songs than ``song_untimed_policy.bound`` is ``analysis_failed``. A swap's kept songs carry
+   their waiting list's entries (``pick_analyse.kept_timing``, in ``composer``).
 3. ``records``: the match and analysis records for the list's provenance, so the preview's design
    (``composer_design.songs_music``) and phase 2 (``phase2_spotdown``) read every song's analysis
    again: no composer design is timed on MOWL's sections.

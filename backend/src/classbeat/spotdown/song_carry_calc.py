@@ -9,16 +9,16 @@ list's entry for that slot, as it was (``kept: true`` added): phase 2 then reads
 again and verifies it against the track (stage D), exactly as for a new song.
 
 Carried only when the new list has a record (every list gets one, #1386) and only for a slot the
-parent marked
-(``timing_marks``: a ``spotdown`` use, ``approximate``) with exactly one entry
-(``entries_by_position``), whose kept song is still in that slot and not new. A slot the new
-record already names is never overwritten.
+parent marked (``timing_marks``: a ``spotdown`` use, ``approximate``) or accepted untimed
+(``untimed_positions``, #1577: it stays untimed, and counts to the new list's bound,
+``pick_analyse.kept_timing``) with exactly one entry (``entries_by_position``), whose kept song is
+still in that slot and not new. A slot the new record already names is never overwritten.
 """
 
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
-from classbeat.spotdown.song_analysis_record_model import KEY, timing_marks
+from classbeat.spotdown.song_analysis_record_model import KEY, timing_marks, untimed_positions
 from classbeat.spotdown.song_sections_calc import entries_by_position
 
 KEPT: Final = "kept"
@@ -34,7 +34,7 @@ def with_kept(
     kept song's slot and Spotify id; ``listed``: the new list's ``(spotify_id, new)`` in order."""
     if KEY not in record:
         return dict(record)
-    marked = {p for p, _, _ in timing_marks(parent)}
+    marked = {p for p, _, _ in timing_marks(parent)} | set(untimed_positions(parent))
     entries = entries_by_position(parent)
     new = dict(record[KEY])
     songs = list(new["songs"])

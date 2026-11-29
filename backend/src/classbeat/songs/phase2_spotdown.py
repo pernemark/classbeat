@@ -9,8 +9,14 @@ what stage B recorded in the list's provenance (``spotdown_analysis``).
 
 For **every song** of the list, in order:
 
-1. has a recorded entry (``song_sections_calc.recorded``): a song without one is
-   ``analysis_failed`` (a designed track always has a stamp);
+0. a song the record accepted **untimed** (``song_sections_calc.untimed_at``; ADR 0040, the #1577
+   amendment, item 4.2) keeps MOWL's frame only, one span with no sections, stamped ``unusable``
+   (``song_sections_calc.frame_only``): nothing is read from spotdown for it, and the design
+   validator refuses a precise cue on it and accepts one only near its start or end. More than
+   ``song_untimed_policy`` allows is ``analysis_failed`` (stage B bounded it already: defence in
+   depth);
+1. every other song has a recorded entry (``song_sections_calc.recorded``): a song without one is
+   ``analysis_failed`` (a designed track always has a stamp or is untimed);
 2. ``GET /v2/analyses/{id}`` of the recorded analysis (global: no ``cache_scope``), after a
    checkpoint (a cancel, a shutdown or a lost lease stops the run);
 3. the document must be that analysis, aligned to this track (``song_sections_calc.verified``),
@@ -41,11 +47,18 @@ from classbeat.design.music import MusicStep
 from classbeat.jobs import JobFailure, JobRun
 from classbeat.songs.pick_unavailable import failure_of
 from classbeat.songs.song_list import SongListRevision
-from classbeat.spotdown import outage_policy
+from classbeat.spotdown import outage_policy, song_untimed_policy
 from classbeat.spotdown.client import SpotdownClient
 from classbeat.spotdown.failure_policy import TrackFailure, Unreachable
 from classbeat.spotdown.provenance_read_calc import source_kind
-from classbeat.spotdown.song_sections_calc import Recorded, apply_track, recorded, verified
+from classbeat.spotdown.song_sections_calc import (
+    Recorded,
+    apply_track,
+    frame_only,
+    recorded,
+    untimed_at,
+    verified,
+)
 from classbeat.spotdown.spotdown_map_policy import MapRefused, reference_sections
 
 logger = logging.getLogger(__name__)
@@ -82,12 +95,20 @@ async def _with_spotdown(
 ) -> dict[str, Any]:
     """The analysis with spotdown's sections for every song of the list."""
     by_position = {r.position: r for r in recorded(provenance)}
+    untimed = untimed_at(provenance) & set(range(len(ids)))
+    if not song_untimed_policy.accepts(len(untimed), len(ids)):
+        raise JobFailure(outage_policy.FAILED)  # defence in depth: stage B bounded it already
     client = SpotdownClient()
     m = analysis["map"]
     for position, spotify_id in enumerate(ids):
         rec = by_position.get(position)
+        if rec is None and position in untimed:
+            if str(m["tracks"][position].get("spotify_id")) != spotify_id:
+                raise JobFailure(outage_policy.INTERNAL)  # ``phase2.check_music`` checked it
+            m = frame_only(m, position)  # MOWL's frame, one span, stamped unusable (#1577)
+            continue
         if rec is None:
-            raise JobFailure(outage_policy.FAILED)  # a designed track always has a stamp
+            raise JobFailure(outage_policy.FAILED)  # a designed track has a stamp or is untimed
         await run.checkpoint()
         m = await _track(client, rec, m, spotify_id)
     return {**analysis, "map": m}
@@ -102,8 +123,10 @@ async def listed_music(
     if not ids:
         raise JobFailure(outage_policy.INTERNAL)
     analysis = await _with_spotdown(run, ids, provenance, step.data.analysis)
+    untimed = len(untimed_at(provenance))
     logger.info(
-        "spotdown song sections", extra={"job_id": str(run.lease.job_id), "songs": len(ids)}
+        "spotdown song sections",
+        extra={"job_id": str(run.lease.job_id), "songs": len(ids), "untimed": untimed},
     )
     step.data = MusicData(analysis, step.data.playlist_id, step.data.unavailable)
     return step

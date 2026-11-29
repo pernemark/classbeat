@@ -5,7 +5,11 @@ Written for every Spotify song list (no fallback to MOWL's sections, #1354). Per
 list that was analysed (by its position; a kept song carries its seed list's entry,
 ``song_carry_calc``):
 
-- ``use``: ``spotdown`` (an ``approximate`` analysis is the song's timing), the only value;
+- ``use``: ``spotdown`` (an ``approximate`` analysis is the song's timing) or, since version 3,
+  ``untimed`` (ADR 0040, the #1577 amendment, item 4: a song with no usable analysis and no spare,
+  accepted with a warning): its ``reason`` (the missing reason code), ``warning: true`` and no
+  analysis. Phase 2 gives an untimed track MOWL's frame only, one span stamped ``unusable``
+  (``song_sections_calc``). A record of version 2 still reads: every entry of it is ``spotdown``;
 - for an analysis: its id, the analyser (name, version, config hash), the audio identity, the
   source **kind** only, the timing class with its reason and evidence (``timing_class_policy``),
   the fit (``track_fit_policy``) and whether it was accepted with a warning; and, for a song whose
@@ -17,7 +21,8 @@ what an undo needs, as ``song_match_record_model``), the fit reasons and the rou
 versions of ``provenance_model.POLICY_VERSIONS`` and this stage's.
 
 **Never:** a source reference (video id), a ``cache_scope``, a ``client_ref``, a URL, a job id
-or a key. ``timing_marks`` gives what the design map's ``track_timing_calc.stamp`` needs.
+or a key. ``timing_marks`` gives what the design map's ``track_timing_calc.stamp`` needs;
+``untimed_positions`` the songs that have no timing (the list's "No timing for this song").
 """
 
 from collections.abc import Mapping, Sequence
@@ -31,10 +36,12 @@ from classbeat.spotdown.timing_class_policy import TimingDecision
 from classbeat.spotdown.track_fit_policy import Fit
 
 KEY: Final = "spotdown_analysis"
-RECORD_VERSION: Final = 2  # 2: every entry is spotdown's timing; no ``sections`` use (#1354)
+# 2: every entry is spotdown's timing; no ``sections`` use (#1354). 3: an ``untimed`` use (#1577).
+RECORD_VERSION: Final = 3
 SOURCE_KIND: Final = "youtube"  # the one source this stage analyses
 
-Use = Literal["spotdown"]  # the one timing source (ADR 0040 amendment, #1354)
+Use = Literal["spotdown", "untimed"]  # the one timing source (#1354), or none (#1577)
+UNTIMED: Final = "untimed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +60,13 @@ class SongOutcome:
     use: Use
     analysed: Analysed | None = field(default=None, repr=False)
     fit: Fit | None = None
-    warning: bool = False  # accepted although it does not fit (after the last round)
+    warning: bool = False  # accepted although it does not fit (after the last round), or untimed
+    reason: str | None = None  # ``untimed``: why its analysis is missing (a code)
+
+
+def untimed(reason: str) -> SongOutcome:
+    """A song accepted with no timing: the missing ``reason`` code and a warning, no analysis."""
+    return SongOutcome(UNTIMED, None, None, warning=True, reason=reason)
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,6 +108,8 @@ def _song(position: int, out: SongOutcome) -> dict[str, Any]:
         }
     if out.use == "spotdown" and out.analysed is not None and out.analysed.explicit is not None:
         entry["explicit"] = dict(out.analysed.explicit)
+    if out.use == UNTIMED:
+        entry["reason"] = out.reason or "no_analysis"
     if out.fit is not None:
         entry["fit"] = {"fits": out.fit.fits, "reasons": list(out.fit.reasons)}
     if out.warning:
@@ -143,3 +158,27 @@ def timing_marks(provenance: Mapping[str, Any]) -> list[tuple[int, str, str]]:
         if cls == "approximate" and isinstance(position, int) and not isinstance(position, bool):
             marks.append((position, "approximate", SOURCE_KIND))
     return marks
+
+
+def untimed_positions(provenance: Mapping[str, Any]) -> list[int]:
+    """The positions of the songs accepted with no timing: an entry that is exactly an
+    ``untimed`` use with ``warning: true`` and no analysis, in a record of version 3 or later.
+    Strict, as ``timing_marks``: anything else is not untimed (stage D then fails a song with
+    neither mark ``analysis_failed``). A record of version 2 has none."""
+    record = provenance.get(KEY)
+    if not isinstance(record, dict):
+        return []
+    version = record.get("v")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    if not isinstance(version, int) or isinstance(version, bool) or version < 3:
+        return []
+    songs: Any = record.get("songs", ())  # pyright: ignore[reportUnknownMemberType]
+    found: list[int] = []
+    for entry in songs if isinstance(songs, list) else ():
+        if not isinstance(entry, dict) or entry.get("use") != UNTIMED:
+            continue
+        position = entry.get("position")
+        if entry.get("warning") is not True or "analysis_id" in entry or "timing" in entry:
+            continue
+        if isinstance(position, int) and not isinstance(position, bool):
+            found.append(position)
+    return sorted(found)

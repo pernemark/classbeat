@@ -9,7 +9,9 @@ the wait for the user's one approval. Everything runs in the worker, inside the 
    missing candidates while the others can fill the list and otherwise runs bounded replacement
    rounds; spotdown unreachable or any failure of it ends the job (``outage_policy``): no fallback.
    After ``choose`` (step 4), ``classbeat.songs.pick_analyse`` analyses the chosen songs only
-   and replaces an unsuitable one alone from the spares (SD-P6 stage B; no fallback either).
+   and replaces an unsuitable one alone from the spares (SD-P6 stage B; no fallback either); a
+   slot with no spare gets a replacement search (``pick_search``, #1577: new candidates appended
+   to the pool playlist and read by MOWL, the step replaced), else its song stays untimed.
 2. ``pool_write``: ``classbeat.playlists.write_pool`` (ensure the pool playlist: a
    ``spotify_create_playlist`` under this job's own key when the pool row has no playlist yet; the
    owner check; a ``spotify_replace_items`` of exactly the candidates, read back and compared),
@@ -74,17 +76,18 @@ from classbeat.connections import OpenConnection, hold
 from classbeat.crypto.keks import KeyRing
 from classbeat.design.music import MusicStep, load_music
 from classbeat.jobs import AwaitApproval, FencedSession, JobFailure, JobRun
-from classbeat.operations.attach import attach_written_playlist
-from classbeat.playlists import current_pool, open_spotify, write_pool
+from classbeat.playlists import current_pool, open_spotify
 from classbeat.songs import song_list
 from classbeat.songs.config import SongConfig
 from classbeat.songs.inputs import SongJob
 from classbeat.songs.pick_analyse import analyse_list, kept_timing
 from classbeat.songs.pick_explicit import explicit_report
 from classbeat.songs.pick_match import MatchedPool, match_pool
+from classbeat.songs.pick_search import PoolSearch
+from classbeat.songs.pool_write import write_pool_playlist
 from classbeat.songs.search import job_searcher
 from classbeat.songs.seed import SeedSpec, load_seeded
-from classbeat.spotdown.song_analysis_record_model import timing_marks
+from classbeat.spotdown.song_analysis_record_model import timing_marks, untimed_positions
 
 logger = logging.getLogger(__name__)
 
@@ -127,24 +130,6 @@ async def _pool(
     if not isinstance(outcome.output, PoolResult) or not outcome.output.picks:
         raise JobFailure("internal")
     return outcome.output, outcome
-
-
-async def write_pool_playlist(
-    run: JobRun,
-    keyring: KeyRing,
-    spotify: OpenConnection,
-    given: SongJob,
-    track_ids: tuple[str, ...],
-) -> tuple[str, int]:
-    """Step 2: the pool playlist's id and the MOWL wrapper of this write."""
-    await run.stage("pool_write")
-    written = await write_pool(run, keyring, spotify, track_ids)
-    await run.checkpoint()
-    mowl_id = given.mowl_connection_id
-    wrapper = await attach_written_playlist(
-        run, keyring, written.playlist_id, written.key, connection_id=mowl_id
-    )
-    return written.playlist_id, wrapper
 
 
 async def run_phase_one(
@@ -197,13 +182,22 @@ async def run_phase_one(
         sync_wait_seconds=config.sync_wait_seconds,
         attached=wrapper,
     )
+    stage = (provider, searcher, pool_config)
+    search = PoolSearch(run, keyring, spotify, given, plan, stage, config, step, matched)
     try:
-        chosen, made = await _choose(
-            run, provider, plan, matched, pool_outcome, step, agent, config, origin=origin
-        )
-        # SD-P6 (#1303): spotdown's analysis of the chosen songs only, and the refinement.
-        chosen, analysis = await analyse_list(run, matched, step.data.analysis["map"], chosen)
+        chosen, chose = await _choose(run, provider, plan, matched, step, agent, config)
+        # SD-P6 (#1303): spotdown's analysis of the chosen songs only, and the refinement; a slot
+        # with no spare gets a replacement search (#1577), which may grow the pool and its step.
+        analysis_map = step.data.analysis["map"]
+        chosen, analysis = await analyse_list(run, matched, analysis_map, chosen, search=search)
+        matched, step = search.matched, search.step  # the ones current at the end
         analysis = kept_timing(analysis, seeded, chosen)  # stage E: a kept song keeps its timing
+        made = provenance(
+            [pool_outcome, *matched.runs, chose],
+            step.data.analysis["map"],
+            origin=origin,
+            schema_version=SONG_SCHEMA_VERSION,
+        ).model_dump(mode="json")
         record = matched.record([s.spotify_id if s.new else "" for s in chosen.songs])
         flags, explicit = explicit_report(matched, chosen, analysis, seeded)  # report only, #1340
         built = song_list.build(
@@ -214,10 +208,11 @@ async def run_phase_one(
             generations=generations(spotify, step),
             unmet=list_unmet(plan.brief.music_taste, matched.eligible, chosen),  # issue #1133
             approximate=frozenset(p for p, _, _ in timing_marks(analysis)),  # "timing approximate"
+            untimed=frozenset(untimed_positions(analysis)),  # "No timing for this song", #1577
             explicit=explicit,  # the "Explicit" tag
         )
     except BaseException:
-        step.close()
+        search.step.close()  # the step current now (a search closes the one it replaces)
         raise
     logger.info(
         "song list chosen",
@@ -268,13 +263,11 @@ async def _choose(
     provider: ModelProvider,
     plan: PickPlan,
     matched: MatchedPool,
-    pool_outcome: Any,
     step: MusicStep,
     agent: AgentConfig,
     config: SongConfig,
-    *,
-    origin: Origin,
-) -> tuple[ChosenList, dict[str, Any]]:
+) -> tuple[ChosenList, Any]:
+    """The ``choose_songs`` stage: its list and its stage run (the last of the provenance)."""
     analysis_map = step.data.analysis["map"]
     covers = {p.spotify_id: p.cover for p in matched.playlist}  # the search's, host-checked
     tracks, omitted = analysed_pool(analysis_map, pairs(matched.eligible), covers)
@@ -287,10 +280,4 @@ async def _choose(
     )
     if not isinstance(outcome.output, ChosenList):
         raise JobFailure("internal")
-    made = provenance(
-        [pool_outcome, *matched.runs, outcome],
-        analysis_map,
-        origin=origin,
-        schema_version=SONG_SCHEMA_VERSION,
-    )
-    return outcome.output, made.model_dump(mode="json")
+    return outcome.output, outcome

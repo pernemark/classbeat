@@ -52,7 +52,7 @@ import json
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -150,6 +150,14 @@ _LOAD = text(
 )
 
 
+def _timing(
+    n: int, approximate: frozenset[int], untimed: frozenset[int]
+) -> Literal["approximate", "untimed"] | None:
+    if n in untimed:
+        return "untimed"
+    return "approximate" if n in approximate else None
+
+
 def build(
     chosen: ChosenList,
     *,
@@ -162,11 +170,13 @@ def build(
     sources: Mapping[str, SongSource] | None = None,
     approximate: frozenset[int] = frozenset(),
     explicit: frozenset[int] = frozenset(),
+    untimed: frozenset[int] = frozenset(),
 ) -> SongListRevision:
     """The revision of ``chosen`` for the Spotify account ``account`` (``v: 3`` with
     ``preview``); ``invalid_output`` if it does not fit the content's rules or 64 KB, checked on
     the whole canonical content before anything is inserted. ``approximate``: the 0-based
     positions whose timing is spotdown's ``approximate`` one (``Song.timing``; SD-P6, #1303);
+    ``untimed``: the positions accepted with no timing (``Song.timing`` ``untimed``, #1577);
     ``explicit``: the positions that show the "Explicit" tag (``Song.explicit``; report only,
     #1340)."""
     try:
@@ -187,7 +197,7 @@ def build(
                     new=s.new,
                     cover=cover_url(s.cover),
                     source=None if preview is None else (sources or {}).get(s.spotify_id),
-                    timing="approximate" if n in approximate else None,
+                    timing=_timing(n, approximate, untimed),
                     explicit=True if n in explicit else None,
                 )
                 for n, s in enumerate(chosen.songs)

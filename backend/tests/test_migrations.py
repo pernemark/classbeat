@@ -36,7 +36,7 @@ def applied_revisions(database_url: str) -> list[str]:
 
 def test_the_revisions_form_one_line() -> None:
     script = ScriptDirectory.from_config(alembic_config())
-    assert script.get_heads() == ["0082_retire_running_flag"]
+    assert script.get_heads() == ["0083_song_budget_analysis_start"]
     assert script.get_base() == "0001_baseline"
 
 
@@ -57,7 +57,7 @@ def test_upgrade_head_then_downgrade_base(
     config = alembic_config()
     try:
         command.upgrade(config, "head")
-        assert applied_revisions(database_url) == ["0082_retire_running_flag"]
+        assert applied_revisions(database_url) == ["0083_song_budget_analysis_start"]
         command.downgrade(config, "base")
         assert applied_revisions(database_url) == []
     finally:
@@ -1646,5 +1646,39 @@ def test_0082_retires_the_running_flag_and_the_downgrade_widens_the_check(
     finally:
         with admin.begin() as connection:
             connection.execute(text("DELETE FROM app_settings"))
+        admin.dispose()
+        command.downgrade(config, "base")
+
+
+def test_0083_adds_the_analysis_start_and_the_downgrade_drops_it(
+    owner_database_url: str, database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1577 (ADR 0040, item 3 of its amendment): ``spotdown_song_budgets.analysis_started_at`` is
+    a nullable timestamptz with no default (NULL until the analysis stage's first use); the
+    downgrade drops it and the upgrade adds it again."""
+    monkeypatch.setenv("CLASSBEAT_MIGRATIONS_DATABASE_URL", owner_database_url)
+    config = alembic_config()
+    admin = create_engine(database_url)
+    columns = text(
+        "SELECT column_name || ':' || data_type || ':' || is_nullable || ':' "
+        "|| coalesce(column_default, '-') FROM information_schema.columns "
+        "WHERE table_name = 'spotdown_song_budgets' AND column_name = 'analysis_started_at'"
+    )
+
+    def column() -> list[str]:
+        with admin.connect() as connection:
+            return list(connection.execute(columns).scalars())
+
+    try:
+        command.downgrade(config, "base")  # whatever an earlier test left
+        command.upgrade(config, "0082_retire_running_flag")
+        assert column() == []
+        command.upgrade(config, "head")
+        assert column() == ["analysis_started_at:timestamp with time zone:YES:-"]
+        command.downgrade(config, "0082_retire_running_flag")
+        assert column() == []
+        command.upgrade(config, "head")
+        assert column() == ["analysis_started_at:timestamp with time zone:YES:-"]
+    finally:
         admin.dispose()
         command.downgrade(config, "base")

@@ -1,25 +1,32 @@
 """Spares and replacement rounds of a Spotify song pick's match stage (ADR 0036 section 3 rules,
-ADR 0040 section 2 step 3; SD-P6 stage A, #1303). Pure: no I/O.
+ADR 0040 section 2 step 3 and its #1577 amendment, items 1 and 2; SD-P6 stage A, #1303). Pure: no
+I/O.
 
 - **A candidate** (``Candidate``) is a pool pick with its match's ``use``
-  (``song_match_policy``): a ``missing`` candidate is not used; a ``timing`` one is **usable**.
-- **Spares first** (``short``): the usable candidates are the spares. While they can still fill
-  the list (``slots`` songs, and one per slot of every role the plan needs: ``need`` is
-  ``PickPlan.required_roles``, two per slot), a missing candidate is simply left out: no model
-  call. Only when they cannot does a replacement round ask the song agent, at most
-  ``song_match_policy.MAX_ROUNDS`` rounds, for the missing candidates the list needs
-  (``to_replace``: never more than the shortfall).
+  (``song_match_policy``): a ``missing`` candidate is not used; a ``timing`` or a ``spare``
+  (``uncertain`` with a source) one is **usable**: it is in the pool playlist and may fill a slot.
+- **The spare margin** (``short``): a replacement round runs while the ``timing`` candidates
+  (a ``spare`` does not count) are fewer than ``slots + max(3, ceil(0.3 * slots))`` (14 slots: 19)
+  or, for a role of ``PickPlan.required_roles`` (``need``: two per slot), fewer than one per slot
+  of that role plus one. A missing candidate is otherwise simply left out: no model call. The
+  round asks the song agent for the missing candidates the margin needs (``to_replace``: never
+  more than the shortfall), at most ``song_match_policy.MAX_ROUNDS`` rounds.
+- **After the rounds** (``fills``): a pool below the margin goes on as long as its usable
+  candidates can still fill the list (``slots`` songs, one per slot of every required role); only
+  below that is it ``analysis_failed``.
 - **Swaps** (``pair_swaps``): each replaced original, in order, takes the first unpaired usable
   fresh candidate of its role. The record (``Swap``) names the original as it was wanted (its
   Spotify id, title and artist, which an undo needs), the reason (its match status or an
   analysis reason) and the round.
 - **The ranked spares of a slot** (``ranked_spares``, the seam of the analysis and refinement
-  stages): the usable candidates of the role that are not in the list, ``timing`` first,
-  then by recording-match confidence, then in pool order.
+  stages): the usable candidates of the role that are not in the list, ``timing`` before
+  ``spare``, then by recording-match confidence, then in pool order.
 """
 
-from collections.abc import Collection, Mapping, Sequence
+import math
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import Final
 
 from classbeat.spotdown.song_match_policy import Use
 
@@ -44,36 +51,69 @@ class Swap:
     round: int
 
 
+MARGIN_MIN: Final = 3  # at least this many timing candidates over the slots
+MARGIN_SHARE: Final = 0.3  # or this share of the slots, rounded up, whichever is more
+ROLE_MARGIN: Final = 1  # timing candidates of a required role over its slots
+
+
 def usable(candidate: Candidate) -> bool:
     return candidate.use != "missing"
 
 
-def _lacking(found: Sequence[Candidate], need: Mapping[str, int]) -> dict[str, int]:
+def timed(candidate: Candidate) -> bool:
+    """A ``timing`` candidate: the only kind the spare margin counts."""
+    return candidate.use == "timing"
+
+
+def margin(slots: int) -> int:
+    """The ``timing`` candidates the pool should hold: ``slots`` and the spare margin."""
+    return slots + max(MARGIN_MIN, math.ceil(MARGIN_SHARE * slots))
+
+
+def _role_slots(wanted: int) -> int:
+    return max(1, wanted // 2)  # ``need`` is two per slot
+
+
+def _lacking(
+    found: Sequence[Candidate],
+    need: Mapping[str, int],
+    *,
+    spare: int,
+    count: Callable[[Candidate], bool] = usable,
+) -> dict[str, int]:
     return {
-        role: max(1, wanted // 2) - sum(c.role == role for c in found if usable(c))
+        role: _role_slots(wanted) + spare - sum(c.role == role for c in found if count(c))
         for role, wanted in need.items()
     }
 
 
 def short(found: Sequence[Candidate], slots: int, need: Mapping[str, int]) -> bool:
-    """Whether the usable candidates cannot fill the list."""
-    if sum(usable(c) for c in found) < slots:
+    """Whether the ``timing`` candidates are below the spare margin (module docstring)."""
+    if sum(timed(c) for c in found) < margin(slots):
         return True
-    return any(left > 0 for left in _lacking(found, need).values())
+    lacking = _lacking(found, need, spare=ROLE_MARGIN, count=timed)
+    return any(left > 0 for left in lacking.values())
+
+
+def fills(found: Sequence[Candidate], slots: int, need: Mapping[str, int]) -> bool:
+    """Whether the usable candidates can still fill the list: the rule after the rounds."""
+    if sum(usable(c) for c in found) < slots:
+        return False
+    return all(left <= 0 for left in _lacking(found, need, spare=0).values())
 
 
 def to_replace(
     missing: Sequence[Candidate], found: Sequence[Candidate], slots: int, need: Mapping[str, int]
 ) -> list[Candidate]:
-    """The missing candidates a round replaces: first one per slot a role still lacks, then
-    others in order until the usable candidates could fill ``slots``."""
-    lacking = _lacking(found, need)
+    """The missing candidates a round replaces: first one per slot (and its spare) a role still
+    lacks in ``timing`` candidates, then others in order until they could reach the margin."""
+    lacking = _lacking(found, need, spare=ROLE_MARGIN, count=timed)
     picked: list[Candidate] = []
     for c in missing:
         if lacking.get(c.role, 0) > 0:
             picked.append(c)
             lacking[c.role] -= 1
-    rest = slots - sum(usable(c) for c in found) - len(picked)
+    rest = margin(slots) - sum(timed(c) for c in found) - len(picked)
     for c in missing:
         if rest <= 0:
             break
@@ -106,6 +146,7 @@ def pair_swaps(
 def ranked_spares(
     found: Sequence[Candidate], listed: Collection[str], role: str
 ) -> list[Candidate]:
-    """The spares of a slot of ``role``: usable, not in the list (``listed`` Spotify ids)."""
+    """The spares of a slot of ``role``: usable, not in the list (``listed`` Spotify ids);
+    ``timing`` before ``spare``, then by confidence."""
     spares = [c for c in found if usable(c) and c.role == role and c.spotify_id not in listed]
     return sorted(spares, key=lambda c: (c.use != "timing", -(c.confidence or 0.0)))  # stable

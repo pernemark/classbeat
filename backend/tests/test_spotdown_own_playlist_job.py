@@ -6,7 +6,8 @@ network, no real account.
 
 - every song of the user's list is matched and analysed (stage A, stage B as fixed positions) and
   recorded; phase 2 reads every analysis again (stage D) and designs on spotdown's sections only;
-- the user's list has no spare: a song that is missing at either stage is ``analysis_failed``; an
+- the user's list has no spare: a song that is missing at either stage stays untimed with a
+  warning (#1577), at most a quarter of the list, else ``analysis_failed``; an
   unsuitable one is accepted with a warning, and the list never changes;
 - spotdown unreachable (each kind) ends in its ``outage_policy`` category with its line logged;
 - a stored list without the analysis record is ``analysis_failed`` in phase 2 (stage D is always
@@ -118,42 +119,82 @@ async def test_phase_two_designs_every_song_on_spotdowns_sections(
     assert gets() - before == 8  # stage D read every recorded analysis again
 
 
-MISSING = ["not_found", "uncertain", "source_unavailable", "provider_error"]
+MISSING = ["not_found", "source_unavailable", "provider_error"]
+
+
+def untimed(stored: Any) -> dict[int, str]:
+    """The untimed positions of a stored list and their reasons (#1577)."""
+    marked = [p for p, s in enumerate(stored.content["songs"]) if s.get("timing") == "untimed"]
+    entries = {e["position"]: e for e in stored.provenance[KEY]["songs"]}
+    assert all(entries[p]["warning"] is True and "analysis_id" not in entries[p] for p in marked)
+    return {p: entries[p]["reason"] for p in marked}
 
 
 @pytest.mark.parametrize("status", MISSING)
-async def test_a_song_spotdown_cannot_match_has_no_spare_and_fails_the_job(
+async def test_a_song_spotdown_cannot_match_stays_untimed_with_a_warning(
     songenv: SongEnv, spotdown: FakeSpotdown, status: str
 ) -> None:
     tag(songenv, status, ORDER[3])
-    job_id, state, category = await ended(songenv, await songenv.rider())
-    assert (state, category) == ("failed", "analysis_failed")
-    assert songenv.row(job_id).approval_revision_id is None  # never a list on MOWL's sections
-    assert not any(s.path == "/v2/analyses" for s in spotdown.seen)
+    rider = await songenv.rider()
+    _, revision_id, _ = await songenv.waiting(rider, source=source(songenv))
+    stored = songenv.revision(revision_id)
+    assert [s["spotify_id"] for s in stored.content["songs"]] == OWN  # the list never changes
+    assert untimed(stored) == {3: status}
+    assert sum(s.path == "/v2/analyses" for s in spotdown.seen) == 7  # no source: not analysed
 
 
-async def test_a_song_spotdown_cannot_analyse_has_no_spare_and_fails_the_job(
+async def test_an_uncertain_song_is_analysed_and_the_alignment_decides(
+    songenv: SongEnv, spotdown: FakeSpotdown
+) -> None:
+    """#1577 item 2: ``uncertain`` with a candidate is analysed, never untimed at the match."""
+    tag(songenv, "uncertain", ORDER[3])
+    rider = await songenv.rider()
+    _, revision_id, _ = await songenv.waiting(rider, source=source(songenv))
+    stored = songenv.revision(revision_id)
+    assert sum(s.path == "/v2/analyses" for s in spotdown.seen) == 8
+    assert stored.provenance[MATCH_KEY]["songs"][3]["use"] == "spare"
+    assert untimed(stored) == {}  # the alignment is good: timed, approximate
+    assert stored.content["songs"][3]["timing"] == "approximate"
+
+
+async def test_a_song_spotdown_cannot_analyse_stays_untimed_with_a_warning(
     songenv: SongEnv, spotdown: FakeSpotdown
 ) -> None:
     n = ORDER[2]
     for kind in ("vid", "alt"):
         spotdown.ends_by_source[f"youtube:{kind}{n:08d}"] = ["alignment_failed"]
-    job_id, state, category = await ended(songenv, await songenv.rider())
-    assert (state, category) == ("failed", "analysis_failed")
-    assert songenv.row(job_id).approval_revision_id is None
+    rider = await songenv.rider()
+    _, revision_id, _ = await songenv.waiting(rider, source=source(songenv))
+    assert untimed(songenv.revision(revision_id)) == {2: "alignment_failed"}
 
 
-async def test_an_unusable_timing_has_no_spare_and_fails_the_job(
-    songenv: SongEnv, spotdown: FakeSpotdown
-) -> None:
-    n = ORDER[1]
+def unusable(spotdown: FakeSpotdown, n: int) -> None:
     for kind in ("vid", "alt"):
         video = f"{kind}{n:08d}"
         spotdown.documents[f"youtube:{video}"] = youtube_doc(
             video, float(mowl_bpm(song_id(n))), residual=2.5
         )
-    _, state, category = await ended(songenv, await songenv.rider())
+
+
+async def test_an_unusable_timing_stays_untimed_and_phase_two_designs_the_frame(
+    songenv: SongEnv, spotdown: FakeSpotdown
+) -> None:
+    unusable(spotdown, ORDER[1])
+    rider = await songenv.rider()
+    job_id, revision_id = await songenv.approved(rider, source=source(songenv))
+    assert untimed(songenv.revision(revision_id)) == {1: "residual_too_large"}
+    row = await songenv.run(job_id)
+    assert (row.state, row.error_category) == ("completed", None)
+
+
+async def test_more_untimed_songs_than_a_quarter_of_the_list_fail_the_job(
+    songenv: SongEnv, spotdown: FakeSpotdown
+) -> None:
+    for n in ORDER[1:4]:  # 3 of 8: over the bound of 2
+        unusable(spotdown, n)
+    job_id, state, category = await ended(songenv, await songenv.rider())
     assert (state, category) == ("failed", "analysis_failed")
+    assert songenv.row(job_id).approval_revision_id is None
 
 
 async def test_an_unsuitable_song_is_kept_with_a_warning_and_the_list_never_changes(
