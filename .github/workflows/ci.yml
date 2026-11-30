@@ -34,7 +34,7 @@ jobs:
   changes:
     name: Changes
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -52,6 +52,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Install yq (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
+          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - id: filter
         env:
@@ -91,7 +106,7 @@ jobs:
   checks:
     name: Checks
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     # A hung check (the site-config tokenizer, a Docker pull) must fail the job, not run to GitHub's
     # six-hour default.
     timeout-minutes: 30
@@ -105,6 +120,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Install yq (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
+          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # The cache holds the tarball; ci-install-release.sh checks its SHA-256 again after a restore
       # and fails the job on a mismatch. Bump the `v1` in the key to evict a bad entry.
@@ -291,7 +321,7 @@ jobs:
     name: Frontend
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     defaults:
       run:
         working-directory: frontend
@@ -299,6 +329,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -320,7 +355,7 @@ jobs:
     name: Backend
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     defaults:
       run:
         working-directory: backend
@@ -344,6 +379,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Install yq (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
+          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install postgresql-client (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 
       - name: Create the application database and its roles
         # The script the compose db container runs (docker/postgres/init), against the service
@@ -419,7 +473,7 @@ jobs:
     name: Backend tests (shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     strategy:
       fail-fast: false
       # The only place the shard count is set: scripts/ci-shards.sh reads it from this list and
@@ -449,6 +503,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Install yq (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
+          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install postgresql-client (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
 
       - name: Create the application database and its roles
         # The script the compose db container runs (docker/postgres/init), against the service
@@ -503,7 +576,7 @@ jobs:
     name: Stack, image scan and E2E (Playwright, shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.stack == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     strategy:
       fail-fast: false
       # The shard list comes from `changes` ([1..N], or [1] when Playwright does not run), and N
@@ -527,6 +600,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Install yq (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
+          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -1007,11 +1095,26 @@ jobs:
     name: ci
     if: always()
     needs: [changes, checks, backend, backend-tests, frontend, e2e]
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      - name: Keep temporary files in the work directory
+        working-directory: ${{ github.workspace }}
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - name: Install yq (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
+          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Draft pull request
         if: github.event.pull_request.draft == true
