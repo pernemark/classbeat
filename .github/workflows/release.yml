@@ -20,7 +20,7 @@ jobs:
   verify:
     name: Verify tag
     if: github.repository == 'magpern/classbeat'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     permissions:
       contents: read
     steps:
@@ -52,7 +52,7 @@ jobs:
   image:
     name: Image
     needs: verify
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     permissions:
       contents: read
       packages: write
@@ -104,7 +104,7 @@ jobs:
   db-image:
     name: Database image
     needs: verify
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     permissions:
       contents: read
       packages: write
@@ -156,7 +156,7 @@ jobs:
   attest-images:
     name: Attest images
     needs: [image, db-image]
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     permissions:
       id-token: write
       attestations: write
@@ -174,7 +174,7 @@ jobs:
   release:
     name: GitHub Release
     needs: [image, db-image, attest-images]
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     permissions:
       contents: write
       id-token: write
@@ -185,6 +185,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Install gh (not on the self-hosted runner image)
+        working-directory: ${{ github.workspace }}
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gh
 
       - name: Build the release assets
         env:

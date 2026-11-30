@@ -24,7 +24,7 @@ permissions:
 jobs:
   pr-title:
     name: pr-title
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64]
     steps:
       # No token left in .git/config while third-party lint code runs. A merge group needs the
       # history between its base and head.
