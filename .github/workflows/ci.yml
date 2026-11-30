@@ -58,16 +58,6 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
-      - name: Install yq (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
-          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/yq"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
       - id: filter
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -125,16 +115,6 @@ jobs:
       - name: Keep temporary files in the work directory
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-
-      - name: Install yq (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
-          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/yq"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       # The cache holds the tarball; ci-install-release.sh checks its SHA-256 again after a restore
       # and fails the job on a mismatch. Bump the `v1` in the key to evict a bad entry.
@@ -385,20 +365,6 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
-      - name: Install yq (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
-          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/yq"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Install postgresql-client (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-
       - name: Create the application database and its roles
         # The script the compose db container runs (docker/postgres/init), against the service
         # container. The test fixtures replace the role passwords with random ones.
@@ -509,20 +475,6 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
-      - name: Install yq (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
-          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/yq"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Install postgresql-client (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-
       - name: Create the application database and its roles
         # The script the compose db container runs (docker/postgres/init), against the service
         # container. The test fixtures replace the role passwords with random ones.
@@ -605,16 +557,6 @@ jobs:
       - name: Keep temporary files in the work directory
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-
-      - name: Install yq (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
-          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/yq"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -1105,16 +1047,6 @@ jobs:
       - name: Keep temporary files in the work directory
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
-
-      - name: Install yq (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/yq" https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64
-          echo "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973  $RUNNER_TEMP/bin/yq" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/bin/yq"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Draft pull request
         if: github.event.pull_request.draft == true

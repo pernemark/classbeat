@@ -186,10 +186,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install gh (not on the self-hosted runner image)
-        working-directory: ${{ github.workspace }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gh
-
       - name: Build the release assets
         env:
           RUNNER_TEMP: ${{ runner.temp }}
