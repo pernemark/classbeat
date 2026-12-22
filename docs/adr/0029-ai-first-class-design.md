@@ -237,7 +237,8 @@ The fields are:
    to the user at all, so the Spotify page is hidden and there is nothing to connect, the code is
    `song_picking_unavailable` instead, with plain wording and no connect link. Free-text "no music"
    is not read as soundless: the message points to the "No music" choice.)* For running (ADR 0018): MOWL playlists only,
-   otherwise Not as asked `needs_mowl_playlist`. *(Roadmap Amendment 26, 2026-11-16: the order is
+   otherwise Not as asked `needs_mowl_playlist`. *(2026-11-28, ADR 0018 Amendment 7: replaced; running
+   takes cycling's music order and reasons, except "No music", which stays cycling only.)* *(Roadmap Amendment 26, 2026-11-16: the order is
    unchanged. When a cycling class's music is a playlist and song picking admits the user, the
    hand-off designs it through the song pick's approval on a new private playlist in that
    playlist's order (ADR 0008 amendment of 2026-11-16).)*

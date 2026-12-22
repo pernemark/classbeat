@@ -96,7 +96,7 @@ export const publicSv: Catalogue = {
   'feat.games.text': 'Be om Racetrack, Power Pull, Fast Lane eller Overflow i ett cykelpass.',
   'feat.running.title': 'Håll löppass också',
   'feat.running.text':
-    'Utforma ett löppass till en spellista från din MOWL-musik. Löppass har inga spel.',
+    'Utforma ett löppass med samma musikval som ett cykelpass, förutom "Ingen musik". Löppass har inga spel.',
 
   'feat.save.title': 'Spara i MOWL när du bestämmer',
   'feat.save.text':

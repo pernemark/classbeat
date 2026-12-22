@@ -33,7 +33,7 @@ for (const [name, fn] of Object.entries(elementShims)) {
 }
 if (!('ResizeObserver' in window)) Object.defineProperty(window, 'ResizeObserver', { value: ResizeObserverStub })
 
-// jsdom has no matchMedia (sonner reads it).
+// jsdom has no matchMedia.
 if (!('matchMedia' in window)) {
   Object.defineProperty(window, 'matchMedia', {
     value: (query: string) => ({

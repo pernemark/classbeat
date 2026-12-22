@@ -40,6 +40,8 @@ prompt rejects politely." Running stops depending on a switch, as "No music" did
 4. **Model coverage.** A running job on a route with no recorded running eval is served with the stale-route
    warning (ADR 0012 section 5), not refused; no route rule is widened. A running class still designs on a
    MOWL playlist (`needs_mowl_playlist` without one); "running with a new mix" stays refused.
+   *(2026-11-28, ADR 0018 Amendment 7: replaced; running takes the same music as cycling, except "No
+   music".)*
 5. **Save.** Save and Update no longer refuse a running class on the switch; every other approval check
    stands (owner, hash, revision, sport agreement, the user's own playlist link). The owner's live check of
    one running save and one update, each read back once, stays as a **pre-deploy** item in
@@ -490,6 +492,8 @@ Swedebeat stays optional per user, and its mixes stay as they are (ADR 0016, 003
   section 4, rule 4) is the user's own choice (the picker, "No music" included), a playlist or mix the
   request names, then a song pick (Spotify); there is no default music. The implicit "first MOWL playlist"
   is gone for cycling. "No music" and a Swedebeat mix need no Spotify.
+  *(2026-11-28, ADR 0018 Amendment 7, owner: running takes the same music as cycling, so this holds for a
+  running class too; only "No music" stays cycling only.)*
 - **A named or chosen existing playlist needs Spotify too**, because the class always gets a new playlist
   with the songs in the right order (follow-up #1132).
 - **`interpret_request` refuses with `needs_spotify`** (409) when the account has no Spotify connection
