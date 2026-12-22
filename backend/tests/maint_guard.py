@@ -107,7 +107,7 @@ _COLUMNS = {
     "jobs": "id owner_id kind state stage error_category credit_state expires_at approved_at "
     "created_at updated_at started_at finished_at",
     "external_operations": "id owner_id job_id kind state error_category created_at updated_at "
-    "resolved_at pending_at call_ended_at",
+    "resolved_at pending_at call_ended_at per_write_attach",
     "model_eval_results": "id run_id recorded_at suite_version manifest_digest provider model "
     "effort stage_group prompt_versions classbeat_version results_sha256 verdict passed "
     "total_cost_micros authorization_note seq",

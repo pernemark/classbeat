@@ -23,7 +23,7 @@ uv run python -m classbeat     # the API on http://127.0.0.1:8000 (--host, --por
 uv run python -m classbeat.worker   # the worker; stops on Ctrl+C or SIGTERM
 uv run python -m classbeat invite create [--expires 7d]    # operator commands (ADR 0003 section 7);
 uv run python -m classbeat admin grant|revoke|mfa-reset EMAIL   # in the stack: docker compose exec web ...
-uv run python -m classbeat jobs stats   # job counts per state, uncertain operations, queue-wait and analysis p95 (no ids)
+uv run python -m classbeat jobs stats   # job counts per state, uncertain operations (all of them, also the hidden per-write MOWL attaches the admin Jobs view leaves out, ADR 0006), queue-wait and analysis p95 (no ids)
 uv run python -m classbeat keys rewrap [--totp]   # after a KEK rotation (ADR 0004 section 2); --totp once
 docker compose --profile maint run --rm maint python -m classbeat keys wipe --confirm|--resend   # KEK compromise only
 uv run alembic upgrade head    # migrations as the owner role, CLASSBEAT_MIGRATIONS_DATABASE_URL

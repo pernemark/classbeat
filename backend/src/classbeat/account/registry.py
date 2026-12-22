@@ -78,7 +78,7 @@ SECTIONS: tuple[Section, ...] = (
     _section("job_events", "job_id, seq", "lease_version"),
     _section(
         "external_operations",
-        omit="idempotency_key request_hash lease_version resolved_by",
+        omit="idempotency_key request_hash lease_version resolved_by per_write_attach",
     ),
     _section("agent_runs", "started_at, id", "eval_result_id"),
     _section("entitlements", omit="granted_by revoked_by"),
