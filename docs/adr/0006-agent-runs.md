@@ -527,7 +527,8 @@ need no write" holds only for a playlist classbeat never writes. So:
    "the next job takes the failed row over" never happens and a forced success would only point
    the link at an unverified wrapper; the user's next pick attaches under its own key. A plain
    `spotify:<id>` attach (a final playlist, a first link) stays listed. The filter is a constant
-   SQL pattern; no user input is part of it.
+   SQL pattern; no user input is part of it. *(2026-12-22, #1549: the pattern now lives in the
+   generated column `per_write_attach`; see the amendment of 2026-12-22 below.)*
 7. **A stale snapshot and the retry** (review of #1541, finding 3): a `pool_not_synced` retry of
    the same job reuses the same replace key, so it reuses the same attach and its wrapper and
    cannot help if MOWL took the snapshot before Spotify served the write; the user's next pick is
