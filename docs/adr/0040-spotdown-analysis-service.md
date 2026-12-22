@@ -81,6 +81,7 @@ receives a user token, a signed URL or a password, and needs no per-user Spotify
 analysis paths (MOWL sections, `mixanalysis`, `mixchild`, `track_analysis`) stay as fallbacks until
 §9's gates and the owner's sign-off (#1299). spotdown is never a hard dependency (§8).
 *Superseded 2026-11-21 (owner, #1299): spotdown is the only analysis path, with no fallback; see the amendment "spotdown is the only analysis path" at the end.*
+*Amended 2026-11-24 (#1525): spotdown can return an mp3 to an authenticated caller; see the amendment "spotdown is two images" at the end.*
 
 ### 2. Flow: match → select → analyse → refine → design (plan §1)
 
@@ -154,6 +155,8 @@ rules are in §8.
   `alignment` object that the consumer applies.
 - Callers pass an opaque `client_ref` and, for private sources, an opaque `cache_scope` (§7).
 - Nothing classbeat-specific enters spotdown.
+
+*Amended 2026-11-24 (#1525): the last row of this table and "off by default" for `youtube` no longer hold, and `/v2` has three more endpoints; see the amendment "spotdown is two images" at the end.*
 
 **API v2 (service mode):** `POST /v2/match`; `PUT /v2/uploads`; `POST /v2/analyses` (by
 `upload_id`, `source_ref` or `url`; optional `reference` for alignment); `GET /v2/jobs/{id}`;
@@ -429,6 +432,7 @@ pass, a period of production use with no regression in the fallback rate, and th
   decoded length) inside the container's ceiling. It does not copy classbeat's seccomp/Landlock
   machinery.
 - **Audio:** in service mode temporary audio is deleted at the end of each job and nothing is served.
+  *(Amended 2026-11-24, #1525: the auth and audio items of this section; see the amendment "spotdown is two images" at the end.)*
 - **classbeat side:** one new egress builder (a `spotdown` origin setting, modelled on the player URL
   setting of ADR 0034 §2; `tests/egress_scan.py` updated), a fake spotdown for tests, and a contract
   test against spotdown's versioned schema file. This is the one Opus-reviewed security piece (#1301).
@@ -1378,6 +1382,24 @@ and 7 are not part of this).
 6. **Versions.** `song_match_policy.POLICY_VERSION` `song-match-3` and the record's version 3
    change what a stored record can hold; a record of version 2 still reads (every entry `spotdown`).
    `POLICY_VERSIONS` of the map are unchanged: a timed track's map does not change.
+
+### Amendment (2026-11-24, #1525): spotdown is two images (amends §1, §4 and §10; supersedes the 2026-11-24 note on `SPOTDOWN_UI` in §4)
+
+The owner's decision, recorded in [spotdown ADR 0005](https://github.com/magpern/spotdown/blob/main/docs/adr/0005-two-images-backend-api-and-ui.md) (magpern/spotdown PR 80; issues
+magpern/spotdown#75 to #79).
+
+1. **Two images, no mode.** `spotdown` is the backend (api and worker): API only, `/v2/...` behind a
+   caller key plus `/healthz`, every other path 404 (there is no `/files`). `spotdown-ui` is a separate
+   web service that calls the backend server-side with its own key. "Service mode" and `SPOTDOWN_UI` are gone.
+2. **New endpoints:** `POST /v2/spotify/resolve` (a Spotify link to track metadata; credentials
+   optional), `POST /v2/audio` and `GET /v2/audio/{audio_id}` (the mp3 of a matched YouTube video).
+3. **Audio (§1, §10):** analysis audio is still deleted after every job. The mp3 route is the one that
+   returns audio, by the owner's direction. spotdown still receives no user token, signed URL or password.
+4. **Auth (§10):** two caller keys from secret files, classbeat's and the UI's, with the same rights on
+   `/v2`: a leaked UI key can read and delete classbeat's scopes until it is replaced. The backend
+   publishes no port; only the UI does.
+5. **YouTube sourcing is on by default** (spotdown ADR 0005, Decision 5 as amended; magpern/spotdown#86).
+6. **classbeat does not change:** no code, setting or compose file. It never calls the new endpoints.
 
 ## Status
 
