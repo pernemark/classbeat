@@ -17,6 +17,7 @@ import './styles/classes.css'
 import './styles/motion.css'
 import './styles/motion-app.css'
 import './styles/motion-feedback.css'
+import './styles/motion-class.css'
 import './styles/flywheel.css'
 
 // theme-init.js sets the theme before first paint; this keeps it if that script was blocked.

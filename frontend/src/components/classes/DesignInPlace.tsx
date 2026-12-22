@@ -23,19 +23,23 @@ export function DesignInPlace({
   onChanged,
 }: {
   jobId: string
-  onCompleted: () => void
+  /** `watched`: this page showed the job working and was on screen when it completed. */
+  onCompleted: (watched: boolean) => void
   onChanged: () => void
 }) {
   const t = useT()
   const { job, progress, problem, setJob, follow } = useJobProgress(jobId)
   const completed = job?.state === 'completed'
+  const working = job?.state === 'queued' || job?.state === 'running'
+  const worked = useRef(false)
   const told = useRef(false)
   useEffect(() => {
+    if (working) worked.current = true
     if (completed && !told.current) {
       told.current = true
-      onCompleted()
+      onCompleted(worked.current && document.visibilityState === 'visible')
     }
-  }, [completed, onCompleted])
+  }, [working, completed, onCompleted])
 
   if (job === null) {
     return <Notice>{problem === 'failed' ? t('job.moment.unreachable') : t('job.moment.loading')}</Notice>

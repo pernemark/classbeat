@@ -1,5 +1,5 @@
 import { Flame, Gamepad2, Zap } from 'lucide-react'
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, type Bar } from '../../lib/profile'
@@ -28,10 +28,13 @@ export function ProfileChart({
   segments,
   title,
   songs,
+  overlay = null,
 }: {
   segments: DraftSegment[]
   title: string
   songs: Song[] | null
+  /** A picture laid over the plot, and only the plot (the arriving placeholder of `ChartCard`). */
+  overlay?: ReactNode
 }) {
   const t = useT()
   const id = useId()
@@ -78,110 +81,113 @@ export function ProfileChart({
         className="rounded-lg bg-stage p-3 text-stage-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         data-testid="profile"
       >
-        <svg viewBox={`0 0 ${String(W)} ${String(H)}`} role="img" aria-label={summary} className="profile-plot block h-auto w-full">
-          <defs>
-            {zones.map((z) => (
-              <linearGradient key={z} id={`${id}-z${String(z)}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" className={zoneStopTop(z)} />
-                <stop offset="1" className={zoneStopBottom(z)} />
-              </linearGradient>
-            ))}
-          </defs>
-          {zones.map((z) => {
-            const y = AXIS_Y - PLOT_H * heightShare(z)
-            return (
-              <g key={z}>
-                <line x1={LEFT} x2={W} y1={y} y2={y} className="stroke-stage-grid" strokeWidth={1} />
-                <text x={2} y={y + 4} fontSize={13} className="fill-stage-muted">
-                  {t('class.zone.short', { zone: z })}
+        <div className="relative">
+          <svg viewBox={`0 0 ${String(W)} ${String(H)}`} role="img" aria-label={summary} className="profile-plot block h-auto w-full">
+            <defs>
+              {zones.map((z) => (
+                <linearGradient key={z} id={`${id}-z${String(z)}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" className={zoneStopTop(z)} />
+                  <stop offset="1" className={zoneStopBottom(z)} />
+                </linearGradient>
+              ))}
+            </defs>
+            {zones.map((z) => {
+              const y = AXIS_Y - PLOT_H * heightShare(z)
+              return (
+                <g key={z}>
+                  <line x1={LEFT} x2={W} y1={y} y2={y} className="stroke-stage-grid" strokeWidth={1} />
+                  <text x={2} y={y + 4} fontSize={13} className="fill-stage-muted">
+                    {t('class.zone.short', { zone: z })}
+                  </text>
+                </g>
+              )
+            })}
+            {bars.map((bar, i) => {
+              const height = PLOT_H * heightShare(bar.zone)
+              const x = LEFT + bar.start * scale
+              const w = Math.max(bar.sec * scale - 1, 1)
+              const y = AXIS_Y - height
+              return (
+                <g key={i}>
+                  <rect
+                    data-bar={i}
+                    data-zone={bar.zone}
+                    x={x}
+                    y={y}
+                    width={w}
+                    height={height}
+                    fill={`url(#${id}-z${String(bar.zone)})`}
+                    className={selected === i ? 'stroke-stage-text' : 'stroke-none'}
+                    strokeWidth={2}
+                    onMouseEnter={() => {
+                      setSelected(i)
+                    }}
+                    onClick={() => {
+                      setSelected(i)
+                    }}
+                  />
+                  {bar.zone === 6 ? (
+                    <Flame
+                      data-testid="marker-flame"
+                      aria-hidden="true"
+                      x={x + w / 2 - MARKER / 2}
+                      y={y - MARKER - 2}
+                      width={MARKER}
+                      height={MARKER}
+                      className="stroke-stage-text"
+                    />
+                  ) : null}
+                  {bar.zone === 7 ? (
+                    <Zap
+                      data-testid="marker-bolt"
+                      aria-hidden="true"
+                      x={x + w / 2 - MARKER / 2}
+                      y={y - MARKER - 2}
+                      width={MARKER}
+                      height={MARKER}
+                      className="stroke-stage-text"
+                    />
+                  ) : null}
+                  {bar.game !== undefined ? (
+                    <Gamepad2
+                      data-testid="marker-game"
+                      data-game={bar.game}
+                      role="img"
+                      aria-label={gameMarkerName(bar.game, bar.sec)}
+                      x={x + w / 2 - MARKER / 2}
+                      y={y - MARKER - 2 - (bar.zone >= 6 ? MARKER + 2 : 0)}
+                      width={MARKER}
+                      height={MARKER}
+                      className="stroke-stage-text"
+                    />
+                  ) : null}
+                </g>
+              )
+            })}
+            <line x1={LEFT} x2={W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-stage-muted" strokeWidth={1} />
+            {ticks.map((tick) => (
+              <g key={tick}>
+                <line
+                  x1={LEFT + tick * scale}
+                  x2={LEFT + tick * scale}
+                  y1={AXIS_Y}
+                  y2={AXIS_Y + 4}
+                  className="stroke-stage-muted"
+                />
+                <text
+                  x={LEFT + tick * scale}
+                  y={AXIS_Y + 20}
+                  fontSize={13}
+                  textAnchor="middle"
+                  className="fill-stage-muted"
+                >
+                  {t('class.chart.minutes', { minutes: tick / 60 })}
                 </text>
               </g>
-            )
-          })}
-          {bars.map((bar, i) => {
-            const height = PLOT_H * heightShare(bar.zone)
-            const x = LEFT + bar.start * scale
-            const w = Math.max(bar.sec * scale - 1, 1)
-            const y = AXIS_Y - height
-            return (
-              <g key={i}>
-                <rect
-                  data-bar={i}
-                  data-zone={bar.zone}
-                  x={x}
-                  y={y}
-                  width={w}
-                  height={height}
-                  fill={`url(#${id}-z${String(bar.zone)})`}
-                  className={selected === i ? 'stroke-stage-text' : 'stroke-none'}
-                  strokeWidth={2}
-                  onMouseEnter={() => {
-                    setSelected(i)
-                  }}
-                  onClick={() => {
-                    setSelected(i)
-                  }}
-                />
-                {bar.zone === 6 ? (
-                  <Flame
-                    data-testid="marker-flame"
-                    aria-hidden="true"
-                    x={x + w / 2 - MARKER / 2}
-                    y={y - MARKER - 2}
-                    width={MARKER}
-                    height={MARKER}
-                    className="stroke-stage-text"
-                  />
-                ) : null}
-                {bar.zone === 7 ? (
-                  <Zap
-                    data-testid="marker-bolt"
-                    aria-hidden="true"
-                    x={x + w / 2 - MARKER / 2}
-                    y={y - MARKER - 2}
-                    width={MARKER}
-                    height={MARKER}
-                    className="stroke-stage-text"
-                  />
-                ) : null}
-                {bar.game !== undefined ? (
-                  <Gamepad2
-                    data-testid="marker-game"
-                    data-game={bar.game}
-                    role="img"
-                    aria-label={gameMarkerName(bar.game, bar.sec)}
-                    x={x + w / 2 - MARKER / 2}
-                    y={y - MARKER - 2 - (bar.zone >= 6 ? MARKER + 2 : 0)}
-                    width={MARKER}
-                    height={MARKER}
-                    className="stroke-stage-text"
-                  />
-                ) : null}
-              </g>
-            )
-          })}
-          <line x1={LEFT} x2={W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-stage-muted" strokeWidth={1} />
-          {ticks.map((tick) => (
-            <g key={tick}>
-              <line
-                x1={LEFT + tick * scale}
-                x2={LEFT + tick * scale}
-                y1={AXIS_Y}
-                y2={AXIS_Y + 4}
-                className="stroke-stage-muted"
-              />
-              <text
-                x={LEFT + tick * scale}
-                y={AXIS_Y + 20}
-                fontSize={13}
-                textAnchor="middle"
-                className="fill-stage-muted"
-              >
-                {t('class.chart.minutes', { minutes: tick / 60 })}
-              </text>
-            </g>
-          ))}
-        </svg>
+            ))}
+          </svg>
+          {overlay}
+        </div>
         {songs !== null && songs.length > 0 ? <SongStrip songs={songs} total={total} left={LEFT / W} /> : null}
       </div>
       <figcaption className="m-0 rounded-md bg-raised px-3 py-2 text-[0.9375rem] text-text" data-testid="profile-detail" aria-live="polite">

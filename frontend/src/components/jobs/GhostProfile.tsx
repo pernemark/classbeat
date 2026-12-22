@@ -2,15 +2,17 @@
 // The bars are a fixed, invented silhouette in brand tints: it says nothing about the
 // class. It pulses and its bars move like an equaliser (motion-app.css); still under reduced motion.
 
+import { cn } from '../../lib/cn'
+
 const HEIGHTS = [22, 30, 38, 30, 46, 54, 38, 62, 46, 70, 54, 38, 30, 22]
 
-export function GhostProfile() {
+export function GhostProfile({ className }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 200 80"
       preserveAspectRatio="none"
-      className="ghost-bars block h-28 w-full rounded-md bg-raised motion-safe:animate-pulse"
+      className={cn('ghost-bars block h-28 w-full rounded-md bg-raised motion-safe:animate-pulse', className)}
     >
       {HEIGHTS.map((h, i) => (
         <rect

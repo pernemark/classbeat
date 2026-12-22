@@ -276,6 +276,25 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 > new `--cb-ease-edge` token. Text still never fades (rule 4): menu items are not staggered or
 > faded.
 
+> **Amendment, 2026-12-22 (owner request: make classbeat even cooler, second batch).**
+>
+> 1. **Rolling class length.** The editor shows the class length above its toolbar (`m:ss`, as
+>    everywhere). When an edit, undo or redo changes it, the changed digits roll to the new value,
+>    the left one first (60 ms apart, 600 ms each), up for longer and down for shorter. A new value
+>    mid-roll goes on from where the digits are. Digits are clipped at their window's edge, never
+>    faded or blurred (rule 4). Assistive technology gets the text, never the reels. The reels are
+>    moved by script (`components/ui/rolling-number.tsx`), which starts only where the browser
+>    matches `prefers-reduced-motion: no-preference`; nothing moves on the first render.
+> 2. **The placeholder becomes the class.** When the first design of a class finishes on the class
+>    page while the instructor watches (the page saw the job working and is visible when it ends),
+>    the placeholder's bars are laid over the chart's plot and wiped away from the left exactly
+>    where the plot is wiped in (600 ms). Only the two pictures are clipped. The chart is mounted
+>    and usable at once; the placeholder takes no pointer, is hidden from assistive technology and
+>    is removed when the wipe ends, or after 1 s if it never runs. Any later sight of the chart
+>    (another version, a reload, back) draws in as before. It plays in the chart's own box: the
+>    designing view and the class workspace stay two layouts (rule 6), and the job page, which ends
+>    in a summary without a chart, is unchanged.
+
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.
 
