@@ -743,6 +743,28 @@ describe('which class page renders, and what it waits for', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
+  it('holds Approve on a waiting list while the flag cannot be read, says so once by the class, and its retry reads the flag', async () => {
+    let broken = true
+    const { api } = setup({
+      cls: { songs: { state: 'waiting', job_id: JOB_ID, revision_id: LIST_ID, content_hash: HASH, expires_at: null }, fill_songs: FILL },
+      list: { preview: PREVIEW },
+      extraRoutes: { 'GET /api/connections': () => (broken ? json({ detail: { reason: 'internal' } }, 500) : json(CONNECTIONS)) },
+    })
+    renderAt(PAGE)
+    const approve = await screen.findByRole('button', { name: 'Approve and save' })
+    expect(approve).toBeDisabled()
+    // The approve bar says it, so no notice above the class repeats it (the message box has its own line).
+    const chat = screen.getByTestId('cw-chat')
+    expect(screen.getAllByText(/could not check for messages/).filter((said) => !chat.contains(said))).toHaveLength(1)
+    const reads = api.to('GET', '/api/connections').length
+    broken = false
+    fireEvent.click(within(screen.getByTestId('approve-bar')).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Approve and save' })).toBeEnabled()
+    })
+    expect(api.to('GET', '/api/connections').length).toBeGreaterThan(reads)
+  })
+
   it.each([
     ['still loading', () => new Promise(() => undefined), 'Loading'],
     ['off', () => json({ connections: [], composer_flow: false }), /The composer is paused here right now/],
