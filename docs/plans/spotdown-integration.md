@@ -362,7 +362,7 @@ a test server, from the owner's feedback. The rest of this plan stays frozen.*
 ## 8. Proportionate scope
 
 - **Hosting:** spotdown runs as extra services in classbeat's compose (api, worker, redis) on the same box, with ADR 0026 stage 1 CPU and memory ceilings. No new hosting environment.
-- **Auth** *(2026-11-24)*: the backend accepts two caller keys, each from a secrets file: classbeat's (required) and the UI's (optional). It has no published port; only the UI image publishes one. spotdown has no user accounts. Both keys have the same rights on `/v2`, so a leaked UI key can also read and delete classbeat's scopes; the remedy is to replace that key (spotdown ADR 0005, Consequences).
+- **Auth** *(2026-11-24)*: the backend accepts two caller keys, each from a secrets file: classbeat's (required) and the UI's (optional). It has no published port; only the UI image publishes one. spotdown has no user accounts. Both keys have the same rights on `/v2`, so the holder of a leaked UI key can also read and delete a classbeat scope, but only if they also know that scope's value: classbeat's scopes are HMACs that cannot be guessed, and no route lists scopes. The remedy is to replace that key (spotdown ADR 0005, Consequences).
 - **SwedeBeat and MOWL audio:** classbeat keeps its existing capped downloads and **streams the bytes** to `PUT /v2/uploads`. No signed-ticket feature is needed.
 - **Sandboxing in spotdown:** the analysis runs in a subprocess with rlimits (memory, CPU time, decoded length) inside the container's ceiling. It does not copy classbeat's seccomp/Landlock machinery.
 - **Audio** *(2026-11-24)*: temporary analysis audio is still deleted at the end of each job. By the owner's direction the backend can also return an mp3 to an authenticated caller (`GET /v2/audio/{audio_id}`, kept for `AUDIO_TTL_S`, default one day); no other route returns audio. classbeat never calls it.
@@ -461,7 +461,7 @@ The following were decided by default, and the owner can override them:
 
 1. **Two images.** `spotdown` is the backend (api and worker): API only, with no mode. It serves `/v2/...` behind a caller key, plus `/healthz`; every other path is 404. `spotdown-ui` is a separate web service that calls the backend server-side with its own key, which never reaches a browser.
 2. **New on `/v2`:** Spotify link resolution, `POST /v2/audio` and `GET /v2/audio/{audio_id}` (§3). Spotify credentials are optional.
-3. **Audio and auth** (§8): analysis audio is still deleted after every job, and the mp3 is the one thing the backend returns. Two caller keys with the same rights.
+3. **Audio and auth** (§8): analysis audio is still deleted after every job, and the mp3 is the only audio the backend returns. Two caller keys with the same rights.
 4. **YouTube sourcing is on by default** (spotdown ADR 0005, Decision 5 as amended; magpern/spotdown#86).
 5. **Unchanged for classbeat:** the `/v2` endpoints it calls, its key, the egress builder and the fake spotdown. classbeat keeps resolving Spotify itself and sends metadata to `POST /v2/match`. It never calls the link resolution or the mp3 routes. classbeat does not run spotdown (ADR 0040, amendment of 2026-11-25).
 
