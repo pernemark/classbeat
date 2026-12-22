@@ -126,6 +126,21 @@ describe('the control transitions', () => {
     expect(sheet).toContain("right 0.26s var(--cb-ease-edge),\n      left 0.26s var(--cb-ease-edge) 0.14s;")
   })
 
+  it('hands the selected look to the pill only while the pill is up', () => {
+    const override = /\[data-pill\] > \[role='radio'\]\[aria-checked='true'\] \{([^}]*)\}/.exec(calm)?.[1]
+    expect(override).toContain('background-color: transparent;')
+    expect(override).toContain('box-shadow: none;')
+    const pill = /\n\.seg-pill \{([^}]*)\}/.exec(calm)?.[1]
+    expect(pill).toContain('background: var(--cb-surface);')
+    expect(pill).toContain('box-shadow: inset 0 -2px 0 var(--cb-tab-mark);')
+  })
+
+  it('grows a menu from the corner at its button', () => {
+    const open = /\.menu-content\[data-state='open'\] \{([^}]*)\}/.exec(sheet)?.[1]
+    expect(open).toContain('transform-origin: var(--radix-dropdown-menu-content-transform-origin);')
+    expect(open).toContain('animation: menu-grow ')
+  })
+
   it('animates a menu only while it is open, so closing never delays the return of focus', () => {
     // Radix keeps a closing menu mounted for as long as the closed state has an animation.
     const rules = [...sheet.matchAll(/([^{}]*\.menu-content[^{}]*)\{/g)].map((m) => m[1]?.trim())

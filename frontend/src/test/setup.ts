@@ -31,7 +31,10 @@ const elementShims: Record<string, unknown> = {
 for (const [name, fn] of Object.entries(elementShims)) {
   if (!(name in Element.prototype)) Object.defineProperty(Element.prototype, name, { value: fn, configurable: true })
 }
-if (!('ResizeObserver' in window)) Object.defineProperty(window, 'ResizeObserver', { value: ResizeObserverStub })
+// Writable and configurable, so a test can put a capturing observer in its place (vi.stubGlobal).
+if (!('ResizeObserver' in window)) {
+  Object.defineProperty(window, 'ResizeObserver', { value: ResizeObserverStub, writable: true, configurable: true })
+}
 
 // jsdom has no matchMedia (sonner reads it).
 if (!('matchMedia' in window)) {

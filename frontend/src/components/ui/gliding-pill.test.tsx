@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -11,27 +11,61 @@ const OPTIONS = [
   { value: 'c', label: 'C' },
 ]
 
-// jsdom has no layout: each radio is 100 x 44; `places` says where it is, as [left, top]. A re-render
-// stands for the resize observer, which calls the same placement (the test stub never fires).
+// jsdom has no layout: each radio is 100 x 44; `places` says where it is, as [left, top].
 let places: Record<string, [number, number]>
+// An ancestor's scale, and whether the group is laid out at all.
+let scale: number
+let shown: boolean
+
+/** Stands for the browser's observer: a test reports a resize with `resize()`. */
+class CapturingObserver {
+  static all: CapturingObserver[] = []
+  observed: Element[] = []
+  disconnected = false
+  callback: () => void
+  constructor(callback: () => void) {
+    this.callback = callback
+    CapturingObserver.all.push(this)
+  }
+  observe = (element: Element) => {
+    this.observed.push(element)
+  }
+  unobserve = () => undefined
+  disconnect = () => {
+    this.disconnected = true
+  }
+}
+const live = () => CapturingObserver.all.filter((o) => !o.disconnected)
+/** Reports a resize to the live observers, with no re-render. */
+const resize = () => {
+  act(() => {
+    for (const observer of live()) observer.callback()
+  })
+}
 
 const rect = (left: number, top: number, width: number, height: number) => new DOMRect(left, top, width, height)
 
 beforeEach(() => {
   places = { a: [4, 4], b: [108, 4], c: [4, 52] }
+  scale = 1
+  shown = true
+  CapturingObserver.all = []
+  vi.stubGlobal('ResizeObserver', CapturingObserver)
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const place = places[(this as HTMLElement).dataset.value ?? '']
-    return place ? rect(place[0], place[1], 100, 44) : rect(0, 0, 212, 100)
+    const box = place ? rect(place[0], place[1], 100, 44) : rect(0, 0, 212, 100)
+    return rect(box.x * scale, box.y * scale, shown ? box.width * scale : 0, box.height * scale)
   })
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(212)
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => (shown ? 212 : 0))
 })
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-function Harness({ start = 'a', disabled = false }: { start?: string; disabled?: boolean; turn?: number }) {
+function Harness({ start = 'a', disabled = false, count = 3 }: { start?: string; disabled?: boolean; count?: number }) {
   const [value, setValue] = useState(start)
-  const options = OPTIONS.map((o) => ({ ...o, disabled: disabled && o.value === start }))
+  const options = OPTIONS.slice(0, count).map((o) => ({ ...o, disabled: disabled && o.value === start }))
   return <SegmentedControl aria-label="Pick" options={options} value={value} onValueChange={setValue} />
 }
 
@@ -65,19 +99,68 @@ describe('the gliding pill', () => {
     expect(pill()).not.toHaveAttribute('data-dir')
   })
 
-  it('keeps gliding when placed again in the same layout, and jumps when the layout moves', async () => {
-    const view = render(<Harness />)
-    let turn = 0
-    const redraw = () => {
-      view.rerender(<Harness turn={++turn} />)
-    }
+  it('keeps gliding when an observer reports the same layout, and jumps when the layout moves', async () => {
+    render(<Harness />)
     await pick('B')
-    redraw()
+    resize()
     expect(pill().dataset.dir).toBe('right')
-    places.b = [60, 4]
-    redraw()
+    places.b = [60, 52]
+    expect(pill().style.left).toBe('108px')
+    resize()
     expect(pill().style.left).toBe('60px')
+    expect(pill().style.right).toBe('52px')
+    expect(pill().style.top).toBe('52px')
     expect(pill()).not.toHaveAttribute('data-dir')
+  })
+
+  it('watches the group and every option, follows a new option set and stops on unmount', () => {
+    const view = render(<Harness />)
+    const group = screen.getByRole('radiogroup')
+    expect(live()).toHaveLength(1)
+    expect(live()[0]?.observed).toEqual([group, ...screen.getAllByRole('radio')])
+    // The same control with fewer options: not a new mount.
+    view.rerender(<Harness count={2} />)
+    expect(screen.getByRole('radiogroup')).toBe(group)
+    expect(CapturingObserver.all).toHaveLength(2)
+    expect(live()).toHaveLength(1)
+    expect(live()[0]?.observed).toEqual([group, ...screen.getAllByRole('radio')])
+    view.unmount()
+    expect(live()).toHaveLength(0)
+  })
+
+  it('appears when a hidden group is shown, goes when it is hidden again and jumps back', async () => {
+    shown = false
+    render(<Harness />)
+    const group = screen.getByRole('radiogroup')
+    expect(pill().hidden).toBe(true)
+    expect(group).not.toHaveAttribute('data-pill')
+    shown = true
+    resize()
+    expect(pill().hidden).toBe(false)
+    expect(group).toHaveAttribute('data-pill')
+    await pick('B')
+    expect(pill().dataset.dir).toBe('right')
+    shown = false
+    resize()
+    expect(pill().hidden).toBe(true)
+    expect(pill()).not.toHaveAttribute('data-dir')
+    expect(group).not.toHaveAttribute('data-pill')
+    // Shown again in the very same place: it is placed anew, not taken as already there.
+    shown = true
+    resize()
+    expect(pill().hidden).toBe(false)
+    expect(group).toHaveAttribute('data-pill')
+    expect(pill()).not.toHaveAttribute('data-dir')
+  })
+
+  it('measures through an ancestor scale, and ignores rounding', () => {
+    scale = 0.5
+    render(<Harness start="b" />)
+    expect(pill().style.left).toBe('108px')
+    expect(pill().style.height).toBe('44px')
+    scale = 1.005
+    resize()
+    expect(pill().style.left).toBe('108.54px')
   })
 
   it('is not there when nothing is selected', () => {
@@ -86,23 +169,11 @@ describe('the gliding pill', () => {
     expect(screen.getByRole('radiogroup')).not.toHaveAttribute('data-pill')
   })
 
-  it('leaves the selected look to the option while nothing is laid out, and takes over once it is', () => {
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(0)
-    const view = render(<Harness />)
-    const redraw = () => {
-      view.rerender(<Harness turn={1} />)
-    }
-    expect(pill().hidden).toBe(true)
-    expect(screen.getByRole('radiogroup')).not.toHaveAttribute('data-pill')
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(212)
-    redraw()
-    expect(pill().hidden).toBe(false)
-    expect(pill()).not.toHaveAttribute('data-dir')
-  })
-
-  it('is dimmed with a disabled selected option', () => {
+  it('is dimmed with a disabled selected option only', async () => {
     render(<Harness disabled />)
     expect(pill()).toHaveAttribute('data-disabled')
+    await pick('B')
+    expect(pill()).not.toHaveAttribute('data-disabled')
   })
 
   it('renders on the server with the option selected and no style attribute', () => {
