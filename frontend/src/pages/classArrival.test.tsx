@@ -1,10 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { animationEnd } from '../test/animations'
+import { animationEnd, fakeAnimations, fakeObservers } from '../test/animations'
 import { CLASS_PATH, REV1, REV2, REVISE_JOB, classBody, classRoutes, revisionBody, summaryBody } from '../test/classFixtures'
 import { fakeApi } from '../test/fakeApi'
 import { CLASS_ID, SESSION_ROUTES, jobBody } from '../test/jobFixtures'
 import { renderAt } from '../test/render'
+
+fakeAnimations()
+const observers = fakeObservers()
 
 const PAGE = `/classes/${CLASS_ID}`
 const JOB = `/api/jobs/${REVISE_JOB}`
@@ -70,7 +73,9 @@ describe('the placeholder becomes the class', () => {
     await finish()
     const card = await chart()
     const ghost = within(card).getByTestId('chart-ghost')
-    expect(card).toHaveAttribute('data-arrival', 'true')
+    expect(card).toHaveAttribute('data-arrival', 'waiting')
+    observers.made.at(-1)!.show(200)
+    expect(card).toHaveAttribute('data-arrival', 'playing')
     animationEnd(ghost)
     expect(screen.queryByTestId('chart-ghost')).toBeNull()
     // Another version, and back: the ordinary draw-in, never the handoff again.

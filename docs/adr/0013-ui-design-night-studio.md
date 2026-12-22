@@ -287,13 +287,26 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 >    matches `prefers-reduced-motion: no-preference`; nothing moves on the first render.
 > 2. **The placeholder becomes the class.** When the first design of a class finishes on the class
 >    page while the instructor watches (the page saw the job working and is visible when it ends),
->    the placeholder's bars are laid over the chart's plot and wiped away from the left exactly
->    where the plot is wiped in (600 ms). Only the two pictures are clipped. The chart is mounted
->    and usable at once; the placeholder takes no pointer, is hidden from assistive technology and
->    is removed when the wipe ends, or after 1 s if it never runs. Any later sight of the chart
->    (another version, a reload, back) draws in as before. It plays in the chart's own box: the
->    designing view and the class workspace stay two layouts (rule 6), and the job page, which ends
->    in a summary without a chart, is unchanged.
+>    the placeholder's bars are laid over the chart's plot, in the stage's own surface and tokens,
+>    and wiped away from the left exactly where the plot is wiped in (600 ms). The wipe waits for
+>    the chart to be seen (`IntersectionObserver`: two fifths of its card, or of the screen for a
+>    card taller than it), at rest until then, and plays at once when it is in view on arrival.
+>    Below 1024 px wide the bottom fifth of the screen does not count, since the action bar and the
+>    navigation are fixed over it.
+>    It plays once; nothing is kept across navigation. The chart is mounted, usable and exposed to
+>    assistive technology throughout. The placeholder takes no pointer, is hidden from assistive
+>    technology and is removed when the wipe ends, or 1 s after it started. Keyboard focus, a tap,
+>    or a mouse press or move inside the chart's card removes it at once (a finger starting a
+>    scroll there does not). Without motion or without `IntersectionObserver` there is none, and
+>    print shows the chart. Any later sight of the chart (another version, a reload, back) draws in
+>    as before. It plays in the chart's own box: the designing view and the class workspace stay
+>    two layouts (rule 6), and the job page, which ends in a summary without a chart, is unchanged.
+>
+>    **Against rule 2** (nothing on screen waits hidden): only a picture, the chart's plot, is ever
+>    covered, never text or a caption, and the wipe starts while that picture is still entering,
+>    before its card is half in view, so a chart fully on screen is never resting covered. The one
+>    case short of rule 2's wording: a page left with less than two fifths of the card in view
+>    shows that sliver as the placeholder until it is scrolled further or used.
 
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.

@@ -1,6 +1,6 @@
 // jsdom has no Web Animations: a stand-in for `Element.animate` that keeps what was asked for.
 
-import { fireEvent } from '@testing-library/react'
+import { act, fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, vi } from 'vitest'
 
 export interface FakeAnimation {
@@ -17,13 +17,14 @@ export interface FakeAnimation {
 
 /** Records every animation of the tests in this block, with motion allowed or not (`motion`). */
 export function fakeAnimations() {
-  const state = { made: [] as FakeAnimation[], motion: true }
+  const state = { made: [] as FakeAnimation[], motion: true, narrow: false }
   beforeEach(() => {
     state.made = []
     state.motion = true
+    state.narrow = false
     const nothing = () => undefined
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: state.motion && query === '(prefers-reduced-motion: no-preference)',
+      matches: query === '(prefers-reduced-motion: no-preference)' ? state.motion : query === '(max-width: 1023px)' && state.narrow,
       media: query,
       onchange: null,
       addEventListener: nothing,
@@ -54,6 +55,56 @@ export function fakeAnimations() {
   })
   afterEach(() => {
     Reflect.deleteProperty(Element.prototype, 'animate')
+  })
+  return state
+}
+
+export interface FakeObserver {
+  observed: Element[]
+  options: IntersectionObserverInit | undefined
+  disconnected: boolean
+  /** Reports the observed element as `visible` pixels of a `box` high card on a `viewport` high screen. */
+  show: (visible: number, box?: number, viewport?: number) => void
+}
+
+/** A stand-in IntersectionObserver for the tests of this block; `made` lists each one built. */
+export function fakeObservers() {
+  const state = { made: [] as FakeObserver[] }
+  beforeEach(() => {
+    state.made = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        readonly fake: FakeObserver
+        constructor(callback: (entries: unknown[]) => void, options?: IntersectionObserverInit) {
+          this.fake = {
+            observed: [],
+            options,
+            disconnected: false,
+            show: (visible, box = 200, viewport = 800) => {
+              if (this.fake.disconnected) return // as in a browser: nothing more is reported
+              act(() => {
+                callback([
+                  {
+                    isIntersecting: visible > 0,
+                    intersectionRect: { height: visible },
+                    boundingClientRect: { height: box },
+                    rootBounds: { height: viewport },
+                  },
+                ])
+              })
+            },
+          }
+          state.made.push(this.fake)
+        }
+        observe(element: Element) {
+          this.fake.observed.push(element)
+        }
+        disconnect() {
+          this.fake.disconnected = true
+        }
+      },
+    )
   })
   return state
 }

@@ -29,13 +29,28 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* One edge, left to right: the chart is uncovered exactly where the placeholder is taken away. */
-  [data-arrival] .profile-plot {
-    animation: plot-wipe 0.6s var(--cb-ease-edge) both;
-  }
   [data-arrival] .chart-ghost {
     display: block;
+  }
+  /* At rest until the chart is seen: the bars do not beat. */
+  .chart-ghost .ghost-bars rect {
+    animation: none;
+  }
+  /* One edge, left to right: the chart is uncovered exactly where the placeholder is taken away. */
+  [data-arrival='playing'] .profile-plot {
+    animation: plot-wipe 0.6s var(--cb-ease-edge) both;
+  }
+  [data-arrival='playing'] .chart-ghost {
     animation: ghost-wipe 0.6s var(--cb-ease-edge) both;
+  }
+  /* Paper gets the chart, whether or not the placeholder has left the screen. */
+  @media print {
+    [data-arrival] .chart-ghost {
+      display: none;
+    }
+    [data-arrival='playing'] .profile-plot {
+      animation: none;
+    }
   }
 }
 
