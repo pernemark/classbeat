@@ -420,6 +420,11 @@ jobs:
         run: uv run ruff format --check
 
       - name: Type check
+        # pyright is a Node program: its default heap limit (about 1.6 GB on the self-hosted runner)
+        # is too small for the whole backend (a full check needs about 2 GB, measured: 1.5 GB dies,
+        # 2.5 GB passes, #1595). A ceiling, not a reservation: it uses what it needs.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: uv run pyright
 
       # The backend-tests matrix runs each test file in exactly one shard (tests/shards.py
