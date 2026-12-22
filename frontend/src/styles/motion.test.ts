@@ -63,7 +63,7 @@ describe('what an entrance may change', () => {
     // A block can rest half-way through its entrance (at the bottom edge of the screen, or in the
     // first frames of a list), so these keyframes must leave contrast alone. The others belong to
     // pictures: the playhead and veil, the dot, the flywheel, the burst.
-    for (const name of ['reveal-in', 'card-arrive', 'badge-fill', 'row-in', 'notice-pop', 'check-pop', 'chart-in', 'draw-in']) {
+    for (const name of ['reveal-in', 'card-arrive', 'badge-fill', 'row-in', 'notice-pop', 'check-pop', 'chart-in', 'draw-in', 'menu-grow']) {
       const body = keyframes(all, name)
       expect(body, name).toBeDefined()
       expect(body, name).not.toMatch(/opacity|(^|[^-])color:|filter/)
@@ -108,6 +108,29 @@ describe('what an entrance may change', () => {
     const sheet = css('motion.css')
     expect(/\.glow-card \{[^}]*isolation: isolate;/.test(sheet)).toBe(true)
     expect(/\.glow-card::before \{[^}]*z-index: -1;/.test(sheet)).toBe(true)
+  })
+})
+
+// Amendment of 2026-12-22: the gliding pill, the stretching switch and the growing menu.
+describe('the control transitions', () => {
+  const sheet = css('motion-app.css')
+  const calm = without(sheet, 'prefers-reduced-motion: no-preference')
+
+  it('move only under prefers-reduced-motion: no-preference', () => {
+    for (const selector of ['.seg-pill', '.switch-thumb', '.menu-content']) {
+      expect(sheet, selector).toContain(selector)
+      const still = [...calm.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1]?.includes(selector))
+      for (const [, , body] of still) expect(body, selector).not.toMatch(/transition|animation/)
+    }
+    expect(sheet).toContain("right 0.24s var(--cb-ease-edge),\n      left 0.24s var(--cb-ease-edge) 0.1s;")
+    expect(sheet).toContain("right 0.26s var(--cb-ease-edge),\n      left 0.26s var(--cb-ease-edge) 0.14s;")
+  })
+
+  it('animates a menu only while it is open, so closing never delays the return of focus', () => {
+    // Radix keeps a closing menu mounted for as long as the closed state has an animation.
+    const rules = [...sheet.matchAll(/([^{}]*\.menu-content[^{}]*)\{/g)].map((m) => m[1]?.trim())
+    expect(rules).toEqual([".menu-content[data-state='open']"])
+    expect(keyframes(sheet, 'menu-grow')).toMatch(/^\s*from \{\s*scale: [\d.]+;\s*\}\s*$/)
   })
 })
 

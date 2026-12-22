@@ -49,7 +49,55 @@
   background-position: 200% 0;
 }
 
+/* A segmented control's one pill (SegmentedControl places it). While it is up, the checked option
+   gives its own fill and underline to it; without it the option keeps them. */
+.seg-pill {
+  position: absolute;
+  border-radius: var(--cb-radius-full);
+  background: var(--cb-surface);
+  box-shadow: inset 0 -2px 0 var(--cb-tab-mark);
+  pointer-events: none;
+}
+.seg-pill[data-disabled] {
+  opacity: 0.5;
+}
+[data-pill] > [role='radio'][aria-checked='true'] {
+  background-color: transparent;
+  box-shadow: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  /* The pill's front edge moves first and its back edge catches up. With no direction it jumps. */
+  .seg-pill[data-dir='right'] {
+    transition:
+      right 0.24s var(--cb-ease-edge),
+      left 0.24s var(--cb-ease-edge) 0.1s;
+  }
+  .seg-pill[data-dir='left'] {
+    transition:
+      left 0.24s var(--cb-ease-edge),
+      right 0.24s var(--cb-ease-edge) 0.1s;
+  }
+
+  /* A switch's knob stretches toward its new side the same way, then lands round. */
+  .switch-thumb[data-state='checked'] {
+    transition:
+      right 0.26s var(--cb-ease-edge),
+      left 0.26s var(--cb-ease-edge) 0.14s;
+  }
+  .switch-thumb[data-state='unchecked'] {
+    transition:
+      left 0.26s var(--cb-ease-edge),
+      right 0.26s var(--cb-ease-edge) 0.14s;
+  }
+
+  /* A menu grows from the corner at its button. Only while open: an animation on the closed state
+     would keep the menu mounted, and Radix returns focus to the button only when it unmounts. */
+  .menu-content[data-state='open'] {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+    animation: menu-grow 0.25s var(--cb-ease);
+  }
+
   /* A draft's ghost profile shimmers slowly. */
   .ghost-shimmer {
     animation: ghost-sweep 2.4s linear infinite;
@@ -150,6 +198,11 @@
   }
 }
 
+@keyframes menu-grow {
+  from {
+    scale: 0.78;
+  }
+}
 @keyframes bar-beat {
   50% {
     transform: scaleY(0.5);
