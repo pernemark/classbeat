@@ -30,7 +30,7 @@ export const REFUSALS: Readonly<Record<string, RefusalCopy>> = {
   needs_spotify: { kind: 'account', text: 'interp.reason.needs_spotify', actions: ['spotify', 'startAgain'] },
   // Nothing to connect: song picking is not available to the user; the start screen can drop the music.
   song_picking_unavailable: { kind: 'account', text: 'interp.reason.song_picking_unavailable', actions: ['startAgain'] },
-  // Running's music is a playlist from the user's MOWL music: say so, offer the account, or the start screen to pick one.
+  // Older stored rows only (ADR 0018 Amendment 7): offer the account, or the start screen.
   needs_mowl_playlist: { kind: 'account', text: 'interp.reason.needs_mowl_playlist', actions: ['account', 'startAgain'] },
   consent_missing: { kind: 'account', text: 'songs.start.consent_missing', actions: ['spotify', 'retry'] },
   quota: { kind: 'account', text: 'ws.refused.quota', actions: ['account'] },

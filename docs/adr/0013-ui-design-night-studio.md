@@ -428,6 +428,8 @@ TSS, FTP, RPM and zone numbers stay, because MOWL users know them.
 - **Radix UI primitives**, in shadcn/ui-style components copied into `src/components/ui/` (code
   we own): Button, Card, Chip and SegmentedControl (ADR 0028; it replaced ToggleGroup), Dialog, DropdownMenu, Tabs, Switch, Tooltip, Toast
   (`sonner`), Progress, Select.
+  *(2026-11-28, #1578 and #1586: the Toast is now our own `components/ui/toast.tsx`; `sonner` injects a
+  style the CSP refuses and is no longer a dependency.)*
 - **Libraries:** `lucide-react`; `@fontsource-variable/inter` and `@fontsource-variable/archivo` (ADR 0028).
 - **Dialog under `style-src 'self'` (amended by #331).** Radix's modal mode locks the page scroll
   with an injected `<style>`, which the policy refuses (a console error per open, no lock). The

@@ -476,6 +476,8 @@ an existing playlist, a new playlist is still created with the correct order of 
   playlist. No model picks songs and the pool is not touched, so the pool consent is not needed.
 - **Unchanged:** Swedebeat mixes, soundless classes and running classes (ADR 0018). Spotify becoming
   required, and the first playlist no longer being the default, are Amendment 25 (issue #1131).
+  *(2026-11-28, ADR 0018 Amendment 7: running is no longer unchanged here; its own Spotify playlist is
+  handled as cycling's.)*
 
 ## Amendment 25 (2026-11-16, owner decision: Spotify is required for a class with music; issue #1131)
 
@@ -504,6 +506,8 @@ Swedebeat stays optional per user, and its mixes stay as they are (ADR 0016, 003
   same message when the server refuses.
 - **Running is unchanged** (ADR 0018): MOWL playlists only, the first one by default, Not as asked
   `needs_mowl_playlist` with none.
+  *(2026-11-28, ADR 0018 Amendment 7, owner: replaced; running takes the same music by the same rules as
+  cycling, with no default playlist. Only "No music" stays cycling only.)*
 
 ## Amendment 24 (2026-11-15, owner direction: the SwedeBeat studio; ADR 0036)
 
