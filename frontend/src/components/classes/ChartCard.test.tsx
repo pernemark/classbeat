@@ -33,10 +33,24 @@ function expectChartOnly() {
 }
 
 describe('seen', () => {
+  const at = (top: number, height = 200) => ({ top, bottom: top + height })
+
   it('asks for two fifths of the card, or of the screen for a card taller than it', () => {
-    expect([seen(79, 200, 800), seen(80, 200, 800)]).toEqual([false, true])
-    expect([seen(319, 2000, 800), seen(320, 2000, 800)]).toEqual([false, true])
-    expect(seen(0, 0, 800)).toBe(false)
+    expect([seen(at(721), 800), seen(at(720), 800)]).toEqual([false, true])
+    expect([seen(at(481, 2000), 800), seen(at(480, 2000), 800)]).toEqual([false, true])
+    expect(seen(at(0, 0), 800)).toBe(false)
+    // Scrolled off the top, only the foot left.
+    expect([seen(at(-121), 800), seen(at(-120), 800)]).toEqual([false, true])
+  })
+
+  it('does not count what lies behind the fixed bars, unless the card is wholly on screen', () => {
+    // 160 px covered: a card mostly behind them waits.
+    expect([seen(at(521, 300), 800, 160), seen(at(520, 300), 800, 160)]).toEqual([false, true])
+    expect(seen(at(521, 300), 800)).toBe(true) // the same card with nothing over the screen's foot
+    // Flush with the bottom edge, or a fraction of a pixel past it: wholly on screen.
+    expect(seen(at(600), 800, 160)).toBe(true)
+    expect(seen(at(600.6), 800, 160)).toBe(true)
+    expect(seen(at(602), 800, 160)).toBe(false)
   })
 })
 
@@ -84,13 +98,34 @@ describe('ChartCard', () => {
     expect(ghost()).not.toBeNull()
   })
 
-  it.each([
-    [false, '0px'],
-    [true, '0px 0px -20% 0px'],
-  ])('leaves out the strip the phone’s fixed bars cover (narrow: %s)', (narrow, margin) => {
-    fake.narrow = narrow
+  it('waits for a card behind the phone’s fixed bars, and not for one wholly on screen', () => {
+    fake.narrow = true
     show(true)
-    expect(observer().options?.rootMargin).toBe(margin)
+    observer().show(110) // on a wide screen this would do; here all of it is behind the bars
+    expect(card()).toHaveAttribute('data-arrival', 'waiting')
+    observer().show(200)
+    expect(card()).toHaveAttribute('data-arrival', 'playing')
+  })
+
+  it('looks again when the width crosses the breakpoint, and listens only while it waits', () => {
+    fake.narrow = true
+    const view = show(true)
+    const first = observer()
+    first.show(110)
+    fake.widen(false)
+    expect(first.disconnected).toBe(true)
+    expect(observer()).not.toBe(first)
+    expect(observer().observed).toEqual([card()])
+    expect(fake.listeners.size).toBe(1)
+    observer().show(110)
+    expect(card()).toHaveAttribute('data-arrival', 'playing')
+    expect(fake.listeners.size).toBe(0)
+    view.unmount()
+    const gone = show(true)
+    expect(fake.listeners.size).toBe(1)
+    gone.unmount()
+    expect(fake.listeners.size).toBe(0)
+    expect(observers.made.every((o) => o.disconnected)).toBe(true)
   })
 
   it('plays at once when the chart is in view on arrival', () => {

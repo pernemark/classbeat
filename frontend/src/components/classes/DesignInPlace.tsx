@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { isSongKind } from '../../api/songs'
+import { isFirstDesign } from '../../lib/classDesign'
 import { useJobProgress } from '../../hooks/useJobProgress'
 import { useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
@@ -23,7 +24,7 @@ export function DesignInPlace({
   onChanged,
 }: {
   jobId: string
-  /** `watched`: this page showed the job working and was on screen when it completed. */
+  /** `watched`: a first design that this page showed working and was on screen to see complete. */
   onCompleted: (watched: boolean) => void
   onChanged: () => void
 }) {
@@ -37,9 +38,9 @@ export function DesignInPlace({
     if (working) worked.current = true
     if (completed && !told.current) {
       told.current = true
-      onCompleted(worked.current && document.visibilityState === 'visible')
+      onCompleted(worked.current && isFirstDesign(job.kind) && document.visibilityState === 'visible')
     }
-  }, [working, completed, onCompleted])
+  }, [working, completed, job?.kind, onCompleted])
 
   if (job === null) {
     return <Notice>{problem === 'failed' ? t('job.moment.unreachable') : t('job.moment.loading')}</Notice>

@@ -17,18 +17,37 @@ export interface FakeAnimation {
 
 /** Records every animation of the tests in this block, with motion allowed or not (`motion`). */
 export function fakeAnimations() {
-  const state = { made: [] as FakeAnimation[], motion: true, narrow: false }
+  const state = {
+    made: [] as FakeAnimation[],
+    motion: true,
+    narrow: false,
+    /** Who listens for a media query to change; `widen` sets the width and tells them. */
+    listeners: new Set<() => void>(),
+    widen: (narrow: boolean) => {
+      state.narrow = narrow
+      act(() => {
+        for (const listener of [...state.listeners]) listener()
+      })
+    },
+  }
   beforeEach(() => {
     state.made = []
     state.motion = true
     state.narrow = false
+    state.listeners.clear()
     const nothing = () => undefined
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(prefers-reduced-motion: no-preference)' ? state.motion : query === '(max-width: 1023px)' && state.narrow,
+      get matches() {
+        return query === '(prefers-reduced-motion: no-preference)' ? state.motion : query === '(max-width: 1023px)' && state.narrow
+      },
       media: query,
       onchange: null,
-      addEventListener: nothing,
-      removeEventListener: nothing,
+      addEventListener: (_: string, listener: () => void) => {
+        if (query === '(max-width: 1023px)') state.listeners.add(listener)
+      },
+      removeEventListener: (_: string, listener: () => void) => {
+        state.listeners.delete(listener)
+      },
       addListener: nothing,
       removeListener: nothing,
       dispatchEvent: () => false,
@@ -63,7 +82,10 @@ export interface FakeObserver {
   observed: Element[]
   options: IntersectionObserverInit | undefined
   disconnected: boolean
-  /** Reports the observed element as `visible` pixels of a `box` high card on a `viewport` high screen. */
+  /**
+   * Reports the observed card, `box` high on a `viewport` high screen, with `visible` pixels of it
+   * come up from the bottom edge.
+   */
   show: (visible: number, box?: number, viewport?: number) => void
 }
 
@@ -87,8 +109,7 @@ export function fakeObservers() {
                 callback([
                   {
                     isIntersecting: visible > 0,
-                    intersectionRect: { height: visible },
-                    boundingClientRect: { height: box },
+                    boundingClientRect: { top: viewport - visible, bottom: viewport - visible + box },
                     rootBounds: { height: viewport },
                   },
                 ])

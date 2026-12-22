@@ -292,7 +292,9 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 >    the chart to be seen (`IntersectionObserver`: two fifths of its card, or of the screen for a
 >    card taller than it), at rest until then, and plays at once when it is in view on arrival.
 >    Below 1024 px wide the bottom fifth of the screen does not count, since the action bar and the
->    navigation are fixed over it.
+>    navigation are fixed over it, except that a card wholly on screen always counts as seen.
+>    Only a first design (`design_draft` or `design_with_songs`) does this, and only for the version
+>    the next read of the class brings.
 >    It plays once; nothing is kept across navigation. The chart is mounted, usable and exposed to
 >    assistive technology throughout. The placeholder takes no pointer, is hidden from assistive
 >    technology and is removed when the wipe ends, or 1 s after it started. Keyboard focus, a tap,
@@ -304,9 +306,10 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 >
 >    **Against rule 2** (nothing on screen waits hidden): only a picture, the chart's plot, is ever
 >    covered, never text or a caption, and the wipe starts while that picture is still entering,
->    before its card is half in view, so a chart fully on screen is never resting covered. The one
->    case short of rule 2's wording: a page left with less than two fifths of the card in view
->    shows that sliver as the placeholder until it is scrolled further or used.
+>    at the latest when its card is wholly on screen, so a chart fully on screen is never resting
+>    covered. The one case short of rule 2's wording: a page left with only part of the card in
+>    view, less than two fifths of it above the fixed bars, shows that part as the placeholder until
+>    it is scrolled further or used.
 
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.

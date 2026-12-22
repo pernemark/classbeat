@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { Deleted } from '../../api/classes'
 import { classDesign } from '../../lib/classDesign'
 import { DeleteClass } from './DeleteClass'
@@ -16,6 +16,7 @@ import { HistoryPanel } from './HistoryPanel'
 import { RequestBlock } from './RequestBlock'
 import { PlanningView } from './PlanningView'
 import { DesigningView } from './DesigningView'
+import { useArriving } from '../../hooks/useArriving'
 import { useSubmitPending } from '../../hooks/useSubmitPending'
 import { readingOf, requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
@@ -90,10 +91,7 @@ export function ClassBody({
   const [tab, setTab] = useState<WorkspaceTab>(summary.currentRevisionId === null && design === null ? 'chat' : 'class')
   const [designed, setDesigned] = useState(false)
   // The first design finished in front of the instructor: its chart takes the placeholder's place, once.
-  const [arriving, setArriving] = useState(false)
-  const arrived = useCallback(() => {
-    setArriving(false)
-  }, [])
+  const arriving = useArriving(summary)
   const goTo = useGoToPanel(tab, setTab)
   const { use, error: useError, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
     setChosen(null)
@@ -178,7 +176,7 @@ export function ClassBody({
               onChanged={reload}
               onCompleted={(watched) => {
                 setDesigned(true)
-                setArriving(watched)
+                arriving.expect(watched)
                 reload()
               }}
             />
@@ -251,8 +249,8 @@ export function ClassBody({
                   musicChanged={!summary.soundless && answeredBy?.change?.musicChanged === true}
                   songs={songs}
                   classId={classId}
-                  arrive={arriving}
-                  onArrived={arrived}
+                  arrive={viewingId !== null && arriving.revisionId === viewingId}
+                  onArrived={arriving.taken}
                 />
               ) : null}
               <StudioPanel summary={summary} view={studioView} studioList={studio} />

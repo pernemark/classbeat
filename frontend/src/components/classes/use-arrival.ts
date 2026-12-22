@@ -9,17 +9,28 @@ export const SEEN_SHARE = 0.4
 /** `waiting`: the placeholder lies over the plot; `playing`: the wipe; null: only the chart. */
 export type Arrival = 'waiting' | 'playing' | null
 
-// Fine steps, so a card taller than the screen, which only ever reaches a small ratio, is still reported.
-const THRESHOLDS = Array.from({ length: 41 }, (_, i) => i / 40)
-
-/** Whether enough is in view: a share of the card, or of the screen for a card taller than it. */
-export function seen(visibleHeight: number, boxHeight: number, viewportHeight: number): boolean {
-  return visibleHeight > 0 && visibleHeight >= SEEN_SHARE * Math.min(boxHeight, viewportHeight)
-}
+// Fine steps, so a card taller than the screen, which only ever reaches a small ratio, is still
+// reported; the last ones so that a card coming wholly into view is.
+const THRESHOLDS = [...Array.from({ length: 41 }, (_, i) => i / 40), 0.99, 0.995].sort()
 
 // Below the `lg` width the action bar and the navigation are fixed over the bottom of the screen: a
-// card behind them is not seen, so that strip does not count.
-const rootMargin = () => (window.matchMedia('(max-width: 1023px)').matches ? '0px 0px -20% 0px' : '0px')
+// card behind them is not seen, so that share of the screen does not count.
+const NARROW = '(max-width: 1023px)'
+const COVERED_SHARE = 0.2
+
+/**
+ * Whether the card (`top` and `bottom` in the screen's own pixels) is seen. A card wholly on screen
+ * always is, whatever lies over its foot. Otherwise: two fifths of it, or of the screen for a card
+ * taller than that, above the `covered` strip at the bottom.
+ */
+export function seen({ top, bottom }: { top: number; bottom: number }, viewportHeight: number, covered = 0): boolean {
+  const height = bottom - top
+  if (height <= 0) return false
+  if (top >= -1 && bottom <= viewportHeight + 1) return true // within a pixel: flush with an edge
+  const floor = viewportHeight - covered
+  const visible = Math.min(bottom, floor) - Math.max(top, 0)
+  return visible > 0 && visible >= SEEN_SHARE * Math.min(height, floor)
+}
 
 const canPlay = () =>
   typeof window.IntersectionObserver === 'function' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches
@@ -38,19 +49,26 @@ export function useArrival(arrive: boolean, box: RefObject<Element | null>): { a
   useEffect(() => {
     const element = box.current
     if (arrival !== 'waiting' || element === null) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries.at(-1)
-        if (entry === undefined || !entry.isIntersecting) return
-        const viewport = entry.rootBounds?.height ?? window.innerHeight
-        if (!seen(entry.intersectionRect.height, entry.boundingClientRect.height, viewport)) return
-        setArrival('playing') // the cleanup disconnects
-      },
-      { threshold: THRESHOLDS, rootMargin: rootMargin() },
-    )
-    observer.observe(element)
+    const narrow = window.matchMedia(NARROW)
+    const report: IntersectionObserverCallback = (entries) => {
+      const entry = entries.at(-1)
+      if (entry === undefined || !entry.isIntersecting) return
+      const viewport = entry.rootBounds?.height ?? window.innerHeight
+      if (!seen(entry.boundingClientRect, viewport, narrow.matches ? COVERED_SHARE * viewport : 0)) return
+      setArrival('playing') // the cleanup disconnects
+    }
+    let observer: IntersectionObserver | null = null
+    // A new observer reports at once, so a card the other layout already shows does not go on waiting.
+    const watch = () => {
+      observer?.disconnect()
+      observer = new IntersectionObserver(report, { threshold: THRESHOLDS })
+      observer.observe(element)
+    }
+    watch()
+    narrow.addEventListener('change', watch)
     return () => {
-      observer.disconnect()
+      narrow.removeEventListener('change', watch)
+      observer?.disconnect()
     }
   }, [arrival, box])
 

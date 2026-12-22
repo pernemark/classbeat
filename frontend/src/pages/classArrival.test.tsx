@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 /** A class whose first design is running or, with `state`, was over before the page asked for the job. */
-function designing(state = 'running') {
+function designing(state = 'running', kind = 'design_draft') {
   let done = false
   let reads = 0
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined
@@ -31,14 +31,15 @@ function designing(state = 'running') {
     ...SESSION_ROUTES,
     ...classRoutes(),
     [`GET ${CLASS_PATH}`]: () => {
+      const open = { ...NO_VERSION, open_job: { ...NO_VERSION.open_job, kind } }
       reads += 1
       // An over design: the first answer still names its job, the next one has the version.
       done ||= state !== 'running' && reads > 1
-      return classBody(done ? { revision_count: 2 } : NO_VERSION)
+      return classBody(done ? { revision_count: 2 } : open)
     },
     [`GET ${CLASS_PATH}/revisions`]: () => ({ revisions: done ? [summaryBody(REV1, 1), summaryBody(REV2, 2, { is_current: false })] : [] }),
     [`GET ${CLASS_PATH}/revisions/${REV2}`]: revisionBody(REV2, 2),
-    [`GET ${JOB}`]: () => jobBody(done || state !== 'running' ? 'completed' : 'running', { id: REVISE_JOB }),
+    [`GET ${JOB}`]: () => jobBody(done || state !== 'running' ? 'completed' : 'running', { id: REVISE_JOB, kind }),
     [`GET ${JOB}/events`]: () =>
       new Response(
         new ReadableStream<Uint8Array>({
@@ -84,6 +85,19 @@ describe('the placeholder becomes the class', () => {
       expect(screen.getByTestId('chart-card')).toHaveClass('chart-in')
     })
     expect(screen.queryByTestId('chart-ghost')).toBeNull()
+  })
+
+  it.each([
+    ['design_with_songs', 'waiting'],
+    ['revise_songs', null],
+  ])('plays after a watched %s job only if that kind makes the first version', async (kind, arrival) => {
+    const { finish, api } = designing('running', kind)
+    renderAt(PAGE)
+    await waitFor(() => {
+      expect(api.to('GET', `${JOB}/events`)).toHaveLength(1)
+    })
+    await finish()
+    expect((await chart()).getAttribute('data-arrival')).toBe(arrival)
   })
 
   it('does not play for a design that was already over', async () => {
