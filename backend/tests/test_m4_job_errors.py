@@ -22,9 +22,10 @@ from typing import Any
 
 import pytest
 
+from classbeat.connections.errors import Outcome
 from classbeat.jobs.sentences import SONG_SENTENCES
 from classbeat.songs import song_list
-from classbeat.spotify import sentence
+from classbeat.spotify import access, sentence
 from classbeat.spotify.errors import sentence_of
 from ctx import make_context
 from songtools import Rider, SongEnv
@@ -170,6 +171,28 @@ async def test_three_rate_limits_in_a_row_end_quota_exhausted(songenv: SongEnv) 
     view = await shown(rider, job_id)
     assert view["error_message"] == sentence("quota_exhausted", 30)
     assert (view["sentence"], view["sentence_params"]) == ("spotify.quota_exhausted", {"count": 1})
+
+
+@pytest.mark.parametrize("hint", [None, 5])
+async def test_a_quota_answer_ends_the_job_at_once_with_only_its_own_time(
+    songenv: SongEnv, monkeypatch: pytest.MonkeyPatch, hint: int | None
+) -> None:
+    """#1589: ``quota_exhausted`` from the Spotify boundary, with no or a short ``Retry-After``, is
+    never retried, and the wait of an earlier plain rate limit is not shown as the quota's.
+    (The library does not surface the marker yet, so the classifier's answer is stood in for.)"""
+    rider = await songenv.rider()
+    songenv.fake.inject("rate_limited", method="POST", path=MINE, retry_after=30, times=2)
+    job_id = await songenv.created(rider)
+    first = await songenv.run(job_id)
+    assert (first.state, first.spotify_retry_after) == ("queued", 30)
+    monkeypatch.setattr(
+        access, "classify_use", lambda _: Outcome("quota_exhausted", "MowlError", 429, hint)
+    )
+    row = await songenv.run(job_id)
+    assert (row.state, row.error_category) == ("failed", "quota_exhausted")
+    assert (row.spotify_failure, row.spotify_retry_after) == ("quota_exhausted", hint)
+    assert (await shown(rider, job_id))["error_message"] == sentence("quota_exhausted", hint)
+    assert await songenv.claim() is None
 
 
 async def test_the_quota_sentence_names_the_hours_spotify_asked_for(songenv: SongEnv) -> None:

@@ -96,6 +96,7 @@ CLIENT_ID = re.compile(r"[0-9a-f]{32}")
 # answered without ``id`` and ``snapshot_id``. ``invalid_grant``, ``invalid_client``: the token
 # endpoint's 400 with that OAuth error code. ``status``: an API error with ``status`` (401, 403
 # with ``message``, 404, 5xx). ``rate_limited``: 429 with ``Retry-After: retry_after``.
+# ``quota_exceeded``: 429 with the structured ``reason``, and ``Retry-After`` only if given.
 # ``trickle``: the answer arrives one byte per ``delay`` seconds. ``next_unlisted``: a page whose
 # ``next`` points at ``UNLISTED_HOST``. ``local``, ``episode``, ``null``, ``duplicate``: a page of
 # items gets a local file, a podcast episode, a null item or a copy of its first entry in front.
@@ -109,6 +110,7 @@ KINDS = frozenset(
         "invalid_client",
         "status",
         "rate_limited",
+        "quota_exceeded",
         "trickle",
         "next_unlisted",
         "local",
@@ -118,7 +120,9 @@ KINDS = frozenset(
         "partial",
     }
 )
-_ANSWER_ONLY = frozenset({"invalid_grant", "invalid_client", "status", "rate_limited"})
+_ANSWER_ONLY = frozenset(
+    {"invalid_grant", "invalid_client", "status", "rate_limited", "quota_exceeded"}
+)
 _PAGE_KINDS = frozenset({"next_unlisted", "local", "episode", "null", "duplicate"})
 
 
@@ -611,6 +615,13 @@ class FakeSpotify:
         if injection.kind == "rate_limited":
             answer = _error(429, injection.message or "API rate limit exceeded")
             answer.headers["Retry-After"] = str(injection.retry_after or 1)
+            return answer
+        if injection.kind == "quota_exceeded":
+            text = injection.message or "Too many requests"
+            error = {"status": 429, "message": text, "reason": "QUOTA_EXCEEDED"}
+            answer = _json(429, {"error": error})
+            if injection.retry_after is not None:
+                answer.headers["Retry-After"] = str(injection.retry_after)
             return answer
         return _error(injection.status or 500, injection.message or "Injected failure")
 

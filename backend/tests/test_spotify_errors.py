@@ -13,7 +13,13 @@ from mowl.errors import MowlError
 
 from classbeat.connections import ConnectionFailure
 from classbeat.spotify import CATEGORIES, SENTENCES, sentence, spotify_call
-from classbeat.spotify.errors import QUOTA_THRESHOLD_SECONDS, classify_use, sentence_of
+from classbeat.spotify.errors import (
+    QUOTA_THRESHOLD_SECONDS,
+    by_status,
+    classify_use,
+    quota_marker,
+    sentence_of,
+)
 from spotifycore import PRIVATE_SCOPES, FakeSpotify
 from spotifyfake import CLIENT_A, USER_A, USER_B
 from spotifytools import STATUS, Spot
@@ -52,8 +58,40 @@ def test_only_the_waiting_categories_carry_a_count() -> None:
     assert sentence_of("rate_limited", 90).params == {"count": 2}
     assert sentence_of("quota_exhausted", 2 * 3600 + 1).params == {"count": 3}
     assert sentence_of("rate_limited").params == {"count": 1}  # no hint: a minute
+    for hint in (None, 0):  # Spotify gave no time: none is named
+        found = sentence_of("quota_exhausted", hint)
+        assert (found.code, found.params) == ("spotify.quota_exhausted_no_time", {})
+        assert found.text == "Your Spotify app has used up its allowance for now. Try again later."
     for category in set(CATEGORIES) - {"rate_limited", "quota_exhausted"}:
         assert sentence_of(category, 90).params == {}, category
+
+
+@pytest.mark.parametrize(
+    ("answer", "marked"),
+    [
+        ({"error": {"status": 429, "message": "x", "reason": "QUOTA_EXCEEDED"}}, True),
+        ({"error": {"status": 429, "message": "QUOTA_EXCEEDED"}}, False),  # never message text
+        ({"error": {"status": 429, "reason": "RATE_LIMITED"}}, False),
+        ({"error": {"status": 429, "reason": "quota_exceeded"}}, False),
+        ({"error": {"status": 429, "reason": ["QUOTA_EXCEEDED"]}}, False),
+        ({"error": "QUOTA_EXCEEDED"}, False),
+        ({"reason": "QUOTA_EXCEEDED"}, False),
+        (["QUOTA_EXCEEDED"], False),
+        (None, False),
+    ],
+)
+def test_only_the_structured_reason_is_the_quota_marker(answer: object, marked: bool) -> None:
+    assert quota_marker(answer) is marked
+
+
+def test_the_marker_decides_a_429_whatever_its_hint_and_nothing_else() -> None:
+    for hint in (None, 0, 5, QUOTA_THRESHOLD_SECONDS):
+        assert by_status(429, hint, connect=False, quota=True) == "quota_exhausted"
+        assert by_status(429, hint, connect=False) == "rate_limited"
+    for status in (401, 403, 404, 500):
+        assert by_status(status, None, connect=True, quota=True) == by_status(
+            status, None, connect=True
+        )
 
 
 def _mowl_error(status: int, message: str, retry_after: str | None = None) -> MowlError:
@@ -153,6 +191,26 @@ async def _connect_result(spot: Spot, **kw: Any) -> dict[str, str]:
             {"kind": "rate_limited", "retry_after": 7201, "path": "/v1/me"},
             {"result": "quota_exhausted", "retry_after": "7201"},
         ),
+        # The structured quota marker: at once, with no or a short Retry-After (#1589).
+        ({"kind": "quota_exceeded", "path": "/v1/me"}, {"result": "quota_exhausted"}),
+        (
+            {"kind": "quota_exceeded", "retry_after": 5, "path": "/v1/me"},
+            {"result": "quota_exhausted", "retry_after": "5"},
+        ),
+        (
+            {"kind": "rate_limited", "retry_after": 5, "path": "/v1/me"},
+            {"result": "rate_limited", "retry_after": "5"},
+        ),
+        # The marker's word in the message alone is a plain rate limit.
+        (
+            {
+                "kind": "rate_limited",
+                "retry_after": 5,
+                "message": "QUOTA_EXCEEDED",
+                "path": "/v1/me",
+            },
+            {"result": "rate_limited", "retry_after": "5"},
+        ),
         ({"kind": "status", "status": 401, "path": "/v1/me"}, {"result": "invalid_grant"}),
         ({"kind": "status", "status": 500, "path": "/v1/me"}, {"result": "upstream_unavailable"}),
         ({"kind": "noid", "path": "/v1/me"}, {"result": "invalid_response"}),
@@ -172,6 +230,29 @@ async def test_connect_categories_from_the_fake(
     actor = await spot.actor("rider@example.com")
     assert await spot.connect(actor) == expected
     assert await spot.connection(spot.ctx(actor)) is None  # nothing stored on a failure
+
+
+async def test_the_quota_answers_own_text_is_never_logged(
+    spot: Spot, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("DEBUG")
+    spot.fake.inject("quota_exceeded", path="/v1/me", message="provider-words-1589")
+    assert await _connect_result(spot) == {"result": "quota_exhausted"}
+    assert any(getattr(r, "category", None) == "quota_exhausted" for r in caplog.records)
+    assert not any("provider-words-1589" in str(vars(r)) for r in caplog.records)
+
+
+@pytest.mark.parametrize("body", [b"", b"not json", b"[" * 60_000, b"x" * 70_000])
+async def test_an_unreadable_429_is_a_plain_rate_limit(body: bytes) -> None:
+    import httpx
+
+    from classbeat.spotify.http import SpotifyHttp
+
+    transport = httpx.MockTransport(lambda _: httpx.Response(429, stream=httpx.ByteStream(body)))
+    http = SpotifyHttp(lambda _: httpx.AsyncClient(transport=transport))
+    with pytest.raises(ConnectionFailure) as failed:
+        await http.me("token")
+    assert (failed.value.category, failed.value.retry_after) == ("rate_limited", None)
 
 
 async def test_connect_not_allowlisted(spot: Spot) -> None:

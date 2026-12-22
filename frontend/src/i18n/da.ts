@@ -1152,7 +1152,7 @@ const da: Catalogue = {
   'songs.failure.rate_limited.detail': 'Vent nogle minutter, og prøv igen.',
   'songs.failure.quota_exhausted.title': 'Din Spotify-app har brugt sin kvote op',
   'songs.failure.quota_exhausted.detail':
-    'Din Spotify-app har brugt sin kvote op for nu. Prøv igen om nogle timer.',
+    'Din Spotify-app har brugt sin kvote op for nu. Prøv igen senere.',
   'songs.failure.upstream_unavailable.title': 'Spotify eller MOWL kunne ikke nås',
   'songs.failure.upstream_unavailable.detail': 'Vi prøvede flere gange. Prøv igen om nogle minutter.',
   'songs.failure.not_found.title': 'En playliste findes ikke længere i Spotify',

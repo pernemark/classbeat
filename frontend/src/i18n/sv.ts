@@ -1163,7 +1163,7 @@ const sv: Catalogue = {
   'songs.failure.rate_limited.detail': 'Vänta några minuter och försök igen.',
   'songs.failure.quota_exhausted.title': 'Din Spotify-app har använt upp sin kvot',
   'songs.failure.quota_exhausted.detail':
-    'Din Spotify-app har använt upp sin kvot för tillfället. Försök igen om några timmar.',
+    'Din Spotify-app har använt upp sin kvot för tillfället. Försök igen senare.',
   'songs.failure.upstream_unavailable.title': 'Det gick inte att nå Spotify eller MOWL',
   'songs.failure.upstream_unavailable.detail': 'Vi försökte flera gånger. Försök igen om några minuter.',
   'songs.failure.not_found.title': 'En spellista finns inte längre i Spotify',
