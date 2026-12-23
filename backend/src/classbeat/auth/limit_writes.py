@@ -6,9 +6,10 @@ answers, so no bucket row lock outlives the statement, whatever happens to the c
 ``lock_timeout`` (another holder, a slow disk) is ``LimitBusy``: the 503 ``busy`` answer with a
 short ``Retry-After``, never a pass. The bucket whose reserve timed out took no slot; the buckets
 reserved before it in the same ``begin`` keep theirs, and the request is refused. A release that
-times out gives back neither that slot nor any after it, so they stay counted. The cover read's
-cooldown write (``RateLimiter.start_cooldown``) calls ``system_statement`` directly: its caller
-answers ``{covers: []}`` on any database error.
+times out gives back neither that slot nor any after it, so they stay counted; once the route's
+change is committed the request goes on all the same (``flowtools.give_back_after_commit``, #1610).
+The cover read's cooldown write (``RateLimiter.start_cooldown``) calls ``system_statement``
+directly: its caller answers ``{covers: []}`` on any database error.
 """
 
 import logging

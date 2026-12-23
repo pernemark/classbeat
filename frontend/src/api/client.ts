@@ -135,7 +135,7 @@ export interface RequestOptions {
   listener?: Listener
   /**
    * With `listener`: a 503 `busy` of this route is always from before it acted. Say so only when the backend
-   * does nothing that can answer `busy` after its commit (giving rate-limit slots back can); else it is unknown.
+   * does nothing that can answer `busy` after its commit; else it is unknown.
    */
   busyIsRefusal?: boolean
 }

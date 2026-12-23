@@ -638,8 +638,11 @@ Fixed windows are counted in `rate_limits` with one upsert per check. There is n
   refused above the limit before any password check runs, so parallel attempts can't overshoot.
   The reserve is its own implicit (autocommit) transaction (#998): Postgres commits it before it
   answers, so no row lock outlives the statement, whatever the request does next. So is every
-  release below, one statement per row (#1006). A lock timeout on a reserve or a release is 503
-  `busy` with `Retry-After: 2`, and the request is not served past it. The bucket that timed out
+  release below, one statement per row (#1006). A lock timeout on a reserve is 503
+  `busy` with `Retry-After: 2`, and the request is not served past it. So is one on a release that
+  comes before the route's change is committed. A release after the commit never fails the
+  request (#1610): any database failure there is logged and the answer, its cookie and its
+  mails go out. The bucket that timed out
   took no slot, but in `begin` the buckets reserved before it keep theirs (the general limit's
   one statement takes all or none); a release that timed out gave back neither that slot nor any
   after it, so they stay counted. A release drops each slot before its write, so a cancelled

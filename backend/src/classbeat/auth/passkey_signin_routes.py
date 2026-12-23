@@ -51,7 +51,7 @@ from classbeat.auth.cookies import (
 )
 from classbeat.auth.deps import request_device_token, request_ip
 from classbeat.auth.devices import is_known_device
-from classbeat.auth.flowtools import factory, limiter, reserve
+from classbeat.auth.flowtools import factory, give_back_after_commit, limiter, reserve
 from classbeat.auth.middleware import rate_limited_response
 from classbeat.auth.passkey_assertion import (
     AssertionRefused,
@@ -205,8 +205,8 @@ async def signin_finish(
     queue(background, request, outcome.notice)
     if outcome.issued is None or outcome.user is None:
         return _answer(400, "passkey_failed")
-    await by_ip.succeed()
-    await by_account.succeed()
+    await give_back_after_commit(by_ip.succeed())
+    await give_back_after_commit(by_account.succeed())
     user = outcome.user
     signed_in = SignedIn(id=user.id, email=user.email, role=user.role)
     response = JSONResponse(signed_in.model_dump(mode="json"))

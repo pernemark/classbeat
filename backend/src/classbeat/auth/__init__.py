@@ -74,7 +74,7 @@ if TYPE_CHECKING:
     from classbeat.auth.devices import forget_devices, is_known_device, remember_device
     from classbeat.auth.events import record_event
     from classbeat.auth.export import account_export
-    from classbeat.auth.flowtools import EmailAddress
+    from classbeat.auth.flowtools import EmailAddress, give_back_after_commit
     from classbeat.auth.hooks import register_reset_link_sender, send_reset_link
     from classbeat.auth.keys import (
         Keys,
@@ -156,9 +156,8 @@ if TYPE_CHECKING:
     )
     from classbeat.auth.unsubscribe_token import UNSUBSCRIBE_ALL, issue_unsubscribe_token
 
-# A name that is not loaded yet is resolved on first access by ``classbeat.auth.lazy.resolve``,
-# and an exported one is cached in this module's globals so later reads skip ``__getattr__``.
-# ``lazy.EXPORTS`` (exported name -> its module in this package) must match the
+# A name not loaded yet is resolved on first access (``lazy.resolve``); an exported one is then
+# cached in this module's globals. ``lazy.EXPORTS`` (exported name -> its module) must match the
 # ``TYPE_CHECKING`` imports above and ``__all__``: ``tests/test_egress_runtime.py`` checks it.
 
 
@@ -235,6 +234,7 @@ __all__ = [
     "get_account",
     "get_invite",
     "get_mail_prefs",
+    "give_back_after_commit",
     "grant_admin",
     "grant_admin_if_listed",
     "hmac_digest",
