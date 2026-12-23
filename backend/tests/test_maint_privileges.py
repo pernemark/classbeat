@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import ProgrammingError
 
 from conftest import RoleUrls
 from dbtools import migrated
@@ -68,6 +69,19 @@ def test_maint_cannot_read_a_secret_column(admin: Connection) -> None:
             {"r": MAINT, "t": f"public.{table}", "c": column},
         ).scalar_one()
         assert found is False, f"{table}.{column}"
+
+
+def test_maint_reads_the_per_write_attach_flag_and_never_the_key(admin: Connection) -> None:
+    """#1549: maint filters on the generated boolean; the key it comes from stays unreadable, also
+    in a ``WHERE`` only."""
+    admin.execute(text(f"SET LOCAL ROLE {MAINT}"))
+    admin.execute(text("SELECT count(*) FROM external_operations WHERE NOT per_write_attach"))
+    for read in (
+        "SELECT idempotency_key FROM external_operations",
+        "SELECT count(*) FROM external_operations WHERE idempotency_key ~ '^spotify:'",
+    ):
+        with pytest.raises(ProgrammingError, match="permission denied"), admin.begin_nested():
+            admin.execute(text(read))
 
 
 def test_maint_reads_the_plan_prices_the_app_cannot(admin: Connection) -> None:

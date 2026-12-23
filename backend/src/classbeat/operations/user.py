@@ -47,7 +47,6 @@ from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
 from classbeat.operations import orphans
 from classbeat.operations.kinds import (
-    ATTACH_KIND,
     OPERATION_KINDS,
     SPOTIFY_WRITE_KINDS,
     OperationKinds,
@@ -64,15 +63,13 @@ LIST_LIMIT: Final = 50
 _SPOTIFY_KINDS_SQL: Final = ", ".join(f"'{name}'" for name in sorted(SPOTIFY_WRITE_KINDS))
 # ADR 0006 amendment of 2026-11-26: a pool write's own attach (``attach_request`` with a
 # ``write_key``, key ``spotify:<id>:<w16>``) is not offered either; a plain ``spotify:<id>`` is.
-_PER_WRITE_ATTACH_SQL: Final = (
-    f"(kind = '{ATTACH_KIND}' AND idempotency_key ~ '^spotify:[0-9A-Za-z]{{22}}:[0-9a-f]{{16}}$')"
-)
+# The generated column ``per_write_attach`` (migration 0084) holds the pattern.
 # ADR 0036 section 6 (SR C7): a studio output's writes (keys ``out:...``) are settled only through
 # that output (``classes.studio_output_actions``): its Do it anyway is "Create another anyway",
 # the next attempt under new keys, never a ``failed`` row taken over under the same key.
 _OFFERED: Final = (
     f"NOT (kind IN ({_SPOTIFY_KINDS_SQL}) AND class_id IS NULL) "
-    f"AND NOT {_PER_WRITE_ATTACH_SQL} AND NOT starts_with(idempotency_key, 'out:')"
+    "AND NOT per_write_attach AND NOT starts_with(idempotency_key, 'out:')"
 )
 
 _FIELDS = (

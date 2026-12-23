@@ -9,125 +9,47 @@ the fakes (Spotify, the SwedeBeat gateway, ``FakeProvider``), with no MOWL conne
 - a new pick on the approved class analyses only its new references.
 """
 
-import asyncio
 import copy
 import hashlib
-from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
-import httpx
 import pytest
 
-from agentfake import good_draft
 from classbeat import connections
-from classbeat.design import revision, track_spotdown
-from classbeat.jobs import KindRegistry, queue
-from classbeat.jobs.runner import Execution, RunConfig, execute
-from classbeat.spotdown import studio_tracks_config
-from classbeat.spotdown.studio_tracks_config import TracksConfig
-from classbeat.swedebeat_studio.design_kind import STUDIO_DESIGN
-from classbeat.swedebeat_studio.revise_kind import STUDIO_REVISE
+from classbeat.design import revision
 from ctx import make_context
 from songtools import new_key
-from spotdownfake import FakeSpotdown, spotdown
-from studiomaps import track_map
+from spotdownfake import spotdown
+from studiodesigntools import (
+    ALL_POOL,
+    LENGTH,
+    MIX_8,
+    WHOLE_8,
+    analysed,
+    approved,
+    design_script,
+    designed,
+    run_kind,
+    start_design,
+)
 from studiotools import StudioEnv, StudioRider, pick_script
-from test_evals_studio_spotdown import document
-from test_swedebeat_studio_songs import ALL_POOL, _sent  # pyright: ignore[reportPrivateUsage]
+from test_swedebeat_studio_songs import _sent  # pyright: ignore[reportPrivateUsage]
 
-__all__ = ["spotdown"]  # the fixture
+# The fixtures, and the shared helpers other tests take from here (``studiodesigntools``).
+__all__ = [
+    "LENGTH",
+    "MIX_8",
+    "WHOLE_8",
+    "analysed",
+    "approved",
+    "design_script",
+    "designed",
+    "run_kind",
+    "spotdown",
+    "start_design",
+]
 pytestmark = pytest.mark.usefixtures("spotdown_slot_by_default")
-LENGTH = 240.0
-MIX_8 = {
-    "tracks": [{"track": n, "start_sec": 0, "end_sec": LENGTH} for n in (1, 0, 2, 3, 4, 5, 6, 7)],
-    "crossfades": [8] * 7,
-}
-# MIX_8 as whole songs, every crossfade 0: the only form a SwedeBeat playlist without DJ mix may
-# bind (ADR 0036 amendment B9, ``mix_not_chosen``).
-WHOLE_8 = {**MIX_8, "crossfades": [0] * 7}
-
-
-def design_script(mix: dict[str, Any], *, note: str | None = None) -> dict[str, Any]:
-    submit: dict[str, Any] = {"draft": {"$draft": "good"}, "mix": mix}
-    if note is not None:
-        submit["note"] = note
-    return {
-        "model": "fake-model",
-        "drafts": {"good": good_draft()},
-        "turns": [
-            {"calls": [{"name": "get_music", "input": {}, "expect": {"ok": True}}]},
-            {"calls": [{"name": "preview_draft", "input": {"draft": {"$draft": "good"}, "mix": mix},
-                        "expect": {"ok": True}}]},
-            {"calls": [{"name": "submit_draft", "input": submit}]},
-        ],
-    }  # fmt: skip
-
-
-@pytest.fixture(autouse=True)
-def analysed(spotdown: FakeSpotdown, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    """spotdown stood in by the fake: its document of each uploaded track is the 240 s map as
-    analysis-v1 (the download from the fake gateway stays real). The list holds the id of every
-    document the fake served (one per analysis the design asked for)."""
-    seen: list[str] = []
-    real = spotdown.analysis
-
-    def analysis(analysis_id: str) -> dict[str, Any]:
-        seen.append(analysis_id)
-        sha = real(analysis_id)["provenance"]["audio"]["sha256"]
-        made = document(track_map(LENGTH), 0)
-        made["analysis_id"] = analysis_id
-        made["provenance"]["audio"]["sha256"] = sha
-        return made
-
-    async def pause(*_args: object) -> None:
-        return None
-
-    monkeypatch.setattr(spotdown, "analysis", analysis)
-    monkeypatch.setattr(track_spotdown, "pause", pause)
-    studio_tracks_config.configure(TracksConfig(b"k" * 32))
-    yield seen
-    studio_tracks_config.configure(None)
-
-
-async def run_kind(studio: StudioEnv, job_id: UUID) -> Any:
-    """Claim and run the job until it is no longer queued (a requeue for a spotdown slot)."""
-    songs = studio.songs
-    registry = KindRegistry()
-    registry.register(STUDIO_DESIGN)
-    registry.register(STUDIO_REVISE)
-    for _ in range(12):
-        songs.sql("UPDATE jobs SET available_at = now() WHERE id = :id", id=job_id)
-        lease = songs.spot.env.settings.job_lease_seconds
-        row = await queue.claim(songs.factory, "studio-w", lease, list(registry.names()))
-        assert row is not None, "nothing to claim"
-        await execute(
-            Execution(row),
-            songs.factory,
-            registry,
-            RunConfig(lease_seconds=lease, spotify_calls_per_job=songs.calls_per_job),
-            asyncio.Event(),
-        )
-        if songs.row(job_id).state != "queued":
-            break
-    return songs.row(job_id)
-
-
-async def approved(studio: StudioEnv) -> tuple[StudioRider, UUID, UUID]:
-    studio.found(*ALL_POOL)
-    rider = await studio.rider()
-    job_id, list_id, digest = await studio.waiting(rider)
-    answer = await rider.browser.approve(job_id, list_id, digest)
-    assert answer.status_code == 200, answer.text
-    assert (await studio.run(job_id)).state == "completed"
-    return rider, studio.songs.row(job_id).class_id, list_id
-
-
-async def start_design(
-    rider: StudioRider, class_id: UUID, list_id: UUID, key: str | None = None
-) -> httpx.Response:
-    path = f"/api/classes/{class_id}/studio-songs/{list_id}/design"
-    return await rider.browser.post(path, {}, {"Idempotency-Key": key or new_key()})
 
 
 def downloads(studio: StudioEnv) -> list[str]:
@@ -148,22 +70,6 @@ def ledger_rows(studio: StudioEnv, owner: UUID) -> int:
         "AND (state = 'committed' OR (state = 'reserved' AND job_id IS NOT NULL))",
         o=owner,
     ).scalar_one()
-
-
-async def designed(
-    studio: StudioEnv, mix: dict[str, Any] = MIX_8
-) -> tuple[StudioRider, UUID, UUID, Any]:
-    rider, class_id, list_id = await approved(studio)
-    studio.songs.script = design_script(mix)
-    response = await start_design(rider, class_id, list_id)
-    assert response.status_code == 201, response.text
-    assert response.json()["kind"] == "studio_design"
-    row = await run_kind(studio, UUID(response.json()["job_id"]))
-    assert (row.state, row.error_category) == ("completed", None)
-    current = studio.songs.sql(
-        "SELECT current_revision_id, music_source, brief FROM classes WHERE id = :c", c=class_id
-    ).one()
-    return rider, class_id, list_id, current
 
 
 async def test_a_studio_design_stores_the_mix_spec_under_its_hash_with_no_credit(
