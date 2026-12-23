@@ -2,8 +2,17 @@
 # The compose rules shared by the variants: allow-list of keys, networks, ports, variables.
 # Sourced by check-prod-compose.sh, never run on its own; it shares that script's shell, variables and functions. Part of the check-prod-compose split (#763): no check lives here that is not in the original.
 J=""
-fail() { echo "check-prod-compose: $*" >&2; return 1; }
-q() { jq -e "$@" <<<"$J" >/dev/null; }
+jq_failed=""
+fail() { local why="$jq_failed"; jq_failed=""; echo "check-prod-compose: $why$*" >&2; return 1; }
+# A rule on $J: jq -e's status 1 is "the rule is broken". Any other failure is jq's own, which the next
+# refusal says before the rule's words; jq's message is not printed (it can quote a value).
+q() {
+  local rc=0
+  jq_failed=""
+  jq -e "$@" <<<"$J" >/dev/null 2>&1 || rc=$?
+  (( rc <= 1 )) || jq_failed="jq failed (status $rc), so this rule was not judged (run the check again): "
+  return "$rc"
+}
 
 # A command's status is checked before its output is used (#1631): `< <(...)` and a pipe under `if`
 # drop it, so a command that failed would read as "nothing there".
@@ -29,6 +38,17 @@ proxy_ip_ok() {
   for o in "${BASH_REMATCH[@]:1}"; do (( o <= 255 )) || return 1; done
   local a="${BASH_REMATCH[1]}" b="${BASH_REMATCH[2]}"
   (( a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ))
+}
+
+# The peer whose X-Forwarded-For web believes, on the dummy renders and on the owner's real one
+# (check_real), whatever file set it; only web may have the variable (check_keys).
+check_trusted_proxy() {
+  local trusted
+  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // "" | tostring' <<<"$J")" \
+    || fail "the trusted proxy could not be read (jq failed)" || return 1
+  proxy_ip_ok "$trusted" \
+    || fail "CLASSBEAT_TRUSTED_PROXIES must be one private IPv4 address (PROXY_IP in .env, unless a file in COMPOSE_FILE sets the variable)" \
+    || return 1
 }
 
 # Both variants. Each check returns 1 with its reason on the first violation.
@@ -128,12 +148,7 @@ check_common() {
   q '.services.web.environment.CLASSBEAT_ENVIRONMENT == "prod"' || fail "web must run as prod" || return 1
   q '.services.web.environment.CLASSBEAT_PUBLIC_BASE_URL == "https://classbeat.example.test"' \
     || fail "the public origin is https:// plus CLASSBEAT_DOMAIN" || return 1
-  # One private IPv4 address, never a range or a list: the one peer whose X-Forwarded-For counts.
-  local trusted
-  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // "" | tostring' <<<"$J")" \
-    || fail "the trusted proxy could not be read (jq failed)" || return 1
-  proxy_ip_ok "$trusted" \
-    || fail "CLASSBEAT_TRUSTED_PROXIES must be one private IPv4 address" || return 1
+  check_trusted_proxy || return 1
   q '.networks["web-out"].ipam.config == [{"subnet":"172.29.80.0/24","gateway":"172.29.80.1"}] and (.networks["web-out"].external // false | not)' \
     || fail "web-out keeps its fixed subnet and gateway" || return 1
   q '[.services | to_entries[] | select(.value.networks // {} | has("web-out")) | .key] == ["web"]' \
@@ -265,7 +280,7 @@ check_keys() {
     || fail "security_opt is exactly [\"no-new-privileges:true\"] (no seccomp, apparmor, systempaths or label option)" || return 1
   q '[.services[] | select(has("cap_drop")) | .cap_drop] | all(. == ["ALL"])' \
     || fail "cap_drop is exactly [\"ALL\"]" || return 1
-  jq -e --arg g "$secrets_gid" '[.services[] | select(has("group_add")) | .group_add | map(tostring)] | all(. == [$g])' <<<"$J" >/dev/null \
+  q --arg g "$secrets_gid" '[.services[] | select(has("group_add")) | .group_add | map(tostring)] | all(. == [$g])' \
     || fail "group_add is exactly [\"$secrets_gid\"] (no other group, root's included)" || return 1
   # ADR 0026 stage 1 (#735): web and the worker keep a CPU and a memory ceiling (a positive number
   # of CPUs; mem_limit as the render gives it, in bytes), so a mix analysis cannot starve the box.

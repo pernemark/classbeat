@@ -12,7 +12,10 @@ rollback_verdict() {   # rollback_verdict OLD "REVISIONS (one per line)" "FILE L
     [[ -n "$rev" ]] || continue
     n=$((n + 1))
     [[ "$rev" =~ ^[A-Za-z0-9_]+$ ]] || { echo "check-prod-compose: the database reports an odd revision; not rolling back" >&2; return 1; }
-    grep -Fxq -- "$rev.py" <<<"$files" || {
+    local rc=0
+    grep -Fxq -- "$rev.py" <<<"$files" || rc=$?
+    (( rc <= 1 )) || { echo "check-prod-compose: the migrations of release $old could not be searched (grep failed, status $rc): run the check again" >&2; return 1; }
+    (( rc == 0 )) || {
       echo "check-prod-compose: the database is at revision $rev, which release $old does not have: its migrate would fail." >&2
       echo "check-prod-compose: do not set CLASSBEAT_VERSION back; restore the pre-update backup (runbook section 11, Rollback)." >&2
       return 1

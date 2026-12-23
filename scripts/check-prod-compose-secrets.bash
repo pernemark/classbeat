@@ -15,8 +15,8 @@
 secrets_gid=10010
 # shellcheck disable=SC2016  # jq variables, not shell ones
 check_secret_mounts() {
-  jq -e --arg g "$secrets_gid" '[.services[] | select((.secrets // []) | length > 0)
-      | (.group_add // []) | map(tostring) | index($g)] | all(. != null)' <<<"$J" >/dev/null \
+  q --arg g "$secrets_gid" '[.services[] | select((.secrets // []) | length > 0)
+      | (.group_add // []) | map(tostring) | index($g)] | all(. != null)' \
     || fail "every service that mounts a secret has group_add [\"$secrets_gid\"]" || return 1
   # Numerically: "00", "+0", "0000:0" and "postgres:0" are uid or gid 0 too (#512 review). Every
   # service, not only those with a secret: none runs as root.
@@ -61,17 +61,21 @@ check_secret_mounts() {
 # mounted on web only at /run/secrets/<name> (where the app reads it); no service has a variable
 # whose name says client secret; the OAuth settings are web's only; the canary in the dummy secret
 # files appears nowhere in the rendered files (no `content:` or `environment:` secret, no literal).
-check_oauth() {
+check_oauth_mounts() {   # also on the owner's real render (check_real)
   local p n
   for p in "${oauth_providers[@]}"; do
     n="oauth_${p}_client_secret"
-    jq -e --arg n "$n" '[.services | to_entries[] | select(.value.secrets // [] | map(.source) | index($n)) | .key] == ["web"]' \
-      <<<"$J" >/dev/null || fail "$n is mounted on web only" || return 1
-    jq -e --arg n "$n" '[.services.web.secrets[] | select(.source == $n)] | length == 1 and all((.target // $n) | . == $n or . == "/run/secrets/" + $n)' \
-      <<<"$J" >/dev/null || fail "$n is mounted once, at /run/secrets/$n" || return 1
-    jq -e --arg n "$n" '.secrets[$n] | type == "object" and ((keys - ["name","file"]) == []) and (.file // "" | endswith("/secrets/" + $n))' \
-      <<<"$J" >/dev/null || fail "$n is the file secrets/$n and nothing else" || return 1
+    q --arg n "$n" '[.services | to_entries[] | select(.value.secrets // [] | map(.source) | index($n)) | .key] == ["web"]' \
+      || fail "$n is mounted on web only" || return 1
+    q --arg n "$n" '[.services.web.secrets[] | select(.source == $n)] | length == 1 and all((.target // $n) | . == $n or . == "/run/secrets/" + $n)' \
+      || fail "$n is mounted once, at /run/secrets/$n" || return 1
+    q --arg n "$n" '.secrets[$n] | type == "object" and ((keys - ["name","file"]) == []) and (.file // "" | endswith("/secrets/" + $n))' \
+      || fail "$n is the file secrets/$n and nothing else" || return 1
   done
+}
+check_oauth() {
+  local n
+  check_oauth_mounts || return 1
   q '[.services[] | .environment // {} | keys[] | select(test("SECRET"; "i"))] | length == 0' \
     || fail "no service has a secret in a variable (OAuth client secrets are files)" || return 1
   q '[.services | to_entries[] | select(.value.environment // {} | keys | any(startswith("CLASSBEAT_OAUTH_"))) | .key] == ["web"]' \
@@ -145,7 +149,7 @@ check_shared() {
     || fail "only web joins the proxy network" || return 1
   q '.services.web.networks.proxy.aliases == ["classbeat-web"]' \
     || fail "web is classbeat-web on the proxy network" || return 1
-  jq -e --arg ip "$swag_ip" '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES == $ip' <<<"$J" >/dev/null \
+  q --arg ip "$swag_ip" '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES == $ip' \
     || fail "the trusted proxy is PROXY_IP (swag's fixed address)" || return 1
 }
 
@@ -170,13 +174,14 @@ check_lan() {
       and (.published | tostring) == "8080" and (.protocol // "tcp") == "tcp")' \
     || fail "web is published once, on WEB_LAN_ADDRESS only (never 0.0.0.0, IPv6 or loopback)" || return 1
   q '.services.web.networks | has("proxy") | not' || fail "web leaves the proxy network" || return 1
-  jq -e --arg ip "$swag_ip" --arg lan "$lan_ip" '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES == $ip and $ip != $lan' <<<"$J" >/dev/null \
+  q --arg ip "$swag_ip" --arg lan "$lan_ip" '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES == $ip and $ip != $lan' \
     || fail "the trusted proxy is PROXY_IP (swag's LAN address), and not this server" || return 1
 }
 
 # The owner's real render (#610, #598 review finding 2): compose.prod.yaml with the overlays COMPOSE_FILE
 # names, the real .env and every profile, run through the same allow-list (check_keys) and secret-mount
-# rules, and spotdown's rules when COMPOSE_FILE names its overlay (they compare with no dummy, #1481).
+# rules, the trusted proxy's and the client secrets' own rules (a file of the owner's can set them,
+# #1636), and spotdown's rules when COMPOSE_FILE names its overlay (they compare with no dummy, #1481).
 # The other value checks of check_common are left out: they compare with the dummies. One addition of
 # the owner's own is allowed, exactly as proton-bridge-smtp.md writes it: compose.bridge.yaml's
 # read-only bind of ./smtp-ca/bridge.pem into web at /run/smtp-ca/bridge.pem, and the external network
@@ -205,6 +210,8 @@ check_real() {
   check_no_spotdown_hosted || return 1   # first: its message is clearer than the allow-list's
   check_keys || return 1
   check_secret_mounts || return 1
+  check_oauth_mounts || return 1
+  check_trusted_proxy || return 1
   check_spotdown_parts real || return 1   # the link to spotdown in COMPOSE_FILE: all of it (#1526)
 }
 

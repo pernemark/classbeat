@@ -19,6 +19,11 @@ env_file="${PROD_CHECK_ENV_FILE:-$root/.env}"
 # method, and every step of it must succeed: a failure is a refusal, never "no env_file".
 # compose_min is the oldest Compose on which that and the ordinary installs pass (test-install-check.sh).
 compose_min=2.26.0
+# An empty env file for every render of this script's own: Compose 2.27.1 otherwise also reads the .env
+# of the folder the script runs in, so the owner's settings would decide what "the default" is (#1631),
+# and a .env that does not parse would fail the probe below with advice to update Compose (#1636).
+: > "$tmp/no.env"
+no_env="$native/${tmp##*/}/no.env"
 unchecked() { echo "check-prod-compose: the compose files could not be checked for env_file: $*" >&2; }
 raw_render() {   # raw_render [-f FILE...]
   docker compose "$@" --profile '*' config --no-interpolate --format json 2>/dev/null
@@ -30,7 +35,7 @@ check_key_shown() {
   local raw shown
   printf 'services:\n  p:\n    image: busybox\n    env_file: ./probe.env\n' > "$tmp/probe.yaml"
   : > "$tmp/probe.env"
-  raw="$(raw_render -f "$native/${tmp##*/}/probe.yaml")" \
+  raw="$(raw_render --env-file "$no_env" -f "$native/${tmp##*/}/probe.yaml")" \
     || { unchecked "\`docker compose config --no-interpolate\` fails on a file of this script's own. Update Docker Compose to $compose_min or later (\`docker compose version\` shows yours); if it is, run \`docker compose config -q\` yourself to read its message"; return 1; }
   shown="$(one_render "$env_files_in" <<<"$raw")" \
     || { unchecked "jq failed on the render of a file of this script's own, or that render is not whole (is jq installed?)"; return 1; }
@@ -38,6 +43,24 @@ check_key_shown() {
     || { unchecked "this Docker Compose is too old to show the key. Update it to $compose_min or later (\`docker compose version\` shows yours)"; return 1; }
 }
 check_key_shown || exit 1
+# Native path for docker on Git Bash (pwd -W): the file is under the checkout or $tmp.
+native_path() { local p="$1"; [[ "$p" == "$root"/* ]] && p="$native/${p#"$root"/}"; printf '%s' "$p"; }
+# env_vars FILE: what Compose itself reads from an env file, as one JSON object (name: value). Never a
+# search of the text: Compose takes more ways to write a variable than a pattern names (`=` or `:`,
+# export, spaces, quotes, comments, a value over several lines). A service of this script's own takes the
+# file as its env_file, which the same parser reads. 1 when Compose cannot read it or jq fails; Compose's
+# message is never printed, and a caller prints no value.
+env_vars() {
+  local file="$1" path raw q="'" d='$'
+  [[ "$file" == /* || "$file" =~ ^[A-Za-z]:[/\\] ]] || file="$root/$file"
+  path="$(native_path "$file")"
+  path="${path//"$d"/$d$d}"; path="${path//$q/$q$q}"   # literal in the YAML below
+  printf "services:\n  p:\n    image: busybox\n    environment: {CHECK_ENV_READ: '1'}\n    env_file: '%s'\n" \
+    "$path" > "$tmp/env-read.yaml" || return 1
+  raw="$(docker compose --env-file "$no_env" -f "$native/${tmp##*/}/env-read.yaml" config --format json 2>/dev/null)" \
+    || return 1
+  one_render 'if .p.environment.CHECK_ENV_READ == "1" then .p.environment | del(.CHECK_ENV_READ) else error("") end' <<<"$raw"
+}
 # compose_json [-f FILE...]: status 1 when the plain render fails (the caller says so), 2 when the files
 # could not be checked for env_file (said here).
 compose_json() {
@@ -118,10 +141,6 @@ unset SPOTDOWN_URL
 lan_ip=192.168.1.20   # the dummy WEB_LAN_ADDRESS (a private address, not swag's)
 export WEB_LAN_ADDRESS="$lan_ip"
 dir="$native/${tmp##*/}"
-# An empty env file for every dummy render: Compose 2.27.1 otherwise also reads the .env of the folder
-# the script runs in, so the owner's settings would decide what "the default" is (#1631).
-: > "$tmp/no.env"
-no_env="$dir/no.env"
 # Every render enables all profiles: a service behind `profiles:` would otherwise be left out of the
 # rendered file and so of every check below (#512 review B5).
 # Compose's error output is never printed (#616 review: it can quote a line of a secret file).

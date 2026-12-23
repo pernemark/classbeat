@@ -71,16 +71,19 @@ if [[ -n "${PROD_CHECK_SECRETS_DIR:-}" ]]; then
 elif [[ "$mode" == install ]]; then
   server_secrets="$root/secrets"
 elif [[ -f "$env_file" ]]; then
-  n="$(matching -Ec '^[[:space:]]*COMPOSE_FILE=[^#]*compose\.prod\.yaml' "$env_file")" \
-    || { fail "$env_file could not be searched for COMPOSE_FILE (grep failed)"; exit 1; }
-  [[ "$n" == 0 ]] || server_secrets="$root/secrets"
+  n="$(env_vars "$env_file" | jq '.COMPOSE_FILE // "" | contains("compose.prod.yaml")')" \
+    || { fail "$env_file could not be read for COMPOSE_FILE (docker compose or jq failed)"; exit 1; }
+  [[ "$n" == false ]] || server_secrets="$root/secrets"
 fi
 if [[ -n "$server_secrets" ]]; then
   check_secret_files "$server_secrets" "$secrets_gid" "${secret_names[@]}" || exit 1
+  owner_note="$owner_note; secrets/ files are group $secrets_gid, mode 640 or stricter"
   if command -v getent >/dev/null; then
     check_host_group "$secrets_gid" || exit 1
+  else
+    echo "check-prod-compose: note: getent is not here, so whether an account of this host has group $secrets_gid was NOT checked: look in /etc/group and /etc/passwd yourself (runbook section 5)" >&2
+    owner_note="$owner_note; the host's accounts were NOT checked for group $secrets_gid (no getent)"
   fi
-  owner_note="$owner_note; secrets/ files are group $secrets_gid, mode 640 or stricter"
 else
   owner_note="$owner_note; no server secrets/ checked (not a compose.prod.yaml checkout)"
 fi
