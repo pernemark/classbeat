@@ -136,9 +136,18 @@ printf 'services:\n  web:\n    "env_file": ./secrets/app_secret_key\n' > "$insta
 expect "real render: a quoted env_file of a secret file" 1 'services\.web\.environment: 1 variable'
 printf 'services:\n  worker:\n    ? env_file\n    : ./secrets/connection_kek\n' > "$install/compose.extra.yaml"
 expect "real render: an explicit env_file key" 1 'services\.worker\.environment: 1 variable'
-# A secret file of one line without `=` (the real shape, #1611): v5.8.0 and later add no variable for it.
+# A secret file of one line without `=` (the real shape, #1611). Which rule refuses it depends on the
+# Compose version, so ask this one whether the render gets a variable from such a line.
+echo "compose $(docker compose version --short)"
+printf 'name_without_value_1611' > "$work/bare.env"
+printf 'services:\n  p:\n    image: busybox\n    env_file: ./bare.env\n' > "$work/bare.yaml"
+if [ "$(docker compose -f "$work/bare.yaml" config --format json | jq '.services.p.environment // {} | length')" = 0 ]; then
+  bare_refusal='no env_file, .*remove it, set .*\.env.*secrets/.*services\.worker\.env_file'
+else
+  bare_refusal='variables not on the allow-list .*remove env_file, set .*\.env.*secrets/.*services\.worker\.environment: 1 variable'
+fi
 printf '%s' "$canary" > "$install/secrets/connection_kek"
-expect "real render: an env_file of a bare-line secret file" 1 'no env_file, .*remove it, set .*\.env.*secrets/.*services\.worker\.env_file'
+expect "real render: an env_file of a bare-line secret file" 1 "$bare_refusal"
 mksecrets
 # An env_file that sets only a variable the files already set is refused too (#1611).
 printf 'CLASSBEAT_LOG_LEVEL=INFO\n' > "$install/allowed.env"
