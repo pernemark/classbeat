@@ -12,18 +12,32 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# A GHCR namespace belongs to an owner, and this repository's token can push only to its own
+# owner's, so the image names follow `github.repository`. The first step of `verify` stops the
+# run anywhere but in the canonical repository; scripts/test-release-owner.sh guards both.
 env:
-  IMAGE: ghcr.io/magpern/classbeat
-  DB_IMAGE: ghcr.io/magpern/classbeat-db
+  IMAGE: ghcr.io/${{ github.repository }}
+  DB_IMAGE: ghcr.io/${{ github.repository }}-db
 
 jobs:
   verify:
     name: Verify tag
-    if: github.repository == 'magpern/classbeat'
     runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     permissions:
       contents: read
     steps:
+      # A failing step, not a job `if:`: a skipped release looks like success. Every other job
+      # needs this one, so a fork (or a moved or renamed repository) publishes nothing.
+      - name: This is the repository that releases
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$REPOSITORY" != 'pernemark/classbeat' ]; then
+            echo "::error::Releases are published only from pernemark/classbeat, not '$REPOSITORY'"
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -196,7 +210,7 @@ jobs:
           ( cd "$assets" && sha256sum -c SHA256SUMS )
 
       # Every asset, SHA256SUMS included, is a subject: `gh attestation verify <file> -R
-      # magpern/classbeat` then proves a downloaded file is the one this run built from the tag.
+      # pernemark/classbeat` then proves a downloaded file is the one this run built from the tag.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/release-assets/*

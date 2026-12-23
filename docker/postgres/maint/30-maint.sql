@@ -215,8 +215,10 @@ GRANT SELECT (id, owner_id, kind, state, stage, error_category, credit_state, ex
               approved_at, created_at, updated_at, started_at, finished_at)
   ON public.jobs TO classbeat_maint;
 -- Uncertain external operations: kind, state and times; never keys, ids, results or context.
+-- per_write_attach is a boolean generated from the key (migration 0084), so the list can leave
+-- those rows out without reading the key.
 GRANT SELECT (id, owner_id, job_id, kind, state, error_category, created_at, updated_at,
-              resolved_at, pending_at, call_ended_at)
+              resolved_at, pending_at, call_ended_at, per_write_attach)
   ON public.external_operations TO classbeat_maint;
 -- The Abuse view (#632 item 3): five columns of the security log, never the method or route.
 -- ip_hash (a keyed hash of the coarse network) is read only inside count(DISTINCT ...) by

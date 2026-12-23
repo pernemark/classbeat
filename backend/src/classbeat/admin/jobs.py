@@ -9,7 +9,11 @@
 - **recent failures by category**: failed jobs that finished within ``days``, counted per kind
   and error category, with the latest;
 - **uncertain external operations**: owner (id and email), the operation's kind, since when
-  (its ``updated_at``) and its job's state (``None`` once the job went with its class).
+  (its ``updated_at``) and its job's state (``None`` once the job went with its class). A pool
+  write's own MOWL attach (``per_write_attach``) is left out, before the limit: nobody resolves it,
+  it stays ``uncertain`` until MOWL is disconnected or reconnected, the keys are wiped or the
+  account is deleted, and nothing waits on it (ADR 0006 amendment of 2026-12-22, #1549). The other
+  rows their user is not shown (the pool's create and replace, a studio output's) are listed.
 
 The lists stop at 200 rows; ``waiting_truncated`` and ``uncertain_truncated`` say when there were
 more, so a full list never reads as all of them (#227, PR #281 review).
@@ -22,11 +26,12 @@ undelivered ``account_deleted`` was for (the user row is gone, so ``admin player
 compute it any more). Only rows in the ``failed`` state, never a ``jti``; failed rows are purged
 30 days after ``give_up_at``. Admin role only, like every route here (``AdminActor``).
 
-Read only (ADR 0011 section 6: an uncertain operation stays the user's to resolve, ADR 0005
-section 7). Never a job's input, stage detail, keys or hashes, an operation's idempotency key,
-request hash, external id, result or request context, a playlist URL or class content: maint has
-no grant on those columns (guard 11) and nothing here asks. Emails come from ``classbeat.auth``
-(guard 8).
+Read only (ADR 0011 section 6): no uncertain operation is resolved here, whether it is its user's
+to resolve (ADR 0005 section 7) or settled by a later pick or an output's own actions. Never a
+job's input, stage detail, keys or hashes, an operation's idempotency key, request hash, external
+id, result or request context, a playlist URL or class content: maint has no grant on those columns
+(guard 11) and nothing here asks (``per_write_attach`` is a boolean the database derives from the
+key). Emails come from ``classbeat.auth`` (guard 8).
 """
 
 from datetime import datetime
@@ -59,7 +64,7 @@ _FAILURES = text(
 _UNCERTAIN = text(
     "SELECT o.owner_id, o.kind, o.updated_at, j.state AS job_state "
     "FROM external_operations o LEFT JOIN jobs j ON j.owner_id = o.owner_id AND j.id = o.job_id "
-    "WHERE o.state = 'uncertain' ORDER BY o.updated_at, o.id LIMIT :n"
+    "WHERE o.state = 'uncertain' AND NOT o.per_write_attach ORDER BY o.updated_at, o.id LIMIT :n"
 )
 
 

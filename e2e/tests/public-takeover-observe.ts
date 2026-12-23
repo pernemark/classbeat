@@ -13,10 +13,27 @@ export interface Seen {
   violations: string[]
 }
 
+export interface Shift {
+  value: number
+  start: number
+  /** Chromium's `lastInputTime`: when the latest input was; a viewport resize counts as input. */
+  lastInput: number
+  /** Chromium's `hadRecentInput`: that input was less than 500 ms before the shift. */
+  recentInput: boolean
+  source: string
+}
+
+/** What the observer keeps in the page; `seen` sums the shifts from it. */
+interface Recorded extends Omit<Seen, 'shifts' | 'shiftSources'> {
+  entries: Shift[]
+  /** Start and end of each screenshot (`capturing`), in `performance.now()` time. */
+  captures: [number, number][]
+}
+
 /** Runs before any page script: records what the person could see go wrong. */
 export function observe(): void {
-  const seen: Seen = { emptyRoot: 0, loadingCard: 0, h1Values: [], shifts: 0, shiftSources: [], violations: [] }
-  ;(window as unknown as { __seen: Seen }).__seen = seen
+  const seen: Recorded = { emptyRoot: 0, loadingCard: 0, h1Values: [], violations: [], entries: [], captures: [] }
+  ;(window as unknown as { __seen: Recorded }).__seen = seen
   document.addEventListener('securitypolicyviolation', (e) => {
     seen.violations.push(`${e.violatedDirective} ${e.blockedURI}`)
   })
@@ -24,11 +41,11 @@ export function observe(): void {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as unknown as {
         value: number
+        startTime: number
+        lastInputTime: number
         hadRecentInput: boolean
         sources?: { node: Element | null }[]
       }[]) {
-        if (entry.hadRecentInput) continue
-        seen.shifts += entry.value
         // Name what moved, so a failure says where to look.
         const names = (entry.sources ?? []).map((s) => {
           // A moved node can be a text node (no tagName, id or class), so read every part defensively.
@@ -37,7 +54,13 @@ export function observe(): void {
           const tag = (n.tagName ?? n.nodeName ?? '?').toLowerCase()
           return `${tag}${n.id ? `#${n.id}` : ''}.${String(n.getAttribute?.('class') ?? '').slice(0, 40)}`
         })
-        seen.shiftSources.push(`${entry.value.toFixed(4)} ${names.join(' | ')}`)
+        seen.entries.push({
+          value: entry.value,
+          start: entry.startTime,
+          lastInput: entry.lastInputTime,
+          recentInput: entry.hadRecentInput,
+          source: `${entry.value.toFixed(4)} ${names.join(' | ')}`,
+        })
       }
     }).observe({ type: 'layout-shift', buffered: true })
   } catch {
@@ -71,8 +94,50 @@ export function observe(): void {
   document.addEventListener('DOMContentLoaded', look)
 }
 
+/**
+ * A full-page screenshot resizes the view inside Chromium (`captureBeyondViewport`), and in the frame
+ * after it Chromium can report a shift of something that never moved (#1614: the hero's flywheel
+ * "moving" 0.1072 from the page's corner to its place). The window kept here, with the resize's time
+ * in `lastInputTime`, lets `seen` drop what the screenshot caused. It ends two animation frames after
+ * the screenshot, so the frame that restores the view is inside it.
+ */
+export async function capturing<T>(page: Page, screenshot: () => Promise<T>): Promise<T> {
+  const start = await page.evaluate(() => performance.now())
+  try {
+    return await screenshot()
+  } finally {
+    await page.evaluate(
+      (from) =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              ;(window as unknown as { __seen?: Recorded }).__seen?.captures.push([from, performance.now()])
+              resolve()
+            })
+          })
+        }),
+      start,
+    )
+  }
+}
+
+/** Every shift the observer got, and the screenshot windows. */
+export async function recorded(page: Page): Promise<Pick<Recorded, 'entries' | 'captures'>> {
+  return page.evaluate(() => (window as unknown as { __seen: Recorded }).__seen)
+}
+
+/**
+ * The readings so far. A shift is left out only if a screenshot made it: it lies in that screenshot's
+ * window and the latest input before it (the resize) does too. So a shift before the resize counts,
+ * and so does one after the window, however soon. `hadRecentInput` is not looked at: nothing here
+ * gives the page real input, and it depends on how fast the machine is.
+ */
 export async function seen(page: Page): Promise<Seen> {
-  return page.evaluate(() => (window as unknown as { __seen: Seen }).__seen)
+  const { entries, captures, ...rest } = await page.evaluate(() => (window as unknown as { __seen: Recorded }).__seen)
+  const fromScreenshot = (e: Shift) =>
+    captures.some(([from, to]) => e.start >= from && e.start <= to && e.lastInput >= from && e.lastInput <= to)
+  const counted = entries.filter((e) => !fromScreenshot(e))
+  return { ...rest, shifts: counted.reduce((sum, e) => sum + e.value, 0), shiftSources: counted.map((e) => e.source) }
 }
 
 /** The boxes that must not move: the heading and, where there is one, the chart. */

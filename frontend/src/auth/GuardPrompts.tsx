@@ -1,15 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import {
-  getIdentities,
-  reauthWithPassword,
-  reauthWithTotp,
-  startOAuth,
-  stepUp,
-  type IdentitiesState,
-} from '../api/auth'
+import { getIdentities, startOAuth, type IdentitiesState } from '../api/auth'
+import { ApiError } from '../api/client'
+import { reauthWithPassword, reauthWithTotp, stepUp } from '../api/mfa'
 import { providerName } from '../api/messages'
+import { UnknownOutcome } from '../components/account/UnknownOutcome'
+import { useAccountChange } from '../components/account/useAccountChange'
 import { PasskeyReauth } from '../components/auth/PasskeyReauth'
-import { Field, Notice, useAction } from '../components/forms'
+import { Field, Notice } from '../components/forms'
 import { useLocale, useT } from '../i18n/I18n'
 import { goToProvider } from '../lib/navigation'
 import { reauthReturnTo } from './prompts'
@@ -18,7 +15,8 @@ import { useSession } from './SessionContext'
 // The two prompts the guard shows (ADR 0003 section 5): confirm it is you, and the TOTP step-up.
 
 export interface PromptProps {
-  onDone: (success: boolean) => void
+  /** `failure` is for the action that asked; without one it counts as cancelled. */
+  onDone: (success: boolean, failure?: ApiError) => void
 }
 
 export function ReauthPrompt({ onDone }: PromptProps) {
@@ -28,7 +26,7 @@ export function ReauthPrompt({ onDone }: PromptProps) {
   const [state, setState] = useState<IdentitiesState | null>(null)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const action = useAction()
+  const action = useAccountChange()
   const isAdmin = session?.user?.role === 'admin'
 
   useEffect(() => {
@@ -41,15 +39,15 @@ export function ReauthPrompt({ onDone }: PromptProps) {
 
   const submitPassword = (event: FormEvent) => {
     event.preventDefault()
-    void action.run(async () => {
-      await reauthWithPassword(password)
+    void action.send(async (listener) => {
+      await reauthWithPassword(password, listener)
       onDone(true)
     })
   }
   const submitCode = (event: FormEvent) => {
     event.preventDefault()
-    void action.run(async () => {
-      await reauthWithTotp(code)
+    void action.send(async (listener) => {
+      await reauthWithTotp(code, listener)
       onDone(true)
     })
   }
@@ -75,6 +73,7 @@ export function ReauthPrompt({ onDone }: PromptProps) {
       <h2 id="prompt-title">{t('guard.reauthTitle')}</h2>
       <p>{t('guard.reauthIntro')}</p>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {action.unknown ? <UnknownOutcome of="check" /> : null}
       {state?.hasPassword ? (
         <form onSubmit={submitPassword}>
           <Field
@@ -134,6 +133,7 @@ export function ReauthPrompt({ onDone }: PromptProps) {
       <button
         className="button button--link"
         type="button"
+        disabled={action.open}
         onClick={() => {
           onDone(false)
         }}
@@ -147,11 +147,20 @@ export function ReauthPrompt({ onDone }: PromptProps) {
 export function StepUpPrompt({ onDone }: PromptProps) {
   const t = useT()
   const [code, setCode] = useState('')
-  const action = useAction()
+  const action = useAccountChange()
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    void action.run(async () => {
-      await stepUp(code)
+    void action.send(async (listener) => {
+      try {
+        await stepUp(code, listener)
+      } catch (error) {
+        // Two-factor was turned off meanwhile: no code can pass here, so the action gets the refusal.
+        if (error instanceof ApiError && error.reason === 'totp_not_enabled') {
+          onDone(false, error)
+          return
+        }
+        throw error
+      }
       onDone(true)
     })
   }
@@ -160,6 +169,7 @@ export function StepUpPrompt({ onDone }: PromptProps) {
       <h2 id="prompt-title">{t('guard.stepUpTitle')}</h2>
       <p>{t('guard.stepUpIntro')}</p>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {action.unknown ? <UnknownOutcome of="check" /> : null}
       <form onSubmit={submit}>
         <Field
           label={t('guard.code')}
@@ -178,6 +188,7 @@ export function StepUpPrompt({ onDone }: PromptProps) {
       <button
         className="button button--link"
         type="button"
+        disabled={action.open}
         onClick={() => {
           onDone(false)
         }}

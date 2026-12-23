@@ -11,6 +11,10 @@ starts there), one step at a time with the owner's go-ahead. Agents checked the 
 
 **Upgrade notes (read before `up`).**
 
+- **From release 0.4.0 or older: the images have a new name.** The repository moved to
+  `pernemark/classbeat`, so later releases publish `ghcr.io/pernemark/classbeat` and
+  `ghcr.io/pernemark/classbeat-db`. Check that you can pull them **before** you replace any file
+  ([section 11](#upgrading-from-040-or-older-the-images-have-a-new-name)).
 - **From the release with #792 (Turnstile on by default in production, [ADR 0025](../adr/0025-turnstile.md)
   Amendment 2).** `compose.prod.yaml` now passes `CLASSBEAT_TURNSTILE_ENABLED=${TURNSTILE_ENABLED:-true}`,
   so a `.env` that does not mention `TURNSTILE_ENABLED` turns it on. A server **without a Turnstile
@@ -22,7 +26,7 @@ starts there), one step at a time with the owner's go-ahead. Agents checked the 
   are in section 11).
 
 What is deployed: `compose.prod.yaml` (web, worker, db, and the one-shot migrate and db-functions)
-from the release images `ghcr.io/magpern/classbeat:X.Y.Z` and `ghcr.io/magpern/classbeat-db:X.Y.Z`
+from the release images `ghcr.io/pernemark/classbeat:X.Y.Z` and `ghcr.io/pernemark/classbeat-db:X.Y.Z`
 (Postgres with the role, job-queue and admin-role SQL baked in), plus one site file in swag
 ([swag-classbeat.subdomain.conf](swag-classbeat.subdomain.conf)). Caddy, the edge of the first
 version of this runbook (#341), was removed in #492: swag already owns ports 80 and 443 on this
@@ -56,7 +60,7 @@ directly to a real SMTP service; Proton Mail Bridge is an alternative,
 - A mail account for the app, reached directly over SMTP (the default: SMTP host, 587 with STARTTLS
   or 465 with TLS, a login, a sender on a domain you control, SPF and DKIM). Proton Mail Bridge is
   an alternative, not assumed anywhere below unless a step says so.
-- The release you deploy exists, with its assets: <https://github.com/magpern/classbeat/releases> (tag
+- The release you deploy exists, with its assets: <https://github.com/pernemark/classbeat/releases> (tag
   `vX.Y.Z`; the owner or an agent checks `gh run list --workflow release.yml`). No `git`, no clone.
 
 ## 2. What is reachable from the internet
@@ -82,14 +86,14 @@ for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml comp
   check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
   check-prod-compose-turnstile.bash check-prod-compose-runbook.bash check-prod-compose-site.bash check-prod-compose-site-selftest.bash check-prod-compose-probe.bash \
   swag-classbeat.subdomain.conf swag-classbeat-logrotate.conf install-swag-logrotate.sh prod.env.example backup.sh restore.sh validate-backup.sh SHA256SUMS; do
-  curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/magpern/classbeat/releases/download/v$V/$f"
+  curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/pernemark/classbeat/releases/download/v$V/$f"
 done
 sha256sum -c SHA256SUMS                           # every line OK
 chmod +x check-prod-compose.sh install-swag-logrotate.sh backup.sh restore.sh validate-backup.sh   # a download has no exec bit
 cp prod.env.example .env                          # filled in by section 5
 ```
 
-(`gh release download "v$V" --repo magpern/classbeat` does the same.) The files are the release
+(`gh release download "v$V" --repo pernemark/classbeat` does the same.) The files are the release
 tag's own repository files, byte for byte (only `SHA256SUMS` is generated at release time). They
 hold no secret.
 
@@ -103,14 +107,14 @@ trusted install of your own; `gh auth login` first if it asks, the repository is
 anything else runs:
 
 ```bash
-gh attestation verify SHA256SUMS -R magpern/classbeat --signer-workflow magpern/classbeat/.github/workflows/release.yml || echo "NOT VERIFIED: SHA256SUMS"
+gh attestation verify SHA256SUMS -R pernemark/classbeat --signer-workflow pernemark/classbeat/.github/workflows/release.yml || echo "NOT VERIFIED: SHA256SUMS"
 for a in $(awk '{print $2}' SHA256SUMS); do        # the names in the verified list: the other twenty-six assets
-  gh attestation verify "$a" -R magpern/classbeat --signer-workflow magpern/classbeat/.github/workflows/release.yml || echo "NOT VERIFIED: $a"
+  gh attestation verify "$a" -R pernemark/classbeat --signer-workflow pernemark/classbeat/.github/workflows/release.yml || echo "NOT VERIFIED: $a"
 done
 ```
 
 Each file must print a verified result; any `NOT VERIFIED` means stop and do not run it. What this
-proves: the file is byte for byte what the release workflow of `magpern/classbeat` attested for a tag.
+proves: the file is byte for byte what the release workflow of `pernemark/classbeat` attested for a tag.
 What it does not: `gh` itself and your network path to GitHub's attestation service are trusted, and a
 verifier cannot vouch for itself, so `check-prod-compose.sh` does not verify its own attestation (it is
 verified here, by `gh`, before it runs). Releases made before the attestation step existed (and
@@ -129,7 +133,7 @@ same files under `compose.prod*.yaml`, `scripts/` and `docs/runbooks/`; nothing 
 
 ## 4. Pull the private images from GHCR
 
-The packages `ghcr.io/magpern/classbeat` (the app) and `ghcr.io/magpern/classbeat-db` (Postgres with
+The packages `ghcr.io/pernemark/classbeat` (the app) and `ghcr.io/pernemark/classbeat-db` (Postgres with
 the SQL baked in) are private (never change that). On the server, once:
 
 1. On GitHub create a **personal access token (classic)** with only the `read:packages` scope,
@@ -140,7 +144,7 @@ the SQL baked in) are private (never change that). On the server, once:
 2. `echo "$TOKEN" | docker login ghcr.io -u <github-user> --password-stdin` (type the token
    into the shell without it ending up in history: `read -rs TOKEN` first, then `unset TOKEN`).
    Docker keeps it in `~/.docker/config.json` of the deploy user (mode 600).
-3. `docker pull ghcr.io/magpern/classbeat:X.Y.Z` and `docker pull ghcr.io/magpern/classbeat-db:X.Y.Z`
+3. `docker pull ghcr.io/pernemark/classbeat:X.Y.Z` and `docker pull ghcr.io/pernemark/classbeat-db:X.Y.Z`
    must both work. Put the token's expiry in your calendar: an expired token breaks the next
    update, not the running site.
 
@@ -713,7 +717,7 @@ docker compose pull                 # both images; needs the token of section 4
 # the version as .env holds it, with any quotes, blanks or carriage return dropped (CLASSBEAT_VERSION="1.2.3" is valid)
 V="$(sed -n 's/^CLASSBEAT_VERSION=//p' .env | tr -d "\"' \r")"
 { date -u +%FT%TZ; docker image inspect --format '{{index .RepoDigests 0}}' \
-  "ghcr.io/magpern/classbeat:$V" "ghcr.io/magpern/classbeat-db:$V"; } >> deployed-images.txt   # the digests you run
+  "ghcr.io/pernemark/classbeat:$V" "ghcr.io/pernemark/classbeat-db:$V"; } >> deployed-images.txt   # the digests you run
 ./check-prod-compose.sh --probe     # every service reads every secret it mounts
 docker compose up -d --wait
 docker compose ps
@@ -726,8 +730,8 @@ pull of the same version.
 **Verify the images before `up`** (needs `gh` and the pulled images, section 4):
 
 ```bash
-gh attestation verify "oci://ghcr.io/magpern/classbeat:$V" -R magpern/classbeat --signer-workflow magpern/classbeat/.github/workflows/release.yml
-gh attestation verify "oci://ghcr.io/magpern/classbeat-db:$V" -R magpern/classbeat --signer-workflow magpern/classbeat/.github/workflows/release.yml
+gh attestation verify "oci://ghcr.io/pernemark/classbeat:$V" -R pernemark/classbeat --signer-workflow pernemark/classbeat/.github/workflows/release.yml
+gh attestation verify "oci://ghcr.io/pernemark/classbeat-db:$V" -R pernemark/classbeat --signer-workflow pernemark/classbeat/.github/workflows/release.yml
 ```
 
 Both must verify, and the digest they report must equal the one in `deployed-images.txt` and the
@@ -834,6 +838,33 @@ one line per address every 10 seconds, with the number it skipped), so a flood t
 **Take a backup first** (section 12), always: it is the rollback. An update replaces the release's
 files and the version; nothing is cloned or checked out.
 
+<!-- former-owner:start -->
+### Upgrading from 0.4.0 or older: the images have a new name
+
+Releases 0.1.0 to 0.4.0 published `ghcr.io/magpern/classbeat` and `ghcr.io/magpern/classbeat-db`.
+Those images stay where they are: nothing is moved, re-tagged or deleted, and a server that runs one
+of those releases keeps working with the files it has. Later releases publish only under
+`ghcr.io/pernemark/`, and their compose files and check scripts name the new images, so there is
+nothing to edit by hand in them or in `.env`. Before the update's step 2:
+
+1. The account behind the server's `docker login ghcr.io` token (section 4) needs read access to the
+   two **new** packages. They are separate packages with their own access settings; access to the old
+   ones does not carry over. Granting it is the owner's step; never change the packages' visibility.
+2. `docker pull ghcr.io/pernemark/classbeat:$NEW` and
+   `docker pull ghcr.io/pernemark/classbeat-db:$NEW` must both work. If either fails, stop here: the
+   running stack is untouched.
+
+Then update as below. Rolling back to 0.4.0 or older restores `previous-$OLD`, whose compose files
+name the old images; `--rollback-check` looks for both names.
+
+**Verifying an old release or image** (0.4.0 or older): it was attested while the repository had its
+old name, which is what its signature holds. In the commands of sections 3 and 9 use
+`-R magpern/classbeat --signer-workflow magpern/classbeat/.github/workflows/release.yml`, and the
+`ghcr.io/magpern/` image names. **Unverified:** whether `gh` still finds these attestations after the
+move has not been tried. If it does not verify, treat it as not verified; the digests recorded in the
+release notes and in `deployed-images.txt` can still be compared (weaker: it is not a signature check).
+<!-- former-owner:end -->
+
 **Upgrading to the release that turns Turnstile on by default ([ADR 0025](../adr/0025-turnstile.md)
 Amendment 2): before `up`, either have the Cloudflare widget, `TURNSTILE_SITE_KEY` in `.env` and the
 key in `secrets/turnstile_secret_key` (section 5b), or put `TURNSTILE_ENABLED=false` in `.env`.
@@ -853,7 +884,7 @@ for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml comp
   check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
   check-prod-compose-turnstile.bash check-prod-compose-runbook.bash check-prod-compose-site.bash check-prod-compose-site-selftest.bash check-prod-compose-probe.bash \
   swag-classbeat.subdomain.conf swag-classbeat-logrotate.conf install-swag-logrotate.sh prod.env.example backup.sh restore.sh validate-backup.sh SHA256SUMS; do
-  curl --proto '=https' --tlsv1.2 -fsSLo "staging-$NEW/$f" "https://github.com/magpern/classbeat/releases/download/v$NEW/$f"
+  curl --proto '=https' --tlsv1.2 -fsSLo "staging-$NEW/$f" "https://github.com/pernemark/classbeat/releases/download/v$NEW/$f"
 done
 ( cd "staging-$NEW" && sha256sum -c SHA256SUMS --quiet )          # truncation only, see section 3
 # The tamper check of section 3 (gh attestation verify, per file) also runs in staging-$NEW before step 2.
@@ -916,7 +947,7 @@ OLD=X.Y.Z      # the version you were running (section 11 printed it); a new she
 ```
 
 It reads the database's Alembic revision (`alembic_version`) and the migration files in
-`ghcr.io/magpern/classbeat:$OLD` (a revision's id is its file name; log in and pull first if the
+`ghcr.io/pernemark/classbeat:$OLD` (a revision's id is its file name; log in and pull first if the
 image is gone), and answers either "every database revision is known to release OLD" (exit 0) or
 names the revision OLD lacks and tells you to restore the backup (exit 1). Some migrations also drop
 or reshape data, so even a pass is a rollback of the software, not of data written since.

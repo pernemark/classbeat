@@ -260,6 +260,57 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 > press feedback and the logo's beat under the pointer apply on every page, the sign-in, account
 > and admin pages included; no other motion was added to those pages.
 
+> **Amendment, 2026-12-22 (owner request: make classbeat even cooler, first batch).** Three shared
+> controls get motion that shows where something went. State changes at once; the motion follows.
+>
+> 1. **Gliding pill** (`SegmentedControl`): one pill behind the checked option. Its leading edge
+>    moves first and the trailing edge catches up (340 ms). On first placement, a move to another
+>    row, a resize or a late font it jumps. Without script the option keeps its own selected look.
+> 2. **Stretching switch** (`Switch`): the knob stretches toward its new side and lands round
+>    (400 ms).
+> 3. **Menus grow from their button** (`DropdownMenuContent`): scaled from the corner at the
+>    trigger (250 ms). They close at once: an exit animation would keep the menu mounted and delay
+>    the return of focus, against rule 6.
+>
+> All three move only under `prefers-reduced-motion: no-preference`, in `motion-app.css`, with the
+> new `--cb-ease-edge` token. Text still never fades (rule 4): menu items are not staggered or
+> faded.
+
+> **Amendment, 2026-12-22 (owner request: make classbeat even cooler, second batch).**
+>
+> 1. **Rolling class length.** The editor shows the class length above its toolbar (`m:ss`, as
+>    everywhere). When an edit, undo or redo changes it, the changed digits roll to the new value,
+>    the left one first (60 ms apart, 600 ms each), up for longer and down for shorter. A new value
+>    mid-roll goes on from where the digits are. Digits are clipped at their window's edge, never
+>    faded or blurred (rule 4). Assistive technology gets the text, never the reels. The reels are
+>    moved by script (`components/ui/rolling-number.tsx`), which starts only where the browser
+>    matches `prefers-reduced-motion: no-preference`; nothing moves on the first render.
+> 2. **The placeholder becomes the class.** When the first design of a class finishes on the class
+>    page while the instructor watches (the page saw the job working and is visible when it ends),
+>    the placeholder's bars are laid over the chart's plot, in the stage's own surface and tokens,
+>    and wiped away from the left exactly where the plot is wiped in (600 ms). The wipe waits for
+>    the chart to be seen (`IntersectionObserver`: two fifths of its card, or of the screen for a
+>    card taller than it), at rest until then, and plays at once when it is in view on arrival.
+>    Below 1024 px wide the bottom fifth of the screen does not count, since the action bar and the
+>    navigation are fixed over it, except that a card wholly on screen always counts as seen.
+>    Only a first design (`design_draft` or `design_with_songs`) does this, and only for the version
+>    the next read of the class brings.
+>    It plays once; nothing is kept across navigation. The chart is mounted, usable and exposed to
+>    assistive technology throughout. The placeholder takes no pointer, is hidden from assistive
+>    technology and is removed when the wipe ends, or 1 s after it started. Keyboard focus, a tap,
+>    or a mouse press or move inside the chart's card removes it at once (a finger starting a
+>    scroll there does not). Without motion or without `IntersectionObserver` there is none, and
+>    print shows the chart. Any later sight of the chart (another version, a reload, back) draws in
+>    as before. It plays in the chart's own box: the designing view and the class workspace stay
+>    two layouts (rule 6), and the job page, which ends in a summary without a chart, is unchanged.
+>
+>    **Against rule 2** (nothing on screen waits hidden): only a picture, the chart's plot, is ever
+>    covered, never text or a caption, and the wipe starts while that picture is still entering,
+>    at the latest when its card is wholly on screen, so a chart fully on screen is never resting
+>    covered. The one case short of rule 2's wording: a page left with only part of the card in
+>    view, less than two fifths of it above the fixed bars, shows that part as the placeholder until
+>    it is scrolled further or used.
+
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.
 
@@ -428,6 +479,8 @@ TSS, FTP, RPM and zone numbers stay, because MOWL users know them.
 - **Radix UI primitives**, in shadcn/ui-style components copied into `src/components/ui/` (code
   we own): Button, Card, Chip and SegmentedControl (ADR 0028; it replaced ToggleGroup), Dialog, DropdownMenu, Tabs, Switch, Tooltip, Toast
   (`sonner`), Progress, Select.
+  *(2026-11-28, #1578 and #1586: the Toast is now our own `components/ui/toast.tsx`; `sonner` injects a
+  style the CSP refuses and is no longer a dependency.)*
 - **Libraries:** `lucide-react`; `@fontsource-variable/inter` and `@fontsource-variable/archivo` (ADR 0028).
 - **Dialog under `style-src 'self'` (amended by #331).** Radix's modal mode locks the page scroll
   with an injected `<style>`, which the policy refuses (a console error per open, no lock). The

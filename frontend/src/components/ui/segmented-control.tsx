@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { useGlidingPill } from './use-gliding-pill'
 
 export interface SegmentedOption<T extends string> {
   value: T
@@ -13,7 +14,7 @@ type Name = { 'aria-label': string; 'aria-labelledby'?: never } | { 'aria-labell
  * The one control for choosing one of a few options (ADR 0028 section 2): sport, length, music
  * source, effort, genre filters, theme. A radio group: one stop in the tab order (the selected
  * option), the arrow keys move and select, Home and End jump. Colours come from tokens only, so it
- * follows the theme.
+ * follows the theme. One shared pill glides to the selected option.
  */
 export function SegmentedControl<T extends string>({
   options,
@@ -28,6 +29,7 @@ export function SegmentedControl<T extends string>({
   className?: string
 } & Name) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
+  const { group, pill } = useGlidingPill(options.map((o) => o.value).join('\n'))
   const enabled = options.flatMap((o, i) => (o.disabled ? [] : [i]))
   const selected = options.findIndex((o) => o.value === value)
   // The tab stop is the selected option, or the first enabled one when nothing (valid) is selected.
@@ -69,10 +71,12 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
+      ref={group}
       role="radiogroup"
-      className={cn('inline-flex flex-wrap gap-1 rounded-3xl bg-raised p-1', className)}
+      className={cn('relative inline-flex flex-wrap gap-1 rounded-3xl bg-raised p-1', className)}
       {...name}
     >
+      <span ref={pill} hidden aria-hidden="true" className="seg-pill" />
       {options.map((option, index) => (
         <button
           key={option.value}
@@ -81,6 +85,7 @@ export function SegmentedControl<T extends string>({
           }}
           type="button"
           role="radio"
+          data-value={option.value}
           aria-checked={index === selected}
           disabled={option.disabled}
           tabIndex={index === stop ? 0 : -1}
@@ -91,7 +96,7 @@ export function SegmentedControl<T extends string>({
             onKeyDown(event, index)
           }}
           className={cn(
-            'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent px-4 text-[0.9375rem] font-medium text-muted transition-colors duration-150',
+            'relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent px-4 text-[0.9375rem] font-medium text-muted transition-colors duration-150',
             'hover:text-text aria-checked:bg-surface aria-checked:text-text aria-checked:shadow-[inset_0_-2px_0_var(--cb-tab-mark)]',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
             'disabled:cursor-not-allowed disabled:opacity-50',

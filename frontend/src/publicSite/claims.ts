@@ -145,7 +145,7 @@ export const FEATURE_GROUPS: readonly ClaimGroup[] = [
         title: 'feat.running.title',
         text: 'feat.running.text',
         ...MOWL,
-        evidence: 'Always offered: no switch (ADR 0018 Amendment 6, issue 1544); a playlist from the MOWL music (interp.reason.needs_mowl_playlist); no games on running (ADR 0018, 0029)',
+        evidence: 'Always offered: no switch (ADR 0018 Amendment 6, issue 1544); the same music as cycling except "No music" (ADR 0018 Amendment 7); no games on running (ADR 0018, 0029)',
       },
     ],
   },

@@ -239,8 +239,7 @@ async def run(job_run: JobRun) -> Outcome:
             job_run,
             given,
             keyring=runtime.keyring,
-            provider=model.provider,
-            agent=model.agent,
+            model=model,
             config=songs,
             context_requests=runtime.context_requests,
         )

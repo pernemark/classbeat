@@ -507,6 +507,8 @@ is unchanged, needs no Spotify connection, and `song_picking` being off affects 
 *(Superseded for a cycling class on the user's own Spotify playlist by the amendment of 2026-11-16
 below: while `song_picking` admits the user, that playlist is copied into a new private playlist in
 class order, after the approval. A Swedebeat mix and a running class's playlist are unchanged.)*
+*(2026-11-28, ADR 0018 Amendment 7: a running class's own Spotify playlist is now handled as a cycling
+one's.)*
 
 **Resume.** `mode = "resume"` (both kinds) starts at phase 2 for a list the user **already approved**:
 for failures after approval (a Do-it-anyway on an uncertain create or fill, `playlist_mismatch`, a MOWL
@@ -824,6 +826,8 @@ tempo and effort") and no check on adjacent BPM. This amendment adds a **soft** 
 - **Running (ADR 0018).** Song picking is cycling only: `songs.inputs` and the song stages' phase 2
   refuse a running brief, so the song stage never applies to running and no running guidance is
   added. The running stages' prompts do not change.
+  *(2026-11-28, ADR 0018 Amendment 7: replaced; songs are picked for a running class too, and the song
+  stages are told the sport.)*
 - **Eval.** Suite version 23 adds the case `tempo_adjacent_30` with the check `tempo_flow` (no jump
   between two adjacent songs of the same role); `agent/tempo_policy.py` joins the digest's rule
   sources. The `choose_songs` prompt version is re-pinned.
@@ -836,6 +840,7 @@ order of the songs."* This supersedes §6's "Music the user already has … skip
 **cycling** class on the user's own Spotify playlist (named in the request, chosen by the user, or the
 interpretation's default). A Swedebeat mix, a soundless class and a running class (ADR 0018: no song
 picking) are unchanged and stay `design_draft`.
+*(2026-11-28, ADR 0018 Amendment 7: a running class takes this path as a cycling one does.)*
 
 - **One pipeline, not a fork.** The class is a `design_with_songs` job whose input names
   `source: {source: "mowl_spotify_playlist", spotify_playlist_id}` (only with `mode = "pick"` and no
