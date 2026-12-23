@@ -55,7 +55,7 @@ export const examplesSv: Catalogue = {
   'examples.notes.english':
     'Delnamn och instruktioner är på engelska. Pass som vi utformar är på engelska oavsett vilket språk du använder webbplatsen på.',
   'examples.notes.running':
-    'Löppass använder en spellista som redan finns i din MOWL-musik. De slås på per plan, så de kanske inte är tillgängliga för dig ännu.',
+    'Löppass har samma musikval som cykelpass, förutom "Ingen musik".',
 
   'examples.hill-challenge.title': 'Klättringsutmaning',
   'examples.hill-challenge.summary': 'Tre klättringar i zon 3 och 4, var och en längre än den förra, sedan ett hårt avslut.',

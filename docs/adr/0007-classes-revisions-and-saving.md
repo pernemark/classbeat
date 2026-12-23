@@ -900,6 +900,8 @@ set, positive. The music shapes need no migration. **The flag does** (item 2).
    §2). The first design stores `classes.music_source = {"source": "none"}`. A class's music
    **kind** (`none` or not `none`) never changes once the class has a stored `music_source` or a
    revision, enforced like the sport (ADR 0018 §1) by a new `design.music_kind` module:
+   *(2026-11-28, ADR 0018 Amendment 7: running no longer designs on an existing MOWL playlist only; it
+   takes cycling's music. "No music" stays cycling only.)*
    - `admit_music` (in `design_draft`'s `admit`, when `class_id` is given): `none` on a class whose
      source or current revision is not `none`, or any other source on a class whose source is
      `none`, is `invalid_input`, after the generic checks of `jobs.user.create` (idempotency,
@@ -1069,6 +1071,8 @@ set, positive. The music shapes need no migration. **The flag does** (item 2).
   recorded in between can cover soundless.
 - **Soundless running in the same change.** Deferred: it needs a third and fourth prompt variant, and
   ADR 0018 keeps running on an existing playlist in v1.
+  *(2026-11-28, ADR 0018 Amendment 7: running no longer designs on an existing MOWL playlist only; it
+  takes cycling's music. "No music" stays cycling only.)*
 
 ### Consequences
 
@@ -1646,6 +1650,8 @@ amendment of 2026-11-08 for a real no-music class. Every other item of both stan
 2. **"No music" is always offered** for a cycling class: the start screen, the composer and its music
    question, the Advanced form and Change music. A running class still has no "No music" (item 1:
    running v1 designs on an existing MOWL playlist).
+   *(2026-11-28, ADR 0018 Amendment 7: running no longer designs on an existing MOWL playlist only; it
+   takes cycling's music. "No music" stays cycling only.)*
 3. **`admit`** of a soundless design, a revise of a soundless class and a duplicate of one checks
    only what it checked besides the switch: the generic checks, the class's music kind
    (`admit_music`, `invalid_input`), a studio class (`admit_class`, `invalid_input`), the running gate

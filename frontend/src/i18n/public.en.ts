@@ -92,7 +92,7 @@ export const publicEn = {
   'feat.games.title': 'Add a MOWL game',
   'feat.games.text': 'Ask for Racetrack, Power Pull, Fast Lane or Overflow in a cycling class.',
   'feat.running.title': 'Run classes too',
-  'feat.running.text': 'Design a running class to a playlist from your MOWL music. Running classes have no games.',
+  'feat.running.text': 'Design a running class with the same music choices as a cycling class, except "No music". Running classes have no games.',
 
   'feat.save.title': 'Save to MOWL when you decide',
   'feat.save.text':
