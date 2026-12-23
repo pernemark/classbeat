@@ -771,7 +771,8 @@ Compose bind-mounts a file secret with its host owner and mode (outside Swarm it
 `gid` and `mode`), so `scripts/worktree.sh init` makes the dev files 644 inside a 700 folder. In
 production (`compose.prod.yaml`, #511) every file is the deploy user's, group 10010, mode 640, and
 every service that mounts a secret has `group_add: ["10010"]` and runs as a non-root user (`db` and
-`db-functions` as `postgres` from the start: the image's gosu drops supplementary groups);
+`db-functions` as `postgres` from the start: the `classbeat-db` image has no gosu, and a root start
+through gosu would drop supplementary groups);
 `scripts/check-prod-compose.sh` checks both (a best-effort lint against honest mistakes in the
 committed compose files, not a security boundary; a default-deny key allow-list is #517), and the
 real files' mode and group on the server (runbook section 5), which is the actual boundary. An unreadable optional secret file (`smtp_password`, `oauth_*_client_secret`,

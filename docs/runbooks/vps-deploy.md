@@ -1022,7 +1022,8 @@ rules, printing only key names and rule messages; the one addition of your own i
 joined by web alone). On the allowed keys it checks the values:
 - every service that mounts a secret has `group_add: ["10010"]` and no `group_add` has another group;
   no service runs as root (uid or gid 0 or `root`, however written: `00`, `+0`, `postgres:0`), and a
-  postgres service that mounts a secret runs as `postgres` (whose gosu would drop the group);
+  postgres service that mounts a secret runs as `postgres` (a root start goes through gosu, which drops
+  the group, and the `classbeat-db` image has no gosu);
 - `security_opt` is exactly `["no-new-privileges:true"]` (no seccomp, apparmor, systempaths or label
   option) and `cap_drop` exactly `["ALL"]` where present;
 - each secret is the file `secrets/<its own name>`, mounted at that name;
@@ -1038,8 +1039,8 @@ service, root as `00`), plus a key and a service nobody has heard of, is a self-
 On the server, the script also checks the mode and group of each real file and that the `secrets/`
 folder gives the group and others nothing (mode 2700).
 That a uid 10001 container with group 10010 reads a `root:10010` mode 640 or 440 file and one without
-the group cannot, and that gosu drops the group, was checked with `compose.prod.yaml` on Docker 29.9.2 /
-Compose 5.6.1 (#511). That the Docker port relay presents the `web-out`
+the group cannot, and that gosu (then still in the database image) drops the group, was checked with
+`compose.prod.yaml` on Docker 29.9.2 / Compose 5.6.1 (#511). That the Docker port relay presents the `web-out`
 gateway (section 6b) was checked on a throwaway container on Docker 29.
 
 The image-only install (ADR 0020) adds checks of its own, run by `scripts/test-install-check.sh` in CI:
