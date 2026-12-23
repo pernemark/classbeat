@@ -16,12 +16,16 @@ _SPOTIFY_CALLS = text(
 # ADR 0009 section 8: the attempts in a row that ended with a Spotify 429 (any other ending
 # resets them), the category of a Spotify failure whose sentence is Spotify's, and the last hint,
 # kept only while the attempts end with a Spotify 429 (``rate_limited`` or ``quota_exhausted``;
-# any other ending clears it).
+# any other ending clears it). A ``quota_exhausted`` Spotify answered itself (not the third
+# ``rate_limited`` in a row) keeps only its own hint: an earlier rate limit's wait says nothing
+# about the quota (#1589).
 _SPOTIFY_ENDING = text(
     "UPDATE jobs SET spotify_rate_limits = CASE WHEN :rate_limited "
     "THEN LEAST(spotify_rate_limits + 1, :cap) ELSE 0 END, "
     "spotify_failure = :failure, "
-    "spotify_retry_after = CASE WHEN :failure IN ('rate_limited', 'quota_exhausted') "
+    "spotify_retry_after = CASE "
+    "WHEN :failure = 'quota_exhausted' AND NOT :rate_limited THEN :retry_after "
+    "WHEN :failure IN ('rate_limited', 'quota_exhausted') "
     "THEN coalesce(:retry_after, spotify_retry_after) END "
     "WHERE id = :job_id AND owner_id = :owner_id AND lease_version = :v AND state = 'running' "
     "RETURNING spotify_rate_limits"
@@ -47,8 +51,9 @@ async def note_spotify_ending(
 ) -> int:
     """Record how the attempt ended for Spotify: ``rate_limited`` (a Spotify 429) counts one
     more in a row, anything else resets the count; ``failure`` is the Spotify category whose
-    sentence the page shows (``SPOTIFY_NOTED``) or None; ``retry_after`` the hint (kept when
-    None). Returns the attempts in a row that ended with a Spotify 429."""
+    sentence the page shows (``SPOTIFY_NOTED``) or None; ``retry_after`` the hint (the earlier
+    one is kept when None, except for a ``quota_exhausted`` that is not a rate limit). Returns
+    the attempts in a row that ended with a Spotify 429."""
     if failure is not None and failure not in SPOTIFY_NOTED:
         raise ValueError("not a category with a Spotify sentence")
     row = (

@@ -3,8 +3,9 @@
 A category comes from the exception's **type** and its HTTP status (the ``__cause__``
 ``HTTPError`` the library chains, or the library's own ``status``), and for the token endpoint
 from the short OAuth ``error`` code ``classbeat.spotify.http`` reads; never from message text.
-Most specific first. ``Retry-After`` is a whole number of seconds; above an hour a 429 is
-``quota_exhausted`` instead of ``rate_limited``.
+Most specific first. ``Retry-After`` is a whole number of seconds. A 429 is ``quota_exhausted``
+instead of ``rate_limited`` when it is above an hour, or when the answer carries Spotify's
+structured quota marker (``quota_marker``, #1589), whatever its ``Retry-After``.
 
 Only ``invalid_grant`` and ``app_misconfigured`` from the token endpoint, and ``invalid_grant`` on
 the repeat of a read after a refresh, flip a connection (``classbeat.spotify.access``); the other
@@ -12,7 +13,7 @@ categories leave its status alone.
 """
 
 import socket
-from typing import Final
+from typing import Any, Final, cast
 from urllib.error import HTTPError, URLError
 
 import httpx
@@ -37,6 +38,9 @@ CATEGORIES: Final = (
     "access_denied",
 )
 QUOTA_THRESHOLD_SECONDS: Final = 3600
+# The Web API's structured reason of a 429 for the developer account's used-up quota: exactly
+# ``{"error": {"reason": "QUOTA_EXCEEDED"}}``. A plain rate limit has no ``reason``.
+QUOTA_REASON: Final = "QUOTA_EXCEEDED"
 # Retried by a job (with backoff, at least the hint); the others are not.
 RETRYABLE: Final = frozenset({"rate_limited", "upstream_unavailable"})
 # The OAuth ``error`` codes of the token endpoint (and of the callback's ``error``) that mean the
@@ -77,6 +81,11 @@ SENTENCES: Final[dict[str, str]] = {
     ),
     "access_denied": "Spotify was not connected.",
 }
+# ``quota_exhausted`` when Spotify gave no ``Retry-After``: no time is named.
+QUOTA_NO_TIME_CODE: Final = "spotify.quota_exhausted_no_time"
+QUOTA_NO_TIME_SENTENCE: Final = (
+    "Your Spotify app has used up its allowance for now. Try again later."
+)
 UNKNOWN_SENTENCE: Final = "Something went wrong with Spotify. Try again later."
 
 
@@ -86,10 +95,13 @@ def _plural(n: int, unit: str) -> str:
 
 def sentence_of(category: str, retry_after: int | None = None) -> Sentence:
     """The sentence of ``category`` as a code (``spotify.<category>``), its number and its English
-    text. A category we do not know is ``spotify.unknown`` (a provider message is never shown)."""
+    text. A category we do not know is ``spotify.unknown`` (a provider message is never shown).
+    ``quota_exhausted`` without a ``Retry-After`` has its own code, which names no time."""
     text = SENTENCES.get(category)
     if text is None:
         return Sentence("spotify.unknown", UNKNOWN_SENTENCE)
+    if category == "quota_exhausted" and (retry_after is None or retry_after <= 0):
+        return Sentence(QUOTA_NO_TIME_CODE, QUOTA_NO_TIME_SENTENCE)
     seconds = retry_after if retry_after is not None and retry_after > 0 else 60
     minutes = max(1, -(-seconds // 60))
     hours = max(1, -(-seconds // 3600))
@@ -107,10 +119,19 @@ def sentence(category: str, retry_after: int | None = None) -> str:
     return sentence_of(category, retry_after).text
 
 
-def by_status(status: int, retry_after: int | None, *, connect: bool) -> str:
+def quota_marker(answer: object) -> bool:
+    """Whether a decoded Web API error answer carries the recognised quota marker. Only this yes
+    or no leaves the answer: no other ``reason`` and no provider text is ever returned."""
+    if not isinstance(answer, dict):
+        return False
+    error = cast("dict[Any, Any]", answer).get("error")
+    return isinstance(error, dict) and cast("dict[Any, Any]", error).get("reason") == QUOTA_REASON
+
+
+def by_status(status: int, retry_after: int | None, *, connect: bool, quota: bool = False) -> str:
     """The category of an API answer's HTTP status. ``connect``: the ``GET /me`` of a connect,
     where a 403 is the allow-list (or the app owner's Premium) and a 401 the new token's
-    refusal."""
+    refusal. ``quota``: the answer carried the quota marker (read on a 429 only)."""
     if status == 401:
         return "invalid_grant"
     if status == 403:
@@ -118,7 +139,7 @@ def by_status(status: int, retry_after: int | None, *, connect: bool) -> str:
     if status == 404:
         return "not_found"
     if status == 429:
-        if retry_after is not None and retry_after > QUOTA_THRESHOLD_SECONDS:
+        if quota or (retry_after is not None and retry_after > QUOTA_THRESHOLD_SECONDS):
             return "quota_exhausted"
         return "rate_limited"
     if 500 <= status <= 599:
