@@ -1631,7 +1631,8 @@ const sv: Catalogue = {
   'mfa.unknown.onSignIn': 'Logga in igen om du blir ombedd och använd en kod från appen.',
   'mfa.unknown.onCodes':
     'Om tvåfaktor är på: skapa nya återställningskoder under Konto, Inloggning och säkerhet.',
-  'mfa.unknown.onAgain': 'Om den är av: ta bort posten i appen och ställ in den på nytt.',
+  'mfa.unknown.onAgain':
+    'Om den är av: ställ in den på nytt. Ta bort den gamla posten i appen först när den nya fungerar.',
   'mfa.unknown.off':
     'Vi kan inte se om det gick igenom. Tvåfaktor kan redan vara av. Ladda om sidan för att se.',
   'mfa.unknown.codes':

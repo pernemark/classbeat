@@ -141,6 +141,7 @@ const MAYBE_ON = /may already be on, so keep the entry in your authenticator app
 const MAYBE_OFF = /may already be off\. Reload the page/
 const OLD_CODES = /old recovery codes may no longer work\. Reload the page and make new ones/
 const CHECK = /Reload the page, and sign in again if you are asked to/
+const busy = () => reason(503, 'busy')
 const anonymous = () => reason(401, 'not_authenticated')
 
 async function turnOn(confirm: Handler | object, routes: Record<string, Handler | object> = {}) {
@@ -170,7 +171,7 @@ describe('turning two-factor on when the answer is late or lost', () => {
     expectKnown()
     await pass(1)
     await expectUnknown(MAYBE_ON)
-    for (const next of [/sign in again and use a code from the app/, /make new recovery codes/, /set it up again/]) {
+    for (const next of [/sign in again and use a code from the app/, /make new recovery codes/, /set it up again\. Delete the old entry in the app only once the new one works/]) {
       expect(screen.getByText(next)).toBeInTheDocument()
     }
     expect(screen.getByRole('button', { name: TURN_ON })).toBeDisabled()
@@ -185,6 +186,7 @@ describe('turning two-factor on when the answer is late or lost', () => {
   it.each([
     ['a lost connection', LOST],
     ['a replaced session, after the browser sent it twice', anonymous],
+    ['a "busy" from after the commit', busy],
     ['codes that did not arrive whole', { recovery_codes: 'aaaa' }],
   ])('says it may be on after %s, and sends nothing more', async (_name, answer) => {
     const api = await turnOn(answer)
@@ -336,6 +338,7 @@ describe('the code checks when the answer is late or lost', () => {
   it.each([
     ['a lost connection', LOST],
     ['the 401 of a replaced session', anonymous],
+    ['a "busy" from after the code was spent', busy],
   ])('after sign-in: says so after %s', async (_name, answer) => {
     await show(<MfaPrompt onVerified={vi.fn()} />, { 'POST /api/auth/mfa/verify': answer })
     type(LABEL, '123456')
@@ -381,6 +384,25 @@ describe('the code checks when the answer is late or lost', () => {
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
   })
 
+  it('"confirm it is you" when busy: unknown for a code, which may be spent; again for a password', async () => {
+    await show(<TwoFactor />, {
+      'GET /api/auth/session': { ...SIGNED_IN, user: { ...SIGNED_IN.user, role: 'admin' } },
+      'GET /api/auth/identities': { identities: [], has_password: true, available: [] },
+      'POST /api/auth/mfa/totp/start': () => reason(403, 'reauth_required'),
+      'POST /api/auth/reauth': busy,
+      'POST /api/auth/reauth/totp': busy,
+    })
+    await press(SET_UP)
+    type('Password', 'a password')
+    await press('Confirm with password')
+    expectKnown()
+    expect(screen.getByText(/server is busy/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm with password' })).toBeEnabled()
+    type(LABEL, '123456')
+    await press('Confirm with code')
+    await expectUnknown(CHECK)
+  })
+
   function Write({ done }: { done: () => void }) {
     const write = useAdminWrite()
     const go = () => {
@@ -415,13 +437,40 @@ describe('the code checks when the answer is late or lost', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('admin step-up: says so after a lost connection, and stays', async () => {
+  it.each([
+    ['a lost connection', LOST],
+    ['a "busy" from after the code was spent', busy],
+  ])('admin step-up: says so after %s, and stays', async (_name, answer) => {
     await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={vi.fn()} /></StepUpProvider>, {
-      'POST /api/auth/mfa/stepup': LOST,
+      'POST /api/auth/mfa/stepup': answer,
     })
     await press('Write')
     type(LABEL, '123456')
     await press('Continue')
     await expectUnknown(CHECK)
+  })
+})
+
+describe('a server that is busy before it acts', () => {
+  const BUSY = /server is busy/i
+
+  it('new recovery codes and turning off can be tried again', async () => {
+    await show(<TwoFactor />, {
+      'GET /api/auth/mfa': ON,
+      'POST /api/auth/mfa/recovery-codes': inTurn(busy, CODES),
+      'DELETE /api/auth/mfa/totp': inTurn(busy, {}),
+    })
+    await press('New recovery codes')
+    expectKnown()
+    expect(screen.getByText(BUSY)).toBeInTheDocument()
+    await press('New recovery codes')
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+    for (const expected of [BUSY, null]) {
+      await press('Remove two-factor')
+      await press('Remove two-factor')
+      expectKnown()
+      if (expected !== null) expect(screen.getByText(expected)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: SET_UP })).toBeEnabled()
   })
 })

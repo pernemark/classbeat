@@ -51,6 +51,11 @@ function listenOn(method: 'POST' | 'DELETE', path: string, listener: Listener, b
   return request(method, path, { body, listener })
 }
 
+/** The same for a route whose 503 `busy` always comes before it acts: that one is an ordinary refusal. */
+function listenOnBusyFirst(method: 'POST' | 'DELETE', path: string, listener: Listener, body?: unknown) {
+  return request(method, path, { body, listener, busyIsRefusal: true })
+}
+
 /** The codes exist only in this answer: one that cannot be read is a lost one. */
 function recoveryCodes(body: unknown): string[] {
   try {
@@ -75,11 +80,11 @@ function hasCodes(body: unknown): boolean {
 }
 
 export async function removeTotp(listener: Listener): Promise<void> {
-  await listenOn('DELETE', '/api/auth/mfa/totp', listener)
+  await listenOnBusyFirst('DELETE', '/api/auth/mfa/totp', listener)
 }
 
 export async function regenerateRecoveryCodes(listener: Listener): Promise<string[]> {
-  return recoveryCodes(await listenOn('POST', '/api/auth/mfa/recovery-codes', listener, {}))
+  return recoveryCodes(await listenOnBusyFirst('POST', '/api/auth/mfa/recovery-codes', listener, {}))
 }
 
 /** The second step after sign-in: a TOTP or recovery code. */
@@ -93,7 +98,7 @@ export async function stepUp(code: string, listener: Listener): Promise<void> {
 }
 
 export async function reauthWithPassword(password: string, listener: Listener): Promise<void> {
-  await listenOn('POST', '/api/auth/reauth', listener, { password })
+  await listenOnBusyFirst('POST', '/api/auth/reauth', listener, { password })
 }
 
 /** Admins only (ADR 0003 section 6): one code is a re-authentication and a step-up. */

@@ -1859,7 +1859,8 @@ export const en = {
   'mfa.unknown.onSignIn': 'If you are asked to, sign in again and use a code from the app.',
   'mfa.unknown.onCodes':
     'If two-factor is on, make new recovery codes under Account, Sign-in and security.',
-  'mfa.unknown.onAgain': 'If it is off, delete the entry in the app and set it up again.',
+  'mfa.unknown.onAgain':
+    'If it is off, set it up again. Delete the old entry in the app only once the new one works.',
   'mfa.unknown.off':
     'We cannot tell whether that worked. Two-factor may already be off. Reload the page to check.',
   'mfa.unknown.codes':

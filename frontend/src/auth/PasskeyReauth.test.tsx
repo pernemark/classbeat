@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
-import { SIGNED_IN, fakeApi } from '../test/fakeApi'
+import { SIGNED_IN, fakeApi, reason } from '../test/fakeApi'
 import { REQUEST_OPTIONS, credential, installPasskeys, uninstallPasskeys } from '../test/passkeyMock'
 import { GuardProvider } from './GuardProvider'
 import { useGuard } from './prompts'
@@ -88,6 +88,17 @@ describe('passkey option in the re-authentication prompt', () => {
     answer({ status: 'ok' })
     await act(() => vi.advanceTimersByTimeAsync(0))
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a "busy" comes after the session was replaced: the prompt offers a reload, not another try', async () => {
+    installPasskeys({ result: credential('platform') })
+    const grant = { ok: false }
+    routes({ flag: true, passkeys: ONE, grant }, () => reason(503, 'busy'))
+    open(grant)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use your passkey' }))
+    expect(await screen.findByText(/^We cannot tell whether that worked/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload the page' })).toBeInTheDocument()
+    expect(screen.queryByText(/try again/i)).toBeNull()
   })
 
   it.each([

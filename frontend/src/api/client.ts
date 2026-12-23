@@ -133,6 +133,11 @@ export interface RequestOptions {
    * changes nothing, has the deadline.
    */
   listener?: Listener
+  /**
+   * With `listener`: a 503 `busy` of this route is always from before it acted. Say so only when the backend
+   * does nothing that can answer `busy` after its commit (giving rate-limit slots back can); else it is unknown.
+   */
+  busyIsRefusal?: boolean
 }
 
 /**
@@ -184,8 +189,9 @@ async function send(
       return body
     }
     const reason = reasonOf(body)
-    // A proxy's 502 or 504, or an error after the change was stored. 503 `busy` was never served.
-    if (options.listener && response.status >= 500 && !(response.status === 503 && reason === 'busy')) {
+    // A proxy's 502 or 504, or an error after the change was stored; a `busy` too, unless the call rules it out.
+    const refused = options.busyIsRefusal === true && response.status === 503 && reason === 'busy'
+    if (options.listener && response.status >= 500 && !refused) {
       throw new OutcomeUnknownError()
     }
     if (unsafe && !csrfRetried && response.status === 403 && reason?.startsWith('csrf_token')) {

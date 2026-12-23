@@ -87,10 +87,10 @@ describe('a request with a deadline', () => {
 })
 
 describe('a request that listens on', () => {
-  const change = (listener = vi.fn()) => ({
-    listener,
-    sent: request('POST', '/api/x', { body: {}, listener }),
-  })
+  const change = (busyIsRefusal?: boolean) => {
+    const listener = vi.fn()
+    return { listener, sent: request('POST', '/api/x', { body: {}, listener, busyIsRefusal }) }
+  }
 
   it('says when the answer is late, is never aborted, and gives the answer that comes', async () => {
     let answer!: (value: object) => void
@@ -112,14 +112,17 @@ describe('a request that listens on', () => {
     ['a gateway error', () => reason(502, 'bad_gateway')],
     ['an error after the change was stored', () => reason(500, 'internal')],
     ['a 503 that is not "busy"', () => reason(503, 'unavailable')],
+    ['a "busy" that may come after the commit', () => reason(503, 'busy')],
   ])('does not know the outcome after %s', async (_name, answer) => {
     fakeApi({ 'POST /api/x': answer })
     expect(await failure(change().sent)).toBeInstanceOf(OutcomeUnknownError)
   })
 
-  it('knows that a busy server did nothing', async () => {
+  it('knows that a busy server did nothing where the call says so, and only that', async () => {
     fakeApi({ 'POST /api/x': () => reason(503, 'busy') })
-    expect(await failure(change().sent)).toBeInstanceOf(ApiError)
+    expect(await failure(change(true).sent)).toBeInstanceOf(ApiError)
+    fakeApi({ 'POST /api/x': () => reason(503, 'unavailable') })
+    expect(await failure(change(true).sent)).toBeInstanceOf(OutcomeUnknownError)
   })
 
   it('gives up on the CSRF read before it, when nothing was sent', async () => {
