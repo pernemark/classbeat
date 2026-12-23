@@ -260,6 +260,22 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 > press feedback and the logo's beat under the pointer apply on every page, the sign-in, account
 > and admin pages included; no other motion was added to those pages.
 
+> **Amendment, 2026-12-22 (owner request: make classbeat even cooler, first batch).** Three shared
+> controls get motion that shows where something went. State changes at once; the motion follows.
+>
+> 1. **Gliding pill** (`SegmentedControl`): one pill behind the checked option. Its leading edge
+>    moves first and the trailing edge catches up (340 ms). On first placement, a move to another
+>    row, a resize or a late font it jumps. Without script the option keeps its own selected look.
+> 2. **Stretching switch** (`Switch`): the knob stretches toward its new side and lands round
+>    (400 ms).
+> 3. **Menus grow from their button** (`DropdownMenuContent`): scaled from the corner at the
+>    trigger (250 ms). They close at once: an exit animation would keep the menu mounted and delay
+>    the return of focus, against rule 6.
+>
+> All three move only under `prefers-reduced-motion: no-preference`, in `motion-app.css`, with the
+> new `--cb-ease-edge` token. Text still never fades (rule 4): menu items are not staggered or
+> faded.
+
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.
 

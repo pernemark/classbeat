@@ -286,6 +286,16 @@ describe('Switch', () => {
     await userEvent.keyboard(' ')
     expect(toggle).not.toBeChecked()
   })
+
+  // The thumb is placed by its two edges (motion-app.css moves them one after the other): 24 px,
+  // 2 px from the left at rest and 2 px from the right when on.
+  it('places the thumb by both edges, on and off', () => {
+    render(<Switch aria-label="Notify" />)
+    const thumb = screen.getByRole('switch').firstElementChild
+    expect(thumb).toHaveClass('switch-thumb', 'absolute', 'top-0.5', 'bottom-0.5', 'left-0.5', 'right-[1.375rem]')
+    expect(thumb).toHaveClass('data-[state=checked]:left-[1.375rem]', 'data-[state=checked]:right-0.5')
+    expect(screen.getByRole('switch')).toHaveClass('relative', 'h-7', 'w-12')
+  })
 })
 
 describe('Tooltip', () => {
