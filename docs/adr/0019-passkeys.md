@@ -103,7 +103,7 @@ Python server library, small, typed, focused on the relying-party side only, and
 regular releases.
 
 **Version (checked 2026-11-05 on PyPI).** The current release is **3.0.1** (2026-09-25; 3.0.0 was
-2026-06-29), Python `>=3.10`. It requires `cryptography>=49.0.0` (ours is 50.0.2 in `uv.lock`),
+2026-06-29), Python `>=3.10`. It requires `cryptography>=49.0.0` (ours was 50.0.2 then; 51.0.1 in `uv.lock` since #1629),
 `cbor2>=6.1.2` (MIT), `pyasn1>=0.6.2` (BSD-2-Clause), `pyasn1-modules>=0.4.2` (BSD-2-Clause) and
 `pyOpenSSL>=26.3.0` (Apache-2.0); the 2.x line used `asn1crypto` instead. W1 pins `webauthn==3.0.1`
 (or a later release at least two weeks old at the time), records the resolved set from `uv.lock`
