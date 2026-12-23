@@ -28,9 +28,31 @@ updates:
       python-major:
         update-types: [major]
 
-  # One npm PR per week for both projects.
+  # npm, weekly. One entry per project, because an ignore covers a whole entry and the two
+  # projects are on different TypeScript majors.
   - package-ecosystem: npm
-    directories: [/frontend, /e2e]
+    directory: /frontend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build(deps)
+      prefix-development: build(deps-dev)
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript stays on 6.x (#1624): typescript-eslint supports TypeScript below 6.1 only, and
+      # src/i18n/testing/scan.ts uses the compiler's API, which version 7 does not export. Take
+      # this away once typescript-eslint supports the new major and scan.ts works with it.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm:
+        update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+
+  - package-ecosystem: npm
+    directory: /e2e
     schedule:
       interval: weekly
     commit-message:
