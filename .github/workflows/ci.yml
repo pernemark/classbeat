@@ -1,5 +1,10 @@
 name: CI
 
+# Runners: every job of every workflow has the same `runs-on` line (scripts/test-ci-runners.sh).
+# GitHub's ubuntu-24.04, or the self-hosted runners when the repository variable CI_RUNNER is
+# `self-hosted`; a fork's pull request always gets ubuntu-24.04 (docs/developer-commands.md,
+# "Which runners the jobs use").
+#
 # A pull request runs what its diff needs. Every push to main (a squash merge) runs everything: the
 # `main` ruleset does not require a branch to be up to date, so a PR that was green on its own head
 # can still break the merged result, and this run is the safety net. The weekly run (and a manual
@@ -34,7 +39,7 @@ jobs:
   changes:
     name: Changes
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -53,8 +58,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -96,7 +102,7 @@ jobs:
   checks:
     name: Checks
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     # A hung check (the site-config tokenizer, a Docker pull) must fail the job, not run to GitHub's
     # six-hour default.
     timeout-minutes: 30
@@ -111,8 +117,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -181,6 +188,9 @@ jobs:
 
       - name: CI gate and change-filter tests
         run: scripts/test-ci-gate.sh
+
+      - name: Every job uses the same runner switch
+        run: scripts/test-ci-runners.sh
 
       - name: Release-install script tests
         run: scripts/test-ci-install-release.sh
@@ -301,7 +311,7 @@ jobs:
     name: Frontend
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     defaults:
       run:
         working-directory: frontend
@@ -310,8 +320,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -335,7 +346,7 @@ jobs:
     name: Backend
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     defaults:
       run:
         working-directory: backend
@@ -360,8 +371,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -444,7 +456,7 @@ jobs:
     name: Backend tests (shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     strategy:
       fail-fast: false
       # The only place the shard count is set: scripts/ci-shards.sh reads it from this list and
@@ -475,8 +487,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -533,7 +546,7 @@ jobs:
     name: Stack, image scan and E2E (Playwright, shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.stack == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     strategy:
       fail-fast: false
       # The shard list comes from `changes` ([1..N], or [1] when Playwright does not run), and N
@@ -558,8 +571,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -1067,14 +1081,15 @@ jobs:
     name: ci
     if: always()
     needs: [changes, checks, backend, backend-tests, frontend, e2e]
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
