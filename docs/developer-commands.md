@@ -1057,7 +1057,7 @@ inside the base image: when Trivy fails on one, bump the base image tag in the D
 If the base tag does not carry the fix yet, upgrade just that package in the image (`apt-get install --only-upgrade`,
 with a comment naming the CVE and removing the block once the base has it): `docker/postgres/Dockerfile` does it
 for the DB image, and the app `Dockerfile` runtime stage does it for `libpam-modules`, `libpam-modules-bin`,
-`libpam-runtime` and `libpam0g` (CVE-2025-6020, #1553) and for `libzstd1` (CVE-2026-124851, #1585).
+`libpam-runtime` and `libpam0g` (CVE-2025-6020, #1553) for `libzstd1` (CVE-2026-124851, #1585) and for `zlib1g` (CVE-2026-85091, #1596).
 
 New advisory: **upgrade first** (bump the dependency or base image, refresh the lockfile). Only if
 no fix exists or the code path is unreachable, add a dated ignore: `.trivyignore` (one ID per line,

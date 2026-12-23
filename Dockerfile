@@ -26,11 +26,12 @@ RUN groupadd --system --gid 10001 classbeat \
 
 # CVE-2025-6020 (HIGH, linux-pam directory traversal): the base has 1.5.2-6+deb12u2, fixed in
 # 1.5.2-6+deb12u3. Since 2026-11-28 also libzstd1 (HIGH CVE-2026-124851; fixed in
-# 1.5.4+dfsg2-5+deb12u1). Upgrade only these packages, as root (before USER classbeat). Remove this
+# 1.5.4+dfsg2-5+deb12u1), and zlib1g (CVE-2026-85091, DLA-4951-1; fixed in 1:1.2.13.dfsg-1+deb12u1,
+# #1596). Upgrade only these packages, as root (before USER classbeat). Remove this
 # block when the python base image carries the fixes.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
-        libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 \
+        libpam-modules libpam-modules-bin libpam-runtime libpam0g libzstd1 zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
