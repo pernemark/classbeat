@@ -221,7 +221,7 @@ check_keys() {
   [[ -z "$bad" ]] || fail "variables not on the allow-list (an env_file's lines are copied into environment: remove env_file, set the documented variables in .env, keep secrets as files under secrets/; check_keys): $(tr '\n' ' ' <<<"$bad")" \
     || return 1
   # env_file itself (compose_json, #1611), for one that added no variable above.
-  bad="$(jq -r '."x-env-files" // [] | .[]' <<<"$J")" \
+  bad="$(jq -r '."x-env-files" | if type == "array" then .[] else error("no list") end' <<<"$J")" \
     || fail "the rendered env_file list could not be read" || return 1
   [[ -z "$bad" ]] || fail "no env_file, whatever its file holds: remove it, set the documented variables in .env, keep secrets as files under secrets/ (check_keys): $(tr '\n' ' ' <<<"$bad")" \
     || return 1

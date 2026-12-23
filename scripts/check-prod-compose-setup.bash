@@ -14,49 +14,48 @@ owner_proxy_ip="${PROXY_IP-}"
 env_file="${PROD_CHECK_ENV_FILE:-$root/.env}"
 # `docker compose ... --profile '*' config` as JSON, plus `x-env-files`: where an env_file is (#1611).
 # The plain render drops the key, so an env_file that adds no variable (in Compose v5.8.0 and later, a
-# file whose line has no `=`) shows nowhere in it. `config --no-interpolate` keeps the
-# key on some Compose versions and not on others: a file of this script's own shows which. Where it
-# does not, or that render fails, the compose files themselves are read, and an env_file, extends or
-# include line in any of them is listed (the last two bring in text that is not read here).
-env_files_shown() {   # env_files_shown [-f FILE...]: the services with an env_file, as JSON
-  docker compose "$@" --profile '*' config --no-interpolate --format json 2>/dev/null \
-    | jq -c '[.services // {} | to_entries[] | select(.value.env_file) | "services.\(.key).env_file"]' 2>/dev/null
+# file whose line has no `=`) shows nowhere in it. `config --no-interpolate` keeps the key, but not on
+# every old Compose: a file of this script's own shows whether this one does. This render is the only
+# method, and every step of it must succeed: a failure is a refusal, never "no env_file".
+# compose_min is the oldest Compose on which that and the ordinary installs pass (test-install-check.sh).
+compose_min=2.26.0
+unchecked() { echo "check-prod-compose: the compose files could not be checked for env_file: $*" >&2; }
+raw_render() {   # raw_render [-f FILE...]
+  docker compose "$@" --profile '*' config --no-interpolate --format json 2>/dev/null
 }
-printf 'services:\n  p:\n    image: busybox\n    env_file: ./probe.env\n' > "$tmp/probe.yaml"
-: > "$tmp/probe.env"
-key_shown=0
-[[ "$(env_files_shown -f "$native/${tmp##*/}/probe.yaml" || true)" != '["services.p.env_file"]' ]] || key_shown=1
-compose_files() {   # compose_files [-f FILE...]: the files that render reads, one per line
-  local list="${COMPOSE_FILE:-}" f
-  if (( $# )); then for f in "$@"; do [[ "$f" == -f ]] || printf '%s\n' "$f"; done; return 0; fi
-  [[ -n "$list" || ! -f .env ]] \
-    || list="$(sed -nE "s/^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:][[:space:]]*[\"']?([^\"'#[:space:]]*).*/\2/p" .env | tail -n 1)"
-  if [[ -n "$list" ]]; then tr "${COMPOSE_PATH_SEPARATOR:-:}" '\n' <<<"$list"; return 0; fi
-  for f in {,docker-}compose{,.override}.{yaml,yml}; do [[ ! -f "$f" ]] || printf '%s\n' "$f"; done
+# jq over one whole JSON document with services; jq's own message is never printed (it can quote a value).
+one_render() { jq -cs "if length == 1 and (.[0].services | type) == \"object\" then .[0].services | $1 else error(\"\") end" 2>/dev/null; }
+env_files_in='[to_entries[] | select(.value.env_file) | "services.\(.key).env_file"]'
+check_key_shown() {
+  local raw shown
+  printf 'services:\n  p:\n    image: busybox\n    env_file: ./probe.env\n' > "$tmp/probe.yaml"
+  : > "$tmp/probe.env"
+  raw="$(raw_render -f "$native/${tmp##*/}/probe.yaml")" \
+    || { unchecked "\`docker compose config --no-interpolate\` fails on a file of this script's own. Update Docker Compose to $compose_min or later (\`docker compose version\` shows yours); if it is, run \`docker compose config -q\` yourself to read its message"; return 1; }
+  shown="$(one_render "$env_files_in" <<<"$raw")" \
+    || { unchecked "jq failed on the render of a file of this script's own, or that render is not whole (is jq installed?)"; return 1; }
+  [[ "$shown" == '["services.p.env_file"]' ]] \
+    || { unchecked "this Docker Compose is too old to show the key. Update it to $compose_min or later (\`docker compose version\` shows yours)"; return 1; }
 }
-env_files_read() {   # env_files_read FILE...: the files with such a line, as JSON; comments do not count
-  local f found=()
-  local key="[\"']?(env_file|extends|include)"
-  local re="(^|[[:space:]{,])${key}[\"']?[[:space:]]*:|\\?[[:space:]]*([!&][^[:space:]]*[[:space:]]+)*${key}"
-  (( $# )) || return 1
-  for f in "$@"; do
-    [[ -f "$f" && -r "$f" ]] || return 1
-    # Not grep -q: it would stop early and, with pipefail, a found line could read as none.
-    if sed -E 's/(^|[[:space:]])#.*//' "$f" | grep -E -- "$re" >/dev/null; then
-      found+=("${f##*/} (an env_file, extends or include line)")
-    fi
-  done
-  jq -cn '$ARGS.positional' --args ${found[@]+"${found[@]}"}
-}
-compose_json() {   # compose_json [-f FILE...]
-  local json kept files
-  json="$(docker compose "$@" --profile '*' config --format json 2>/dev/null)" || return 1
-  if ! { (( key_shown )) && kept="$(env_files_shown "$@")"; }; then
-    mapfile -t files < <(compose_files "$@")
-    kept="$(env_files_read ${files[@]+"${files[@]}"})" \
-      || { echo "check-prod-compose: cannot read the compose files to look for env_file (does COMPOSE_FILE name a file that is not there?)" >&2; return 1; }
-  fi
-  jq --argjson kept "$kept" '."x-env-files" = $kept' <<<"$json" 2>/dev/null
+check_key_shown || exit 1
+# compose_json [-f FILE...]: status 1 when the plain render fails (the caller says so), 2 when the files
+# could not be checked for env_file (said here).
+compose_json() {
+  local plain raw want have kept out cmd="\`docker compose --profile '*' config --no-interpolate\`"
+  plain="$(docker compose "$@" --profile '*' config --format json 2>/dev/null)" || return 1
+  raw="$(raw_render "$@")" \
+    || { unchecked "$cmd fails on them although the plain render passes. A variable in an include or extends path does that: write the path out. Else run it yourself with -q to read Compose's message (not printed here)"; return 2; }
+  [[ -n "${raw//[[:space:]]/}" ]] || { unchecked "$cmd printed nothing. Run it yourself to see why"; return 2; }
+  want="$(one_render keys <<<"$plain")" \
+    || { unchecked "the plain render is not one whole JSON document with services, or jq failed. Run the check again; if it stays, update Docker Compose to $compose_min or later, and jq"; return 2; }
+  have="$(one_render keys <<<"$raw")" \
+    || { unchecked "what $cmd printed is not one whole JSON document with services, or jq failed. Run the check again; if it stays, update Docker Compose to $compose_min or later, and jq"; return 2; }
+  [[ -n "$want" && "$want" == "$have" ]] \
+    || { unchecked "$cmd shows other services than the plain render. Write every include and extends path out, without a variable"; return 2; }
+  kept="$(one_render "$env_files_in" <<<"$raw")" && [[ "$kept" == \[*\] ]] \
+    && out="$(jq --argjson kept "$kept" '."x-env-files" = $kept' <<<"$plain" 2>/dev/null)" && [[ -n "$out" ]] \
+    || { unchecked "jq failed on the renders. Run the check again; if it stays, update jq"; return 2; }
+  printf '%s\n' "$out"
 }
 # Every variable the dummies below replace, as the owner had it: --probe runs compose with these.
 dummy_names=(CLASSBEAT_VERSION CLASSBEAT_DOMAIN PROXY_IP SMTP_HOST SMTP_SENDER SMTP_CA_FILE COMPOSE_PROJECT_NAME
@@ -83,7 +82,7 @@ if [[ "$mode" == install ]]; then
     || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse (no env_file is allowed: remove it). Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
   # The same with every profile, for the allow-list (check_real, #610).
   real_all_json="$(compose_json)" \
-    || { echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
+    || { [[ $? == 2 ]] || echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
 fi
 
 # Copies next to dummy secret files, so the checkout's own secrets/ is never read.
@@ -124,7 +123,7 @@ dir="$native/${tmp##*/}"
 # Compose's error output is never printed (#616 review: it can quote a line of a secret file).
 render() {
   compose_json "$@" \
-    || { echo "check-prod-compose: docker compose config fails on the compose files with dummy values (Compose's message is not printed: run \`docker compose config -q\` yourself)" >&2; return 1; }
+    || { [[ $? == 2 ]] || echo "check-prod-compose: docker compose config fails on the compose files with dummy values (Compose's message is not printed: run \`docker compose config -q\` yourself)" >&2; return 1; }
 }
 # compose.prod.yaml's defaults: no OAuth variable set, so every provider is off.
 unset OAUTH_GOOGLE_CLIENT_ID OAUTH_GITHUB_CLIENT_ID OAUTH_MICROSOFT_CLIENT_ID OAUTH_VISIBLE_PROVIDERS

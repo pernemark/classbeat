@@ -16,7 +16,7 @@
 #   - spotdown's network, an external one that spotdown's runbook creates (`--internal`); classbeat never
 #     creates it, and `up` fails if it is missing. Only the worker joins it, never web.
 # scripts/check-prod-compose.sh checks this, and refuses any production render with a spotdown service,
-# image or volume. Needs Docker Compose 2.24.4 or later.
+# image or volume. Needs Docker Compose 2.26.0 or later.
 
 services:
   worker:

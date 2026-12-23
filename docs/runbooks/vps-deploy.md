@@ -52,7 +52,8 @@ directly to a real SMTP service; Proton Mail Bridge is an alternative,
 
 ## 1. Prerequisites
 
-- Docker Engine with **Compose 2.24.4 or later** (`docker compose version`), a non-root user in the
+- Docker Engine with **Compose 2.26.0 or later** (`docker compose version`), but not 2.27.1 (with it the
+  check of section 9 refuses an install with Turnstile off), a non-root user in the
   `docker` group for the deploy, SSH (if any) by key only, automatic security updates, time sync on.
 - swag running and serving another site already (its certificate covers `classbeat.pernemark.se`:
   a wildcard, or the name in `SUBDOMAINS`/`EXTRA_DOMAINS`), its config volume at hand (`/config`).
@@ -1049,9 +1050,11 @@ match; the render is the check).
 
 **No `env_file` anywhere** (#1611), in the production files or in an overlay of your own, even one that
 only sets allowed variables. If the check refuses one, remove the `env_file` key, set the documented
-variables (section 5) in `.env`, and keep every secret as its own file under `secrets/`. Where your
-Compose does not show the key to the script, it reads the lines of the files `COMPOSE_FILE` names
-instead, and then also refuses `extends` and `include`: write the settings out in the file itself.
+variables (section 5) in `.env`, and keep every secret as its own file under `secrets/`. The script finds
+the key in `docker compose config --no-interpolate`, which shows it from the version in section 1 on. If it says
+that **the compose files could not be checked for env_file**, nothing was accepted: update Docker Compose
+where it says it is too old, and write the path of every `include` and `extends` in your own overlay out,
+without a variable. Otherwise the message says which step failed and what to run.
 
 In section 9 the script also renders **your** configuration (`.env`,
 the files `COMPOSE_FILE` names, every profile) and runs it through the same allow-list and secret-mount
