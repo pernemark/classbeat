@@ -5,7 +5,8 @@ A category comes from the exception's **type** and its HTTP status (the ``__caus
 from the short OAuth ``error`` code ``classbeat.spotify.http`` reads; never from message text.
 Most specific first. ``Retry-After`` is a whole number of seconds. A 429 is ``quota_exhausted``
 instead of ``rate_limited`` when it is above an hour, or when the answer carries Spotify's
-structured quota marker (``quota_marker``, #1589), whatever its ``Retry-After``.
+structured quota marker (#1589), whatever its ``Retry-After``: ``quota_marker`` reads it from an
+answer of ``classbeat.spotify.http``, the library says it as ``MowlError.quota_exceeded``.
 
 Only ``invalid_grant`` and ``app_misconfigured`` from the token endpoint, and ``invalid_grant`` on
 the repeat of a read after a refresh, flip a connection (``classbeat.spotify.access``); the other
@@ -81,7 +82,9 @@ SENTENCES: Final[dict[str, str]] = {
     ),
     "access_denied": "Spotify was not connected.",
 }
-# ``quota_exhausted`` when Spotify gave no ``Retry-After``: no time is named.
+# ``quota_exhausted`` without a ``Retry-After`` of at least ``QUOTA_HOUR_SECONDS``: no time is
+# named (a shorter wait would read "about 1 hour").
+QUOTA_HOUR_SECONDS: Final = 3600
 QUOTA_NO_TIME_CODE: Final = "spotify.quota_exhausted_no_time"
 QUOTA_NO_TIME_SENTENCE: Final = (
     "Your Spotify app has used up its allowance for now. Try again later."
@@ -96,11 +99,12 @@ def _plural(n: int, unit: str) -> str:
 def sentence_of(category: str, retry_after: int | None = None) -> Sentence:
     """The sentence of ``category`` as a code (``spotify.<category>``), its number and its English
     text. A category we do not know is ``spotify.unknown`` (a provider message is never shown).
-    ``quota_exhausted`` without a ``Retry-After`` has its own code, which names no time."""
+    ``quota_exhausted`` without a ``Retry-After`` of an hour or more has its own code, which names
+    no time."""
     text = SENTENCES.get(category)
     if text is None:
         return Sentence("spotify.unknown", UNKNOWN_SENTENCE)
-    if category == "quota_exhausted" and (retry_after is None or retry_after <= 0):
+    if category == "quota_exhausted" and (retry_after is None or retry_after < QUOTA_HOUR_SECONDS):
         return Sentence(QUOTA_NO_TIME_CODE, QUOTA_NO_TIME_SENTENCE)
     seconds = retry_after if retry_after is not None and retry_after > 0 else 60
     minutes = max(1, -(-seconds // 60))
@@ -195,7 +199,8 @@ def classify_use(exc: BaseException) -> Outcome:
         if hint is None:
             given = getattr(exc, "retry_after", None)
             hint = given if isinstance(given, int) and not isinstance(given, bool) else None
-        return Outcome(by_status(status, hint, connect=False), name, status, hint)
+        quota = exc.quota_exceeded is True
+        return Outcome(by_status(status, hint, connect=False, quota=quota), name, status, hint)
     if isinstance(exc, HTTPError):
         code = getattr(exc, "code", None)
         if isinstance(code, int) and not isinstance(code, bool):

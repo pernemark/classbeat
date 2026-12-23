@@ -81,7 +81,7 @@ from classbeat.operations.kinds import (
 )
 from classbeat.operations.requests import Guard
 from classbeat.playlists import common
-from classbeat.playlists.replace_failures import UNUSABLE, owner_check_failure, write_failure
+from classbeat.playlists import replace_failures as failures
 
 logger = logging.getLogger(__name__)
 
@@ -166,12 +166,12 @@ async def replace(
                 deadline_at=deadline_at,
             )
         except ConnectionFailure as failure:
-            refused = owner_check_failure(failure, purpose)
+            refused = failures.owner_check_failure(failure, purpose)
             if refused is not None:
                 raise NotWritten(refused) from None
             raise UncertainAnswer from None
         if not common.checked_owner(found, playlist_id, opened.account, purpose, "write"):
-            raise NotWritten(UNUSABLE[purpose])
+            raise NotWritten(failures.UNUSABLE[purpose])
         try:
             snapshot = await common.call(
                 run.factory,
@@ -183,10 +183,10 @@ async def replace(
                 deadline_at=deadline_at,
             )
         except ConnectionFailure as failure:
-            refused = write_failure(failure, found)  # a public playlist, no public scope
+            refused = failures.write_failure(failure, found)  # public, and no public scope
             if refused is not None:
                 raise NotWritten(refused) from None
-            raise UncertainAnswer from None  # a write may have been sent: never ``failed``
+            raise failures.uncertain_failure(failure) from None  # maybe sent: never ``failed``
         try:
             entries = await common.call(
                 run.factory,
@@ -196,8 +196,8 @@ async def replace(
                 lambda c: spotify_web.playlist_items(c, playlist_id),
                 deadline_at=deadline_at,
             )
-        except ConnectionFailure:
-            raise UncertainAnswer from None  # after a write: never ``failed``
+        except ConnectionFailure as failure:
+            raise failures.uncertain_failure(failure) from None  # after a write: never ``failed``
         observed = common.observed_ids(entries)
         if observed is None:
             raise UncertainAnswer

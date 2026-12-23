@@ -342,6 +342,16 @@ REPLACE_CASES = [
      "new"),
     ("refuse", {"method": "POST", "path": ITEMS}, MANY, "failed", "worker", "queued",
      None, "partial"),
+    # A used-up quota (#1589): the row is reconciled the same way, and the job is not retried.
+    ("quota_exceeded", {"method": "PUT", "path": ITEMS}, MANY, "failed", "worker", "failed",
+     "quota_exhausted", "old"),
+    ("quota_exceeded", {"method": "POST", "path": ITEMS, "retry_after": 5}, MANY, "failed",
+     "worker", "failed", "quota_exhausted", "partial"),
+    ("quota_exceeded", {"method": "GET", "path": ITEMS}, MANY, "succeeded", "worker",
+     "completed", None, "new"),
+    # A plain rate limit is still retried.
+    ("rate_limited", {"method": "PUT", "path": ITEMS, "retry_after": 5}, MANY, "failed",
+     "worker", "queued", None, "old"),
     # The read-back fails: uncertain; the reconciliation reads it again and finds it equal.
     ("refuse", {"method": "GET", "path": ITEMS}, MANY, "succeeded", "worker", "completed", None,
      "new"),

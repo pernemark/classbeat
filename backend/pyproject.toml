@@ -13,10 +13,10 @@ dependencies = [
     "fastapi>=0.138",  # fastapi.routing.iter_route_contexts (the admin router guard)
     "httpx==0.29.0",
     "joserfc==1.8.0",
-    # The domain library (ADR 0001): v0.13.0 built from its tag WITHOUT the bundled Swedebeat app
+    # The domain library (ADR 0001): v0.14.0 built from its tag WITHOUT the bundled Swedebeat app
     # key (scripts/build-mowl-wheel.sh; threat model, accepted risks). Pinned by uv.lock's hash.
     # Installed without its `analysis` extra, so no librosa, numba, llvmlite or scipy (#1358).
-    "mowl-workouts==0.13.0",
+    "mowl-workouts==0.14.0",
     # The render child (studio/renderchild.py) and the preview key (preview/identity.py) import
     # these; they came through mowl-workouts and librosa until #1358. Pinned exactly: the
     # libsndfile and soxr versions are part of a preview clip's key (ADR 0042 section 6.4). #1619
@@ -61,7 +61,7 @@ audit = [
 exclude-dependencies = ["mcp"]
 
 [tool.uv.sources]
-mowl-workouts = { path = "vendor/mowl_workouts-0.13.0-py3-none-any.whl" }
+mowl-workouts = { path = "vendor/mowl_workouts-0.14.0-py3-none-any.whl" }
 
 [build-system]
 requires = ["hatchling"]

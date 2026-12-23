@@ -29,8 +29,8 @@ docker compose --profile maint run --rm maint python -m classbeat keys wipe --co
 uv run alembic upgrade head    # migrations as the owner role, CLASSBEAT_MIGRATIONS_DATABASE_URL
 ```
 
-The domain library `mowl` (`mowl-workouts`) is pinned as `backend/vendor/mowl_workouts-0.13.0-py3-none-any.whl`,
-built from commit `58408fd7` (the v0.13.0 tag; vendored wheel SHA-256 `fd35db6e…`; the release asset's size and
+The domain library `mowl` (`mowl-workouts`) is pinned as `backend/vendor/mowl_workouts-0.14.0-py3-none-any.whl`,
+built from commit `a87f9ee8` (the v0.14.0 tag; vendored wheel SHA-256 `0e482bc7…`; the release asset's size and
 digest are pinned in the script) **without** the bundled Swedebeat app key by `scripts/build-mowl-wheel.sh`
 (needs `gh` access to the private repo; it checks the tag's commit, the missing key file, the release
 asset's pinned size and SHA-256, that the release wheel holds the key file by name (never read), and that
@@ -90,6 +90,9 @@ so renders and preview keys are unchanged. `tests/test_runtime_no_librosa.py` im
 every module in a fresh interpreter and checks that none of those four is loaded or installed. Nothing classbeat
 calls changed: `music.features` computes the same frequencies with numpy, and `MAP_VERSION` (13) and `TRACK_VERSION`
 (1) are unchanged.
+0.14.0 adds `MowlError.quota_exceeded` (#1589): `True` only for a Spotify Web API 429 whose `error.reason` is exactly
+`QUOTA_EXCEEDED`, no other text of the answer. `classbeat.spotify.errors.classify_use` makes it `quota_exhausted`
+(ADR 0009 section 8). Nothing else classbeat calls changed.
 
 Database tests need a throwaway Postgres whose application database has the roles of
 `docker/postgres/init/10-roles.sql` (ADR 0002 section 4). Give it a name and port of its own
@@ -270,9 +273,10 @@ and the call returned at least that long ago; leave it unset until the owner has
 delay at live activation) and `CLASSBEAT_SPOTIFY_CALLS_PER_JOB` (300, 1 to 10000; the Spotify requests one job may
 send across its stages and attempts, token refreshes included, counted per request and redirect hop by
 `egress.RequestBudget` and stored in `jobs.spotify_calls` with each stage and each attempt's ending; the request over it is never
-sent and the job ends `limit_exceeded`). Three attempts in a row ending with a Spotify 429 end the job
-`quota_exhausted` (a MOWL 429 does not count; `jobs.spotify_rate_limits`), and the job keeps the last Spotify
-`Retry-After` (`jobs.spotify_retry_after`, cleared when an attempt finishes or fails without a Spotify 429; a cancel, an `operation_busy` requeue, a hand-back or a failure before the kind runs leaves it as it is) so the page's sentence names the minutes or hours (ADR 0009 section 8;
+sent and the job ends `limit_exceeded`). A Spotify 429 that says the quota is used up (`error.reason`
+`QUOTA_EXCEEDED`), or whose `Retry-After` is over an hour, ends the job `quota_exhausted` at once. Three attempts in a row ending with any other Spotify 429 end it
+`quota_exhausted` too (a MOWL 429 does not count; `jobs.spotify_rate_limits`), and the job keeps the last Spotify
+`Retry-After` (`jobs.spotify_retry_after`, cleared when an attempt finishes or fails without a Spotify 429; a cancel, an `operation_busy` requeue, a hand-back or a failure before the kind runs leaves it as it is) so the page's sentence names the minutes or hours (a used-up quota names no time under an hour, and never an earlier rate limit's wait; ADR 0009 section 8;
 migration 0013). There is no Client ID setting and no Client Secret: each user enters their own
 Spotify app's Client ID on the account page, and the callback is the fixed
 `<CLASSBEAT_PUBLIC_BASE_URL>/oauth/spotify/callback`.

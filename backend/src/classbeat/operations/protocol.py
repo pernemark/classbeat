@@ -32,9 +32,10 @@
    ``not_connected``.
 4. **Uncertain**: one reconciliation through the kind's ``Reconciler``. ``succeeded`` is
    reused; ``failed`` (proof of no effect) fails the attempt as retryable, so the next attempt
-   takes the ``failed`` row over and calls again; otherwise the row stays ``uncertain`` and the
-   job fails ``uncertain_write``. An uncertain write is never sent again by a job: the user
-   decides (**Check again** or **Do it anyway**, ``classbeat.operations.user``).
+   takes the ``failed`` row over and calls again (not after a used-up quota,
+   ``no_effect_policy``); otherwise the row stays ``uncertain`` and the job fails
+   ``uncertain_write``. A job never sends an uncertain write again: the user decides
+   (**Check again**, **Do it anyway**, ``operations.user``).
    **A stale call may still be running** (ADR 0007 section 8): for a multi-request write
    (``bound_seconds`` set; ``kinds.MULTI_REQUEST_KINDS``, the MOWL class writes and the Spotify
    replace) whose call has not returned, nothing is reconciled before
@@ -74,15 +75,12 @@ from classbeat.operations.kinds import (
     ReconcileInput,
     Reconciliation,
 )
+from classbeat.operations.no_effect_policy import no_effect_failure
 from classbeat.operations.requests import NOT_ACTIONABLE_SQL, OperationRequest
 
 logger = logging.getLogger(__name__)
 
 DECIDE_ROUNDS: Final = 3  # re-loads after a lost insert or take-over race; more is a bug
-# A reconciliation proved the write had no effect: the attempt is retried (with backoff), and
-# the next one takes the ``failed`` row over (ADR 0005 section 4's closest retryable category).
-NO_EFFECT_CATEGORY: Final = "upstream_unavailable"
-
 
 _COLUMNS = (
     "id, kind, idempotency_key, state, request_hash, external_id, result, job_id, lease_version, "
@@ -423,8 +421,9 @@ async def reconcile(kind: OperationKind, check: ReconcileInput) -> Reconciliatio
 
 
 async def _reconcile_once(
-    run: JobRun, kind: OperationKind, operation_id: UUID, keyring: KeyRing | None
-) -> Done:
+    run: JobRun, kind: OperationKind, operation_id: UUID, keyring: KeyRing | None,
+    answered: JobFailure | None,
+) -> Done:  # fmt: skip
     """Step 4, once per job that meets the uncertain row; not while a stale call may still be
     running (ADR 0007 section 8): the row stays ``uncertain`` for the user and nothing is read."""
     lease = run.lease
@@ -464,7 +463,7 @@ async def _reconcile_once(
     if now.state == "succeeded":  # found here, or resolved meanwhile by the user's Check again
         return Done(operation_id, str(now.external_id), reused=not resolved_here)
     if now.state == "failed":
-        raise JobFailure(NO_EFFECT_CATEGORY)
+        raise no_effect_failure(answered)
     raise JobFailure("uncertain_write")
 
 
@@ -496,6 +495,7 @@ async def perform_for(
     """``perform`` whose call gets the id of the row it writes for (the row's ``ref``, which a
     Spotify create puts into the playlist's description, ADR 0008 section 2)."""
     kind = kinds.require(request.kind)
+    answered: JobFailure | None = None
     async with run.external_call(request.lease_seconds):
         decision = await _decide(run, request, kind)
         if isinstance(decision, Done):
@@ -508,9 +508,9 @@ async def perform_for(
             if outcome.state == "failed":
                 assert outcome.failure is not None  # noqa: S101 - set for failed
                 raise outcome.failure
-            if outcome.failure is not None and outcome.failure.category == "limit_exceeded":
-                # The job's request budget is used up: its reconciliation could send nothing
-                # either. The row stays ``uncertain`` (the next pick supersedes a pool row; the
-                # user decides a class row) and the job ends with the cap's own category.
-                raise outcome.failure
-    return await _reconcile_once(run, kind, decision.operation_id, keyring)
+            answered = outcome.failure
+            if answered is not None and answered.category == "limit_exceeded":
+                # The request budget is used up: a reconciliation could send nothing either. The row
+                # stays ``uncertain`` (the next pick supersedes a pool row; the user decides others).
+                raise answered
+    return await _reconcile_once(run, kind, decision.operation_id, keyring, answered)

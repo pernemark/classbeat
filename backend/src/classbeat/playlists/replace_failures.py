@@ -12,6 +12,9 @@ the owner check's categories, and a refused item write to a public playlist. Mov
   row is safe to send again, and a list left partly written is what the reconciler would also
   call ``failed`` (readable and different). Any other refusal after a write may have been sent
   stays uncertain.
+- **A used-up quota on or after a write** is uncertain too, but keeps its category: once the
+  reconciliation has read the list, the job ends ``quota_exhausted`` instead of writing again
+  (``operations.no_effect_policy``, #1589).
 """
 
 from collections.abc import Mapping
@@ -20,6 +23,8 @@ from typing import Any, Final, cast
 from classbeat.connections import ConnectionFailure
 from classbeat.connections.errors import NEVER_SENT
 from classbeat.jobs import failure_of
+from classbeat.operations import UncertainAnswer
+from classbeat.operations.no_effect_policy import QUOTA_CATEGORY
 
 # The categories of a failed owner check, by purpose (ADR 0008 section 2): the pool's own words
 # for "gone" and "changed"; a final playlist is one classbeat just created for the class.
@@ -48,3 +53,11 @@ def write_failure(failure: ConnectionFailure, found: object) -> str | None:
     if failure.http_status != 403 or not isinstance(found, Mapping):
         return None
     return NO_PUBLIC_SCOPE if cast(Mapping[str, Any], found).get("public") is True else None
+
+
+def uncertain_failure(failure: ConnectionFailure) -> Exception:
+    """What the call raises when a write may have been sent: the row is ``uncertain`` either way
+    (a request of several proves nothing, ``not_applied`` is False)."""
+    if failure.category == QUOTA_CATEGORY and not failure.not_applied:
+        return failure
+    return UncertainAnswer()

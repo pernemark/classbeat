@@ -316,7 +316,7 @@ the three category checks of ADR 0007 §1):
 | `not_allowlisted` | 403 on the first `GET /me` of a connect | no | "Spotify refused this account. In your Spotify app's *User Management*, add the account's name and email. App owners need Premium." (copy pass 5, ADR 0028 §2: 20 words; "its" made plain by issue #866; the 5-person allow-list is said on the setup step) |
 | `forbidden` | any other 403 | no | "Spotify refused this request for your account or playlist." (the ownership checks of ADR 0008 §2 run first, so this is rare) |
 | `rate_limited` | 429 with `Retry-After` ≤ 3600 s | yes, waits at least the hint | "Spotify asks to slow down; trying again in about N minutes." |
-| `quota_exhausted` | 429 with `Retry-After` > 3600 s, 429 with the quota marker (amendment below), or 3 `rate_limited` retries in a row on one job | no | "Your Spotify app has used up its allowance for now. Try again in about N hours."; with no `Retry-After`: "... Try again later." |
+| `quota_exhausted` | 429 with `Retry-After` > 3600 s, 429 with the quota marker (amendment below), or 3 `rate_limited` retries in a row on one job | no | "Your Spotify app has used up its allowance for now. Try again in about N hours."; with no `Retry-After` of an hour or more: "... Try again later." |
 | `upstream_unavailable` | 5xx, timeout, connection error, DNS; a token-endpoint 400 or 401 with no recognised error code (§6 amendment, 2026-10-31) | yes | "Spotify is not answering." |
 | `not_found` | 404 on a playlist classbeat addressed by id | no | the caller words it (ADR 0008 §2: "the working playlist is gone") |
 | `scope_mismatch`, `invalid_response` | §1, §5 | no | "Spotify did not give the access we need. Connect again and allow it." |
@@ -329,10 +329,11 @@ the three category checks of ADR 0007 §1):
 > limit has no `reason` ([Spotify, quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes)).
 > That exact value makes the 429 `quota_exhausted` on the first answer, whatever its `Retry-After`. Only
 > the yes or no leaves the HTTP boundary; the body is discarded. The page names a time only when Spotify
-> sent a `Retry-After` with the quota answer: an earlier rate limit's wait is not carried over. The connect's `GET /me`
-> reads the marker now. The library's calls (every job) do not yet: `mowl-workouts` 0.13.0 consumes the
-> error body and surfaces no reason, so a job classifies by `Retry-After` alone until a library release
-> surfaces the marker and `classify_use` reads it.
+> sent a `Retry-After` of at least an hour with the quota answer: an earlier rate limit's wait is not carried over. The connect's `GET /me`
+> reads the marker itself; for the library's calls (every job) `classify_use` reads
+> `MowlError.quota_exceeded` (`mowl-workouts` 0.14.0). A quota answer to a playlist's item write leaves the
+> operation `uncertain` and it is reconciled once as before (ADR 0008 §2); when that proves the list was not
+> written, the job ends `quota_exhausted` instead of writing again.
 
 Only `invalid_grant` and `app_misconfigured` (from the token endpoint, for any of the app-setup codes above)
 flip the connection to `needs_reconnect`, by the rules of §6; every other category leaves the status alone,

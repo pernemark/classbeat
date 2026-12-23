@@ -22,8 +22,8 @@ const KEYS: Record<string, CatalogueKey> = {
 }
 
 /**
- * `retryAfter` is whole seconds from the callback's query. Without it a rate limit counts as 60 s, and
- * a used-up quota names no time.
+ * `retryAfter` is whole seconds from the callback's query. Without it a rate limit counts as 60 s. A
+ * used-up quota names a time only from an hour up (the backend's `QUOTA_HOUR_SECONDS`).
  */
 export function spotifySentence(category: string, retryAfter: number | null = null): string {
   const seconds = retryAfter !== null && retryAfter > 0 ? retryAfter : 60
@@ -31,7 +31,7 @@ export function spotifySentence(category: string, retryAfter: number | null = nu
     return t(KEYS.rate_limited!, { count: Math.max(1, Math.ceil(seconds / 60)) })
   }
   if (category === 'quota_exhausted') {
-    if (retryAfter === null || retryAfter <= 0) return t('sentence.spotify.quota_exhausted_no_time')
+    if (retryAfter === null || retryAfter < 3600) return t('sentence.spotify.quota_exhausted_no_time')
     return t(KEYS.quota_exhausted!, { count: Math.max(1, Math.ceil(seconds / 3600)) })
   }
   return t(Object.hasOwn(KEYS, category) ? KEYS[category]! : 'sentence.spotify.unknown')
