@@ -9,6 +9,9 @@ import {
   type Enrollment,
   type MfaStatus,
 } from '../../api/auth'
+import { ApiError } from '../../api/client'
+import { withDeadline } from '../../api/deadline'
+import { errorMessage } from '../../api/messages'
 import { useGuard } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
 import { Trans, useT } from '../../i18n/I18n'
@@ -53,7 +56,15 @@ export function TotpEnroll({ onEnrolled }: { onEnrolled?: () => void }) {
     event.preventDefault()
     if (enrollment === null) return
     void action.run(async () => {
-      const saved = await guard(() => confirmTotp(enrollment.pending, code.trim()))
+      const saved = await guard(() => confirmTotp(enrollment.pending, code.trim())).catch((error: unknown) => {
+        // This set-up can no longer be confirmed (an earlier try whose answer was lost took it, or another
+        // tab did): back to the first button, with the message, or every further try fails the same way.
+        if (error instanceof ApiError && error.reason === 'totp_changed') {
+          setEnrollment(null)
+          setCode('')
+        }
+        throw error
+      })
       setCodes(saved)
       setEnrollment(null)
       await refresh()
@@ -123,7 +134,7 @@ export function MfaPrompt({ onVerified }: { onVerified: () => void }) {
     event.preventDefault()
     void action.run(async () => {
       await verifyMfa(code.trim())
-      await refresh()
+      await withDeadline(refresh).catch(() => undefined) // the code was right: go on without the answer
       onVerified()
     })
   }
@@ -155,6 +166,9 @@ export function TwoFactor() {
   const [confirmingRemove, setConfirmingRemove] = useState(false)
   const action = useAction()
 
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
   const load = useCallback(async () => {
     setStatus(await getMfaStatus())
   }, [])
@@ -164,12 +178,19 @@ export function TwoFactor() {
       (loaded) => {
         if (current) setStatus(loaded)
       },
-      () => undefined,
+      (error: unknown) => {
+        if (current) setLoadError(errorMessage(error))
+      },
     )
     return () => {
       current = false
     }
-  }, [])
+  }, [attempt])
+  const reload = () => {
+    setStatus(null)
+    setLoadError(null)
+    setAttempt((n) => n + 1)
+  }
 
   const regenerate = () => {
     void action.run(async () => {
@@ -190,7 +211,16 @@ export function TwoFactor() {
   if (status === null) {
     return (
       <Section title={t('mfa.title')}>
-        <p>{t('common.loading')}</p>
+        {loadError === null ? (
+          <p>{t('common.loading')}</p>
+        ) : (
+          <>
+            <Notice kind="error">{loadError}</Notice>
+            <button className="button" type="button" onClick={reload}>
+              {t('common.tryAgain')}
+            </button>
+          </>
+        )}
       </Section>
     )
   }
@@ -241,7 +271,7 @@ export function TwoFactor() {
       ) : (
         <>
           <p>{t('mfa.offText')}</p>
-          <TotpEnroll onEnrolled={() => void load()} />
+          <TotpEnroll onEnrolled={reload} />
         </>
       )}
     </Section>

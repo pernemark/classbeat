@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
+import { withDeadline } from '../api/deadline'
 import { ReauthPrompt, StepUpPrompt } from './GuardPrompts'
 import { PromptLayer } from './PromptLayer'
 import { PromptCancelled, GuardContext, type Guard } from './prompts'
@@ -94,7 +95,8 @@ export function GuardProvider({ children }: { children: ReactNode }) {
       open.current = null
       setPending(null)
       if (done) {
-        await refresh()
+        // Bounded: with no answer the waiting action still runs (the server decides), instead of never.
+        await withDeadline(refresh).catch(() => undefined)
         current.waiters.forEach((waiter) => {
           waiter.resolve()
         })

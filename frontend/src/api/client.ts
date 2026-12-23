@@ -1,3 +1,4 @@
+import { withDeadline } from './deadline'
 import { object, type JsonObject } from './decode'
 
 /** An error answer from the API: HTTP status plus the machine-readable `detail.reason`. */
@@ -113,8 +114,8 @@ export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject
 // Uses the token its own read returned, never the shared one read back afterwards: another
 // request may finish meanwhile and drop it. A token that is stale by the time it is sent gets one
 // CSRF 403 and a fresh read in `request()`.
-async function currentCsrfToken(): Promise<string> {
-  const token = csrfToken ?? tokenOf(await fetchSessionJson())
+async function currentCsrfToken(signal?: AbortSignal): Promise<string> {
+  const token = csrfToken ?? tokenOf(await fetchSessionJson(signal))
   if (token === null) throw new ApiError(500, 'no_csrf_token', null, undefined)
   return token
 }
@@ -124,6 +125,8 @@ export interface RequestOptions {
   /** Extra request headers (an `Idempotency-Key`); never CSRF or content type. */
   headers?: Record<string, string>
   signal?: AbortSignal
+  /** Gives up with `NoAnswerError` after this long, the CSRF read and the retries included (`deadline.ts`). */
+  timeoutMs?: number
 }
 
 /**
@@ -139,13 +142,23 @@ export async function request(
   path: string,
   options: RequestOptions = {},
 ): Promise<unknown> {
+  const { timeoutMs, ...rest } = options
+  if (timeoutMs === undefined) return send(method, path, rest)
+  return withDeadline((signal) => send(method, path, { ...rest, signal }), timeoutMs, rest.signal)
+}
+
+async function send(
+  method: string,
+  path: string,
+  options: Omit<RequestOptions, 'timeoutMs'>,
+): Promise<unknown> {
   const unsafe = !SAFE_METHODS.has(method)
   let csrfRetried = false
   let sessionRetried = false
   for (;;) {
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-    if (unsafe) headers[CSRF_HEADER] = await currentCsrfToken()
+    if (unsafe) headers[CSRF_HEADER] = await currentCsrfToken(options.signal)
     const response = await fetch(path, {
       method,
       headers,

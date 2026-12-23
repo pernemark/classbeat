@@ -238,6 +238,7 @@ const da: Catalogue = {
   'error.fields': 'Tjek felterne, og prøv igen.',
   'error.server': 'Noget gik galt på serveren. Prøv igen om lidt.',
   'error.network': 'Serveren kunne ikke nås. Tjek din forbindelse.',
+  'error.noAnswer': 'Serveren svarede ikke i tide. Prøv igen.',
   'error.generic': 'Det virkede ikke. Prøv igen.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.

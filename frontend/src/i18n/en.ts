@@ -248,6 +248,7 @@ export const en = {
   'error.fields': 'Check the fields and try again.',
   'error.server': 'Something went wrong on the server. Try again in a moment.',
   'error.network': 'The server could not be reached. Check your connection.',
+  'error.noAnswer': 'The server did not answer in time. Try again.',
   'error.generic': 'That did not work. Try again.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.

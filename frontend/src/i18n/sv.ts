@@ -236,6 +236,7 @@ const sv: Catalogue = {
   'error.fields': 'Kontrollera fälten och försök igen.',
   'error.server': 'Något gick fel på servern. Försök igen om en stund.',
   'error.network': 'Det gick inte att nå servern. Kontrollera din anslutning.',
+  'error.noAnswer': 'Servern svarade inte i tid. Försök igen.',
   'error.generic': 'Det fungerade inte. Försök igen.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.

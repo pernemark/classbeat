@@ -107,6 +107,19 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     setAttempt((n) => n + 1)
   }, [])
 
+  const tryAgain = (
+    <button
+      className="button"
+      type="button"
+      onClick={() => {
+        setGate({ state: 'loading' })
+        recheck()
+      }}
+    >
+      Try again
+    </button>
+  )
+
   switch (gate.state) {
     case 'loading':
       return (
@@ -120,12 +133,14 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       return (
         <Card title="Admin">
           <Notice kind="error">The admin area is not available right now.</Notice>
+          {tryAgain}
         </Card>
       )
     case 'error':
       return (
         <Card title="Admin">
           <Notice kind="error">Something went wrong. Try again in a moment.</Notice>
+          {tryAgain}
         </Card>
       )
     case 'mfa':
