@@ -6,7 +6,7 @@
 # workflow from a secret); the source never does, so a wheel built from the tagged source has no
 # key file.
 #
-#   scripts/build-mowl-wheel.sh            # v0.13.0 into backend/vendor/
+#   scripts/build-mowl-wheel.sh            # v0.14.0 into backend/vendor/
 #
 # Needs `gh` signed in with read access to magpern/mowl-workouts (private) and `uv`. It never
 # prints a token. Then refresh the lock: `cd backend && uv lock`.
@@ -21,21 +21,21 @@
 #
 # What was pinned (the release asset's size and digest are checked, so a re-uploaded asset
 # stops the build; the vendored wheel's hash is what uv.lock verifies at install time):
-#   tag v0.13.0 commit       58408fd7c54823aedb1c33d207b99894af1f65f4
-#   release asset size       83815
-#   release asset sha256     4f3288ae9556056eb1cd2ee35c102caf3221569a3d6375ea922f003eb8496989
-#   vendored wheel sha256    fd35db6ed4630d02c15ddd5516ada575dfa5d87d8efe681a5fa6fca67a2a2ea7
+#   tag v0.14.0 commit       a87f9ee84850952340dfd0a53b7324c7f4d1c4d9
+#   release asset size       84080
+#   release asset sha256     a93ec90ac0eab663d6a4cb85430b687010bfb62d297d18bc4f3a9d0e8a7d3dbd
+#   vendored wheel sha256    0e482bc724899cb52f135fd86fe56c49cc95ba36a3191b4767076fdea616b8af
 # The two wheels differ (the release one has the key file), so their digests differ too.
-# The v0.13.0 tag exists and the release asset is pinned above; a wheel built from the tagged
+# The v0.14.0 tag exists and the release asset is pinned above; a wheel built from the tagged
 # source is compared with that asset, and any mismatch stops the build.
 set -euo pipefail
 
 REPO=magpern/mowl-workouts
-TAG=v0.13.0
-COMMIT=58408fd7c54823aedb1c33d207b99894af1f65f4
-WHEEL=mowl_workouts-0.13.0-py3-none-any.whl
-RELEASE_SIZE="83815" # pin from the v0.13.0 release asset
-RELEASE_SHA256="4f3288ae9556056eb1cd2ee35c102caf3221569a3d6375ea922f003eb8496989" # pin from the v0.13.0 release asset
+TAG=v0.14.0
+COMMIT=a87f9ee84850952340dfd0a53b7324c7f4d1c4d9
+WHEEL=mowl_workouts-0.14.0-py3-none-any.whl
+RELEASE_SIZE="84080" # pin from the v0.14.0 release asset
+RELEASE_SHA256="a93ec90ac0eab663d6a4cb85430b687010bfb62d297d18bc4f3a9d0e8a7d3dbd" # pin from the v0.14.0 release asset
 KEY_FILE=mowl/_swedebeat_app.json
 
 PYTHON="$(command -v python3 || command -v python || true)"

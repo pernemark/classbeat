@@ -58,7 +58,8 @@ def test_only_the_waiting_categories_carry_a_count() -> None:
     assert sentence_of("rate_limited", 90).params == {"count": 2}
     assert sentence_of("quota_exhausted", 2 * 3600 + 1).params == {"count": 3}
     assert sentence_of("rate_limited").params == {"count": 1}  # no hint: a minute
-    for hint in (None, 0):  # Spotify gave no time: none is named
+    assert sentence_of("quota_exhausted", 3600).params == {"count": 1}
+    for hint in (None, 0, 5, 3599):  # no time, or under an hour: none is named
         found = sentence_of("quota_exhausted", hint)
         assert (found.code, found.params) == ("spotify.quota_exhausted_no_time", {})
         assert found.text == "Your Spotify app has used up its allowance for now. Try again later."
@@ -329,6 +330,14 @@ async def _use(
         ({"kind": "refuse"}, "upstream_unavailable", None),
         ({"kind": "rate_limited", "retry_after": 120}, "rate_limited", 120),
         ({"kind": "rate_limited", "retry_after": 3601}, "quota_exhausted", 3601),
+        # The structured quota marker, through the library's own error (#1589).
+        ({"kind": "quota_exceeded"}, "quota_exhausted", None),
+        ({"kind": "quota_exceeded", "retry_after": 5}, "quota_exhausted", 5),
+        (
+            {"kind": "rate_limited", "retry_after": 5, "message": "QUOTA_EXCEEDED"},
+            "rate_limited",
+            5,
+        ),
         ({"kind": "status", "status": 401, "times": 2}, "invalid_grant", None),
     ],
 )

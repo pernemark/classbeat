@@ -256,6 +256,7 @@ describe('the callback result in the query', () => {
       'Your Spotify app has used up its allowance for now. Try again in about 2 hours.',
     ],
     ['quota_exhausted', '', 'Your Spotify app has used up its allowance for now. Try again later.'],
+    ['quota_exhausted', '&retry_after=5', 'Your Spotify app has used up its allowance for now. Try again later.'],
     ['upstream_unavailable', '', 'Spotify is not answering.'],
     ['not_found', '', 'Spotify could not find that playlist.'],
     [

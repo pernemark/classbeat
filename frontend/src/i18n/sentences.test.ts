@@ -66,9 +66,12 @@ describe('server sentence codes', () => {
     )
     expect(spotifySentence('rate_limited')).toBe('Spotify asks to slow down; trying again in about 1 minute.')
     expect(spotifySentence('quota_exhausted', 7200)).toContain('about 2 hours.')
-    expect(spotifySentence('quota_exhausted')).toBe(
-      'Your Spotify app has used up its allowance for now. Try again later.',
-    )
+    expect(spotifySentence('quota_exhausted', 3600)).toContain('about 1 hour.')
+    for (const wait of [null, 0, 5, 3599]) {
+      expect(spotifySentence('quota_exhausted', wait)).toBe(
+        'Your Spotify app has used up its allowance for now. Try again later.',
+      )
+    }
     expect(spotifySentence('nothing')).toBe('Something went wrong with Spotify. Try again later.')
     expect(spotifySentence('constructor')).toBe('Something went wrong with Spotify. Try again later.')
   })

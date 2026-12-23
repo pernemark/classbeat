@@ -22,10 +22,9 @@ from typing import Any
 
 import pytest
 
-from classbeat.connections.errors import Outcome
 from classbeat.jobs.sentences import SONG_SENTENCES
 from classbeat.songs import song_list
-from classbeat.spotify import access, sentence
+from classbeat.spotify import sentence
 from classbeat.spotify.errors import sentence_of
 from ctx import make_context
 from songtools import Rider, SongEnv
@@ -161,7 +160,7 @@ async def test_rate_limits_never_park_a_worker_thread_and_end_the_job_when_attem
 
 async def test_three_rate_limits_in_a_row_end_quota_exhausted(songenv: SongEnv) -> None:
     """ADR 0009 section 8: three Spotify rate limits in a row on one job are
-    ``quota_exhausted``, and the sentence names the last ``Retry-After`` (30 s: "1 hour")."""
+    ``quota_exhausted``; the last ``Retry-After`` (30 s) is too short to name as hours."""
     rider = await songenv.rider()
     songenv.fake.inject("rate_limited", method="POST", path=MINE, retry_after=30, times=3)
     job_id = await songenv.created(rider)
@@ -170,30 +169,48 @@ async def test_three_rate_limits_in_a_row_end_quota_exhausted(songenv: SongEnv) 
     assert (rows[-1].error_category, rows[-1].spotify_rate_limits) == ("quota_exhausted", 3)
     view = await shown(rider, job_id)
     assert view["error_message"] == sentence("quota_exhausted", 30)
-    assert (view["sentence"], view["sentence_params"]) == ("spotify.quota_exhausted", {"count": 1})
+    assert (view["sentence"], view["sentence_params"]) == ("spotify.quota_exhausted_no_time", {})
 
 
-@pytest.mark.usefixtures("frozen_rate_windows")  # it names 429 (test_rate_window_guard)
+QUOTA_WORDS = "provider-words-1589"
+
+
 @pytest.mark.parametrize("hint", [None, 5])
-async def test_a_quota_answer_ends_the_job_at_once_with_only_its_own_time(
-    songenv: SongEnv, monkeypatch: pytest.MonkeyPatch, hint: int | None
+@pytest.mark.parametrize(("method", "path"), [("POST", MINE), ("GET", "/v1/search")])
+async def test_the_first_quota_answer_ends_the_job(
+    songenv: SongEnv, caplog: pytest.LogCaptureFixture, method: str, path: str, hint: int | None
 ) -> None:
-    """#1589: ``quota_exhausted`` from the Spotify boundary, with no or a short ``Retry-After``, is
-    never retried, and the wait of an earlier plain rate limit is not shown as the quota's.
-    (The library does not surface the marker yet, so the classifier's answer is stood in for.)"""
+    """#1589: Spotify's structured quota answer, with no or a short ``Retry-After``, fails the job
+    at once (a search too, which goes on without an answer after a plain rate limit)."""
+    caplog.set_level("DEBUG")
     rider = await songenv.rider()
-    songenv.fake.inject("rate_limited", method="POST", path=MINE, retry_after=30, times=2)
+    options = {"method": method, "path": path, "message": QUOTA_WORDS, "times": 9}
+    songenv.fake.inject("quota_exceeded", retry_after=hint, **options)
+    job_id = await songenv.created(rider)
+    row = await songenv.run(job_id)
+    assert (row.state, row.error_category, row.attempt) == ("failed", "quota_exhausted", 1)
+    assert (row.spotify_failure, row.spotify_retry_after) == ("quota_exhausted", hint)
+    assert len(songenv.fake.requests(path=path)) == 1  # nothing asked again
+    view = await shown(rider, job_id)
+    assert view["sentence"] == "spotify.quota_exhausted_no_time"
+    assert view["error_message"] == sentence("quota_exhausted")
+    assert QUOTA_WORDS not in str(view)
+    assert not any(QUOTA_WORDS in str(vars(r)) for r in caplog.records)
+    assert await spotify_status(songenv, rider) == ("connected", "quota_exhausted")
+    assert await songenv.claim() is None
+
+
+async def test_a_quota_answer_does_not_show_an_earlier_rate_limits_wait(songenv: SongEnv) -> None:
+    rider = await songenv.rider()
+    songenv.fake.inject("rate_limited", method="POST", path=MINE, retry_after=3600)
+    songenv.fake.inject("quota_exceeded", method="POST", path=MINE)
     job_id = await songenv.created(rider)
     first = await songenv.run(job_id)
-    assert (first.state, first.spotify_retry_after) == ("queued", 30)
-    monkeypatch.setattr(
-        access, "classify_use", lambda _: Outcome("quota_exhausted", "MowlError", 429, hint)
-    )
+    assert (first.state, first.spotify_retry_after) == ("queued", 3600)
     row = await songenv.run(job_id)
     assert (row.state, row.error_category) == ("failed", "quota_exhausted")
-    assert (row.spotify_failure, row.spotify_retry_after) == ("quota_exhausted", hint)
-    assert (await shown(rider, job_id))["error_message"] == sentence("quota_exhausted", hint)
-    assert await songenv.claim() is None
+    assert (row.spotify_failure, row.spotify_retry_after) == ("quota_exhausted", None)
+    assert (await shown(rider, job_id))["error_message"] == sentence("quota_exhausted")
 
 
 async def test_the_quota_sentence_names_the_hours_spotify_asked_for(songenv: SongEnv) -> None:

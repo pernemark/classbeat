@@ -178,7 +178,8 @@ async def mowl_playlists(
 
 COVER_PAGES: Final = 10  # at most 10 listing requests, 500 playlists (the library fails above)
 COVER_SECONDS: Final = 8.0  # the listing requests only, never the refresh
-# A Spotify 429 (``quota_exhausted`` when its Retry-After is over an hour, ADR 0009 section 8).
+# A Spotify 429 (``quota_exhausted`` when its Retry-After is over an hour or the answer says the
+# quota is used up, ADR 0009 section 8).
 SPOTIFY_429: Final = frozenset({"rate_limited", "quota_exhausted"})
 
 
