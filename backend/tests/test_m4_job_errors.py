@@ -173,6 +173,7 @@ async def test_three_rate_limits_in_a_row_end_quota_exhausted(songenv: SongEnv) 
     assert (view["sentence"], view["sentence_params"]) == ("spotify.quota_exhausted", {"count": 1})
 
 
+@pytest.mark.usefixtures("frozen_rate_windows")  # it names 429 (test_rate_window_guard)
 @pytest.mark.parametrize("hint", [None, 5])
 async def test_a_quota_answer_ends_the_job_at_once_with_only_its_own_time(
     songenv: SongEnv, monkeypatch: pytest.MonkeyPatch, hint: int | None
