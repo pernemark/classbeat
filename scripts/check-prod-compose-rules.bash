@@ -32,7 +32,7 @@ check_common() {
     || fail "db, migrate and db-functions live on backend only" || return 1
   q '(.services.worker.networks | keys) - ["spotdown"] == ["backend","egress"]' \
     || fail "worker joins backend and egress only (and the external spotdown network with compose.prod.spotdown.yaml)" || return 1
-  q '[.services.db.image, .services["db-functions"].image] | all(. == "ghcr.io/magpern/classbeat-db:0.0.0")' \
+  q '[.services.db.image, .services["db-functions"].image] | all(. == "ghcr.io/pernemark/classbeat-db:0.0.0")' \
     || fail "db and db-functions run the release's classbeat-db image (ADR 0020)" || return 1
   q '.services.web.read_only == true' || fail "web must be read-only" || return 1
   q '[.services.web, .services.worker] | all((.cap_drop // []) == ["ALL"] and ((.security_opt // []) | index("no-new-privileges:true")))' \

@@ -209,9 +209,9 @@ security-critical review required by the shared gate and the active client’s m
 ## Safety envelope
 
 **Agents may, without asking:** create branches, PRs and issues; review and merge per the gate;
-cut releases and push images to `ghcr.io/magpern/classbeat`; run local Docker Desktop stacks;
+cut releases and push images to `ghcr.io/pernemark/classbeat`; run local Docker Desktop stacks;
 make read-only checks needed by track F; branch, PR, merge (same gate) and release in
-`magpern/mowl-workouts`, keeping its `CLAUDE.md` rules and its CLI, MCP server and plugin working.
+`pernemark/mowl-workouts`, keeping its `CLAUDE.md` rules and its CLI, MCP server and plugin working.
 
 **Only with the owner's authorization for that specific action:** deploying to the VPS;
 DNS and TLS; paid services and subscriptions; provider dashboards (Spotify apps and
@@ -235,9 +235,9 @@ a release and still needs the owner's authorization.
    ```
 
 3. `.github/workflows/release.yml` then verifies the tag is SemVer and on `main`, builds
-   `linux/amd64` and `linux/arm64`, pushes `ghcr.io/magpern/classbeat` with tags `X.Y.Z`,
+   `linux/amd64` and `linux/arm64`, pushes `ghcr.io/pernemark/classbeat` with tags `X.Y.Z`,
    `X.Y` (not for pre-releases) and `sha-<short>` plus provenance and SBOM attestations, and
-   also pushes `ghcr.io/magpern/classbeat-db` (Postgres with the init, queue and maint SQL; same
+   also pushes `ghcr.io/pernemark/classbeat-db` (Postgres with the init, queue and maint SQL; same
    tags), and creates the GitHub Release with generated notes (marked pre-release if the tag has a
    hyphen) and the deploy files as assets (`scripts/release-assets.sh`, `SHA256SUMS`; ADR 0020:
    a server needs no clone, `docs/runbooks/vps-deploy.md`). There is no `latest` tag; deployments

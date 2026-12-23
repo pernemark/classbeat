@@ -11,7 +11,7 @@
 # Configuration only: deploying is the owner's step.
 #
 # Variables (a .env next to this file; values are the owner's, none are committed):
-#   CLASSBEAT_VERSION  release tag of ghcr.io/magpern/classbeat and of ghcr.io/magpern/classbeat-db
+#   CLASSBEAT_VERSION  release tag of ghcr.io/pernemark/classbeat and of ghcr.io/pernemark/classbeat-db
 #                      (the database image, same tag; X.Y.Z, never `latest`)              required
 #   CLASSBEAT_DOMAIN   the public host name, no scheme (classbeat.pernemark.se)           required
 #   PROXY_IP           swag's fixed IPv4 address on the proxy network: the only peer whose
@@ -65,7 +65,7 @@ x-secrets-gid: &secrets-gid
   - "10010"
 
 x-app: &app
-  image: ghcr.io/magpern/classbeat:${CLASSBEAT_VERSION:?set CLASSBEAT_VERSION to a release tag}
+  image: ghcr.io/pernemark/classbeat:${CLASSBEAT_VERSION:?set CLASSBEAT_VERSION to a release tag}
   restart: unless-stopped
   logging: *logging
   <<: *hardening
@@ -100,7 +100,7 @@ services:
   db:
     # The release's database image (docker/postgres/Dockerfile): postgres:17.12 with the role init
     # scripts, the queue functions and the maint role baked in, so the server needs no checkout.
-    image: ghcr.io/magpern/classbeat-db:${CLASSBEAT_VERSION:?set CLASSBEAT_VERSION to a release tag}
+    image: ghcr.io/pernemark/classbeat-db:${CLASSBEAT_VERSION:?set CLASSBEAT_VERSION to a release tag}
     restart: unless-stopped
     logging: *logging
     # As postgres from the start (not root, then gosu), so group 10010 reaches the init scripts.
@@ -142,7 +142,7 @@ services:
   # The job queue's role and functions (ADR 0005 section 3), run as the superuser after the
   # migrations; same arrangement as compose.yaml (the password goes through a tmpfs PGPASSFILE).
   db-functions:
-    image: ghcr.io/magpern/classbeat-db:${CLASSBEAT_VERSION:?set CLASSBEAT_VERSION to a release tag}
+    image: ghcr.io/pernemark/classbeat-db:${CLASSBEAT_VERSION:?set CLASSBEAT_VERSION to a release tag}
     restart: "no"
     logging: *logging
     user: postgres

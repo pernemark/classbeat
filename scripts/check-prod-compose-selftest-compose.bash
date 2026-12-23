@@ -187,7 +187,7 @@ for m in \
   '.services["db-functions"].volumes = [{"type":"bind","source":(.secrets.app_secret_key.file | rtrimstr("/secrets/app_secret_key") + "/docker/postgres/queue"),"target":"/queue","read_only":true}]' \
   '.services.db.volumes += [{"type":"bind","source":(.secrets.app_secret_key.file | rtrimstr("/secrets/app_secret_key") + "/docker/postgres/init"),"target":"/docker-entrypoint-initdb.d","read_only":true}]' \
   '.services.db.image = "postgres:17.12" | .services["db-functions"].image = "postgres:17.12"' \
-  '.services["db-functions"].image = "ghcr.io/magpern/classbeat-db:9.9.9"' \
+  '.services["db-functions"].image = "ghcr.io/pernemark/classbeat-db:9.9.9"' \
   '.services["db-functions"].user = "1000"' \
   '.services.worker.volumes = [{"type":"npipe","source":"//./pipe/docker_engine","target":"/p"}]' \
   '.services.worker.volumes = [{"type":"cluster","source":"x","target":"/c"}]' \
