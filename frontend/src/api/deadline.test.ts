@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, reason } from '../test/fakeApi'
-import { request } from './client'
-import { NoAnswerError, withDeadline } from './deadline'
+import { ApiError, request } from './client'
+import { ANSWER_TIMEOUT_MS, NoAnswerError, OutcomeUnknownError, withDeadline } from './deadline'
 import { errorMessage } from './messages'
 
 const NEVER = () => new Promise<never>(() => undefined)
@@ -83,6 +83,53 @@ describe('a request with a deadline', () => {
     })
     await vi.advanceTimersByTimeAsync(600_000)
     expect(settled).toBe(false)
+  })
+})
+
+describe('a request that listens on', () => {
+  const change = (listener = vi.fn()) => ({
+    listener,
+    sent: request('POST', '/api/x', { body: {}, listener }),
+  })
+
+  it('says when the answer is late, is never aborted, and gives the answer that comes', async () => {
+    let answer!: (value: object) => void
+    fakeApi({ 'POST /api/x': () => new Promise<object>((resolve) => { answer = resolve }) })
+    const { listener, sent } = change()
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS - 1)
+    expect(listener).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(listener.mock.calls).toEqual([[true]])
+    const [, init] = vi.mocked(fetch).mock.lastCall ?? []
+    expect(init?.signal).toBeUndefined()
+    answer({ ok: 1 })
+    await expect(sent).resolves.toEqual({ ok: 1 })
+    expect(listener.mock.calls).toEqual([[true], [false]])
+  })
+
+  it.each([
+    ['a lost connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['a gateway error', () => reason(502, 'bad_gateway')],
+    ['an error after the change was stored', () => reason(500, 'internal')],
+    ['a 503 that is not "busy"', () => reason(503, 'unavailable')],
+  ])('does not know the outcome after %s', async (_name, answer) => {
+    fakeApi({ 'POST /api/x': answer })
+    expect(await failure(change().sent)).toBeInstanceOf(OutcomeUnknownError)
+  })
+
+  it('knows that a busy server did nothing', async () => {
+    fakeApi({ 'POST /api/x': () => reason(503, 'busy') })
+    expect(await failure(change().sent)).toBeInstanceOf(ApiError)
+  })
+
+  it('gives up on the CSRF read before it, when nothing was sent', async () => {
+    const api = fakeApi({ 'GET /api/auth/session': NEVER, 'POST /api/x': {} })
+    const { listener, sent } = change()
+    const failed = failure(sent)
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS)
+    expect(await failed).toBeInstanceOf(NoAnswerError)
+    expect(listener).not.toHaveBeenCalled()
+    expect(api.to('POST', '/api/x')).toHaveLength(0)
   })
 })
 

@@ -89,7 +89,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
   )
 
   const finish = useCallback(
-    async (done: boolean) => {
+    async (done: boolean, failure?: ApiError) => {
       const current = open.current
       if (current === null) return
       open.current = null
@@ -102,7 +102,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
         })
       } else {
         current.waiters.forEach((waiter) => {
-          waiter.reject(new PromptCancelled())
+          waiter.reject(failure ?? new PromptCancelled())
         })
       }
       current.settle()
@@ -117,9 +117,9 @@ export function GuardProvider({ children }: { children: ReactNode }) {
       {pending ? (
         <PromptLayer labelledBy="prompt-title">
           {pending.kind === 'reauth' ? (
-            <ReauthPrompt onDone={(ok) => void finish(ok)} />
+            <ReauthPrompt onDone={(ok, failure) => void finish(ok, failure)} />
           ) : (
-            <StepUpPrompt onDone={(ok) => void finish(ok)} />
+            <StepUpPrompt onDone={(ok, failure) => void finish(ok, failure)} />
           )}
         </PromptLayer>
       ) : null}

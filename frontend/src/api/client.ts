@@ -1,4 +1,4 @@
-import { withDeadline } from './deadline'
+import { keepListening, OutcomeUnknownError, withDeadline, type Listener } from './deadline'
 import { object, type JsonObject } from './decode'
 
 /** An error answer from the API: HTTP status plus the machine-readable `detail.reason`. */
@@ -127,6 +127,12 @@ export interface RequestOptions {
   signal?: AbortSignal
   /** Gives up with `NoAnswerError` after this long, the CSRF read and the retries included (`deadline.ts`). */
   timeoutMs?: number
+  /**
+   * For a call the server may have acted on (`keepListening`): never given up once it is sent, told here
+   * when its answer is late, and `OutcomeUnknownError` when it is lost. Only the CSRF read before it, which
+   * changes nothing, has the deadline.
+   */
+  listener?: Listener
 }
 
 /**
@@ -158,19 +164,30 @@ async function send(
   for (;;) {
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-    if (unsafe) headers[CSRF_HEADER] = await currentCsrfToken(options.signal)
-    const response = await fetch(path, {
-      method,
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: options.signal,
-    })
-    const body = await readBody(response)
+    if (unsafe) {
+      headers[CSRF_HEADER] = await (options.listener
+        ? withDeadline(currentCsrfToken)
+        : currentCsrfToken(options.signal))
+    }
+    const exchange = async () => {
+      const answer = await fetch(path, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
+      })
+      return { response: answer, body: await readBody(answer) }
+    }
+    const { response, body } = await (options.listener ? keepListening(exchange, options.listener) : exchange())
     if (response.ok) {
       if (unsafe) csrfToken = null
       return body
     }
     const reason = reasonOf(body)
+    // A proxy's 502 or 504, or an error after the change was stored. 503 `busy` was never served.
+    if (options.listener && response.status >= 500 && !(response.status === 503 && reason === 'busy')) {
+      throw new OutcomeUnknownError()
+    }
     if (unsafe && !csrfRetried && response.status === 403 && reason?.startsWith('csrf_token')) {
       csrfRetried = true
       csrfToken = null

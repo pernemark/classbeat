@@ -1,0 +1,186 @@
+"""What the server says after a two-factor call acted and its answer was lost (#1608).
+
+The browser then keeps its old cookie. The page words these outcomes and offers a way out, and
+``frontend/src/components/account/twoFactorNoAnswer.test.tsx`` replays them: a change here changes
+what that page may promise.
+"""
+
+from typing import Any
+from uuid import UUID
+
+import httpx
+import pytest
+
+from authtools import ORIGIN, Env, session_cookie, set_cookies
+from classbeat.auth import totp
+from mfatools import Actor, step_of
+
+ANONYMOUS = (401, "not_authenticated")
+
+
+def said(response: httpx.Response) -> tuple[int, str | None]:
+    if response.status_code < 400:
+        return response.status_code, None
+    return response.status_code, response.json()["detail"]["reason"]
+
+
+async def lost(actor: Actor, method: str, path: str, json: Any = None) -> None:
+    """The server acts, and neither the body nor the cookie arrives."""
+    before = actor.token
+    response = await actor.call(method, path, json)
+    assert response.status_code < 300, response.text
+    actor.token = before
+
+
+def next_code(clock: list[float], secret: str) -> str:
+    """The app's next code: a step is taken once."""
+    clock[0] += totp.PERIOD
+    return totp.code_for_step(secret, step_of(clock[0]))
+
+
+async def started(actor: Actor) -> tuple[str, dict[str, str]]:
+    body = (await actor.post("/api/auth/mfa/totp/start")).json()
+    code = totp.code_for_step(body["secret"], step_of(totp.clock()))
+    return body["secret"], {"pending": body["pending"], "code": code}
+
+
+async def dead_session(actor: Actor, path: str, json: Any = None) -> tuple[int, str | None]:
+    """A POST with the replaced cookie, as the browser sends it: with the anonymous CSRF cookie that
+    the session read before it set (``Actor`` drops that one)."""
+    info = await actor.client.get("/api/auth/session", headers=session_cookie(actor.token))
+    jar = "; ".join(cookie.split(";")[0] for cookie in set_cookies(info))
+    headers = {
+        "Origin": ORIGIN,
+        "X-CSRF-Token": info.json()["csrf_token"],
+        "Cookie": f"{session_cookie(actor.token)['Cookie']}; {jar}",
+    }
+    response = await actor.client.post(path, headers=headers, json=json)
+    actor.client.cookies.clear()
+    return said(response)
+
+
+async def signed_in(actor: Actor) -> bool:
+    return (await actor.get("/api/auth/session")).json()["authenticated"]
+
+
+@pytest.mark.parametrize("role", ["admin", "user"])
+async def test_a_lost_turn_on(env: Env, make_actor: Any, clock: list[float], role: str) -> None:
+    user_id: UUID = await env.user("a@example.com", role=role)
+    actor = await make_actor(user_id)
+    secret, body = await started(actor)
+    await lost(actor, "POST", "/api/auth/mfa/totp/confirm", body)
+
+    assert not await signed_in(actor)
+    assert await dead_session(actor, "/api/auth/mfa/totp/confirm", body) == ANONYMOUS
+    assert await dead_session(actor, "/api/auth/mfa/totp/start") == ANONYMOUS
+
+    # The way out: sign in again, a code from the app, new recovery codes.
+    again = await make_actor(user_id)
+    status = (await again.get("/api/auth/mfa")).json()
+    assert status == {"totp_enabled": True, "recovery_codes_left": 10}
+    refused = said(await again.post("/api/auth/mfa/recovery-codes"))
+    assert refused == (403, "stepup_required")
+    if role == "admin":
+        assert said(await again.get("/api/admin/whoami")) == (403, "mfa_required")
+        path = "/api/auth/mfa/verify"  # the admin gate's code is the step-up too
+    else:
+        path = "/api/auth/mfa/stepup"
+    assert said(await again.post(path, {"code": next_code(clock, secret)})) == (200, None)
+    if role == "admin":
+        assert said(await again.get("/api/admin/whoami")) == (200, None)
+    codes = await again.post("/api/auth/mfa/recovery-codes")
+    assert len(codes.json()["recovery_codes"]) == 10
+
+
+async def test_a_lost_turn_off(env: Env, make_actor: Any, clock: list[float]) -> None:
+    actor = await make_actor(await env.user("a@example.com", role="admin"))
+    secret, _ = await actor.enroll()
+    await lost(actor, "DELETE", "/api/auth/mfa/totp")
+
+    # A second try asks for a step-up that no code can give.
+    assert said(await actor.call("DELETE", "/api/auth/mfa/totp")) == (403, "stepup_required")
+    code = {"code": next_code(clock, secret)}
+    assert said(await actor.post("/api/auth/mfa/stepup", code)) == (409, "totp_not_enabled")
+
+    # The way out: still signed in, and a reload shows it off, with the set-up open again.
+    assert await signed_in(actor)
+    status = (await actor.get("/api/auth/mfa")).json()
+    assert status == {"totp_enabled": False, "recovery_codes_left": 0}
+    assert said(await actor.get("/api/admin/whoami")) == (403, "mfa_required")
+    assert said(await actor.post("/api/auth/mfa/totp/start")) == (200, None)
+
+
+async def test_lost_new_recovery_codes(env: Env, make_actor: Any, clock: list[float]) -> None:
+    actor = await make_actor(await env.user())
+    secret, old = await actor.enroll()
+    await lost(actor, "POST", "/api/auth/mfa/recovery-codes")
+
+    assert await signed_in(actor)
+    dead = await actor.post("/api/auth/mfa/stepup", {"code": old[0]})
+    assert said(dead) == (400, "invalid_code")
+    # The way out: a code from the app when the step-up is old, then new codes.
+    await env.run("UPDATE sessions SET stepup_at = now() - interval '6 minutes'")
+    refused = said(await actor.post("/api/auth/mfa/recovery-codes"))
+    assert refused == (403, "stepup_required")
+    code = {"code": next_code(clock, secret)}
+    assert said(await actor.post("/api/auth/mfa/stepup", code)) == (200, None)
+    codes = await actor.post("/api/auth/mfa/recovery-codes")
+    assert len(codes.json()["recovery_codes"]) == 10
+
+
+@pytest.mark.parametrize("path", ["mfa/verify", "mfa/stepup", "reauth/totp"])
+async def test_a_lost_code_check_signs_this_browser_out(
+    env: Env, make_actor: Any, clock: list[float], path: str
+) -> None:
+    user_id = await env.user("a@example.com", role="admin")
+    actor = await make_actor(user_id)
+    secret, _ = await actor.enroll()
+    await lost(actor, "POST", f"/api/auth/{path}", {"code": next_code(clock, secret)})
+    assert not await signed_in(actor)
+    code = {"code": next_code(clock, secret)}
+    assert await dead_session(actor, f"/api/auth/{path}", code) == ANONYMOUS
+
+    again = await make_actor(user_id)
+    code = {"code": next_code(clock, secret)}
+    assert said(await again.post("/api/auth/mfa/verify", code)) == (200, None)
+
+
+async def test_starting_and_reading_change_nothing_so_they_may_be_given_up(
+    env: Env, make_actor: Any, clock: list[float]
+) -> None:
+    actor = await make_actor(await env.user("a@example.com", role="admin"))
+    secret, codes = await actor.enroll()
+    before = await env.row("SELECT * FROM mfa_totp")
+    token = actor.token
+    for method, path in [
+        ("POST", "/api/auth/mfa/totp/start"),
+        ("GET", "/api/auth/mfa"),
+        ("GET", "/api/admin/whoami"),
+        ("GET", "/api/auth/session"),
+    ]:
+        response = await actor.call(method, path)
+        assert said(response) == (200, None)
+        assert "set-cookie" not in response.headers
+    assert actor.token == token
+    assert await env.row("SELECT * FROM mfa_totp") == before
+    assert await env.scalar("SELECT count(*) FROM mfa_recovery_codes WHERE used_at IS NULL") == 10
+    assert said(await actor.post("/api/auth/mfa/stepup", {"code": codes[0]})) == (200, None)
+    code = {"code": next_code(clock, secret)}
+    assert said(await actor.post("/api/auth/mfa/stepup", code)) == (200, None)
+
+
+async def test_a_set_up_overtaken_by_another_device_ends_in_totp_changed(
+    env: Env, make_actor: Any, clock: list[float]
+) -> None:
+    """The one way a page's open set-up becomes ``totp_changed``: its own session stays valid."""
+    user_id = await env.user()
+    here, other = await make_actor(user_id), await make_actor(user_id)
+    _, body = await started(here)
+    secret, _ = await other.enroll()
+    confirm = "/api/auth/mfa/totp/confirm"
+    assert said(await here.post(confirm, body)) == (403, "stepup_required")
+    code = {"code": next_code(clock, secret)}
+    assert said(await here.post("/api/auth/mfa/stepup", code)) == (200, None)
+    for _ in range(2):  # and every further try of the same set-up
+        assert said(await here.post(confirm, body)) == (409, "totp_changed")
+    assert said(await here.post("/api/auth/mfa/totp/start")) == (200, None)

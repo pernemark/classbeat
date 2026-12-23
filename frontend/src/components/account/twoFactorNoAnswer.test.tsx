@@ -1,19 +1,29 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../api/client'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
 import { GuardProvider } from '../../auth/GuardProvider'
 import { SessionProvider } from '../../auth/SessionContext'
+import { reloadPage } from '../../lib/reloadPage'
 import { AdminLayout } from '../../pages/admin/AdminLayout'
+import { StepUpProvider, useAdminWrite } from '../../pages/admin/StepUp'
 import { SIGNED_IN, fakeApi, reason, type Handler } from '../../test/fakeApi'
 import { MfaPrompt, TwoFactor } from './TwoFactor'
 
-// #1608: setting up two-factor could stop without a code. Whatever request of the way gets no
-// answer, the page says so and the user can try again.
+// #1608: setting up two-factor could stop without a code. A read or a start with no answer is given up
+// and can be tried again. A change is not: the server may have acted. What it says afterwards is
+// copied from backend/tests/test_auth_mfa_lost_answers.py, which gets it from the real routes.
+
+vi.mock('../../lib/reloadPage', () => ({ reloadPage: vi.fn() }))
 
 const NEVER: Handler = () => new Promise<never>(() => undefined)
 const NO_ANSWER = 'The server did not answer in time. Try again.'
 const STARTED = { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/x', qr_svg: '<svg/>', pending: 'sealed' }
 const OFF = { totp_enabled: false, recovery_codes_left: 0 }
+const ON = { totp_enabled: true, recovery_codes_left: 10 }
+const CODES = { recovery_codes: ['aaaa-1111', 'bbbb-2222'] }
+const RELOAD = 'Reload the page'
+const LOST: Handler = () => Promise.reject(new TypeError('Failed to fetch'))
 const SET_UP = 'Set up authenticator'
 
 /** Answers in turn; the last one repeats. */
@@ -31,6 +41,29 @@ async function pass(ms: number) {
 async function press(name: string) {
   fireEvent.click(screen.getByRole('button', { name }))
   await pass(0)
+}
+/** An answer the test gives when it wants to. */
+function later() {
+  let give!: (answer: unknown) => void
+  const answer = new Promise<unknown>((resolve) => {
+    give = resolve
+  })
+  return { handler: (() => answer) as Handler, give: async (value: unknown) => { give(value); await pass(0) } }
+}
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+}
+/** The message, and the way out that is there with it. */
+async function expectUnknown(text: RegExp) {
+  expect(screen.getByText(text)).toHaveTextContent(/^We cannot tell whether that worked\./)
+  expect(screen.queryByText(/try again/i)).toBeNull()
+  vi.mocked(reloadPage).mockClear()
+  await press(RELOAD)
+  expect(reloadPage).toHaveBeenCalledTimes(1)
+}
+function expectKnown() {
+  expect(screen.queryByText(/We cannot tell/)).toBeNull()
+  expect(screen.queryByRole('button', { name: RELOAD })).toBeNull()
 }
 async function show(ui: React.ReactNode, routes: Record<string, Handler | object>) {
   const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, 'GET /api/auth/mfa': OFF, ...routes })
@@ -80,24 +113,6 @@ describe('two-factor set-up when a request gets no answer', () => {
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
   })
 
-  it('confirming says so and keeps the key; a set-up that was taken after all starts again', async () => {
-    await show(<TwoFactor />, {
-      'POST /api/auth/mfa/totp/start': inTurn(STARTED, { ...STARTED, secret: 'SECONDKEY' }),
-      'POST /api/auth/mfa/totp/confirm': inTurn(NEVER, () => reason(409, 'totp_changed')),
-    })
-    await press(SET_UP)
-    fireEvent.change(screen.getByLabelText('Code from the app'), { target: { value: '123456' } })
-    await press('Turn on two-factor')
-    await pass(ANSWER_TIMEOUT_MS)
-    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
-    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
-    await press('Turn on two-factor')
-    expect(screen.getByText('Your two-factor setup changed meanwhile. Start again.')).toBeInTheDocument()
-    await press(SET_UP)
-    expect(screen.getByText('SECONDKEY')).toBeInTheDocument()
-    expect(screen.getByLabelText('Code from the app')).toHaveValue('')
-  })
-
   it('the account page’s section says so and loads on Try again', async () => {
     await show(<TwoFactor />, { 'GET /api/auth/mfa': inTurn(NEVER, OFF) })
     expect(screen.getByText('Loading')).toBeInTheDocument()
@@ -120,20 +135,293 @@ describe('two-factor set-up when a request gets no answer', () => {
   })
 })
 
-describe('the code check after sign-in when a request gets no answer', () => {
-  it('says so when the check gets none, and goes on when only the session read after it gets none', async () => {
-    const onVerified = vi.fn()
-    await show(<MfaPrompt onVerified={onVerified} />, {
-      'GET /api/auth/session': inTurn(SIGNED_IN, NEVER),
-      'POST /api/auth/mfa/verify': inTurn(NEVER, {}),
+const TURN_ON = 'Turn on two-factor'
+const CONFIRM = '/api/auth/mfa/totp/confirm'
+const MAYBE_ON = /may already be on, so keep the entry in your authenticator app and reload the page/
+const MAYBE_OFF = /may already be off\. Reload the page/
+const OLD_CODES = /old recovery codes may no longer work\. Reload the page and make new ones/
+const CHECK = /Reload the page, and sign in again if you are asked to/
+const anonymous = () => reason(401, 'not_authenticated')
+
+async function turnOn(confirm: Handler | object, routes: Record<string, Handler | object> = {}) {
+  const api = await show(<TwoFactor />, {
+    'POST /api/auth/mfa/totp/start': STARTED,
+    [`POST ${CONFIRM}`]: confirm,
+    ...routes,
+  })
+  await press(SET_UP)
+  type('Code from the app', '123456')
+  await press(TURN_ON)
+  return api
+}
+/** What the Enter key does, whatever the button says. */
+async function enter(label: string) {
+  const form = screen.getByLabelText(label).closest('form')
+  if (form === null) throw new Error('no form')
+  fireEvent.submit(form)
+  await pass(0)
+}
+
+describe('turning two-factor on when the answer is late or lost', () => {
+  it('says it may be on, sends nothing more, and shows the codes of a late answer', async () => {
+    const answer = later()
+    const api = await turnOn(answer.handler)
+    await pass(ANSWER_TIMEOUT_MS - 1)
+    expectKnown()
+    await pass(1)
+    await expectUnknown(MAYBE_ON)
+    for (const next of [/sign in again and use a code from the app/, /make new recovery codes/, /set it up again/]) {
+      expect(screen.getByText(next)).toBeInTheDocument()
+    }
+    expect(screen.getByRole('button', { name: TURN_ON })).toBeDisabled()
+    await enter('Code from the app')
+    await pass(600_000)
+    expect(api.to('POST', CONFIRM)).toHaveLength(1)
+    await answer.give(CODES)
+    expectKnown()
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a lost connection', LOST],
+    ['a replaced session, after the browser sent it twice', anonymous],
+    ['codes that did not arrive whole', { recovery_codes: 'aaaa' }],
+  ])('says it may be on after %s, and sends nothing more', async (_name, answer) => {
+    const api = await turnOn(answer)
+    await expectUnknown(MAYBE_ON)
+    await enter('Code from the app')
+    expect(api.to('POST', CONFIRM)).toHaveLength(1)
+  })
+
+  it('a page that still holds the replaced session: refused token, anonymous session, 401', async () => {
+    const api = await turnOn(inTurn(() => reason(403, 'csrf_token_invalid'), anonymous), {
+      'GET /api/auth/session': inTurn(SIGNED_IN, SIGNED_IN, { authenticated: false, csrf_token: 'csrf-anon' }),
     })
-    fireEvent.change(screen.getByLabelText('Authenticator or recovery code'), { target: { value: '123456' } })
+    await expectUnknown(MAYBE_ON)
+    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
+    expect(api.to('POST', CONFIRM)).toHaveLength(2)
+  })
+
+  it('shows the codes that come with a session ended meanwhile', async () => {
+    await turnOn(
+      () =>
+        new Response(JSON.stringify({ detail: { reason: 'not_authenticated' }, enrolled: true, ...CODES }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    )
+    expect(screen.getByText('bbbb-2222')).toBeInTheDocument()
+    expectKnown()
+  })
+
+  it('keeps the codes until they are saved, whatever the session read would say', async () => {
+    const api = await turnOn(CODES, { 'GET /api/auth/session': inTurn(SIGNED_IN, SIGNED_IN, LOST) })
+    await pass(600_000)
+    // The page's own, and the token for the confirm. None after it.
+    expect(api.to('GET', '/api/auth/session')).toHaveLength(2)
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+    await press('I saved them')
+    expect(api.to('GET', '/api/auth/session')).toHaveLength(3)
+  })
+
+  it('a wrong code is an ordinary answer: the next one can be sent', async () => {
+    await turnOn(inTurn(() => reason(400, 'invalid_code'), CODES))
+    expectKnown()
+    await press(TURN_ON)
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+  })
+
+  it('starts again when another device turned it on meanwhile', async () => {
+    await turnOn(() => reason(409, 'totp_changed'), {
+      'POST /api/auth/mfa/totp/start': inTurn(STARTED, { ...STARTED, secret: 'SECONDKEY' }),
+    })
+    expect(screen.getByText('Your two-factor setup changed meanwhile. Start again.')).toBeInTheDocument()
+    await press(SET_UP)
+    expect(screen.getByText('SECONDKEY')).toBeInTheDocument()
+    expect(screen.getByLabelText('Code from the app')).toHaveValue('')
+  })
+})
+
+describe('turning two-factor off when the answer is late or lost', () => {
+  const REMOVE = '/api/auth/mfa/totp'
+  async function turnOff(remove: Handler | object, routes: Record<string, Handler | object> = {}) {
+    const api = await show(<TwoFactor />, { 'GET /api/auth/mfa': ON, [`DELETE ${REMOVE}`]: remove, ...routes })
+    await press('Remove two-factor')
+    await press('Remove two-factor') // the second one confirms
+    return api
+  }
+
+  it('says it may be off while listening, and a late answer shows it off', async () => {
+    const answer = later()
+    const api = await turnOff(answer.handler)
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(MAYBE_OFF)
+    expect(screen.getByRole('button', { name: 'Remove two-factor' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeDisabled()
+    await answer.give({})
+    expectKnown()
+    expect(screen.getByRole('button', { name: SET_UP })).toBeEnabled()
+    expect(api.to('DELETE', REMOVE)).toHaveLength(1)
+  })
+
+  it('says it may be off after a lost connection', async () => {
+    await turnOff(LOST)
+    await expectUnknown(MAYBE_OFF)
+  })
+
+  it('shows it off when it already was: the step-up no code can pass is not a dead end', async () => {
+    await turnOff(() => reason(403, 'stepup_required'), {
+      'POST /api/auth/mfa/stepup': () => reason(409, 'totp_not_enabled'),
+    })
+    type('Authenticator or recovery code', '123456')
+    await press('Continue')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: SET_UP })).toBeEnabled()
+  })
+})
+
+describe('new recovery codes when the answer is late or lost', () => {
+  const NEW = 'New recovery codes'
+  const PATH = 'POST /api/auth/mfa/recovery-codes'
+
+  it('says the old ones may be dead while listening, and shows the codes of a late answer', async () => {
+    const answer = later()
+    await show(<TwoFactor />, { 'GET /api/auth/mfa': ON, [PATH]: answer.handler })
+    await press(NEW)
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(OLD_CODES)
+    await answer.give(CODES)
+    expectKnown()
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+  })
+
+  it('says so after a lost connection', async () => {
+    await show(<TwoFactor />, { 'GET /api/auth/mfa': ON, [PATH]: LOST })
+    await press(NEW)
+    await expectUnknown(OLD_CODES)
+  })
+
+  it('shows them alone: no later read can fail over them, and no button makes others', async () => {
+    const api = await show(<TwoFactor />, { 'GET /api/auth/mfa': inTurn(ON, LOST), [PATH]: CODES })
+    await press(NEW)
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: NEW })).toBeNull()
+    expect(screen.queryByText(/try again/i)).toBeNull()
+    expect(api.to('GET', '/api/auth/mfa')).toHaveLength(1)
+  })
+})
+
+describe('the code checks when the answer is late or lost', () => {
+  const LABEL = 'Authenticator or recovery code'
+
+  it('after sign-in: says so while listening, goes on with a late answer and without the session read', async () => {
+    const onVerified = vi.fn()
+    const answer = later()
+    const api = await show(<MfaPrompt onVerified={onVerified} />, {
+      'GET /api/auth/session': inTurn(SIGNED_IN, NEVER),
+      'POST /api/auth/mfa/verify': answer.handler,
+    })
+    type(LABEL, '123456')
     await press('Verify')
     await pass(ANSWER_TIMEOUT_MS)
-    expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
-    expect(onVerified).not.toHaveBeenCalled()
-    await press('Verify')
+    await expectUnknown(CHECK)
+    await enter(LABEL)
+    expect(api.to('POST', '/api/auth/mfa/verify')).toHaveLength(1)
+    await answer.give({})
+    expectKnown()
     await pass(ANSWER_TIMEOUT_MS)
     expect(onVerified).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a lost connection', LOST],
+    ['the 401 of a replaced session', anonymous],
+  ])('after sign-in: says so after %s', async (_name, answer) => {
+    await show(<MfaPrompt onVerified={vi.fn()} />, { 'POST /api/auth/mfa/verify': answer })
+    type(LABEL, '123456')
+    await press('Verify')
+    await expectUnknown(CHECK)
+  })
+
+  it('step-up: cannot be closed while it is open, and a late answer lets the action run', async () => {
+    const answer = later()
+    await show(<TwoFactor />, {
+      'GET /api/auth/mfa': ON,
+      'POST /api/auth/mfa/recovery-codes': inTurn(() => reason(403, 'stepup_required'), CODES),
+      'POST /api/auth/mfa/stepup': answer.handler,
+    })
+    await press('New recovery codes')
+    type(LABEL, '123456')
+    await press('Continue')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(CHECK)
+    await answer.give({})
+    expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['Password', 'Confirm with password', 'POST /api/auth/reauth'],
+    [LABEL, 'Confirm with code', 'POST /api/auth/reauth/totp'],
+  ])('"confirm it is you" by %s: says so while listening, and a late answer lets the action run', async (label, button, route) => {
+    const answer = later()
+    await show(<TwoFactor />, {
+      'GET /api/auth/session': { ...SIGNED_IN, user: { ...SIGNED_IN.user, role: 'admin' } },
+      'GET /api/auth/identities': { identities: [], has_password: true, available: [] },
+      'POST /api/auth/mfa/totp/start': inTurn(() => reason(403, 'reauth_required'), STARTED),
+      [route]: answer.handler,
+    })
+    await press(SET_UP)
+    type(label, '123456')
+    await press(button)
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(CHECK)
+    await answer.give({})
+    expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
+  })
+
+  function Write({ done }: { done: () => void }) {
+    const write = useAdminWrite()
+    const go = () => {
+      let asked = false
+      void write(() => {
+        if (asked) return Promise.resolve(done())
+        asked = true
+        return Promise.reject(new ApiError(403, 'stepup_required', null, undefined))
+      }).catch(() => undefined)
+    }
+    return <button onClick={go}>Write</button>
+  }
+
+  it('admin step-up: cannot be closed while it is open, and a late answer lets the write run', async () => {
+    const done = vi.fn()
+    const answer = later()
+    const api = await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={done} /></StepUpProvider>, {
+      'POST /api/auth/mfa/stepup': answer.handler,
+    })
+    await press('Write')
+    type(LABEL, '123456')
+    await press('Continue')
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(CHECK)
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    type(LABEL, '654321')
+    await enter(LABEL)
+    expect(api.to('POST', '/api/auth/mfa/stepup')).toHaveLength(1)
+    await answer.give({})
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('admin step-up: says so after a lost connection, and stays', async () => {
+    await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={vi.fn()} /></StepUpProvider>, {
+      'POST /api/auth/mfa/stepup': LOST,
+    })
+    await press('Write')
+    type(LABEL, '123456')
+    await press('Continue')
+    await expectUnknown(CHECK)
   })
 })

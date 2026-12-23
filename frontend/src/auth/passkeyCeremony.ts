@@ -1,7 +1,6 @@
 import { ApiError } from '../api/client'
 import { errorMessage } from '../api/messages'
 import {
-  reauthFinish,
   reauthStart,
   registerFinish,
   registerStart,
@@ -75,10 +74,9 @@ async function reportUnknown(error: unknown, options: Record<string, unknown>, g
   if (rpId !== null && id !== null) await signalUnknownCredential(rpId, id)
 }
 
-/** Proves recent authentication with a passkey, for a signed-in user. */
-export async function reauthWithPasskey(): Promise<void> {
-  const got = await getCredential(await reauthStart())
-  await reauthFinish(got.json)
+/** The browser's part of proving recent authentication; `reauthFinish` then sends the result. */
+export async function passkeyForReauth(): Promise<CeremonyResult['json']> {
+  return (await getCredential(await reauthStart())).json
 }
 
 /** The sentence for a failed ceremony: the browser's own failures, else the API's reasons. */

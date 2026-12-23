@@ -819,6 +819,7 @@ export const en = {
     'Do it anyway: you decide it was not added. The next design adds it again, so you may get two copies.',
   'class.attach.addAgain': 'Add it again',
   'common.tryAgain': 'Try again',
+  'common.reload': 'Reload the page',
   'newclass.eyebrow': 'Advanced',
   'newclass.title': 'Design a class',
   'newclass.loading': 'Loading your MOWL music',
@@ -1853,6 +1854,19 @@ export const en = {
   'mfa.recoveryText': '{title} Each works once in place of an app code. They will not be shown again.',
   'mfa.recoveryList': 'Recovery codes',
   'mfa.saved': 'I saved them',
+  'mfa.unknown.on':
+    'We cannot tell whether that worked. Two-factor may already be on, so keep the entry in your authenticator app and reload the page.',
+  'mfa.unknown.onSignIn': 'If you are asked to, sign in again and use a code from the app.',
+  'mfa.unknown.onCodes':
+    'If two-factor is on, make new recovery codes under Account, Sign-in and security.',
+  'mfa.unknown.onAgain': 'If it is off, delete the entry in the app and set it up again.',
+  'mfa.unknown.off':
+    'We cannot tell whether that worked. Two-factor may already be off. Reload the page to check.',
+  'mfa.unknown.codes':
+    'We cannot tell whether that worked. Your old recovery codes may no longer work. Reload the page and make new ones.',
+  'mfa.unknown.codesStepUp': 'You may be asked for a code from your authenticator app first.',
+  'mfa.unknown.check':
+    'We cannot tell whether that worked. Reload the page, and sign in again if you are asked to.',
   'mfa.setUp': 'Set up authenticator',
   'mfa.scan': 'Scan this code with an authenticator app, or type the key.',
   'mfa.qrLabel': 'Authenticator QR code',

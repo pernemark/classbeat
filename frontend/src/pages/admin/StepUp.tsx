@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
-import { stepUp } from '../../api/auth'
+import { stepUp } from '../../api/mfa'
 import { adminError } from '../../api/admin'
 import { ApiError } from '../../api/client'
+import { OutcomeUnknownError } from '../../api/deadline'
 import { PromptCancelled } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
+import { UnknownOutcome } from '../../components/account/UnknownOutcome'
 import { Field, Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
@@ -51,6 +53,8 @@ export function StepUpProvider({
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  // While a sent code has no answer the dialog stays: closing it would let a second one be sent.
+  const [sending, setSending] = useState(false)
   const waiters = useRef<Waiter[]>([])
   // What had focus when the prompt opened (the button that started the write): focus goes back to it.
   const opener = useRef<HTMLElement | null>(null)
@@ -107,10 +111,10 @@ export function StepUpProvider({
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!next) finish('cancelled')
+          if (!next && !sending) finish('cancelled')
         }}
       >
-        {open ? <StepUpDialog onDone={finish} openerRef={opener} /> : null}
+        {open ? <StepUpDialog onDone={finish} openerRef={opener} busy={sending} onBusy={setSending} /> : null}
       </Dialog>
     </StepUpContext.Provider>
   )
@@ -120,27 +124,36 @@ export function StepUpProvider({
 function StepUpDialog({
   onDone,
   openerRef,
+  busy,
+  onBusy: setBusy,
 }: {
   onDone: (outcome: 'ok' | 'cancelled' | 'mfa') => void
   openerRef: RefObject<HTMLElement | null>
+  busy: boolean
+  onBusy: (busy: boolean) => void
 }) {
   const { refresh } = useSession()
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [unknown, setUnknown] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const typed = code.trim()
     setCode('') // not kept once sent, right or wrong
-    if (typed === '') return
+    if (typed === '' || busy) return
     setBusy(true)
     setError(null)
-    stepUp(typed).then(
+    stepUp(typed, setUnknown).then(
       () => {
+        setBusy(false)
         onDone('ok')
       },
       (caught: unknown) => {
+        if (caught instanceof OutcomeUnknownError) {
+          setUnknown(true) // and still busy: the page has to be loaded again
+          return
+        }
         setBusy(false)
         if (caught instanceof ApiError && caught.status === 401) {
           onDone('cancelled')
@@ -170,6 +183,7 @@ function StepUpDialog({
         Admin changes need a fresh code from your authenticator app, or one of your recovery codes.
       </DialogDescription>
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
+      {unknown ? <UnknownOutcome of="check" /> : null}
       <form onSubmit={submit}>
         <Field
           label="Authenticator or recovery code"
@@ -187,6 +201,7 @@ function StepUpDialog({
           </Button>
           <Button
             variant="ghost"
+            disabled={busy}
             onClick={() => {
               onDone('cancelled')
             }}
