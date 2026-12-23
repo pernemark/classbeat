@@ -9,9 +9,7 @@ the local maps. No model, no network, no database.
 This is the CI fixture run, not the quality gates: the studio gates of plan section 7 on the
 owner's real corpus (#1298) come before any default switch."""
 
-import copy
 import json
-from collections.abc import Mapping
 from typing import Any
 
 import pytest
@@ -22,50 +20,10 @@ from classbeat.agent.studio_mix import StudioTrack
 from classbeat.design.track_map_policy import valid_track_map
 from classbeat.evals.studio import load_studio_cases, run_studio_case, studio_tracks
 from classbeat.spotdown.studio_map_model import StudioMap, stored_timing_class, studio_map
-from spotdownfake import example
+from studiodesigntools import document
 from test_evals_studio_smoke import script
 
 CASES = load_studio_cases()
-
-
-def document(local: Mapping[str, Any], n: int) -> dict[str, Any]:
-    """spotdown's analysis of the n-th synthetic track: the local map's facts, as analysis-v1."""
-    song = local["songs"][0]
-    duration, bpm, first = float(local["duration"]), float(song["bpm"]), song["first_downbeat"]
-    beat = 60.0 / bpm
-    beats = [round(first + beat * k, 4) for k in range(int((duration - first) / beat))]
-    half = duration / 2
-    doc = copy.deepcopy(example("analysis-v1.minimal.json"))
-    doc["analysis_id"] = f"an_studio{n:04d}"
-    doc["provenance"]["audio"] |= {"sha256": f"{n:064x}", "file_duration_s": duration}
-    doc["signal"] |= {"duration_s": duration, "content_start_s": 0.0, "content_end_s": duration}
-    doc["signal"]["silence_regions"] = [  # #1328: a trailing silence, a trusted cut candidate
-        {"start_s": duration - 0.5, "end_s": duration, "confidence": 0.9, "method": "measured"}
-    ]
-    seconds = int(duration)
-    doc["signal"]["energy"]["full"]["values"] = [0.2 if t < half else 0.9 for t in range(seconds)]
-    doc["tempo"]["bpm"] = bpm
-    doc["grid"] = {
-        "beats": {"times_s": beats, "confidence": 0.9, "method": "estimated"},
-        "downbeats": {"times_s": beats[::4], "confidence": 0.8, "method": "estimated"},
-        "phrases": [  # #1328: 8-bar phrases, trusted cut candidates
-            {"start_s": t, "end_s": round(t + 8 * 4 * beat, 4), "bars": 8, "confidence": 0.7,
-             "method": "estimated"}
-            for t in beats[::32]
-        ],
-    }  # fmt: skip
-    doc["structure"]["segments"] = [
-        {"id": "s1", "start_s": 0.0, "end_s": half, "boundary_confidence": 0.8,
-         "method": "estimated"},
-        {"id": "s2", "start_s": half, "end_s": duration, "boundary_confidence": 0.8,
-         "method": "estimated"},
-    ]  # fmt: skip
-    doc["events"] = [
-        {"kind": "drop", "start_s": e["t"], "strength": 0.9, "confidence": 0.8,
-         "method": "estimated"}
-        for e in local["events"]
-    ]  # fmt: skip
-    return doc
 
 
 def spotdown_tracks(count: int) -> tuple[StudioTrack, ...]:

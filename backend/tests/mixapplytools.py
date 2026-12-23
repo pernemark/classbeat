@@ -17,8 +17,8 @@ from classbeat.jobs import KindRegistry, queue
 from classbeat.jobs.runner import Execution, RunConfig, execute
 from classbeat.swedebeat_studio.apply_kind import APPLY_MIX_CHOICES, KIND
 from songtools import new_key
+from studiodesigntools import approved, design_script, run_kind, start_design
 from studiotools import StudioEnv, StudioRider, pick_script
-from test_swedebeat_studio_design import approved, design_script, run_kind, start_design
 
 LENGTH = 240.0
 # Every odd track cut at its end (223.53 s once snapped), crossfades 8: composes to 1798.12 s.

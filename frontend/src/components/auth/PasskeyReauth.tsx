@@ -1,14 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { listPasskeys } from '../../api/passkeys'
-import { passkeyErrorMessage, reauthWithPasskey } from '../../auth/passkeyCeremony'
+import { listPasskeys, reauthFinish } from '../../api/passkeys'
+import { passkeyErrorMessage, passkeyForReauth } from '../../auth/passkeyCeremony'
 import { useSession } from '../../auth/SessionContext'
 import { passkeysSupported } from '../../auth/webauthn'
 import { useT } from '../../i18n/I18n'
 import { Button } from '../ui/button'
-import type { useAction } from '../forms'
+import type { useAccountChange } from '../account/useAccountChange'
 
 interface Props {
-  action: ReturnType<typeof useAction>
+  action: ReturnType<typeof useAccountChange>
   onDone: (success: boolean) => void
 }
 
@@ -44,8 +44,11 @@ export function PasskeyReauth({ action, onDone }: Props): ReactNode {
       disabled={action.busy}
       onClick={() => {
         void action.run(async () => {
-          await reauthWithPasskey()
-          onDone(true)
+          const credential = await passkeyForReauth() // the browser's dialog: Cancel works meanwhile
+          await action.send(async (listener) => {
+            await reauthFinish(credential, listener)
+            onDone(true)
+          })
         }, passkeyErrorMessage)
       }}
     >

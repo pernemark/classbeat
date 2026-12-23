@@ -1,5 +1,6 @@
 import { del, get, post, request } from './client'
 import { count, flag, list, object, optionalText, strings, text } from './decode'
+import type { Listener } from './deadline'
 
 // Endpoints of ADR 0019 (backend/src/classbeat/auth/passkey_*_routes.py). The credentials the
 // browser makes travel as the `toJSON()` form of a PublicKeyCredential; the server verifies
@@ -77,6 +78,7 @@ export async function signinFinish(credential: CredentialJson): Promise<{ role: 
   return { role: text(body, 'role') }
 }
 
-export async function reauthFinish(credential: CredentialJson): Promise<void> {
-  await post('/api/auth/passkeys/reauth/finish', { credential })
+/** Replaces the session, so it is never given up once sent (`deadline.ts`). */
+export async function reauthFinish(credential: CredentialJson, listener: Listener): Promise<void> {
+  await request('POST', '/api/auth/passkeys/reauth/finish', { body: { credential }, listener })
 }

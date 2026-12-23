@@ -1,3 +1,4 @@
+import { keepListening, OutcomeUnknownError, withDeadline, type Listener } from './deadline'
 import { object, type JsonObject } from './decode'
 
 /** An error answer from the API: HTTP status plus the machine-readable `detail.reason`. */
@@ -113,8 +114,8 @@ export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject
 // Uses the token its own read returned, never the shared one read back afterwards: another
 // request may finish meanwhile and drop it. A token that is stale by the time it is sent gets one
 // CSRF 403 and a fresh read in `request()`.
-async function currentCsrfToken(): Promise<string> {
-  const token = csrfToken ?? tokenOf(await fetchSessionJson())
+async function currentCsrfToken(signal?: AbortSignal): Promise<string> {
+  const token = csrfToken ?? tokenOf(await fetchSessionJson(signal))
   if (token === null) throw new ApiError(500, 'no_csrf_token', null, undefined)
   return token
 }
@@ -124,6 +125,19 @@ export interface RequestOptions {
   /** Extra request headers (an `Idempotency-Key`); never CSRF or content type. */
   headers?: Record<string, string>
   signal?: AbortSignal
+  /** Gives up with `NoAnswerError` after this long, the CSRF read and the retries included (`deadline.ts`). */
+  timeoutMs?: number
+  /**
+   * For a call the server may have acted on (`keepListening`): never given up once it is sent, told here
+   * when its answer is late, and `OutcomeUnknownError` when it is lost. Only the CSRF read before it, which
+   * changes nothing, has the deadline.
+   */
+  listener?: Listener
+  /**
+   * With `listener`: a 503 `busy` of this route is always from before it acted. Say so only when the backend
+   * does nothing that can answer `busy` after its commit (giving rate-limit slots back can); else it is unknown.
+   */
+  busyIsRefusal?: boolean
 }
 
 /**
@@ -139,25 +153,47 @@ export async function request(
   path: string,
   options: RequestOptions = {},
 ): Promise<unknown> {
+  const { timeoutMs, ...rest } = options
+  if (timeoutMs === undefined) return send(method, path, rest)
+  return withDeadline((signal) => send(method, path, { ...rest, signal }), timeoutMs, rest.signal)
+}
+
+async function send(
+  method: string,
+  path: string,
+  options: Omit<RequestOptions, 'timeoutMs'>,
+): Promise<unknown> {
   const unsafe = !SAFE_METHODS.has(method)
   let csrfRetried = false
   let sessionRetried = false
   for (;;) {
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-    if (unsafe) headers[CSRF_HEADER] = await currentCsrfToken()
-    const response = await fetch(path, {
-      method,
-      headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: options.signal,
-    })
-    const body = await readBody(response)
+    if (unsafe) {
+      headers[CSRF_HEADER] = await (options.listener
+        ? withDeadline(currentCsrfToken)
+        : currentCsrfToken(options.signal))
+    }
+    const exchange = async () => {
+      const answer = await fetch(path, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
+      })
+      return { response: answer, body: await readBody(answer) }
+    }
+    const { response, body } = await (options.listener ? keepListening(exchange, options.listener) : exchange())
     if (response.ok) {
       if (unsafe) csrfToken = null
       return body
     }
     const reason = reasonOf(body)
+    // A proxy's 502 or 504, or an error after the change was stored; a `busy` too, unless the call rules it out.
+    const refused = options.busyIsRefusal === true && response.status === 503 && reason === 'busy'
+    if (options.listener && response.status >= 500 && !refused) {
+      throw new OutcomeUnknownError()
+    }
     if (unsafe && !csrfRetried && response.status === 403 && reason?.startsWith('csrf_token')) {
       csrfRetried = true
       csrfToken = null

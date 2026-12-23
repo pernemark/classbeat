@@ -13,7 +13,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Com
     <MenuPrimitive.Portal>
       <MenuPrimitive.Content
         sideOffset={sideOffset}
-        className={cn('z-50 min-w-44 rounded-md border border-line bg-surface p-1 text-text', className)}
+        className={cn('menu-content z-50 min-w-44 rounded-md border border-line bg-surface p-1 text-text', className)}
         {...props}
       />
     </MenuPrimitive.Portal>
