@@ -18,8 +18,9 @@ dependencies = [
     # Installed without its `analysis` extra, so no librosa, numba, llvmlite or scipy (#1358).
     "mowl-workouts==0.13.0",
     # The render child (studio/renderchild.py) and the preview key (preview/identity.py) import
-    # these; they came through mowl-workouts and librosa until #1358. Pinned at the versions
-    # locked before, so renders and preview keys (libsndfile and soxr versions) do not change.
+    # these; they came through mowl-workouts and librosa until #1358. Pinned exactly: the
+    # libsndfile and soxr versions are part of a preview clip's key (ADR 0042 section 6.4). #1619
+    # moved soxr to 1.2.0, so the keys changed once; a clip is made again when it is asked for.
     "numpy==2.5.5",
     # ADR 0012 section 3: 2.54.0 is the last release on httpx (3.x requires httpx2, which the
     # egress allowlist is not built on); the `httpx2` extra is never installed. Review with #120.
