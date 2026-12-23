@@ -3,11 +3,11 @@
 Every route that gives slots back after its commit does it through
 ``flowtools.give_back_after_commit``: the answer, its cookies and its mails go out, the failure is
 logged without values, and the slot stays taken. A route that gives them back before it commits
-awaits the release itself, and its 503 ``busy`` is true: nothing happened. ``SITES`` lists both.
+awaits the release itself, and its 503 ``busy`` is true: nothing happened.
+``test_auth_release_sites.py`` lists both.
 The two-factor and re-authentication sessions are in ``test_auth_mfa_lost_answers.py``.
 """
 
-import ast
 import asyncio
 import logging
 from collections.abc import AsyncIterator
@@ -19,7 +19,6 @@ import psycopg
 import pytest
 from sqlalchemy.exc import OperationalError
 
-import classbeat
 from authtools import Env, running_env
 from classbeat import auth
 from classbeat.auth import mfa, totp
@@ -376,67 +375,3 @@ async def test_the_fake_failure_is_the_real_one() -> None:
     failure = lock_timeout()
     assert isinstance(failure, OperationalError)
     assert getattr(failure.orig, "sqlstate", None) == "55P03"
-
-
-AFTER, BEFORE = "after the commit", "before the commit"
-SITES = {
-    ("auth/email_revert_routes.py", "revert_email"): [AFTER],
-    ("auth/mfa_routes.py", "_verify_code"): [AFTER],
-    ("auth/mfa_routes.py", "confirm_enrollment"): [AFTER],
-    ("auth/oauth_handoff.py", "confirm_provider_signup"): [BEFORE],
-    ("auth/oidc/token_routes.py", "token"): [AFTER],
-    ("auth/passkey_reauth_routes.py", "reauth_finish"): [AFTER],
-    ("auth/passkey_signin_routes.py", "signin_finish"): [AFTER, AFTER],
-    ("auth/reset_routes.py", "complete_reset"): [AFTER],
-    ("auth/signin_routes.py", "reauthenticate"): [BEFORE],
-    ("auth/signin_routes.py", "sign_in"): [AFTER],
-    ("auth/signup_routes.py", "confirm_sign_up"): [BEFORE],
-    ("connections/routes.py", "connect_mowl_route"): [AFTER],
-    # The first gives the slots back for a refusal of this server's key: nothing was stored.
-    ("connections/swedebeat_routes.py", "connect_swedebeat_route"): [BEFORE, AFTER],
-    ("spotify/routes.py", "spotify_callback"): [AFTER],
-}
-
-
-def _name(node: ast.expr) -> str:
-    return node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "")
-
-
-def _gives_back(node: ast.AST) -> bool:
-    """``<attempt>.succeed()``, or ``<...>.limiter.release(...)``."""
-    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
-        return False
-    if node.func.attr == "succeed":
-        return True
-    return node.func.attr == "release" and "limiter" in _name(node.func.value)
-
-
-def _sites(source: str) -> dict[str, list[str]]:
-    found: dict[str, list[str]] = {}
-    for function in ast.walk(ast.parse(source)):
-        if not isinstance(function, ast.AsyncFunctionDef):
-            continue
-        calls = [n for n in ast.walk(function) if isinstance(n, ast.Call)]
-        wrapped = {
-            id(argument)
-            for call in calls
-            if _name(call.func) == "give_back_after_commit"
-            for argument in call.args
-        }
-        gives = sorted((c for c in calls if _gives_back(c)), key=lambda c: c.lineno)
-        if gives:
-            found[function.name] = [AFTER if id(c) in wrapped else BEFORE for c in gives]
-    return found
-
-
-def test_every_place_that_gives_a_slot_back_is_listed() -> None:
-    """A new one is a decision: after the commit it needs ``give_back_after_commit``."""
-    root = Path(classbeat.__file__).parent
-    found = {
-        (path.relative_to(root).as_posix(), function): kinds
-        for path in sorted(root.rglob("*.py"))
-        # Not the rate limiter: the event streams' in-memory count of open streams.
-        if path != root / "jobs/events_routes.py"
-        for function, kinds in _sites(path.read_text(encoding="utf-8")).items()
-    }
-    assert found == SITES
