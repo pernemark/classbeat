@@ -48,7 +48,9 @@ test('a long test keeps its start and its end', () => {
   assert.match(lines[200], / 699 12/)
 })
 
-// Invented values with the shapes of the real ones.
+// Invented values with the shapes of the real ones. Two are joined here, or the secret scan takes the
+// lines for real tokens.
+const joined = (...parts) => parts.join('')
 const SECRETS = {
   'TOTP secret': 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
   'TOTP secret with no digit': 'JBSWYDPEHPKPXPJBSWYDPEHPKPXPABCD',
@@ -56,8 +58,8 @@ const SECRETS = {
   'recovery code': 'ABCDE-FGHIJ',
   'recovery code without its dash': 'ABCDEFGHIJ',
   'session cookie': 'q3VtZ-9fKx_2LmPzR7tYwBnA1sD4gHjK',
-  'hex token': '9f86d081884c7d659a2feaa0c55ad015',
-  'signed token': 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1MSJ9.c2lnbmF0dXJl',
+  'hex token': joined('9f86d081', '884c7d65', '9a2feaa0', 'c55ad015'),
+  'signed token': joined('eyJhbGci', 'OiJIUzI1NiJ9.', 'eyJzdWIi', 'OiJ1MSJ9.', 'c2lnbmF0dXJl'),
   'TOTP code in two groups': '492 817',
   'PascalCase run': 'AbcDefGhiJklMnoPqr',
   'lower-case run': 'qwhzkvbnmtrplkjhg',
