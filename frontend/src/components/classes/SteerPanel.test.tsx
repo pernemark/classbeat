@@ -63,7 +63,10 @@ describe('the Steer the design panel', () => {
   it('reads the pending messages once the flag is known to be on', async () => {
     const api = setup()
     await box()
-    expect(api.to('GET', PENDING)).toHaveLength(1)
+    // The box is on the page before the effect that reads the list has run.
+    await waitFor(() => {
+      expect(api.to('GET', PENDING)).toHaveLength(1)
+    })
   })
 
   it('fills the box from the quick changes, one after another', async () => {

@@ -28,7 +28,9 @@ deployed"), so nothing has to migrate from a clone.
    `/maint`. The files are root-owned and readable by all, never writable by group or others
    (`chmod -R a+rX,go-w`); no exec bit is needed, because `db-functions` runs
    `sh /queue/db-functions.sh`. The image ends with `USER postgres` (Trivy DS-0002), and compose
-   keeps `user: postgres` on both services so the group 10010 survives (no gosu re-exec).
+   keeps `user: postgres` on both services so the group 10010 survives. As built since #1600, the
+   image has no `gosu` (the Dockerfile deletes the base image's copy), so it cannot be started as
+   root.
    `compose.prod.yaml` uses it for `db` and `db-functions` and bind-mounts nothing: the only
    mounts are the named volume and a tmpfs. It holds SQL and a shell script, no secret. Same tags
    as the app image (`X.Y.Z`, `X.Y` for a release, `sha-<short>`), both platforms, provenance and

@@ -136,6 +136,100 @@ printf 'services:\n  web:\n    "env_file": ./secrets/app_secret_key\n' > "$insta
 expect "real render: a quoted env_file of a secret file" 1 'services\.web\.environment: 1 variable'
 printf 'services:\n  worker:\n    ? env_file\n    : ./secrets/connection_kek\n' > "$install/compose.extra.yaml"
 expect "real render: an explicit env_file key" 1 'services\.worker\.environment: 1 variable'
+# A secret file of one line without `=` (the real shape, #1611). Which rule refuses it depends on the
+# Compose version, so ask this one whether it reads such a line at all, and whether the render gets a variable from it.
+echo "compose $(docker compose version --short)"
+printf '%s' "$canary" > "$work/bare.env"
+printf 'services:\n  p:\n    image: busybox\n    env_file: ./bare.env\n' > "$work/bare.yaml"
+if ! bare_json="$(docker compose -f "$work/bare.yaml" config --format json 2>/dev/null)"; then
+  bare_refusal='docker compose config fails with your \.env: .*an env_file it names, does not parse \(no env_file is allowed: remove it\)'
+elif [ "$(jq '.services.p.environment // {} | length' <<<"$bare_json")" = 0 ]; then
+  bare_refusal='no env_file, .*remove it, set .*\.env.*secrets/.*services\.worker\.env_file'
+else
+  bare_refusal='variables not on the allow-list .*remove env_file, set .*\.env.*secrets/.*services\.worker\.environment: 1 variable'
+fi
+printf '%s' "$canary" > "$install/secrets/connection_kek"
+expect "real render: an env_file of a bare-line secret file" 1 "$bare_refusal"
+mksecrets
+# An env_file that sets only a variable the files already set is refused too (#1611).
+printf 'CLASSBEAT_LOG_LEVEL=INFO\n' > "$install/allowed.env"
+printf 'services:\n  web:\n    env_file: ./allowed.env\n' > "$install/compose.extra.yaml"
+expect "real render: an env_file of allowed variables only" 1 'no env_file, .*services\.web\.env_file'
+# However the key is spelled, and through extends.
+refused='no env_file, .*services\.web\.env_file'
+printf 'services: {web: {"env_file": [./allowed.env]}}\n' > "$install/compose.extra.yaml"
+expect "real render: a quoted flow env_file of allowed variables" 1 "$refused"
+printf 'services:\n  web:\n    ? env_file\n    : ./allowed.env\n' > "$install/compose.extra.yaml"
+expect "real render: an explicit env_file key of allowed variables" 1 "$refused"
+printf 'services:\n  web:\n    env_file: ./allowed.env\n' > "$install/included.yaml"
+printf 'services:\n  web:\n    extends: {file: ./included.yaml, service: web}\n' > "$install/compose.extra.yaml"
+expect "real render: an env_file through extends" 1 "$refused"
+# The render without interpolation is the only method: whatever goes wrong in it, or in the probe before
+# it, is a refusal that says what to do, and nothing else is printed. Stubs of docker and jq make each
+# fault; the files themselves hold no env_file, so only the fault can refuse them.
+min="$(sed -n 's/^compose_min=//p' "$root/scripts/check-prod-compose-setup.bash")"
+for f in docs/runbooks/vps-deploy.md compose.prod.lan.yaml compose.prod.loopback.yaml compose.prod.spotdown.yaml; do
+  if [ -n "$min" ] && [ "$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+ or later' "$root/$f")" = "$min or later" ]; then ok "$f names the minimum Compose version"
+  else bad "$f does not name Compose $min or later, the minimum of the check"; fi
+done
+faulty="$work/faulty"; mkdir -p "$faulty"
+cat > "$faulty/docker" <<STUB
+#!/usr/bin/env bash
+at=render; [[ " \$* " != *"/probe.yaml "* ]] || at=probe
+[[ " \$* " == *" --no-interpolate "* ]] || at=plain
+case "\$at \${FAULT:-}" in
+  "probe probe-no-key") "$real_docker" "\$@" | "$(command -v jq)" 'del(.services.p.env_file)' ;;
+  "probe probe-fails"|"render render-fails") "$real_docker" "\$@"; exit 1 ;;   # whole output, bad status
+  "render render-empty") ;;
+  "render render-cut") "$real_docker" "\$@" | head -c 200 ;;
+  "render render-lacks-service") "$real_docker" "\$@" | "$(command -v jq)" 'del(.services.worker)' ;;
+  "render render-lacks-services") echo '{}' ;;
+  *) exec "$real_docker" "\$@" ;;
+esac
+STUB
+cat > "$faulty/jq" <<STUB
+#!/usr/bin/env bash
+# Fails on call number JQ_FAILS_AT, after the right output: only its status tells.
+echo >> "$work/jq-calls"
+"$(command -v jq)" "\$@"; rc=\$?
+[[ "\$(wc -l < "$work/jq-calls")" -ne "\${JQ_FAILS_AT:-0}" ]] || exit 5
+exit "\$rc"
+STUB
+chmod +x "$faulty/docker" "$faulty/jq"
+unchecked='check-prod-compose: the compose files could not be checked for env_file: '
+fault_case() {   # fault_case NAME FAULT JQ_FAILS_AT REFUSAL: the whole output is that one refusal
+  local out rc=0
+  : > "$work/jq-calls"
+  out="$(PATH="$faulty:$PATH" FAULT="$2" JQ_FAILS_AT="$3" run_check)" || rc=$?
+  if [ "$rc" = 1 ] && [ "$out" = "$unchecked$4" ]; then ok "not checked: $1"; else bad "not checked: $1 (rc $rc, want 1 and '$4'): $(tail -3 <<<"$out")"; fi
+}
+printf 'x-note: fine\n' > "$install/compose.extra.yaml"
+# shellcheck disable=SC2016  # literal backticks
+norender='`docker compose --profile '"'*'"' config --no-interpolate`'
+fault_case "the probe does not show the key" probe-no-key 0 \
+  "this Docker Compose is too old to show the key. Update it to $min or later (\`docker compose version\` shows yours)"
+fault_case "the probe fails" probe-fails 0 \
+  "\`docker compose config --no-interpolate\` fails on a file of this script's own. Update Docker Compose to $min or later (\`docker compose version\` shows yours); if it is, run \`docker compose config -q\` yourself to read its message"
+fault_case "jq fails on the probe" '' 1 \
+  "jq failed on the render of a file of this script's own, or that render is not whole (is jq installed?)"
+render_fails="$norender fails on them although the plain render passes. A variable in an include or extends path does that: write the path out. Else run it yourself with -q to read Compose's message (not printed here)"
+fault_case "the render fails" render-fails 0 "$render_fails"
+fault_case "the render is empty" render-empty 0 "$norender printed nothing. Run it yourself to see why"
+not_whole="what $norender printed is not one whole JSON document with services, or jq failed. Run the check again; if it stays, update Docker Compose to $min or later, and jq"
+fault_case "the render is cut short" render-cut 0 "$not_whole"
+fault_case "the render has no services" render-lacks-services 0 "$not_whole"
+fault_case "the render lacks a service" render-lacks-service 0 \
+  "$norender shows other services than the plain render. Write every include and extends path out, without a variable"
+fault_case "jq fails on the plain render" '' 2 \
+  "the plain render is not one whole JSON document with services, or jq failed. Run the check again; if it stays, update Docker Compose to $min or later, and jq"
+fault_case "jq fails on the render's services" '' 3 "$not_whole"
+for n in 4 5; do fault_case "jq fails on call $n" '' "$n" "jq failed on the renders. Run the check again; if it stays, update jq"; done
+# No stub: Compose itself cannot open a path that holds a variable when nothing is filled in.
+printf 'services:\n  web:\n    environment: {CLASSBEAT_LOG_LEVEL: INFO}\n' > "$install/included.yaml"
+# shellcheck disable=SC2016  # Compose expands it, not this shell
+printf 'services:\n  web:\n    extends: {file: "./${CHECK_1611:-included}.yaml", service: web}\n' > "$install/compose.extra.yaml"
+fault_case "a variable in an extends path" '' 0 "$render_fails"
+rm -f "$install/allowed.env" "$install/included.yaml" "$install/compose.extra.yaml"
 printf 'services:\n  spy:\n    image: busybox\n    profiles: [ops]\n' > "$install/compose.extra.yaml"
 expect "real render: a profiled service" 1 'not on the allow-list.*services\.spy'
 printf 'services:\n  web:\n    networks: [spynet]\nnetworks:\n  spynet:\n    external: true\n    name: other\n' > "$install/compose.extra.yaml"

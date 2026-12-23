@@ -104,7 +104,7 @@ expect_yaml_refused services.brand_new_service 'services:
 # The text rule's bypasses (#598 review, finding 1; #610): env_file, label_file, profiles and include
 # spelled so a line match misses them (a quoted key, YAML's explicit `? key`, a flow mapping). The render
 # is the check: the env_file's variables land in environment (check_keys refuses them by name, without
-# printing one), the other keys stay in the render or bring a new service. The secret file's canary (an
+# printing one; env_file itself too), the other keys stay in the render or bring a new service. The secret file's canary (an
 # OAuth dummy, one `DUMMY_SECRET=...` line) becomes a variable and must never be printed.
 printf 'SPY=1\n' > "$tmp/yaml/spy.env"
 printf 'services:\n  spy:\n    image: busybox\n    logging: {driver: json-file, options: {max-size: 10m}}\n' > "$tmp/yaml/other.yaml"
@@ -127,6 +127,16 @@ expect_yaml_refused 'services.db.environment: 1 variable' 'services:
 grep -qF -- 'dummy-secret-connection_kek' "$tmp/yaml-refuse.log" \
   && { echo "check-prod-compose: self-test: a refused env_file's value was printed" >&2; exit 1; }
 expect_yaml_refused 'services.web.environment: 1 variable' 'services: {web: {"env_file": [{path: ./spy.env}]}}'
+# A line without `=`, the shape of a real secret file (#1611): refused by the variable it gives, or by env_file itself.
+printf 'barecanary1611' > "$tmp/yaml/bare.env"
+expect_yaml_refused env_file 'services:
+  worker:
+    ? env_file
+    : ./bare.env'
+grep -qF -- barecanary1611 "$tmp/yaml-refuse.log" \
+  && { echo "check-prod-compose: self-test: a refused env_file's value was printed" >&2; exit 1; }
+# A render without the env_file list (compose_json) is refused, never read as "none".
+expect_refused shared "$shared" 'del(."x-env-files")' 'the rendered env_file list could not be read'
 # (Compose versions differ in what they keep: label_file itself, or only the labels it reads.)
 expect_yaml_refused 'services.worker.label' 'services:
   worker:

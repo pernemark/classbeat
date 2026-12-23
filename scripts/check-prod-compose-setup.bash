@@ -12,6 +12,51 @@ runbook=docs/runbooks/vps-deploy.md
 owner_proxy_ip_set="${PROXY_IP+set}"
 owner_proxy_ip="${PROXY_IP-}"
 env_file="${PROD_CHECK_ENV_FILE:-$root/.env}"
+# `docker compose ... --profile '*' config` as JSON, plus `x-env-files`: where an env_file is (#1611).
+# The plain render drops the key, so an env_file that adds no variable (in Compose v5.8.0 and later, a
+# file whose line has no `=`) shows nowhere in it. `config --no-interpolate` keeps the key, but not on
+# every old Compose: a file of this script's own shows whether this one does. This render is the only
+# method, and every step of it must succeed: a failure is a refusal, never "no env_file".
+# compose_min is the oldest Compose on which that and the ordinary installs pass (test-install-check.sh).
+compose_min=2.26.0
+unchecked() { echo "check-prod-compose: the compose files could not be checked for env_file: $*" >&2; }
+raw_render() {   # raw_render [-f FILE...]
+  docker compose "$@" --profile '*' config --no-interpolate --format json 2>/dev/null
+}
+# jq over one whole JSON document with services; jq's own message is never printed (it can quote a value).
+one_render() { jq -cs "if length == 1 and (.[0].services | type) == \"object\" then .[0].services | $1 else error(\"\") end" 2>/dev/null; }
+env_files_in='[to_entries[] | select(.value.env_file) | "services.\(.key).env_file"]'
+check_key_shown() {
+  local raw shown
+  printf 'services:\n  p:\n    image: busybox\n    env_file: ./probe.env\n' > "$tmp/probe.yaml"
+  : > "$tmp/probe.env"
+  raw="$(raw_render -f "$native/${tmp##*/}/probe.yaml")" \
+    || { unchecked "\`docker compose config --no-interpolate\` fails on a file of this script's own. Update Docker Compose to $compose_min or later (\`docker compose version\` shows yours); if it is, run \`docker compose config -q\` yourself to read its message"; return 1; }
+  shown="$(one_render "$env_files_in" <<<"$raw")" \
+    || { unchecked "jq failed on the render of a file of this script's own, or that render is not whole (is jq installed?)"; return 1; }
+  [[ "$shown" == '["services.p.env_file"]' ]] \
+    || { unchecked "this Docker Compose is too old to show the key. Update it to $compose_min or later (\`docker compose version\` shows yours)"; return 1; }
+}
+check_key_shown || exit 1
+# compose_json [-f FILE...]: status 1 when the plain render fails (the caller says so), 2 when the files
+# could not be checked for env_file (said here).
+compose_json() {
+  local plain raw want have kept out cmd="\`docker compose --profile '*' config --no-interpolate\`"
+  plain="$(docker compose "$@" --profile '*' config --format json 2>/dev/null)" || return 1
+  raw="$(raw_render "$@")" \
+    || { unchecked "$cmd fails on them although the plain render passes. A variable in an include or extends path does that: write the path out. Else run it yourself with -q to read Compose's message (not printed here)"; return 2; }
+  [[ -n "${raw//[[:space:]]/}" ]] || { unchecked "$cmd printed nothing. Run it yourself to see why"; return 2; }
+  want="$(one_render keys <<<"$plain")" \
+    || { unchecked "the plain render is not one whole JSON document with services, or jq failed. Run the check again; if it stays, update Docker Compose to $compose_min or later, and jq"; return 2; }
+  have="$(one_render keys <<<"$raw")" \
+    || { unchecked "what $cmd printed is not one whole JSON document with services, or jq failed. Run the check again; if it stays, update Docker Compose to $compose_min or later, and jq"; return 2; }
+  [[ -n "$want" && "$want" == "$have" ]] \
+    || { unchecked "$cmd shows other services than the plain render. Write every include and extends path out, without a variable"; return 2; }
+  kept="$(one_render "$env_files_in" <<<"$raw")" && [[ "$kept" == \[*\] ]] \
+    && out="$(jq --argjson kept "$kept" '."x-env-files" = $kept' <<<"$plain" 2>/dev/null)" && [[ -n "$out" ]] \
+    || { unchecked "jq failed on the renders. Run the check again; if it stays, update jq"; return 2; }
+  printf '%s\n' "$out"
+}
 # Every variable the dummies below replace, as the owner had it: --probe runs compose with these.
 dummy_names=(CLASSBEAT_VERSION CLASSBEAT_DOMAIN PROXY_IP SMTP_HOST SMTP_SENDER SMTP_CA_FILE COMPOSE_PROJECT_NAME
   COMPOSE_FILE PROXY_NETWORK WEB_HOST_PORT WEB_LAN_ADDRESS OAUTH_GOOGLE_CLIENT_ID OAUTH_GITHUB_CLIENT_ID OAUTH_MICROSOFT_CLIENT_ID
@@ -34,10 +79,10 @@ if [[ "$mode" == install ]]; then
   # secret, a JSON key, base64) would be printed. A fixed sentence instead; the owner can run
   # `docker compose config -q` by hand to see Compose's message on their own terminal.
   real_json="$(docker compose config --format json 2>/dev/null)" \
-    || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse. Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
+    || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse (no env_file is allowed: remove it). Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
   # The same with every profile, for the allow-list (check_real, #610).
-  real_all_json="$(docker compose --profile '*' config --format json 2>/dev/null)" \
-    || { echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
+  real_all_json="$(compose_json)" \
+    || { [[ $? == 2 ]] || echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
 fi
 
 # Copies next to dummy secret files, so the checkout's own secrets/ is never read.
@@ -49,9 +94,10 @@ for n in postgres_password database_owner_password database_password database_ma
   swedebeat_gateway_key turnstile_secret_key spotdown_service_key; do
   # One `NAME=value` line (a dummy, never a real secret): an env_file of it, however spelled, gives
   # the variable DUMMY_SECRET in the render, which check_keys refuses (#610). Not a bare line without
-  # `=`: Compose versions differ on it (a newer one makes the variable "", an older one treats it as
-  # "take it from the shell" and drops it when unset, so the render shows nothing and the self-test
-  # accepted the unsafe file, #1594). An empty file would add nothing.
+  # `=`: Compose versions differ on it. Up to v5.7.0 it becomes the variable "" with the line as its
+  # value; v5.8.0 and later read it as "take this name from the shell" and drop it when unset, so the
+  # plain render shows nothing (#1594). The self-test has a bare-line file for the env_file key itself
+  # (compose_json above). An empty file would add nothing.
   printf 'DUMMY_SECRET=dummy-secret-%s' "$n" > "$tmp/secrets/$n"
 done
 # The OAuth client secret files hold a canary (a dummy, never a real secret): it must not appear in
@@ -76,8 +122,8 @@ dir="$native/${tmp##*/}"
 # rendered file and so of every check below (#512 review B5).
 # Compose's error output is never printed (#616 review: it can quote a line of a secret file).
 render() {
-  docker compose "$@" --profile '*' config --format json 2>/dev/null \
-    || { echo "check-prod-compose: docker compose config fails on the compose files with dummy values (Compose's message is not printed: run \`docker compose config -q\` yourself)" >&2; return 1; }
+  compose_json "$@" \
+    || { [[ $? == 2 ]] || echo "check-prod-compose: docker compose config fails on the compose files with dummy values (Compose's message is not printed: run \`docker compose config -q\` yourself)" >&2; return 1; }
 }
 # compose.prod.yaml's defaults: no OAuth variable set, so every provider is off.
 unset OAUTH_GOOGLE_CLIENT_ID OAUTH_GITHUB_CLIENT_ID OAUTH_MICROSOFT_CLIENT_ID OAUTH_VISIBLE_PROVIDERS

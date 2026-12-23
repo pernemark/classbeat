@@ -9,7 +9,7 @@
 # that can reach 127.0.0.1:WEB_HOST_PORT can name a client, the open internet cannot (the port is
 # never bound to another address; scripts/check-prod-compose.sh checks both). PROXY_IP must still be
 # set for compose.prod.yaml to interpolate; this file replaces its value. Needs Docker Compose
-# 2.24.4 or later (`!override`).
+# 2.26.0 or later (`!override`).
 #
 #   WEB_HOST_PORT  the loopback port the host's proxy forwards to (default 8080)       optional
 

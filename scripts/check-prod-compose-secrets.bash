@@ -3,9 +3,10 @@
 # Sourced by check-prod-compose.sh, never run on its own; it shares that script's shell, variables and functions. Part of the check-prod-compose split (#763): no check lives here that is not in the original.
 # Secret files (#511). Outside Swarm a file secret is a bind mount with the host file's owner and
 # mode, so every service that mounts one runs as a non-root user with the group of the files
-# (secrets_gid). The postgres image's root entrypoint re-execs as postgres through gosu, which drops
-# supplementary groups: a postgres service runs as postgres from the start. Each top-level secret is
-# the file secrets/<its own name> (no second name for a file, #508 review), mounted at its own name,
+# (secrets_gid). A postgres service runs as postgres from the start: a root start goes through gosu,
+# which drops supplementary groups (the upstream image), or finds none (classbeat-db has no gosu). Each
+# top-level secret is the file secrets/<its own name> (no second name for a file, #508 review), mounted
+# at its own name,
 # and nothing reaches secrets/ another way: no bind mount at all, and (check_keys, default deny) no
 # configs, post_start/pre_stop hook, volumes_from, shared pid or ipc namespace, privileged,
 # devices, added capability or named volume with driver options, because none of those keys is on the
@@ -23,7 +24,7 @@ check_secret_mounts() {
     || fail "no service runs as root (uid or gid 0 or root, however written)" || return 1
   q '[.services[] | select((.secrets // []) | length > 0) | select(.image // "" | test("(^|/)(postgres|classbeat-db)([:@]|$)"))
       | .user // "" | tostring] | all(. == "postgres" or . == "999" or . == "999:999")' \
-    || fail "a postgres service that mounts a secret runs as postgres (gosu would drop the group)" || return 1
+    || fail "a postgres service that mounts a secret runs as postgres (a root start needs gosu, which drops the group and is not in classbeat-db)" || return 1
   # Only the app image has a non-root USER of its own; any other image must name one.
   q '[.services[] | select((.secrets // []) | length > 0) | select(.image // "" | startswith("ghcr.io/pernemark/classbeat:") | not)
       | .user // "" | tostring | select(. == "")] | length == 0' \
@@ -110,8 +111,8 @@ check_prod_file_text() {   # check_prod_file_text DIR [FILE...] (default: the pr
   shift
   (( $# == 0 )) || files=("$@")
   for f in "${files[@]}"; do
-    if grep -Ev '^[[:space:]]*#' "$d/$f" | grep -Eq -- "$re"; then
-      fail "$f: no env_file, label_file, profiles, extends or include in the production files (the render drops them)"; return 1
+    if grep -Ev '^[[:space:]]*#' "$d/$f" | grep -E -- "$re" >/dev/null; then
+      fail "$f: no env_file, label_file, profiles, extends or include in the production files (the render drops them; settings go in .env, secrets in files under secrets/)"; return 1
     fi
   done
 }

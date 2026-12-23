@@ -34,7 +34,7 @@ re_frontend='^(frontend/|backend/src/classbeat/design/rules/|backend/src/classbe
 # cores and the recorded model scripts that compose.e2e.yaml mounts from backend/tests/ are part of
 # the e2e fakes: a change to one of them changes what the stack answers, so it runs Playwright too.
 re_playwright='^(frontend/|e2e/|docker/|Dockerfile$|compose[^/]*\.ya?ml$|\.dockerignore$|backend/tests/(spotifycore|gatewaycore|spotdowncore|songanalysisdocs)\.py$|backend/tests/(contracts/spotdown|agent_scripts)/)'
-re_stack='^((backend|frontend|e2e|docker)/|scripts/(worktree|backup|restore|validate-backup|backup-restore-drill)\.sh$|scripts/drill/|Dockerfile$|compose[^/]*\.ya?ml$|\.dockerignore$|\.env\.example$|\.trivyignore$)'
+re_stack='^((backend|frontend|e2e|docker)/|scripts/(worktree|backup|restore|validate-backup|backup-restore-drill|ci-db-image-init)\.sh$|scripts/drill/|Dockerfile$|compose[^/]*\.ya?ml$|\.dockerignore$|\.env\.example$|\.trivyignore$)'
 
 backend=false
 frontend=false

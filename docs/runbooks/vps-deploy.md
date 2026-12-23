@@ -52,7 +52,8 @@ directly to a real SMTP service; Proton Mail Bridge is an alternative,
 
 ## 1. Prerequisites
 
-- Docker Engine with **Compose 2.24.4 or later** (`docker compose version`), a non-root user in the
+- Docker Engine with **Compose 2.26.0 or later** (`docker compose version`), but not 2.27.1 (with it the
+  check of section 9 refuses an install with Turnstile off), a non-root user in the
   `docker` group for the deploy, SSH (if any) by key only, automatic security updates, time sync on.
 - swag running and serving another site already (its certificate covers `classbeat.pernemark.se`:
   a wildcard, or the name in `SUBDOMAINS`/`EXTRA_DOMAINS`), its config volume at hand (`/config`).
@@ -1039,13 +1040,23 @@ secrets). Any other key is refused by its name: `configs`, `post_start`/`pre_sto
 `uts`, `runtime`, `gpus`, `provider`, `network_mode`, a driver option or a bind on a volume, and a key
 Compose adds later. **Adding a compose key or a service to the production files therefore needs a
 change to the allow-list in the script** (`check_keys`), reviewed with it. Each service's variables
-are allowed **by name** too (#610): Compose drops `env_file` from the render but copies the file into
+are allowed **by name** too (#610): Compose drops `env_file` from the render but copies the file's lines into
 `environment`, however the key is spelled (`"env_file"`, `? env_file`, a flow mapping), so a variable the
 files do not set is refused, and its name is never printed (an env file of a secret file puts the secret
 in the name or the value). The top-level networks are allowed by key (`backend`, `egress`, `web-out`, the
 project's own, and the external `proxy`). `env_file`, `label_file`, `profiles`, `extends` and `include`
 are also refused in the files' text, as a fast lint only (a quoted or explicit key gets past a line
-match; the render is the check). In section 9 the script also renders **your** configuration (`.env`,
+match; the render is the check).
+
+**No `env_file` anywhere** (#1611), in the production files or in an overlay of your own, even one that
+only sets allowed variables. If the check refuses one, remove the `env_file` key, set the documented
+variables (section 5) in `.env`, and keep every secret as its own file under `secrets/`. The script finds
+the key in `docker compose config --no-interpolate`, which shows it from the version in section 1 on. If it says
+that **the compose files could not be checked for env_file**, nothing was accepted: update Docker Compose
+where it says it is too old, and write the path of every `include` and `extends` in your own overlay out,
+without a variable. Otherwise the message says which step failed and what to run.
+
+In section 9 the script also renders **your** configuration (`.env`,
 the files `COMPOSE_FILE` names, every profile) and runs it through the same allow-list and secret-mount
 rules, printing only key names and rule messages; the one addition of your own it accepts is
 `compose.bridge.yaml` exactly as [proton-bridge-smtp.md](proton-bridge-smtp.md) writes it (the read-only
@@ -1053,7 +1064,8 @@ rules, printing only key names and rule messages; the one addition of your own i
 joined by web alone). On the allowed keys it checks the values:
 - every service that mounts a secret has `group_add: ["10010"]` and no `group_add` has another group;
   no service runs as root (uid or gid 0 or `root`, however written: `00`, `+0`, `postgres:0`), and a
-  postgres service that mounts a secret runs as `postgres` (whose gosu would drop the group);
+  postgres service that mounts a secret runs as `postgres` (a root start goes through gosu, which drops
+  the group, and the `classbeat-db` image has no gosu);
 - `security_opt` is exactly `["no-new-privileges:true"]` (no seccomp, apparmor, systempaths or label
   option) and `cap_drop` exactly `["ALL"]` where present;
 - each secret is the file `secrets/<its own name>`, mounted at that name;
@@ -1069,8 +1081,8 @@ service, root as `00`), plus a key and a service nobody has heard of, is a self-
 On the server, the script also checks the mode and group of each real file and that the `secrets/`
 folder gives the group and others nothing (mode 2700).
 That a uid 10001 container with group 10010 reads a `root:10010` mode 640 or 440 file and one without
-the group cannot, and that gosu drops the group, was checked with `compose.prod.yaml` on Docker 29.9.2 /
-Compose 5.6.1 (#511). That the Docker port relay presents the `web-out`
+the group cannot, and that gosu (then still in the database image) drops the group, was checked with
+`compose.prod.yaml` on Docker 29.9.2 / Compose 5.6.1 (#511). That the Docker port relay presents the `web-out`
 gateway (section 6b) was checked on a throwaway container on Docker 29.
 
 The image-only install (ADR 0020) adds checks of its own, run by `scripts/test-install-check.sh` in CI:

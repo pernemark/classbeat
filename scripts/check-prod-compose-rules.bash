@@ -186,11 +186,12 @@ check_keys() {
   ' <<<"$J")" || fail "the rendered file could not be read as compose keys" || return 1
   [[ -z "$bad" ]] || fail "not on the allow-list of compose keys (check_keys in scripts/check-prod-compose.sh): $(tr '\n' ' ' <<<"$bad")" \
     || return 1
-  # Each service's variables, by name (#610). The render drops env_file but copies the file into
+  # Each service's variables, by name (#610). The render drops env_file but copies the file's lines into
   # `environment`, however the key was spelled (`"env_file"`, `? env_file`, a flow mapping), so the
   # text rule (check_prod_file_text) is only a fast lint and this is the check: a variable the files do
-  # not set is refused. Its name is never printed: an env_file of a secret file gives a variable whose
-  # name or value is the secret (a line without `=` becomes the name "" with the line as its value).
+  # not set is refused. Its name is never printed: an env_file of a secret file can give a variable whose
+  # name or value is the secret (up to Compose v5.7.0 a line without `=` becomes the name "" with the line
+  # as its value; v5.8.0 and later drop it, and the check after this one refuses the key itself).
   bad="$(jq -r '
     (.services.worker.environment // {} | has("CLASSBEAT_SPOTDOWN_URL")) as $sd
     | def app: ["CLASSBEAT_ADMIN_EMAILS","CLASSBEAT_CONNECTION_KEK_ID","CLASSBEAT_DATABASE_URL",
@@ -217,7 +218,12 @@ check_keys() {
         | (if ($x | length) > 0 then "services.\($n).environment: \($x | length) variable(s) the production files do not set (names not printed)" else empty end),
           (if ($m | length) > 0 then "services.\($n).environment lacks \($m | join(" "))" else empty end)
       end' <<<"$J")" || fail "the rendered environment could not be read" || return 1
-  [[ -z "$bad" ]] || fail "variables not on the allow-list (an env_file, however spelled, is copied into environment; check_keys): $(tr '\n' ' ' <<<"$bad")" \
+  [[ -z "$bad" ]] || fail "variables not on the allow-list (an env_file's lines are copied into environment: remove env_file, set the documented variables in .env, keep secrets as files under secrets/; check_keys): $(tr '\n' ' ' <<<"$bad")" \
+    || return 1
+  # env_file itself (compose_json, #1611), for one that added no variable above.
+  bad="$(jq -r '."x-env-files" | if type == "array" then .[] else error("no list") end' <<<"$J")" \
+    || fail "the rendered env_file list could not be read" || return 1
+  [[ -z "$bad" ]] || fail "no env_file, whatever its file holds: remove it, set the documented variables in .env, keep secrets as files under secrets/ (check_keys): $(tr '\n' ' ' <<<"$bad")" \
     || return 1
   # Top-level networks by key (#598 review, finding 5): only the ones the shipped files use. proxy is
   # the owner's external network; every other one is the project's own (not external, its default

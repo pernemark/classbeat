@@ -15,7 +15,7 @@
 # has an optional example) is the operator's choice; classbeat never changes the host. The hop from
 # swag to web is plain HTTP across the LAN. scripts/check-prod-compose.sh checks that exactly one
 # port is published, on one private address (never 0.0.0.0, IPv6 or loopback here), and that
-# web does not join the proxy network. Needs Docker Compose 2.24.4 or later (`!override`).
+# web does not join the proxy network. Needs Docker Compose 2.26.0 or later (`!override`).
 
 services:
   web:

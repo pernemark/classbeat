@@ -15,7 +15,9 @@
 #    (all profiles) must be on the allow-list of check_keys, and env_file, label_file, profiles,
 #    extends and include are refused in the files' text (a lint); #610: each service's variables by
 #    name (whatever an env_file, however spelled, adds is refused, its name never printed) and the
-#    top-level networks by key), and compose.prod.yaml's defaults leave every OAuth client id empty;
+#    top-level networks by key; #1611: an env_file itself is refused, seen in the render without
+#    interpolation, and where that render cannot be made or read whole the files are refused),
+#    and compose.prod.yaml's defaults leave every OAuth client id empty;
 # (the SQL the database services run is in the release's classbeat-db image: no bind mounts, ADR 0020)
 # 3. a self-test: each unsafe mutation of the rendered files must fail step 2 (fails closed);
 # 4. the owner's real PROXY_IP, when one is set (their shell, else PROD_CHECK_ENV_FILE, default the
