@@ -105,7 +105,7 @@ expect_yaml_refused services.brand_new_service 'services:
 # spelled so a line match misses them (a quoted key, YAML's explicit `? key`, a flow mapping). The render
 # is the check: the env_file's variables land in environment (check_keys refuses them by name, without
 # printing one), the other keys stay in the render or bring a new service. The secret file's canary (an
-# OAuth dummy, one line without `=`) becomes the variable "" and must never be printed.
+# OAuth dummy, one `DUMMY_SECRET=...` line) becomes a variable and must never be printed.
 printf 'SPY=1\n' > "$tmp/yaml/spy.env"
 printf 'services:\n  spy:\n    image: busybox\n    logging: {driver: json-file, options: {max-size: 10m}}\n' > "$tmp/yaml/other.yaml"
 expect_yaml_refused 'services.worker.environment: 1 variable' 'services:
