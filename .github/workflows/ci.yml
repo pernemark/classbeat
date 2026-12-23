@@ -315,6 +315,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
+    # Ends a hang (#1611). Measured: 5 minutes at most on GitHub's runners, 15 on the self-hosted.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
@@ -550,6 +552,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.stack == 'true'
     runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
+    # Ends a hang (#1611). A shard measured 36 minutes at most on GitHub's runners, 59 on the
+    # self-hosted ones (CI_RUNNER), which this limit must fit too.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       # The shard list comes from `changes` ([1..N], or [1] when Playwright does not run), and N
@@ -944,23 +949,7 @@ jobs:
       - name: Database image has no gosu and initialises as postgres
         if: matrix.shard == 1
         working-directory: .
-        run: |
-          set -euo pipefail
-          docker run --rm --entrypoint sh classbeat-db-check -c 'test ! -e /usr/local/bin/gosu && ! command -v gosu'
-          d="$RUNNER_TEMP/dbinit"; mkdir -p "$d"
-          for f in pg owner app; do printf 'ci-dummy-%s' "$f" > "$d/$f"; done
-          chmod 755 "$d"; chmod 644 "$d"/*
-          cid="$(docker run -d --user postgres -e POSTGRES_DB=classbeat \
-            -e POSTGRES_PASSWORD_FILE=/s/pg -e DATABASE_OWNER_PASSWORD_FILE=/s/owner \
-            -e DATABASE_PASSWORD_FILE=/s/app -v "$d:/s:ro" classbeat-db-check)"
-          trap 'docker rm -f "$cid" >/dev/null' EXIT
-          ok=0
-          for _ in $(seq 1 60); do
-            if [ "$(docker exec "$cid" psql -U postgres -d classbeat -tAc \
-              "select count(*) from pg_roles where rolname in ('classbeat_owner','classbeat_app')" 2>/dev/null)" = 2 ]; then ok=1; break; fi
-            sleep 2
-          done
-          [ "$ok" = 1 ] || { docker logs "$cid" 2>&1 | tail -30; echo "::error::the database image did not initialise as postgres"; exit 1; }
+        run: scripts/ci-db-image-init.sh
 
       # Playwright steps run only when the UI, e2e, compose or Docker files changed (the
       # `playwright` output of scripts/ci-changes.sh, which also gives `changes` the one-shard
