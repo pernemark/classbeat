@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { BrowserContext, Page } from '@playwright/test'
+import { capturing } from './public-takeover-observe'
 
 // The takeover gate's two page-level comparisons (docs/plans/public-pages.md, "Takeover gate"):
 // the before and after screenshots, compared in the run with the image slots masked, and the check
@@ -56,14 +57,16 @@ export async function shoot(page: Page, name: string): Promise<Buffer> {
   mkdirSync(SHOT_DIR, { recursive: true })
   await hidePictures(page)
   try {
-    return await page.screenshot({
-      path: path.join(SHOT_DIR, `${name}.png`),
-      fullPage: true,
-      animations: 'disabled',
-      caret: 'hide',
-      scale: 'css',
-      mask: accountArea(page),
-    })
+    return await capturing(page, () =>
+      page.screenshot({
+        path: path.join(SHOT_DIR, `${name}.png`),
+        fullPage: true,
+        animations: 'disabled',
+        caret: 'hide',
+        scale: 'css',
+        mask: accountArea(page),
+      }),
+    )
   } finally {
     await showPictures(page)
   }
