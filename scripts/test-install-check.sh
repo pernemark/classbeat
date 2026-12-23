@@ -93,7 +93,7 @@ canary="secret-canary-$RANDOM$RANDOM$RANDOM"
 mksecrets() {
   rm -rf "$install/secrets"; mkdir -m 2700 "$install/secrets"
   # Each file holds a canary (never a real secret): no output of the check may ever contain it.
-  local n; for n in "${names[@]}"; do install -m 640 /dev/null "$install/secrets/$n"; printf '%s-%s' "$canary" "$n" > "$install/secrets/$n"; done
+  local n; for n in "${names[@]}"; do install -m 640 /dev/null "$install/secrets/$n"; printf 'DUMMY_SECRET=%s-%s' "$canary" "$n" > "$install/secrets/$n"; done
   if (( can_gid )); then as_root chgrp "$gid" "$install/secrets" "$install"/secrets/*; as_root chmod 2700 "$install/secrets"; fi
 }
 run_check() { ( cd "$install" && ./check-prod-compose.sh "$@" 2>&1 ); }
