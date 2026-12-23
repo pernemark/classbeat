@@ -24,7 +24,7 @@ permissions:
 jobs:
   pr-title:
     name: pr-title
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     steps:
       # No token left in .git/config while third-party lint code runs. A merge group needs the
       # history between its base and head.
