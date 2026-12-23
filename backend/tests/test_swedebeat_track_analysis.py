@@ -39,8 +39,8 @@ from mediafake import kick_wav_bytes
 from optools import KIND as JOB_KIND
 from optools import OpsEnv
 from spotdownfake import FakeSpotdown, spotdown
+from studiodesigntools import document
 from studiomaps import track_map as studio_track_map
-from test_evals_studio_spotdown import document
 
 __all__ = ["spotdown"]  # the fixture
 pytestmark = pytest.mark.usefixtures("spotdown_slot_by_default")

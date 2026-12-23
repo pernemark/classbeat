@@ -15,7 +15,14 @@ from sqlalchemy.engine import Connection, make_url
 
 from adminviews import audit, new_class, new_job, reason, stepped_admin
 from authtools import Env, running_env
+from classbeat.admin.jobs import LIST_ROWS
 from classbeat.admin.routes import admin_area_routes, gate_problems
+from classbeat.operations.attach import attach_request
+from classbeat.operations.kinds import (
+    ATTACH_KIND,
+    SPOTIFY_CREATE_KIND,
+    SPOTIFY_REPLACE_KIND,
+)
 
 JOBS = "/api/admin/jobs"
 
@@ -157,6 +164,83 @@ async def test_the_view_shows_another_users_approval_and_uncertain_operation(
         .all()
     )
     assert params == [{"days": 7}, {"days": 30}]
+
+
+PLAYLIST = "7Planted" + "a" * 14  # 22 characters, a Spotify playlist id's shape
+OLDER, NEWER = "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"
+
+
+def uncertain_operation(
+    conn: Connection,
+    owner: uuid.UUID,
+    kind: str,
+    key: str,
+    at: str,
+    class_id: uuid.UUID | None = None,
+) -> None:
+    """An ``uncertain`` row of no job, last moved at ``at``."""
+    conn.execute(
+        text(
+            "INSERT INTO external_operations (owner_id, class_id, kind, idempotency_key, "
+            "request_hash, state, lease_version, updated_at) "
+            "VALUES (:o, :c, :k, :key, :h, 'uncertain', 1, CAST(:at AS timestamptz))"
+        ),
+        {
+            "o": owner,
+            "c": class_id,
+            "k": kind,
+            "key": key,
+            "h": secrets.token_bytes(32),
+            "at": at,
+        },
+    )
+
+
+def per_write_key(n: int) -> str:
+    return attach_request(PLAYLIST, write_key=f"job:pool:{n}").idempotency_key
+
+
+async def test_only_a_pool_writes_own_attach_is_left_out_of_the_uncertain_list(
+    env: Env, make_actor: Any, superuser: Connection
+) -> None:
+    """#1549 (ADR 0006 amendment of 2026-12-22): the plain attach, the pool's create and replace
+    rows and a studio output's attach are all still listed."""
+    actor = await stepped_admin(env, make_actor)
+    rider = await env.user("rider@example.com")
+    uncertain_operation(superuser, rider, ATTACH_KIND, per_write_key(1), OLDER)
+    listed = {
+        ATTACH_KIND: attach_request(PLAYLIST).idempotency_key,
+        SPOTIFY_CREATE_KIND: f"{uuid.uuid4()}:pool",
+        SPOTIFY_REPLACE_KIND: f"{uuid.uuid4()}:pool:{'0' * 16}",
+    }
+    for kind, key in listed.items():
+        uncertain_operation(superuser, rider, kind, key, NEWER)
+    studio, ride = "mowl_attach_studio_mix", new_class(superuser, rider)
+    uncertain_operation(superuser, rider, studio, "out:planted", NEWER, ride)
+    response = await actor.get(JOBS)
+    assert response.status_code == 200, response.text
+    found = response.json()["uncertain_operations"]
+    assert sorted(o["kind"] for o in found) == sorted([*listed, studio])
+    assert all(
+        o["since"].startswith("2026-02-01") for o in found
+    )  # the plain attach, not the other
+    assert PLAYLIST not in response.text
+
+
+async def test_hidden_attaches_never_crowd_out_a_listed_row(
+    env: Env, make_actor: Any, superuser: Connection
+) -> None:
+    """More than ``LIST_ROWS`` older per-write attaches: they are dropped before the limit."""
+    actor = await stepped_admin(env, make_actor)
+    rider = await env.user("rider@example.com")
+    for n in range(LIST_ROWS + 5):
+        uncertain_operation(superuser, rider, ATTACH_KIND, per_write_key(n), OLDER)
+    plain = attach_request(PLAYLIST).idempotency_key
+    uncertain_operation(superuser, rider, ATTACH_KIND, plain, NEWER)
+    body = (await actor.get(JOBS)).json()
+    (only,) = body["uncertain_operations"]
+    assert (only["kind"], only["since"][:10]) == (ATTACH_KIND, "2026-02-01")
+    assert body["uncertain_truncated"] is False
 
 
 @pytest.mark.parametrize("days", ["0", "91", "x"])

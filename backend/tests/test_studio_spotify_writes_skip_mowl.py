@@ -17,18 +17,18 @@ import pytest
 from classbeat import connections
 from ctx import make_context
 from optools import TOKEN_A
+from studiodesigntools import (
+    WHOLE_8,
+    analysed,  # noqa: F401 - the autouse stand-in of the sandboxed child
+    designed,
+    run_sync,
+    spotdown,  # noqa: F401 - the fake spotdown that stand-in answers from
+)
 from studiooutputs import (
     outputs_on,  # noqa: F401 - fixture
     produce,
 )
 from studiotools import StudioEnv, StudioRider
-from test_spotify_sync import run_sync
-from test_swedebeat_studio_design import (  # pyright: ignore[reportPrivateUsage]
-    WHOLE_8,
-    analysed,  # noqa: F401 - the autouse stand-in of the sandboxed child
-    designed,
-    spotdown,  # noqa: F401 - the fake spotdown that stand-in answers from
-)
 
 pytestmark = pytest.mark.usefixtures("spotdown_slot_by_default", "outputs_on")
 ONE = r"/v1/playlists/[0-9A-Za-z]{22}"
