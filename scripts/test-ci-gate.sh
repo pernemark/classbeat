@@ -419,6 +419,21 @@ if command -v yq > /dev/null; then
   else
     report FAIL "e2e: the takeover screenshots artifact name is not per shard"
   fi
+  # The artifact uploads are evidence only: a quota or upload error must not fail the job, and the
+  # test step itself must not be tolerant (its failure is what fails the job).
+  for up in "Upload the report" "Upload the takeover screenshots"; do
+    if [ "$(e2e_step "$up" '.["continue-on-error"] // false')" = "true" ]; then
+      report ok "e2e: '$up' may fail without failing the job"
+    else
+      report FAIL "e2e: '$up' lacks continue-on-error: true"
+    fi
+  done
+  # shellcheck disable=SC2016  # literal GitHub expression, not shell
+  if [ "$(e2e_step 'Run the tests (shard ${{ matrix.shard }})' '.["continue-on-error"] // false')" = "false" ]; then
+    report ok "e2e: the test step does not continue on error"
+  else
+    report FAIL "e2e: the test step has continue-on-error"
+  fi
   # shellcheck disable=SC2016  # literal GitHub expressions, not shell
   if [ "$(e2e_step 'Run the tests (shard ${{ matrix.shard }})' '.run')" != "" ] \
     && e2e_step 'Run the tests (shard ${{ matrix.shard }})' '.run' | grep -q -- '--shard="$SHARD/$TOTAL"' \
