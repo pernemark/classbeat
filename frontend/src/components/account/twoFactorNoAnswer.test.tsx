@@ -186,7 +186,7 @@ describe('turning two-factor on when the answer is late or lost', () => {
   it.each([
     ['a lost connection', LOST],
     ['a replaced session, after the browser sent it twice', anonymous],
-    ['a "busy" from after the commit', busy],
+    ['a "busy", which may be from after the commit', busy],
     ['codes that did not arrive whole', { recovery_codes: 'aaaa' }],
   ])('says it may be on after %s, and sends nothing more', async (_name, answer) => {
     const api = await turnOn(answer)
@@ -338,7 +338,7 @@ describe('the code checks when the answer is late or lost', () => {
   it.each([
     ['a lost connection', LOST],
     ['the 401 of a replaced session', anonymous],
-    ['a "busy" from after the code was spent', busy],
+    ['a "busy", which may be from after the code was spent', busy],
   ])('after sign-in: says so after %s', async (_name, answer) => {
     await show(<MfaPrompt onVerified={vi.fn()} />, { 'POST /api/auth/mfa/verify': answer })
     type(LABEL, '123456')
@@ -439,7 +439,7 @@ describe('the code checks when the answer is late or lost', () => {
 
   it.each([
     ['a lost connection', LOST],
-    ['a "busy" from after the code was spent', busy],
+    ['a "busy", which may be from after the code was spent', busy],
   ])('admin step-up: says so after %s, and stays', async (_name, answer) => {
     await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={vi.fn()} /></StepUpProvider>, {
       'POST /api/auth/mfa/stepup': answer,

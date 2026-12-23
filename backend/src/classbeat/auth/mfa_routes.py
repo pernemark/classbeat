@@ -11,7 +11,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from classbeat.auth import mfa, totp
@@ -25,7 +24,15 @@ from classbeat.auth.deps import (
     require_user,
 )
 from classbeat.auth.events import record_event
+from classbeat.auth.flowtools import give_back_after_commit
 from classbeat.auth.keys import Keys
+from classbeat.auth.mfa_schema import (
+    CodeIn,
+    ConfirmIn,
+    EnrollmentStart,
+    MfaStatus,
+    RecoveryCodes,
+)
 from classbeat.auth.notices import notify_mfa_failures, notify_totp_enrolled
 from classbeat.auth.ratelimit import RateLimited, RateLimiter, mfa_buckets
 from classbeat.auth.sessions import (
@@ -44,34 +51,7 @@ from classbeat.emails.notices import happened, queue
 
 router = APIRouter(prefix="/api/auth", tags=["mfa"])
 
-CODE_MAX = 64
-PENDING_MAX = 512
-
 Info = Annotated[SessionInfo | None, Depends(current_session)]
-
-
-class CodeIn(BaseModel):
-    code: str = Field(min_length=1, max_length=CODE_MAX)
-
-
-class ConfirmIn(CodeIn):
-    pending: str = Field(min_length=1, max_length=PENDING_MAX)
-
-
-class MfaStatus(BaseModel):
-    totp_enabled: bool
-    recovery_codes_left: int
-
-
-class EnrollmentStart(BaseModel):
-    secret: str  # the manual key (base32)
-    otpauth_uri: str
-    qr_svg: str
-    pending: str  # sent back, with the first code, to confirm
-
-
-class RecoveryCodes(BaseModel):
-    recovery_codes: list[str]
 
 
 def _refuse(status: int, reason: str) -> HTTPException:
@@ -158,7 +138,8 @@ async def _verify_code(
         if mail:
             background.add_task(notify_mfa_failures, info.user_id, info.email)
         return _invalid_code(background)
-    await attempt.succeed()
+    # The code is spent: go on to the session, whatever happens to the slots.
+    await give_back_after_commit(attempt.succeed())
     return None
 
 
@@ -227,9 +208,9 @@ async def confirm_enrollment(
         if mail:
             background.add_task(notify_mfa_failures, session.user_id, session.email)
         return _invalid_code(background)
-    await attempt.succeed()
-    # The enrollment is committed: mail the user now, whatever happens to the session.
+    # The enrollment is committed: mail the user now, whatever happens to the slots or the session.
     background.add_task(notify_totp_enrolled, session.user_id, session.email)
+    await give_back_after_commit(attempt.succeed())
     try:
         await _rotate(request, response, session, mfa=True, stepup=True)
     except SessionGone:

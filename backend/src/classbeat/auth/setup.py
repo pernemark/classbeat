@@ -101,7 +101,7 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(LimitBusy)
     async def limit_busy(_: Request, __: Exception) -> JSONResponse:
-        return limit_busy_response()  # a lock timeout in a route's reserve or release (#1006)
+        return limit_busy_response()  # a reserve, or a release before the commit (#1006)
 
     @app.exception_handler(DBAPIError)
     async def database_error(_: Request, exc: Exception) -> JSONResponse:

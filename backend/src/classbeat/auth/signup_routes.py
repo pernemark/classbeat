@@ -191,7 +191,7 @@ async def confirm_sign_up(
         row.password_hash, typed
     ):
         raise refuse(400, "wrong_password")  # the row and the token stay; the slot stays taken
-    await attempt.succeed()
+    await attempt.succeed()  # nothing is committed yet: a ``busy`` here is a refusal
     try:
         async with system_session(factory(request)) as db:
             email = await _create_account(db, digest, ip)

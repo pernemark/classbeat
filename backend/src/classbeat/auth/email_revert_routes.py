@@ -21,7 +21,7 @@ from classbeat.auth import mails
 from classbeat.auth.clientip import bucket_ip
 from classbeat.auth.deps import request_ip
 from classbeat.auth.email_revert import Reverted, RevertRefused, revert_email_change
-from classbeat.auth.flowtools import factory, mailer, reserve
+from classbeat.auth.flowtools import factory, give_back_after_commit, mailer, reserve
 from classbeat.auth.ratelimit import SIGN_IN_IP, Bucket
 from classbeat.auth.signup_routes import refuse
 from classbeat.db import system_session
@@ -49,7 +49,7 @@ async def revert_email(body: RevertIn, request: Request, background: BackgroundT
             language = await account_locale.mail_locale_of(db, settings, done.user_id)
     except RevertRefused as exc:
         raise refuse(exc.status, exc.reason) from None  # rolled back: the token stays unused
-    await attempt.succeed()
+    await give_back_after_commit(attempt.succeed())
     message = mails.email_reverted_notice(settings, done.email, done.reset_token, language)
     background.add_task(send_logged, mailer(request), message)
     return RevertDone()

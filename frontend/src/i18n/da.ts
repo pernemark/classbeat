@@ -1620,7 +1620,7 @@ const da: Catalogue = {
   'mfa.unknown.onCodes':
     'Hvis tofaktor er slået til: lav nye gendannelseskoder under Konto, Login og sikkerhed.',
   'mfa.unknown.onAgain':
-    'Hvis den er slået fra: sæt den op igen. Slet først den gamle post i appen, når den nye virker.',
+    'Hvis den er slået fra: sæt den op igen. Vent med at slette den gamle post i appen, til den nye virker.',
   'mfa.unknown.off':
     'Vi kan ikke se, om det lykkedes. Tofaktor kan allerede være slået fra. Genindlæs siden for at se det.',
   'mfa.unknown.codes':

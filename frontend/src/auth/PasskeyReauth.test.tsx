@@ -90,7 +90,7 @@ describe('passkey option in the re-authentication prompt', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('a "busy" comes after the session was replaced: the prompt offers a reload, not another try', async () => {
+  it('a "busy" may be from after the session was replaced: the prompt offers a reload, not another try', async () => {
     installPasskeys({ result: credential('platform') })
     const grant = { ok: false }
     routes({ flag: true, passkeys: ONE, grant }, () => reason(503, 'busy'))
