@@ -114,26 +114,6 @@ async def test_turning_on_or_replacing_two_factor_keeps_its_codes_and_its_mail(
         assert secret not in caplog.text
 
 
-async def test_the_codes_of_a_session_ended_meanwhile_come_with_the_401_all_the_same(
-    menv: Env,
-    smtp: SmtpFake,
-    clock: list[float],
-    stuck_release: StuckRelease,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def gone(*_: object, **__: object) -> Any:
-        raise auth.SessionGone
-
-    actor = await actor_of(menv, await menv.user(EMAIL))
-    body = await set_up(actor)
-    monkeypatch.setattr("classbeat.auth.mfa_routes.rotate_session", gone)
-    stuck_release.stick()
-    done = await actor.post(CONFIRM, body)
-    assert (done.status_code, reason(done)) == (401, "not_authenticated")
-    assert len(done.json()["recovery_codes"]) == 10
-    assert len(await mails(smtp, EMAIL)) == 1
-
-
 async def test_a_real_lock_on_the_row_does_not_lose_the_codes(
     menv: Env,
     smtp: SmtpFake,

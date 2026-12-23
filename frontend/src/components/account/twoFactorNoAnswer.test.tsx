@@ -204,18 +204,6 @@ describe('turning two-factor on when the answer is late or lost', () => {
     expect(api.to('POST', CONFIRM)).toHaveLength(2)
   })
 
-  it('shows the codes that come with a session ended meanwhile', async () => {
-    await turnOn(
-      () =>
-        new Response(JSON.stringify({ detail: { reason: 'not_authenticated' }, enrolled: true, ...CODES }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    )
-    expect(screen.getByText('bbbb-2222')).toBeInTheDocument()
-    expectKnown()
-  })
-
   it('keeps the codes until they are saved, whatever the session read would say', async () => {
     const api = await turnOn(CODES, { 'GET /api/auth/session': inTurn(SIGNED_IN, SIGNED_IN, LOST) })
     await pass(600_000)

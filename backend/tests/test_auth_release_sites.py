@@ -21,7 +21,7 @@ ROOT = Path(classbeat.__file__).parent
 
 SITES = {
     ("auth/email_revert_routes.py", "revert_email"): [AFTER],
-    ("auth/mfa_routes.py", "_verify_code"): [AFTER],
+    ("auth/mfa_routes.py", "_second_factor_endpoint"): [AFTER],
     ("auth/mfa_routes.py", "confirm_enrollment"): [AFTER],
     ("auth/oauth_handoff.py", "confirm_provider_signup"): [BEFORE],
     ("auth/oidc/token_routes.py", "token"): [AFTER],
