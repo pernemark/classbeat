@@ -8,18 +8,23 @@ native_path() { local p="$1"; [[ "$p" == "$root"/* ]] && p="$native/${p#"$root"/
 # else the env file's (compose's own .env parsing: quotes, inline comments). The other variables
 # stay the dummies above. Returns 2 when neither sets PROXY_IP.
 check_owner_proxy_ip() {
-  local file="$1" shell_set="$2" shell_val="$3" out value
+  local file="$1" shell_set="$2" shell_val="$3" out value n=0
+  if [[ -z "$shell_set" && -f "$file" ]]; then
+    n="$(matching -Ec '^[[:space:]]*(export[[:space:]]+)?PROXY_IP[[:space:]]*=' "$file")" \
+      || fail "$file could not be searched for PROXY_IP (grep failed)" || return 1
+  fi
   if [[ -n "$shell_set" ]]; then
-    out="$(PROXY_IP="$shell_val" docker compose -f "$dir/compose.prod.yaml" config --format json 2>/dev/null)" \
+    out="$(PROXY_IP="$shell_val" docker compose --env-file "$no_env" -f "$dir/compose.prod.yaml" config --format json 2>/dev/null)" \
       || fail "compose.prod.yaml does not render with PROXY_IP from the environment" || return 1
-  elif [[ -f "$file" ]] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?PROXY_IP[[:space:]]*=' "$file"; then
+  elif [[ "$n" != 0 ]]; then
     out="$(env -u PROXY_IP docker compose --env-file "$(native_path "$file")" -f "$dir/compose.prod.yaml" \
       config --format json 2>/dev/null)" \
       || fail "compose.prod.yaml does not render with PROXY_IP from $file (empty?)" || return 1
   else
     return 2
   fi
-  value="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$out")"
+  value="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$out")" \
+    || fail "the render with PROXY_IP could not be read (jq failed)" || return 1
   owner_trusted="$value"
   proxy_ip_ok "$value" || fail "the real PROXY_IP must be one private IPv4 address (swag's), not a range, list or name" \
     || return 1
@@ -53,7 +58,7 @@ swag_addresses() {
 # (the host's own proxy) or on one private LAN address (compose.prod.lan.yaml, swag on another host),
 # never on every interface; swag is not this server (#567).
 check_real_ports() {   # check_real_ports RENDERED_JSON
-  local j="$1" host trusted
+  local j="$1" host hosts trusted
   jq -e '[.services | to_entries[] | select(.key != "web") | select(.value.ports // [] | length > 0)] | length == 0' <<<"$j" >/dev/null \
     || fail "only web may publish a port" || return 1
   # As tight as the shipped overlays (check_loopback, check_lan): at most one port, tcp, to web's 8000.
@@ -61,14 +66,17 @@ check_real_ports() {   # check_real_ports RENDERED_JSON
   # (#470, review of #576). The host port may differ from 8080 (WEB_HOST_PORT).
   jq -e '(.services.web.ports // []) | length <= 1 and all(.target == 8000 and (.protocol // "tcp") == "tcp")' <<<"$j" >/dev/null \
     || fail "web publishes at most one port (container port 8000, tcp): use one overlay, not both (runbook section 6 or 6c)" || return 1
-  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$j")"
-  while IFS= read -r host; do
+  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$j")" \
+    || fail "the trusted proxy could not be read from the real render (jq failed)" || return 1
+  lines_of hosts jq -r '.services.web.ports // [] | .[] | .host_ip // ""' <<<"$j" \
+    || fail "the published addresses could not be listed (jq failed): run the check again" || return 1
+  for host in "${hosts[@]}"; do
     [[ "$host" == 127.0.0.1 ]] || proxy_ip_ok "$host" \
       || fail "web is published on '${host:-every interface}': only 127.0.0.1 or one private LAN address (WEB_LAN_ADDRESS), never 0.0.0.0, a name or IPv6" \
       || return 1
     [[ "$host" != "$trusted" ]] \
       || fail "PROXY_IP ($trusted) is this server's own published address: it must be swag's address on the other host" || return 1
-  done < <(jq -r '.services.web.ports // [] | .[] | .host_ip // ""' <<<"$j")
+  done
 }
 if [[ "$mode" == install ]]; then
   check_real_ports "$real_json" || exit 1
@@ -77,9 +85,12 @@ if [[ "$mode" == install ]]; then
   # Only where web trusts PROXY_IP itself: not under the loopback overlay (the web-out gateway) and
   # not with a published port (the LAN overlay: swag is on another host).
   if [[ -n "${owner_trusted:-}" ]]; then
-    if [[ "$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$real_json")" == "$owner_trusted" ]] \
-        && jq -e '.services.web.ports // [] | length == 0' <<<"$real_json" >/dev/null; then
-      rc=0; swag_address_verdict "$owner_trusted" "$(swag_addresses)" || rc=$?
+    real_trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$real_json")" \
+      && unpublished="$(jq '.services.web.ports // [] | length == 0' <<<"$real_json")" \
+      || { fail "the real render could not be read (jq failed)"; exit 1; }
+    if [[ "$real_trusted" == "$owner_trusted" && "$unpublished" == true ]]; then
+      addresses="$(swag_addresses)" || exit 1
+      rc=0; swag_address_verdict "$owner_trusted" "$addresses" || rc=$?
       case "$rc" in
         0) owner_note="$owner_note; PROXY_IP is the running swag container's address" ;;
         2) owner_note="$owner_note; the swag container is not visible here: compare PROXY_IP with \`docker inspect\` by hand (runbook section 9)" ;;
@@ -98,26 +109,29 @@ fi
 # env_misnamed_keys ENV_FILE: prints KEY for each CLASSBEAT_<NAME> key of the file for which a compose
 # file of the stack reads ${NAME}; nothing for a file that is absent or has none.
 env_misnamed_keys() {
-  local file="$1" key name vars=" " f
+  local file="$1" keys key name vars=" " found f
   [[ -f "$file" ]] || return 0
   for f in "${prod_files[@]}"; do
     [[ -f "$f" ]] || continue
-    vars+="$(grep -Eo '\$\{[A-Z][A-Z0-9_]*' "$f" | sed 's/^\${//' | sort -u | tr '\n' ' ')"
+    found="$(matching -Eo '\$\{[A-Z][A-Z0-9_]*' "$f" | sed 's/^\${//' | sort -u | tr '\n' ' ')" || return 1
+    vars+="$found"
   done
+  keys="$(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?(CLASSBEAT_[A-Za-z0-9_]+)[[:space:]]*=.*/\2/p' "$file" | sort -u)" || return 1
   while IFS= read -r key; do
     name="${key#CLASSBEAT_}"
-    if [[ "$vars" == *" $name "* ]]; then printf '%s\n' "$key"; fi
-  done < <(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?(CLASSBEAT_[A-Za-z0-9_]+)[[:space:]]*=.*/\2/p' "$file" | sort -u)
-  return 0
+    if [[ -n "$key" && "$vars" == *" $name "* ]]; then printf '%s\n' "$key"; fi
+  done <<<"$keys"
 }
 warn_misnamed_env_keys() {   # warn_misnamed_env_keys ENV_FILE
-  local key
+  local keys key
+  keys="$(env_misnamed_keys "$1")" \
+    || fail "$1 could not be checked for misnamed CLASSBEAT_ keys (grep, sed or sort failed)" || return 1
   while IFS= read -r key; do
-    echo "check-prod-compose: warning: $1 sets $key, which compose.prod.yaml ignores: it reads ${key#CLASSBEAT_} (rename the key, runbook section 5)" >&2
-  done < <(env_misnamed_keys "$1")
-  return 0
+    [[ -z "$key" ]] \
+      || echo "check-prod-compose: warning: $1 sets $key, which compose.prod.yaml ignores: it reads ${key#CLASSBEAT_} (rename the key, runbook section 5)" >&2
+  done <<<"$keys"
 }
-warn_misnamed_env_keys "$env_file"
+warn_misnamed_env_keys "$env_file" || exit 1
 if [[ $mode == repo ]]; then   # the self-tests and the checkout-only checks (ADR 0020)
 mk_env="$tmp/misnamed.env"; mk_canary="misnamed-canary-$RANDOM$RANDOM"
 printf 'CLASSBEAT_PASSKEYS=%s\n  export CLASSBEAT_WEBAUTHN_RP_ID = %s\nCLASSBEAT_PASSKEYS=again\nPASSKEYS=true\nWEBAUTHN_RP_ID=x\n# CLASSBEAT_SMTP_HOST=c\nCLASSBEAT_NOT_A_COMPOSE_VARIABLE=%s\nSMTP_HOST=h\n' \
@@ -139,10 +153,12 @@ fi
 # pass it on anyway). Only the variable's name is matched; its value is never printed.
 check_env_no_client_secret() {
   [[ -f "$1" ]] || return 0
-  if grep -Eiq '^[[:space:]]*(export[[:space:]]+)?[a-z0-9_]*client_secret[a-z0-9_]*[[:space:]]*=' "$1"; then
-    fail "$1 holds a *CLIENT_SECRET* variable: put a client secret in secrets/oauth_<provider>_client_secret"
-    return 1
-  fi
+  local n
+  n="$(matching -Eic '^[[:space:]]*(export[[:space:]]+)?[a-z0-9_]*client_secret[a-z0-9_]*[[:space:]]*=' "$1")" \
+    || fail "$1 could not be searched for a client secret (grep failed)" || return 1
+  [[ "$n" == 0 ]] \
+    || fail "$1 holds a *CLIENT_SECRET* variable: put a client secret in secrets/oauth_<provider>_client_secret" \
+    || return 1
 }
 check_env_no_client_secret "$env_file" || exit 1
 if [[ $mode == repo ]]; then   # the self-tests and the checkout-only checks (ADR 0020)

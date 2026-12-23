@@ -36,31 +36,49 @@ check_secret_files() {   # check_secret_files DIR GID NAME...
 # No account on the host has the secrets group (by number): it is for the containers only.
 check_secrets_group() {   # check_secrets_group GID "$(getent group GID)" "$(getent passwd)"
   local gid="$1" grp="$2" pw="$3"
-  [[ -z "$(cut -s -d: -f4 <<<"$grp")" ]] || fail "group $gid has members on this host (it must have none)" || return 1
-  ! awk -F: -v g="$gid" '$4 == g { found = 1 } END { exit !found }' <<<"$pw" \
-    || fail "an account on this host has primary group $gid (it must have none)" || return 1
+  local members primary
+  members="$(cut -s -d: -f4 <<<"$grp")" || fail "the members of group $gid could not be read (cut failed)" || return 1
+  [[ -z "$members" ]] || fail "group $gid has members on this host (it must have none)" || return 1
+  primary="$(awk -F: -v g="$gid" '$4 == g { print "yes"; exit }' <<<"$pw")" \
+    || fail "the accounts of this host could not be searched (awk failed)" || return 1
+  [[ -z "$primary" ]] || fail "an account on this host has primary group $gid (it must have none)" || return 1
 }
+# The host's own group and account lists. getent's status 2 is "no such group", which is good.
+check_host_group() {   # check_host_group GID
+  local gid="$1" grp pw rc=0
+  grp="$(getent group "$gid")" || rc=$?
+  (( rc == 0 || rc == 2 )) || fail "could not ask this host for group $gid (getent failed)" || return 1
+  pw="$(getent passwd)" || fail "could not list this host's accounts (getent failed)" || return 1
+  check_secrets_group "$gid" "$grp" "$pw" || return 1
+  [[ -n "$grp" ]] \
+    || echo "check-prod-compose: note: group $gid has no name here; the number works anyway. To reserve it: sudo groupadd --system --gid $gid classbeat-secrets" >&2
+}
+unlisted() { fail "the names of the secrets could not be listed (jq or sort failed): run the check again"; }
+sorted_names() { printf '%s\n' "$@" | LC_ALL=C sort -u; }
 secret_names=()
-mapfile -t secret_names < <(jq -r '.secrets | keys[]' <<<"$shared")
+lines_of secret_names jq -r '.secrets | keys[]' <<<"$shared" || { unlisted; exit 1; }
 (( ${#secret_names[@]} >= 15 )) || { fail "compose.prod.yaml names fewer secrets than expected"; exit 1; }
 # On the server, also every secret the owner's real render names (an overlay in COMPOSE_FILE, such as
 # compose.prod.spotdown.yaml with spotdown_service_key, #1481); without that overlay nothing new is
 # required. Names only: compose renders a file secret as its path.
 if [[ -n "${real_json:-}" ]]; then
-  mapfile -t secret_names < <({ printf '%s\n' "${secret_names[@]}"; jq -r '.secrets // {} | keys[]' <<<"$real_json"; } | LC_ALL=C sort -u)
+  lines_of own_names jq -r '.secrets // {} | keys[]' <<<"$real_json" || { unlisted; exit 1; }
+  lines_of secret_names sorted_names "${secret_names[@]}" "${own_names[@]}" || { unlisted; exit 1; }
 fi
 server_secrets=""
 if [[ -n "${PROD_CHECK_SECRETS_DIR:-}" ]]; then
   server_secrets="$PROD_CHECK_SECRETS_DIR"
-elif [[ "$mode" == install ]] || { [[ -f "$env_file" ]] && grep -Eq '^[[:space:]]*COMPOSE_FILE=[^#]*compose\.prod\.yaml' "$env_file"; }; then
+elif [[ "$mode" == install ]]; then
   server_secrets="$root/secrets"
+elif [[ -f "$env_file" ]]; then
+  n="$(matching -Ec '^[[:space:]]*COMPOSE_FILE=[^#]*compose\.prod\.yaml' "$env_file")" \
+    || { fail "$env_file could not be searched for COMPOSE_FILE (grep failed)"; exit 1; }
+  [[ "$n" == 0 ]] || server_secrets="$root/secrets"
 fi
 if [[ -n "$server_secrets" ]]; then
   check_secret_files "$server_secrets" "$secrets_gid" "${secret_names[@]}" || exit 1
   if command -v getent >/dev/null; then
-    check_secrets_group "$secrets_gid" "$(getent group "$secrets_gid" || true)" "$(getent passwd || true)" || exit 1
-    [[ -n "$(getent group "$secrets_gid" || true)" ]] \
-      || echo "check-prod-compose: note: group $secrets_gid has no name here; the number works anyway. To reserve it: sudo groupadd --system --gid $secrets_gid classbeat-secrets" >&2
+    check_host_group "$secrets_gid" || exit 1
   fi
   owner_note="$owner_note; secrets/ files are group $secrets_gid, mode 640 or stricter"
 else
@@ -70,7 +88,7 @@ if [[ $mode == repo ]]; then   # the self-tests and the checkout-only checks (AD
 # Self-test with throwaway empty files of this user's own group (no root needed to make them).
 st_dir="$tmp/secret-files"
 # The self-test covers every production secret, spotdown's overlay included (#1481).
-mapfile -t secret_names < <(jq -r '.secrets | keys[]' <<<"$spotdown")
+lines_of secret_names jq -r '.secrets | keys[]' <<<"$spotdown" || { unlisted; exit 1; }
 [[ " ${secret_names[*]} " == *" spotdown_service_key "* ]] || { fail "compose.prod.spotdown.yaml names no spotdown_service_key"; exit 1; }
 mygid="$(id -g)"
 reset_secret_files() {
@@ -81,7 +99,8 @@ reset_secret_files() {
 reset_secret_files
 # Git Bash on NTFS has no Unix modes (chmod changes nothing): there the file self-test is skipped.
 chmod 600 "$st_dir/app_secret_key"
-if [[ "$(stat -c '%a' "$st_dir/app_secret_key")" != 600 ]]; then
+st_mode="$(stat -c '%a' "$st_dir/app_secret_key")"
+if [[ "$st_mode" != 600 ]]; then
   echo "check-prod-compose: no Unix file modes here: the secret file self-test was skipped" >&2
 else
 reset_secret_files

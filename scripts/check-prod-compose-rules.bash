@@ -5,6 +5,21 @@ J=""
 fail() { echo "check-prod-compose: $*" >&2; return 1; }
 q() { jq -e "$@" <<<"$J" >/dev/null; }
 
+# A command's status is checked before its output is used (#1631): `< <(...)` and a pipe under `if`
+# drop it, so a command that failed would read as "nothing there".
+# lines_of ARRAY COMMAND...: the output lines of COMMAND into ARRAY (an empty line is one); 1 when it fails.
+lines_of() {
+  local -n lines_into="$1"
+  local out
+  shift
+  lines_into=()
+  out="$("$@" && echo .)" || return 1
+  out="${out%.}"
+  [[ -z "$out" ]] || mapfile -t lines_into <<<"${out%$'\n'}"
+}
+# grep, for which status 1 is "no line" and not a failure. A search counts (-c) or keeps the lines.
+matching() { grep "$@" || [[ $? == 1 ]]; }
+
 # One private IPv4 address (10/8, 172.16/12, 192.168/16), surrounding blanks aside as the app strips
 # them: never a range, a list, a name, an IPv6 or a public address (#495).
 proxy_ip_ok() {
@@ -114,7 +129,10 @@ check_common() {
   q '.services.web.environment.CLASSBEAT_PUBLIC_BASE_URL == "https://classbeat.example.test"' \
     || fail "the public origin is https:// plus CLASSBEAT_DOMAIN" || return 1
   # One private IPv4 address, never a range or a list: the one peer whose X-Forwarded-For counts.
-  proxy_ip_ok "$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // "" | tostring' <<<"$J")" \
+  local trusted
+  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // "" | tostring' <<<"$J")" \
+    || fail "the trusted proxy could not be read (jq failed)" || return 1
+  proxy_ip_ok "$trusted" \
     || fail "CLASSBEAT_TRUSTED_PROXIES must be one private IPv4 address" || return 1
   q '.networks["web-out"].ipam.config == [{"subnet":"172.29.80.0/24","gateway":"172.29.80.1"}] and (.networks["web-out"].external // false | not)' \
     || fail "web-out keeps its fixed subnet and gateway" || return 1
