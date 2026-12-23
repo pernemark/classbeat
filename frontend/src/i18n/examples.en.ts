@@ -57,7 +57,7 @@ export const examplesEn = {
   'examples.notes.music': 'This example has no music. It shows the shape of a class only.',
   'examples.notes.english': 'Part names and cues are in English. Classes we design are in English whichever language you use the site in.',
   'examples.notes.running':
-    'Running classes use a playlist already in your MOWL music. They are switched on per plan, so they may not be available to you yet.',
+    'Running classes take the same music choices as cycling classes, except "No music".',
 
   // The words of each example. Numbers here are checked against the class.
   'examples.hill-challenge.title': 'Hill challenge',

@@ -34,6 +34,7 @@ from classbeat.swedebeat_studio.applied_form import Form
 from gatewaycore import SESSION_PATH
 from songtools import new_key
 from spotdownfake import FakeSpotdown
+from studiodesigntools import document
 from studiomaps import track_map
 from studiooutputs import (
     Renders,
@@ -45,7 +46,6 @@ from studiooutputs import (
     run_job,
 )
 from studiotools import StudioEnv, StudioRider
-from test_evals_studio_spotdown import document
 from test_swedebeat_studio_design import (  # pyright: ignore[reportPrivateUsage]
     MIX_8,
     WHOLE_8,

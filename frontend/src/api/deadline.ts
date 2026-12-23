@@ -1,0 +1,83 @@
+// A request the server never answers (a dropped connection, a stopped container) leaves `fetch`
+// pending for minutes: the button that sent it stays disabled and the page says nothing (#1608).
+// What the page may do about it depends on the call, so there are two ways, and a call that chooses
+// neither waits as before:
+// - `withDeadline` gives the call up. Only for one that changes nothing when it is lost.
+// - `keepListening` never gives it up: the server may have acted, and its late answer still counts.
+
+/** A little over the database's 30 s statement limit, so a slow server's own error comes first. */
+export const ANSWER_TIMEOUT_MS = 35_000
+
+/** Given up at the deadline. Nothing was changed, so trying again is right. */
+export class NoAnswerError extends Error {
+  constructor() {
+    super('no answer')
+    this.name = 'NoAnswerError'
+  }
+}
+
+/** The request was sent and its answer is lost: the server may have acted. Trying again may not work. */
+export class OutcomeUnknownError extends Error {
+  constructor() {
+    super('outcome unknown')
+    this.name = 'OutcomeUnknownError'
+  }
+}
+
+/** Told `true` when an answer is late, and `false` if it then comes. */
+export type Listener = (late: boolean) => void
+
+/**
+ * Runs `task` with a signal that aborts at the deadline (or with the caller's `outer` signal), and
+ * rejects with `NoAnswerError` at the deadline even when the task ignores its signal.
+ */
+export async function withDeadline<T>(
+  task: (signal: AbortSignal) => Promise<T>,
+  ms: number = ANSWER_TIMEOUT_MS,
+  outer?: AbortSignal,
+): Promise<T> {
+  if (outer?.aborted === true) return task(outer)
+  const deadline = new AbortController()
+  // Not `AbortSignal.any`: Safari before 17.4 does not have it.
+  const passOn = () => {
+    deadline.abort(outer?.reason)
+  }
+  outer?.addEventListener('abort', passOn, { once: true })
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new NoAnswerError()
+      reject(error)
+      deadline.abort(error)
+    }, ms)
+  })
+  try {
+    return await Promise.race([task(deadline.signal), expired])
+  } finally {
+    clearTimeout(timer)
+    outer?.removeEventListener('abort', passOn)
+  }
+}
+
+/** Waits for `exchange` (one request and its answer) however long it takes; losing it is `OutcomeUnknownError`. */
+export async function keepListening<T>(
+  exchange: () => Promise<T>,
+  listener: Listener,
+  ms: number = ANSWER_TIMEOUT_MS,
+): Promise<T> {
+  let late = false
+  const timer = setTimeout(() => {
+    late = true
+    listener(true)
+  }, ms)
+  let answer: T
+  try {
+    answer = await exchange()
+  } catch {
+    throw new OutcomeUnknownError()
+  } finally {
+    clearTimeout(timer)
+  }
+  if (late) listener(false)
+  return answer
+}

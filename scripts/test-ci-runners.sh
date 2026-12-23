@@ -3,7 +3,7 @@
 # (docs/developer-commands.md, "Which runners the jobs use"). The repository is public: a job
 # with its own `runs-on` could put a fork's pull request on a self-hosted runner, or ignore the
 # CI_RUNNER variable. Then it shows that the check fails on a changed, a missing and a new job.
-# Run by the `checks` job.
+# Run by the `checks` job; it also runs scripts/test-release-owner.sh.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 workflows="$here/../.github/workflows"
@@ -63,3 +63,5 @@ refused "a job with no runs-on" ci.yml '0,/^    runs-on: /{/^    runs-on: /d}'
 refused "a new job on another runner" pr-title.yml '$a\  extra:\n    runs-on: ubuntu-latest'
 
 echo "all tests passed"
+
+"$here/test-release-owner.sh"

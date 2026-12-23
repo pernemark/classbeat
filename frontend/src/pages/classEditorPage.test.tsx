@@ -16,6 +16,17 @@ async function ready() {
   await screen.findByTestId('editor-timeline')
 }
 
+/**
+ * After an edit the page reads the draft again and keeps every control disabled until it has it; a
+ * click before that does nothing. Waits for that second read and for the named button to be enabled.
+ */
+async function enabledAfterReread(api: ReturnType<typeof fakeApi>, name: string) {
+  await waitFor(() => { expect(api.to('GET', `${CLASS_PATH}/overlay`)).toHaveLength(2) })
+  const button = screen.getByRole('button', { name })
+  await waitFor(() => { expect(button).toBeEnabled() })
+  return button
+}
+
 describe('the editor page: editing by keyboard and mouse', () => {
   it('opens with the blocks, the songs and the audio preview, nothing playing yet', async () => {
     fakeApi(editorRoutes())
@@ -85,7 +96,7 @@ describe('the editor page: editing by keyboard and mouse', () => {
     fireEvent.click(await screen.findByLabelText('Standing'))
     await waitFor(() => { expect(api.to('POST', EDITS_PATH)).toHaveLength(1) })
     expect(api.to('POST', EDITS_PATH)[0]?.body).toEqual({ base_revision_id: REV1, edit: { op: 'set', block: 1, field: 'standing', value: false } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Merge with the next block' }))
+    fireEvent.click(await enabledAfterReread(api, 'Merge with the next block'))
     expect(screen.getByText(/different zones/)).toBeInTheDocument()
     expect(api.to('POST', EDITS_PATH)).toHaveLength(1) // nothing sent until confirmed
   })
@@ -137,7 +148,7 @@ describe('the editor page: editing by keyboard and mouse', () => {
     fireEvent.click((await screen.findAllByRole('button', { name: 'Set the pin' }))[0] as HTMLElement)
     await waitFor(() => { expect(api.to('POST', EDITS_PATH)).toHaveLength(1) })
     expect(api.to('POST', EDITS_PATH)[0]?.body).toMatchObject({ base_revision_id: REV1, edit: { op: 'pin_set', piece: 0, mode: 'bar' } })
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirm cut' }))
+    fireEvent.click(await enabledAfterReread(api, 'Confirm cut'))
     await waitFor(() => { expect(api.to('POST', EDITS_PATH)).toHaveLength(2) })
     expect(api.to('POST', EDITS_PATH)[1]?.body).toEqual({ base_revision_id: REV1, edit: { op: 'pin_confirm', piece: 0, edge: 'end' } })
   })

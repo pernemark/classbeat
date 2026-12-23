@@ -4,6 +4,7 @@ import { PLAYLISTS, connectMowl, fakeMowl, getJob, jobId } from './design-helper
 import { useModelScript } from './model-script'
 import { withSpotify } from './spotify-helpers'
 import { designRunningAndOpen, reviseByChat } from './class-helpers'
+import { startTotpSetup } from './m5-helpers'
 import {
   audit,
   grantAdmin,
@@ -194,8 +195,7 @@ test('the admin pages, signed in as an admin with a TOTP code', async () => {
   // Turning on two-factor (the key is on the page as text, the fake authenticator is totpCode)
   // passes the admin's TOTP check for this session: /admin then opens.
   await page.goto('/account#security')
-  await page.getByRole('button', { name: 'Set up authenticator' }).click()
-  const key = (await page.locator('code').first().innerText()).trim()
+  const key = await startTotpSetup(page)
   await page.getByLabel('Code from the app').fill(totpCode(key))
   await page.getByRole('button', { name: 'Turn on two-factor' }).click()
   await page.getByRole('button', { name: 'I saved them' }).click()

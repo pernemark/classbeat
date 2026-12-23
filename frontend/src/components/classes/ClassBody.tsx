@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import type { Deleted } from '../../api/classes'
-import { isSongKind } from '../../api/songs'
+import { classDesign } from '../../lib/classDesign'
 import { DeleteClass } from './DeleteClass'
 import { ChatPanel } from './ChatPanel'
 import { StudioPanel } from '../studio/StudioPanel'
@@ -16,6 +16,7 @@ import { HistoryPanel } from './HistoryPanel'
 import { RequestBlock } from './RequestBlock'
 import { PlanningView } from './PlanningView'
 import { DesigningView } from './DesigningView'
+import { useArriving } from '../../hooks/useArriving'
 import { useSubmitPending } from '../../hooks/useSubmitPending'
 import { readingOf, requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
@@ -86,15 +87,11 @@ export function ClassBody({
     legacySongs &&
     !summary.soundless && summary.songs.state === 'approved' && summary.songs.revisionId !== null
   const handoff = useHandoff(summary, reload)
-  // A design with no version yet is shown in place, not on the job page (MA3), and so is a song
-  // job (MA4): its list waits for approval right here.
-  const design =
-    (summary.currentRevisionId === null && summary.openJob?.kind === 'design_draft') ||
-    (summary.openJob !== null && isSongKind(summary.openJob.kind))
-      ? summary.openJob
-      : null
+  const { design, planning, early } = classDesign(summary)
   const [tab, setTab] = useState<WorkspaceTab>(summary.currentRevisionId === null && design === null ? 'chat' : 'class')
   const [designed, setDesigned] = useState(false)
+  // The first design finished in front of the instructor: its chart takes the placeholder's place, once.
+  const arriving = useArriving(summary)
   const goTo = useGoToPanel(tab, setTab)
   const { use, error: useError, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
     setChosen(null)
@@ -105,11 +102,6 @@ export function ClassBody({
   const request = requestOf(messages)
   const items = readingOf(shown.status === 'ready' ? shown.revision : null, handoff.items)
   const job = summary.openJob
-  // Before the first version the page uses the whole screen (owner, 2026-11-28): the reading while
-  // nothing is designing, the progress and "Steer the design" while the first design runs.
-  const planning = summary.currentRevisionId === null && design === null
-  const designingFirst = summary.currentRevisionId === null && design !== null
-  const early = planning ? 'reading' : designingFirst ? (isSongKind(design.kind) ? 'songs' : 'designing') : null
   // A change queued while designing becomes a revision once the first version is there.
   useSubmitPending(classId, summary.currentRevisionId !== null, job === null, reload)
   return (
@@ -172,7 +164,7 @@ export function ClassBody({
             </>
           }
         />
-      ) : designingFirst ? (
+      ) : summary.currentRevisionId === null && design !== null ? (
         <DesigningView
           classId={classId}
           version={summary}
@@ -182,8 +174,9 @@ export function ClassBody({
               key={design.id}
               jobId={design.id}
               onChanged={reload}
-              onCompleted={() => {
+              onCompleted={(watched) => {
                 setDesigned(true)
+                arriving.expect(watched)
                 reload()
               }}
             />
@@ -256,6 +249,8 @@ export function ClassBody({
                   musicChanged={!summary.soundless && answeredBy?.change?.musicChanged === true}
                   songs={songs}
                   classId={classId}
+                  arrive={viewingId !== null && arriving.revisionId === viewingId}
+                  onArrived={arriving.taken}
                 />
               ) : null}
               <StudioPanel summary={summary} view={studioView} studioList={studio} />

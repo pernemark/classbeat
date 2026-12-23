@@ -47,6 +47,7 @@ from typing import Final
 
 from pydantic import BaseModel
 
+from classbeat.design import sport
 from classbeat.design.kind import Runtime, current_runtime, group_model
 from classbeat.jobs import KINDS, Complete, JobFailure, JobKind, JobRun, Outcome
 from classbeat.quota.route import with_plan, with_plan_run
@@ -73,6 +74,8 @@ async def _phase_two(run: JobRun, given: DesignWithSongsInput) -> Complete:
         raise JobFailure("internal")
     # Phase 2 runs the ``design`` group, before any Spotify or MOWL call; its own provider.
     model = await group_model(runtime, run, given.route_key, "design")
+    if given.brief.sport == sport.RUNNING:
+        sport.serve_model(model)  # served, or with the stale-route warning (ADR 0012, #1544)
     return await run_phase_two(
         run,
         given,
