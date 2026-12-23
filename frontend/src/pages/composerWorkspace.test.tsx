@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -722,14 +722,69 @@ describe('which class page renders, and what it waits for', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
   })
 
-  it('keeps a composer class in its workspace, without the notice, when the flag cannot be read', async () => {
-    const { api } = setup({ extraRoutes: { 'GET /api/connections': () => json({ detail: { reason: 'internal' } }, 500) } })
+  it('claims no pause when the flag cannot be read, and waits with a retry that resumes', async () => {
+    let broken = true
+    const { api } = setup({
+      extraRoutes: { 'GET /api/connections': () => (broken ? json({ detail: { reason: 'internal' } }, 500) : json(CONNECTIONS)) },
+    })
     renderAt(PAGE)
     expect(await screen.findByTestId('composer-workspace')).toBeInTheDocument()
     expect(screen.queryByText(/The composer is paused here right now/)).toBeNull()
-    // Nothing is claimed: the workspace runs as it does with the flag on, and the server decides.
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(api.to('GET', PENDING)).toHaveLength(0)
+    expect(fills(api)).toHaveLength(0)
+    broken = false
+    fireEvent.click(retry)
     await waitFor(() => {
       expect(fills(api)).toHaveLength(1)
+    })
+    expect(api.to('GET', PENDING).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('holds Approve on a waiting list while the flag cannot be read, says so once by the class, and its retry reads the flag', async () => {
+    let broken = true
+    const { api } = setup({
+      cls: { songs: { state: 'waiting', job_id: JOB_ID, revision_id: LIST_ID, content_hash: HASH, expires_at: null }, fill_songs: FILL },
+      list: { preview: PREVIEW },
+      extraRoutes: { 'GET /api/connections': () => (broken ? json({ detail: { reason: 'internal' } }, 500) : json(CONNECTIONS)) },
+    })
+    renderAt(PAGE)
+    const approve = await screen.findByRole('button', { name: 'Approve and save' })
+    expect(approve).toBeDisabled()
+    // The approve bar says it, so no notice above the class repeats it (the message box has its own line).
+    const chat = screen.getByTestId('cw-chat')
+    expect(screen.getAllByText(/could not check for messages/).filter((said) => !chat.contains(said))).toHaveLength(1)
+    const reads = api.to('GET', '/api/connections').length
+    broken = false
+    fireEvent.click(within(screen.getByTestId('approve-bar')).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Approve and save' })).toBeEnabled()
+    })
+    expect(api.to('GET', '/api/connections').length).toBeGreaterThan(reads)
+  })
+
+  it.each([
+    ['still loading', () => new Promise(() => undefined), 'Loading'],
+    ['off', () => json({ connections: [], composer_flow: false }), /The composer is paused here right now/],
+    ['unreadable', () => json({ detail: { reason: 'internal' } }, 500), /could not check for messages/],
+  ])('asks for no pending messages while the flag is %s', async (_, connections, shown) => {
+    const { api } = setup({ extraRoutes: { 'GET /api/connections': connections } })
+    renderAt(PAGE)
+    expect((await screen.findAllByText(shown)).length).toBeGreaterThan(0)
+    await waitFor(() => {
+      expect(api.to('GET', '/api/connections').length).toBeGreaterThan(0)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(api.to('GET', PENDING)).toHaveLength(0)
+  })
+
+  it('reads the pending messages once the flag is known to be on', async () => {
+    const { api } = setup()
+    renderAt(PAGE)
+    await waitFor(() => {
+      expect(api.to('GET', PENDING).length).toBeGreaterThan(0)
     })
   })
 })
