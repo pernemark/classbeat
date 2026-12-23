@@ -236,6 +236,7 @@ const sv: Catalogue = {
   'error.fields': 'Kontrollera fälten och försök igen.',
   'error.server': 'Något gick fel på servern. Försök igen om en stund.',
   'error.network': 'Det gick inte att nå servern. Kontrollera din anslutning.',
+  'error.noAnswer': 'Servern svarade inte i tid. Försök igen.',
   'error.generic': 'Det fungerade inte. Försök igen.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.
@@ -860,6 +861,7 @@ const sv: Catalogue = {
     'Gör det ändå: du avgör att den inte lades till. Nästa utformning lägger till den igen, så du kan få två kopior.',
   'class.attach.addAgain': 'Lägg till igen',
   'common.tryAgain': 'Försök igen',
+  'common.reload': 'Ladda om sidan',
   'newclass.eyebrow': 'Avancerat',
   'newclass.title': 'Utforma ett pass',
   'newclass.loading': 'Laddar din MOWL-musik',
@@ -1624,6 +1626,20 @@ const sv: Catalogue = {
   'mfa.recoveryText': '{title} Var och en fungerar en gång i stället för en appkod. De visas inte igen.',
   'mfa.recoveryList': 'Återställningskoder',
   'mfa.saved': 'Jag sparade dem',
+  'mfa.unknown.on':
+    'Vi kan inte se om det gick igenom. Tvåfaktor kan redan vara på, så behåll posten i autentiseringsappen och ladda om sidan.',
+  'mfa.unknown.onSignIn': 'Logga in igen om du blir ombedd och använd en kod från appen.',
+  'mfa.unknown.onCodes':
+    'Om tvåfaktor är på: skapa nya återställningskoder under Konto, Inloggning och säkerhet.',
+  'mfa.unknown.onAgain':
+    'Om den är av: ställ in den på nytt. Ta bort den gamla posten i appen först när den nya fungerar.',
+  'mfa.unknown.off':
+    'Vi kan inte se om det gick igenom. Tvåfaktor kan redan vara av. Ladda om sidan för att se.',
+  'mfa.unknown.codes':
+    'Vi kan inte se om det gick igenom. Dina gamla återställningskoder kanske inte fungerar längre. Ladda om sidan och skapa nya.',
+  'mfa.unknown.codesStepUp': 'Du kan först bli ombedd om en kod från autentiseringsappen.',
+  'mfa.unknown.check':
+    'Vi kan inte se om det gick igenom. Ladda om sidan och logga in igen om du blir ombedd.',
   'mfa.setUp': 'Konfigurera autentiseringsapp',
   'mfa.scan': 'Skanna den här koden med en autentiseringsapp, eller skriv nyckeln för hand.',
   'mfa.qrLabel': 'QR-kod för autentisering',

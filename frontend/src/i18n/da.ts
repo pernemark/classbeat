@@ -238,6 +238,7 @@ const da: Catalogue = {
   'error.fields': 'Tjek felterne, og prøv igen.',
   'error.server': 'Noget gik galt på serveren. Prøv igen om lidt.',
   'error.network': 'Serveren kunne ikke nås. Tjek din forbindelse.',
+  'error.noAnswer': 'Serveren svarede ikke i tide. Prøv igen.',
   'error.generic': 'Det virkede ikke. Prøv igen.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.
@@ -848,6 +849,7 @@ const da: Catalogue = {
     'Gør det alligevel: du afgør, at den ikke blev tilføjet. Det næste design tilføjer den igen, så du kan få to kopier.',
   'class.attach.addAgain': 'Tilføj igen',
   'common.tryAgain': 'Prøv igen',
+  'common.reload': 'Genindlæs siden',
   'newclass.eyebrow': 'Avanceret',
   'newclass.title': 'Design et hold',
   'newclass.loading': 'Indlæser din MOWL-musik',
@@ -1612,6 +1614,20 @@ const da: Catalogue = {
   'mfa.recoveryText': '{title} Hver af dem virker én gang i stedet for en appkode. De vises ikke igen.',
   'mfa.recoveryList': 'Gendannelseskoder',
   'mfa.saved': 'Jeg gemte dem',
+  'mfa.unknown.on':
+    'Vi kan ikke se, om det lykkedes. Tofaktor kan allerede være slået til, så behold posten i godkendelsesappen, og genindlæs siden.',
+  'mfa.unknown.onSignIn': 'Log ind igen, hvis du bliver bedt om det, og brug en kode fra appen.',
+  'mfa.unknown.onCodes':
+    'Hvis tofaktor er slået til: lav nye gendannelseskoder under Konto, Login og sikkerhed.',
+  'mfa.unknown.onAgain':
+    'Hvis den er slået fra: sæt den op igen. Slet først den gamle post i appen, når den nye virker.',
+  'mfa.unknown.off':
+    'Vi kan ikke se, om det lykkedes. Tofaktor kan allerede være slået fra. Genindlæs siden for at se det.',
+  'mfa.unknown.codes':
+    'Vi kan ikke se, om det lykkedes. Dine gamle gendannelseskoder virker måske ikke længere. Genindlæs siden, og lav nye.',
+  'mfa.unknown.codesStepUp': 'Du kan først blive bedt om en kode fra godkendelsesappen.',
+  'mfa.unknown.check':
+    'Vi kan ikke se, om det lykkedes. Genindlæs siden, og log ind igen, hvis du bliver bedt om det.',
   'mfa.setUp': 'Opsæt godkendelsesapp',
   'mfa.scan': 'Scan denne kode med en godkendelsesapp, eller skriv nøglen i hånden.',
   'mfa.qrLabel': 'QR-kode til godkendelse',

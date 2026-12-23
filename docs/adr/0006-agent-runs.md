@@ -527,11 +527,44 @@ need no write" holds only for a playlist classbeat never writes. So:
    "the next job takes the failed row over" never happens and a forced success would only point
    the link at an unverified wrapper; the user's next pick attaches under its own key. A plain
    `spotify:<id>` attach (a final playlist, a first link) stays listed. The filter is a constant
-   SQL pattern; no user input is part of it.
+   SQL pattern; no user input is part of it. *(2026-12-22, #1549: the pattern now lives in the
+   generated column `per_write_attach`; see the amendment of 2026-12-22 below.)*
 7. **A stale snapshot and the retry** (review of #1541, finding 3): a `pool_not_synced` retry of
    the same job reuses the same replace key, so it reuses the same attach and its wrapper and
    cannot help if MOWL took the snapshot before Spotify served the write; the user's next pick is
    a new job and attaches fresh.
+
+## Amendment of 2026-12-22: how long a hidden per-write attach row lives (issue #1549)
+
+Item 6 above hides an `uncertain` per-write attach from its user. Unlike a hidden pool create or
+replace row, which the next pick settles, nothing settles it. Architect decision:
+
+1. **It stays `uncertain`** until the user disconnects or reconnects MOWL, wipes their keys or
+   deletes the account, which delete it. The write's outcome is truly unknown (MOWL has no read that
+   maps a Spotify id to a wrapper), and nothing waits on the row, because its key is per write.
+2. **Not chosen: settling it `failed`** once a later attach of the same playlist succeeds. That
+   success says nothing about the earlier write, so it would change the state of an external-write
+   row by inference, for no user benefit. A forced `succeeded` stays out for the reason in item 6.
+3. **The admin Jobs view leaves exactly these rows out** of its uncertain list (ADR 0011 section 6),
+   in the SQL before the 200-row limit, so they never crowd out a row that matters. A plain
+   `spotify:<id>` attach, the pool's create and replace rows and a studio output's rows stay listed.
+4. **By a boolean, not the key.** That view runs as `classbeat_maint`, which may never read
+   `idempotency_key`: it holds Spotify playlist and job ids (guard 11). Migration `0084` adds
+   `external_operations.per_write_attach`, `NOT NULL` and `GENERATED ALWAYS ... STORED` from the kind
+   and the key's per-write form, and maint gets `SELECT` on that boolean only. `operations.user`
+   uses the same column, so the pattern has one SQL definition, in the migration. Rejected: granting
+   the key to maint (it would leave guard 11's secret list) and a `SECURITY DEFINER` function (more
+   privileged code for one bit).
+5. **Consequences.**
+   - Retention keeps these rows (it never deletes an `uncertain` one), at most one per pool write
+     whose attach had no clear answer.
+   - `queue_stats()` is unchanged: `external_operations_uncertain` in `jobs stats` still counts them,
+     so it can be higher than the admin list.
+   - The migration rewrites `external_operations` under an `ACCESS EXCLUSIVE` lock; the table is small.
+   - Order: `migrate`, then `db-functions` (`30-maint.sql`, with maint's grant), then `web`, on a fresh
+     install, an upgrade and a restore. The grant is a plain one, as for every earlier maint column:
+     `30-maint.sql` run before the migration fails and rolls back rather than leave the view
+     without its grant. The previous release's web never reads the column.
 
 ## M3a issue breakdown (ADR 0005 and this ADR)
 
