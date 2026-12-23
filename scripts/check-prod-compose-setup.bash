@@ -12,6 +12,21 @@ runbook=docs/runbooks/vps-deploy.md
 owner_proxy_ip_set="${PROXY_IP+set}"
 owner_proxy_ip="${PROXY_IP-}"
 env_file="${PROD_CHECK_ENV_FILE:-$root/.env}"
+# `docker compose ... --profile '*' config` as JSON, plus `x-env-files`: the services with an env_file
+# (#1611). The plain render drops the key, so an env_file that adds no variable to it (a line without
+# `=` in Compose v5.8.1) shows nowhere; --no-env-resolution keeps the key. A Compose without that flag
+# renders such a line as a variable, which check_keys refuses.
+compose_help="$(docker compose config --help 2>/dev/null || true)"
+compose_json() {   # compose_json [-f FILE...]
+  local json kept
+  json="$(docker compose "$@" --profile '*' config --format json 2>/dev/null)" || return 1
+  if [[ "$compose_help" == *--no-env-resolution* ]]; then
+    kept="$(docker compose "$@" --profile '*' config --no-env-resolution --format json 2>/dev/null)" || return 1
+    kept="$(jq -c '[.services // {} | to_entries[] | select(.value.env_file) | .key]' <<<"$kept" 2>/dev/null)" || return 1
+    json="$(jq --argjson kept "$kept" '."x-env-files" = $kept' <<<"$json" 2>/dev/null)" || return 1
+  fi
+  printf '%s\n' "$json"
+}
 # Every variable the dummies below replace, as the owner had it: --probe runs compose with these.
 dummy_names=(CLASSBEAT_VERSION CLASSBEAT_DOMAIN PROXY_IP SMTP_HOST SMTP_SENDER SMTP_CA_FILE COMPOSE_PROJECT_NAME
   COMPOSE_FILE PROXY_NETWORK WEB_HOST_PORT WEB_LAN_ADDRESS OAUTH_GOOGLE_CLIENT_ID OAUTH_GITHUB_CLIENT_ID OAUTH_MICROSOFT_CLIENT_ID
@@ -36,7 +51,7 @@ if [[ "$mode" == install ]]; then
   real_json="$(docker compose config --format json 2>/dev/null)" \
     || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse. Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
   # The same with every profile, for the allow-list (check_real, #610).
-  real_all_json="$(docker compose --profile '*' config --format json 2>/dev/null)" \
+  real_all_json="$(compose_json)" \
     || { echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
 fi
 
@@ -49,9 +64,10 @@ for n in postgres_password database_owner_password database_password database_ma
   swedebeat_gateway_key turnstile_secret_key spotdown_service_key; do
   # One `NAME=value` line (a dummy, never a real secret): an env_file of it, however spelled, gives
   # the variable DUMMY_SECRET in the render, which check_keys refuses (#610). Not a bare line without
-  # `=`: Compose versions differ on it (a newer one makes the variable "", an older one treats it as
-  # "take it from the shell" and drops it when unset, so the render shows nothing and the self-test
-  # accepted the unsafe file, #1594). An empty file would add nothing.
+  # `=`: Compose versions differ on it. The newer v5.8.1 reads it as "take this name from the shell" and
+  # drops it when unset, so the plain render shows nothing (#1594); older ones (v2.17.3 to v5.0.0) make
+  # the variable "" with the line as its value. check_keys refuses the env_file key itself for the first
+  # (compose_json above; the self-test has a bare-line file). An empty file would add nothing.
   printf 'DUMMY_SECRET=dummy-secret-%s' "$n" > "$tmp/secrets/$n"
 done
 # The OAuth client secret files hold a canary (a dummy, never a real secret): it must not appear in
@@ -76,7 +92,7 @@ dir="$native/${tmp##*/}"
 # rendered file and so of every check below (#512 review B5).
 # Compose's error output is never printed (#616 review: it can quote a line of a secret file).
 render() {
-  docker compose "$@" --profile '*' config --format json 2>/dev/null \
+  compose_json "$@" \
     || { echo "check-prod-compose: docker compose config fails on the compose files with dummy values (Compose's message is not printed: run \`docker compose config -q\` yourself)" >&2; return 1; }
 }
 # compose.prod.yaml's defaults: no OAuth variable set, so every provider is off.

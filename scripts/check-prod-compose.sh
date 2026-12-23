@@ -14,8 +14,8 @@
 #    user, each secret is secrets/<its own name>; #517: DEFAULT DENY, every key of the rendered files
 #    (all profiles) must be on the allow-list of check_keys, and env_file, label_file, profiles,
 #    extends and include are refused in the files' text (a lint); #610: each service's variables by
-#    name (whatever an env_file, however spelled, adds is refused, its name never printed) and the
-#    top-level networks by key), and compose.prod.yaml's defaults leave every OAuth client id empty;
+#    name (whatever an env_file, however spelled, adds is refused, its name never printed; with a
+#    Compose that has --no-env-resolution, any env_file at all, #1611) and the top-level networks by key), and compose.prod.yaml's defaults leave every OAuth client id empty;
 # (the SQL the database services run is in the release's classbeat-db image: no bind mounts, ADR 0020)
 # 3. a self-test: each unsafe mutation of the rendered files must fail step 2 (fails closed);
 # 4. the owner's real PROXY_IP, when one is set (their shell, else PROD_CHECK_ENV_FILE, default the

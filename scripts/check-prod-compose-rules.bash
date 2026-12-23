@@ -189,8 +189,9 @@ check_keys() {
   # Each service's variables, by name (#610). The render drops env_file but copies the file into
   # `environment`, however the key was spelled (`"env_file"`, `? env_file`, a flow mapping), so the
   # text rule (check_prod_file_text) is only a fast lint and this is the check: a variable the files do
-  # not set is refused. Its name is never printed: an env_file of a secret file gives a variable whose
-  # name or value is the secret (a line without `=` becomes the name "" with the line as its value).
+  # not set is refused. Its name is never printed: an env_file of a secret file can give a variable whose
+  # name or value is the secret (up to v5.0.0 a line without `=` becomes the name "" with the line as its
+  # value; v5.8.1 drops it, and the check after this one refuses the key itself).
   bad="$(jq -r '
     (.services.worker.environment // {} | has("CLASSBEAT_SPOTDOWN_URL")) as $sd
     | def app: ["CLASSBEAT_ADMIN_EMAILS","CLASSBEAT_CONNECTION_KEK_ID","CLASSBEAT_DATABASE_URL",
@@ -217,7 +218,12 @@ check_keys() {
         | (if ($x | length) > 0 then "services.\($n).environment: \($x | length) variable(s) the production files do not set (names not printed)" else empty end),
           (if ($m | length) > 0 then "services.\($n).environment lacks \($m | join(" "))" else empty end)
       end' <<<"$J")" || fail "the rendered environment could not be read" || return 1
-  [[ -z "$bad" ]] || fail "variables not on the allow-list (an env_file, however spelled, is copied into environment; check_keys): $(tr '\n' ' ' <<<"$bad")" \
+  [[ -z "$bad" ]] || fail "variables not on the allow-list (an env_file's NAME=value lines are copied into environment; check_keys): $(tr '\n' ' ' <<<"$bad")" \
+    || return 1
+  # The env_file key itself (compose_json, #1611), for one that added no variable above.
+  bad="$(jq -r '."x-env-files" // [] | .[] | "services.\(.).env_file"' <<<"$J")" \
+    || fail "the rendered env_file list could not be read" || return 1
+  [[ -z "$bad" ]] || fail "no env_file on any service, whatever its file holds (check_keys): $(tr '\n' ' ' <<<"$bad")" \
     || return 1
   # Top-level networks by key (#598 review, finding 5): only the ones the shipped files use. proxy is
   # the owner's external network; every other one is the project's own (not external, its default

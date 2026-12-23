@@ -136,6 +136,10 @@ printf 'services:\n  web:\n    "env_file": ./secrets/app_secret_key\n' > "$insta
 expect "real render: a quoted env_file of a secret file" 1 'services\.web\.environment: 1 variable'
 printf 'services:\n  worker:\n    ? env_file\n    : ./secrets/connection_kek\n' > "$install/compose.extra.yaml"
 expect "real render: an explicit env_file key" 1 'services\.worker\.environment: 1 variable'
+# A secret file of one line without `=` (the real shape, #1611): v5.8.1 adds no variable for it.
+printf '%s' "$canary" > "$install/secrets/connection_kek"
+expect "real render: an env_file of a bare-line secret file" 1 'env_file'
+mksecrets
 printf 'services:\n  spy:\n    image: busybox\n    profiles: [ops]\n' > "$install/compose.extra.yaml"
 expect "real render: a profiled service" 1 'not on the allow-list.*services\.spy'
 printf 'services:\n  web:\n    networks: [spynet]\nnetworks:\n  spynet:\n    external: true\n    name: other\n' > "$install/compose.extra.yaml"
