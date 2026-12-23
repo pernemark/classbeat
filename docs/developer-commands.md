@@ -1014,6 +1014,35 @@ allow-list: a request's time, service, method, path, status and duration; for an
 and masked message, on one line. The mask goes by shape and is no guarantee. Never print more of a record there: fields, tracebacks and Postgres lines can carry values.
 A request with no line was not received or not answered. Tests: `node --test scripts/e2e-failure-logs.test.mjs`.
 
+### Which runners the jobs use
+
+Every job of `ci.yml`, `pr-title.yml` and `release.yml` runs on GitHub's standard `ubuntu-24.04`
+runners. One repository variable switches them to the self-hosted runners
+(`[self-hosted, linux, x64]`), with no code change:
+
+- **To self-hosted:** GitHub: Settings > Secrets and variables > Actions > Variables >
+  `CI_RUNNER` = `self-hosted`.
+- **Back to GitHub's runners:** delete the variable (any other value does the same; GitHub
+  compares strings without regard to letter case).
+- **When it applies:** to runs started after the change. Do not count on "Re-run jobs" to pick it
+  up: a re-run uses the commit and workflow file of the original run, and GitHub does not document
+  that it reads variables again. Push, or start a new run. A run of a commit or tag from before
+  this switch existed keeps that commit's own `runs-on`.
+- **Before switching back:** on 2026-12-23 the clocks of the self-hosted machines `win-1` and
+  `win-2` stepped back about 1.7 s every 30 s. Fix that first.
+
+**Forks.** The repository is public. A pull request from a fork (or from a deleted fork) always
+gets GitHub's runners, whatever `CI_RUNNER` says, and so does any event the expression does not
+list. This protects against workflows as they are, **not against a fork that edits them**: a
+`pull_request` run uses the pull request's own workflow file, which can name `self-hosted` itself.
+While self-hosted runners are registered for this repository, set Settings > Actions > General >
+fork pull request workflow approval to "Require approval for all external contributors", and do not
+approve a run whose pull request changes `.github/`; or remove the runners.
+
+Every job's `runs-on` line is the same text; `scripts/test-ci-runners.sh` (in `checks`) fails when
+one differs or is missing. A new job copies the line; a change to the rule changes the script and
+every job together.
+
 ### Security checks (CI)
 
 The `checks` job runs these as steps; the image scan is a step of `e2e`:
