@@ -23,6 +23,13 @@ RUN apt-get update \
         zlib1g libgssapi-krb5-2 libkrb5-3 libkrb5support0 libk5crypto3 libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 
+# gosu (a Go binary of the postgres base image, built with an old Go whose standard library Trivy
+# keeps flagging) is only used by the base entrypoint when it starts as root. This image starts as
+# USER postgres and compose.prod.yaml sets `user: postgres` on both services, so it is never run.
+# Removing it leaves no scan exclusion to maintain. Do not start this image as root: the entrypoint
+# would fail to find gosu (the dev stack's `db` is the upstream postgres image, not this one).
+RUN rm -f /usr/local/bin/gosu
+
 COPY init /docker-entrypoint-initdb.d
 COPY queue /queue
 COPY maint /maint

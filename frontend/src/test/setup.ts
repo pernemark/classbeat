@@ -3,9 +3,10 @@ import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 // The first render of the whole app in a test file is slow on a loaded machine (cold JIT, CI
-// runners): findBy* and waitFor give it 5 s instead of 1 s. Nothing passes sooner or later
-// because of this; it only stops a slow start from failing an assertion that would hold.
-configure({ asyncUtilTimeout: 5000 })
+// runners): findBy* and waitFor give it 5 s instead of 1 s (15 s on CI, see vite.config.ts). Nothing
+// passes sooner or later because of this; it only stops a slow start from failing an assertion
+// that would hold.
+configure({ asyncUtilTimeout: Number(import.meta.env.ASYNC_UTIL_TIMEOUT) })
 
 // Vitest globals are off, so Testing Library cannot register its own cleanup.
 afterEach(() => {

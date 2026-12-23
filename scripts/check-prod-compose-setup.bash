@@ -47,15 +47,18 @@ oauth_providers=(google github microsoft)
 for n in postgres_password database_owner_password database_password database_maint_password \
   app_secret_key connection_kek smtp_password anthropic_api_key openai_api_key deepseek_api_key \
   swedebeat_gateway_key turnstile_secret_key spotdown_service_key; do
-  # One line without `=` (a dummy, never a real secret): an env_file of it, however spelled, gives
-  # the variable "" in the render, which check_keys refuses (#610); an empty file would add nothing.
-  printf 'dummy-secret-%s' "$n" > "$tmp/secrets/$n"
+  # One `NAME=value` line (a dummy, never a real secret): an env_file of it, however spelled, gives
+  # the variable DUMMY_SECRET in the render, which check_keys refuses (#610). Not a bare line without
+  # `=`: Compose versions differ on it (a newer one makes the variable "", an older one treats it as
+  # "take it from the shell" and drops it when unset, so the render shows nothing and the self-test
+  # accepted the unsafe file, #1594). An empty file would add nothing.
+  printf 'DUMMY_SECRET=dummy-secret-%s' "$n" > "$tmp/secrets/$n"
 done
 # The OAuth client secret files hold a canary (a dummy, never a real secret): it must not appear in
 # any rendered file, so compose never inlines a client secret (#507).
 oauth_canary="oauth-canary-$RANDOM$RANDOM$RANDOM"
 for p in "${oauth_providers[@]}"; do
-  printf '%s' "$oauth_canary-$p" > "$tmp/secrets/oauth_${p}_client_secret"
+  printf 'DUMMY_SECRET=%s' "$oauth_canary-$p" > "$tmp/secrets/oauth_${p}_client_secret"
 done
 
 swag_ip=172.29.90.10

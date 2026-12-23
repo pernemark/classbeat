@@ -26,6 +26,13 @@ export default defineConfig({
   testDir: './tests',
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // CI only: the self-hosted runners are about 2.7 times slower than the fastest one (median over 75
+  // matching tests, #1600: 823 s against 2011 s) and many tests already take 14 to 34 s on the fast
+  // one, so the defaults (30 s a test, 5 s an expectation) failed tests that were still progressing.
+  // 90 s and 15 s are three times those. A local run keeps the defaults; explicit per-test and
+  // per-expectation timeouts and test.setTimeout() still win.
+  timeout: process.env.CI ? 90_000 : 30_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   // The fakes are one shared state (the fake MOWL's programs, the worker's model script), so the
   // spec files run one after the other.
   workers: 1,
