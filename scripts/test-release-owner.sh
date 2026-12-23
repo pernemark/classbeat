@@ -134,7 +134,9 @@ rb=docs/runbooks/vps-deploy.md
 refused "a missing end marker" "$rb" '/<!-- former-owner:end -->/d'
 refused "a missing start marker" "$rb" '/<!-- former-owner:start -->/d'
 refused "markers out of order" "$rb" 's/former-owner:start/former-owner:tmp/; s/former-owner:end/former-owner:start/; s/former-owner:tmp/former-owner:end/'
+# shellcheck disable=SC2016  # a sed address, not a shell variable
 refused "a second marked part" "$rb" '$a<!-- former-owner:start -->\n<!-- former-owner:end -->'
+# shellcheck disable=SC2016  # a sed address, not a shell variable
 refused "a marked part over further sections" "$rb" '/<!-- former-owner:end -->/d; $a<!-- former-owner:end -->'
 refused "a marker outside the runbook" compose.prod.yaml '1i# <!-- former-owner:start -->'
 refused "a rollback check without the new name" scripts/check-prod-compose-rollback.bash 's|ghcr\.io/pernemark/|ghcr.io/magpern/|g'
