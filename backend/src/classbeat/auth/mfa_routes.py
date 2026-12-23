@@ -3,8 +3,10 @@
 ADR 0003 sections 6 and 7. Every code attempt first takes its rate-limit slots (5 per 5 minutes
 per account and IP, section 9) and is refused above the limit before any code is checked. A
 wrong or replayed code writes ``mfa_failed``; the fifth in an hour mails the user. Each success
-rotates the session. Wrong codes answer 400 ``invalid_code`` (403 stays reserved for "you lack
-the level": ``reauth_required``, ``stepup_required``, ``mfa_required``).
+rotates the session in the transaction that takes the code or stores the TOTP (#1622): a failure
+leaves the code unspent, two-factor as it was and the old session without new rights. Wrong codes
+answer 400 ``invalid_code`` (403 stays reserved for "you lack the level": ``reauth_required``,
+``stepup_required``, ``mfa_required``).
 """
 
 from typing import Annotated, Any
@@ -36,6 +38,7 @@ from classbeat.auth.mfa_schema import (
 from classbeat.auth.notices import notify_mfa_failures, notify_totp_enrolled
 from classbeat.auth.ratelimit import RateLimited, RateLimiter, mfa_buckets
 from classbeat.auth.sessions import (
+    IssuedSession,
     SessionGone,
     SessionInfo,
     clear_mfa,
@@ -98,49 +101,26 @@ async def _reserve(request: Request, info: SessionInfo):
     return attempt
 
 
-async def _rotate(request: Request, response: Response, info: SessionInfo, **flags: bool) -> None:
-    """Rotate the session. Raises ``SessionGone`` when it was revoked meanwhile."""
+async def _lock(db: AsyncSession, info: SessionInfo) -> None:
+    """The first lock of every rotation (#639, ADR 0019 section 6). No account: no session."""
+    if await lock_user(db, info.user_id) is None:
+        raise SessionGone
+
+
+async def _rotate(
+    db: AsyncSession, request: Request, info: SessionInfo, **flags: bool
+) -> IssuedSession:
+    """Rotate the session in the caller's transaction, under ``_lock``. Set the cookie only after
+    the commit. ``SessionGone`` (revoked or rotated meanwhile) rolls the caller's change back."""
     ip = request_ip(request)
-    async with system_session(_factory(request)) as db:
-        await lock_user(db, info.user_id)  # first, as every rotation (#639, ADR 0019 section 6)
-        issued = await rotate_session(
-            db,
-            info,
-            user_agent=request.headers.get("user-agent"),
-            ip=ip,
-            mark=request_client_mark(request, ip),
-            **flags,
-        )
-    set_session_cookie(response, issued)
-
-
-async def _verify_code(
-    request: Request, background: BackgroundTasks, info: SessionInfo, code: str, purpose: str
-) -> JSONResponse | None:
-    """A TOTP or recovery code, rate limited. The 400 response for a bad one, else ``None``."""
-    _need_totp(info)
-    attempt = await _reserve(request, info)
-    unreadable: TotpUnreadable | None = None
-    async with system_session(_factory(request)) as db:
-        try:
-            method = await mfa.check_second_factor(
-                db, _keys(request), _ring(request), info.user_id, code
-            )
-        except TotpUnreadable as error:
-            unreadable, method = error, None
-        mail = False
-        if unreadable is not None:
-            # Fails closed with the generic error; not an mfa_failed (ADR 0004 section 2).
-            await record_event(db, unreadable.kind, user_id=info.user_id, ip=request_ip(request))
-        elif method is None:
-            mail = await mfa.record_failure(db, info.user_id, request_ip(request), purpose)
-    if method is None:
-        if mail:
-            background.add_task(notify_mfa_failures, info.user_id, info.email)
-        return _invalid_code(background)
-    # The code is spent: go on to the session, whatever happens to the slots.
-    await give_back_after_commit(attempt.succeed())
-    return None
+    return await rotate_session(
+        db,
+        info,
+        user_agent=request.headers.get("user-agent"),
+        ip=ip,
+        mark=request_client_mark(request, ip),
+        **flags,
+    )
 
 
 @router.get("/mfa")
@@ -180,52 +160,46 @@ async def confirm_enrollment(
     info: Info,
 ) -> RecoveryCodes | JSONResponse:
     """One valid code for the new secret confirms it. Shows the recovery codes once, mails the
-    user, and the session counts as having passed TOTP and step-up."""
+    user, and the session counts as having passed TOTP and step-up. The TOTP, its codes and the
+    new session are one commit (#1622): never two-factor on with nobody told the codes."""
     session = _session(info)
     attempt = await _reserve(request, session)
     pending = mfa.open_pending(_keys(request), ctx.user_id, body.pending)
-    codes: list[str] | None = None
+    enrolled: tuple[list[str], IssuedSession] | None = None
     mail = False
-    async with system_session(_factory(request)) as db:
-        if pending is not None:
-            secret, generation = pending
-            # The step-up rule was applied for the TOTP state the session saw; the blob must
-            # have been started against the same state.
-            if (generation != mfa.NO_TOTP) != session.totp_enabled:
-                raise _refuse(409, "totp_changed")
-            try:
+    try:
+        async with system_session(_factory(request)) as db:
+            await _lock(db, session)
+            codes: list[str] | None = None
+            if pending is not None:
+                secret, generation = pending
+                # The step-up rule was applied for the TOTP state the session saw; the blob must
+                # have been started against the same state.
+                if (generation != mfa.NO_TOTP) != session.totp_enabled:
+                    raise mfa.EnrollmentConflict
                 codes = await mfa.confirm_enrollment(
                     db, _keys(request), _ring(request), ctx.user_id, secret, generation, body.code
                 )
-            except mfa.EnrollmentConflict:
-                raise _refuse(409, "totp_changed") from None
-        if codes is None:
-            mail = await mfa.record_failure(db, ctx.user_id, request_ip(request), "enroll")
-        else:
-            kind = "totp_replaced" if session.totp_enabled else "totp_enrolled"
-            await record_event(db, kind, user_id=ctx.user_id, ip=request_ip(request))
-    if codes is None:
+            if codes is None:
+                mail = await mfa.record_failure(db, ctx.user_id, request_ip(request), "enroll")
+            else:
+                kind = "totp_replaced" if session.totp_enabled else "totp_enrolled"
+                await record_event(db, kind, user_id=ctx.user_id, ip=request_ip(request))
+                enrolled = codes, await _rotate(db, request, session, mfa=True, stepup=True)
+    except mfa.EnrollmentConflict:
+        raise _refuse(409, "totp_changed") from None
+    except SessionGone:
+        raise _refuse(401, "not_authenticated") from None  # rolled back: nothing was turned on
+    if enrolled is None:
         if mail:
             background.add_task(notify_mfa_failures, session.user_id, session.email)
         return _invalid_code(background)
-    # The enrollment is committed: mail the user now, whatever happens to the slots or the session.
+    # Committed: the mail and the cookie go out, whatever happens to the slots.
     background.add_task(notify_totp_enrolled, session.user_id, session.email)
     await give_back_after_commit(attempt.succeed())
-    try:
-        await _rotate(request, response, session, mfa=True, stepup=True)
-    except SessionGone:
-        # Revoked meanwhile. The user proved the factor, so the codes are not lost: they come
-        # back in this body, and the client signs in again.
-        return JSONResponse(
-            {
-                "detail": {"reason": "not_authenticated"},
-                "enrolled": True,
-                "recovery_codes": codes,
-            },
-            status_code=401,
-            background=background,
-        )
-    return RecoveryCodes(recovery_codes=codes)
+    recovery_codes, issued = enrolled
+    set_session_cookie(response, issued)
+    return RecoveryCodes(recovery_codes=recovery_codes)
 
 
 @router.delete("/mfa/totp", status_code=204)
@@ -275,15 +249,39 @@ async def _second_factor_endpoint(
     purpose: str,
     **flags: bool,
 ) -> dict[str, Any] | JSONResponse:
+    """A TOTP or recovery code, rate limited, for a session with ``flags`` set."""
     session = _session(info)
-    if (
-        refused := await _verify_code(request, background, session, body.code, purpose)
-    ) is not None:
-        return refused
+    _need_totp(session)
+    attempt = await _reserve(request, session)
+    issued: IssuedSession | None = None
+    mail = False
     try:
-        await _rotate(request, response, session, **flags)
+        async with system_session(_factory(request)) as db:
+            await _lock(db, session)
+            try:
+                method = await mfa.check_second_factor(
+                    db, _keys(request), _ring(request), session.user_id, body.code
+                )
+            except TotpUnreadable as error:
+                # Fails closed with the generic error; not an mfa_failed (ADR 0004 section 2).
+                ip = request_ip(request)
+                await record_event(db, error.kind, user_id=session.user_id, ip=ip)
+            else:
+                if method is None:
+                    mail = await mfa.record_failure(
+                        db, session.user_id, request_ip(request), purpose
+                    )
+                else:
+                    issued = await _rotate(db, request, session, **flags)
     except SessionGone:
-        raise _refuse(401, "not_authenticated") from None
+        raise _refuse(401, "not_authenticated") from None  # rolled back: the code is unspent
+    if issued is None:
+        if mail:
+            background.add_task(notify_mfa_failures, session.user_id, session.email)
+        return _invalid_code(background)
+    # The code is spent and the old session gone: answer, whatever happens to the slots.
+    await give_back_after_commit(attempt.succeed())
+    set_session_cookie(response, issued)
     return {"ok": True}
 
 

@@ -1,4 +1,4 @@
-"""Races, lost sessions, replayed blobs, limits and log redaction for MFA (review of PR #48)."""
+"""Races, replayed blobs, limits and log redaction for MFA (review of PR #48)."""
 
 import asyncio
 import io
@@ -10,7 +10,6 @@ import pytest
 from authtools import Env
 from classbeat import auth
 from classbeat.auth import totp
-from classbeat.auth.sessions import SessionGone
 from classbeat.log import configure_logging
 from mfatools import FakeNotifier, admin_with_totp, step_of
 
@@ -27,33 +26,6 @@ async def start_and_code(actor: Any, clock: list[float]) -> dict[str, Any]:
     body = (await actor.post(START)).json()
     body["code"] = totp.code_for_step(body["secret"], step_of(clock[0]))
     return body
-
-
-# --- a session lost between commit and rotation ---------------------------------------------
-
-
-async def test_enrollment_survives_a_session_revoked_before_rotation(
-    env: Env,
-    make_actor: Any,
-    clock: list[float],
-    notifier: FakeNotifier,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    user_id = await env.user("a@example.com", role="admin")
-    actor = await make_actor(user_id)
-    body = await start_and_code(actor, clock)
-
-    async def gone(*_: object, **__: object) -> None:
-        raise SessionGone
-
-    monkeypatch.setattr("classbeat.auth.mfa_routes.rotate_session", gone)
-    response = await actor.post(CONFIRM, {"pending": body["pending"], "code": body["code"]})
-    assert response.status_code == 401
-    payload = response.json()
-    assert payload["enrolled"] is True
-    assert len(payload["recovery_codes"]) == 10  # the codes are not lost
-    assert await env.scalar("SELECT count(*) FROM mfa_totp") == 1
-    assert notifier.enrolled == [user_id]  # and the user is told
 
 
 # --- concurrent first enrollments -----------------------------------------------------------

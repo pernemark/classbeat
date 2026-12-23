@@ -17,7 +17,8 @@ still inserting its session, and its ``DELETE FROM sessions`` would not see that
 sides taking this same explicit lock one waits for the other: a finish that commits first is
 undone by the reset, and a finish that waits re-checks what it proved (the password hash, the
 session, the identity) under the lock and stops if the reset changed it. Password and signature
-checks never run while the lock is held.
+checks never run while the lock is held. A TOTP or recovery code is checked under it (one HMAC,
+#1622): spending the code and rotating the session are one transaction.
 
 Why ``NO KEY UPDATE`` and not ``FOR UPDATE`` (#639 review): two ``NO KEY UPDATE`` locks conflict,
 which is all the ordering above needs, but neither blocks the ``FOR KEY SHARE`` that the foreign
