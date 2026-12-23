@@ -1,5 +1,10 @@
 name: CI
 
+# Runners: every job of every workflow has the same `runs-on` line (scripts/test-ci-runners.sh).
+# GitHub's ubuntu-24.04, or the self-hosted runners when the repository variable CI_RUNNER is
+# `self-hosted`; a fork's pull request always gets ubuntu-24.04 (docs/developer-commands.md,
+# "Which runners the jobs use").
+#
 # A pull request runs what its diff needs. Every push to main (a squash merge) runs everything: the
 # `main` ruleset does not require a branch to be up to date, so a PR that was green on its own head
 # can still break the merged result, and this run is the safety net. The weekly run (and a manual
@@ -34,7 +39,7 @@ jobs:
   changes:
     name: Changes
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
@@ -53,8 +58,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -96,7 +102,7 @@ jobs:
   checks:
     name: Checks
     if: github.event.pull_request.draft != true
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     # A hung check (the site-config tokenizer, a Docker pull) must fail the job, not run to GitHub's
     # six-hour default.
     timeout-minutes: 30
@@ -111,8 +117,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -181,6 +188,9 @@ jobs:
 
       - name: CI gate and change-filter tests
         run: scripts/test-ci-gate.sh
+
+      - name: Every job uses the same runner switch
+        run: scripts/test-ci-runners.sh
 
       - name: Release-install script tests
         run: scripts/test-ci-install-release.sh
@@ -273,7 +283,7 @@ jobs:
         run: node scripts/npm-audit-gate.mjs frontend e2e
 
       # Trivy fails on HIGH and CRITICAL findings that have a fix available (--ignore-unfixed):
-      # an accepted risk, see AGENTS.md. Exceptions go in .trivyignore with a reason and an
+      # an accepted risk, see AGENTS.md. Exceptions go in .trivyignore (none today) with a reason and an
       # exp:YYYY-MM-DD expiry. The image scan lives in the `e2e` job.
       # The cache holds the tarball; ci-install-release.sh checks its SHA-256 again after a restore
       # and fails the job on a mismatch. Bump the `v1` in the key to evict a bad entry.
@@ -301,7 +311,7 @@ jobs:
     name: Frontend
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     defaults:
       run:
         working-directory: frontend
@@ -310,8 +320,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -335,7 +346,7 @@ jobs:
     name: Backend
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     defaults:
       run:
         working-directory: backend
@@ -360,8 +371,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -420,6 +432,11 @@ jobs:
         run: uv run ruff format --check
 
       - name: Type check
+        # pyright is a Node program: its default heap limit (about 1.6 GB on the self-hosted runner)
+        # is too small for the whole backend (a full check needs about 2 GB, measured: 1.5 GB dies,
+        # 2.5 GB passes, #1595). A ceiling, not a reservation: it uses what it needs.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: uv run pyright
 
       # The backend-tests matrix runs each test file in exactly one shard (tests/shards.py
@@ -439,7 +456,7 @@ jobs:
     name: Backend tests (shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     strategy:
       fail-fast: false
       # The only place the shard count is set: scripts/ci-shards.sh reads it from this list and
@@ -470,8 +487,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -528,7 +546,7 @@ jobs:
     name: Stack, image scan and E2E (Playwright, shard ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.stack == 'true'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     strategy:
       fail-fast: false
       # The shard list comes from `changes` ([1..N], or [1] when Playwright does not run), and N
@@ -553,8 +571,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
@@ -907,11 +926,8 @@ jobs:
           docker run --rm --user postgres --entrypoint sh classbeat-db-check -c \
             'for f in /queue/* /maint/* /docker-entrypoint-initdb.d/*; do test -r "$f" || { echo "unreadable: $f"; exit 1; }; done'
 
-      # The 27 fixable HIGH/CRITICAL findings of /usr/local/bin/gosu (Go standard library of the
-      # postgres:17.12 base image) are time-boxed in .trivyignore, each ID with an exp: date and a
-      # reason; every other file and package stays a gate. The fix is a postgres tag whose gosu is
-      # built with a newer Go; remove the entries with it. The dev `db` service in compose.yaml sets no
-      # `user:`, so "unreachable" covers the image and prod (compose.prod.yaml sets `user: postgres`).
+      # No exclusions: the base image's /usr/local/bin/gosu (old Go standard library, never run
+      # here) is deleted in docker/postgres/Dockerfile, and the next step checks it is gone.
       - name: Scan the database image
         if: matrix.shard == 1
         working-directory: .
@@ -919,6 +935,29 @@ jobs:
           "$RUNNER_TEMP/trivy" image \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             classbeat-db-check
+
+      # The image runs as postgres only (compose.prod.yaml), so gosu is not needed: it is not in the
+      # image, and a fresh database still initialises as postgres (the init SQL creates the roles).
+      - name: Database image has no gosu and initialises as postgres
+        if: matrix.shard == 1
+        working-directory: .
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint sh classbeat-db-check -c 'test ! -e /usr/local/bin/gosu && ! command -v gosu'
+          d="$RUNNER_TEMP/dbinit"; mkdir -p "$d"
+          for f in pg owner app; do printf 'ci-dummy-%s' "$f" > "$d/$f"; done
+          chmod 755 "$d"; chmod 644 "$d"/*
+          cid="$(docker run -d --user postgres -e POSTGRES_DB=classbeat \
+            -e POSTGRES_PASSWORD_FILE=/s/pg -e DATABASE_OWNER_PASSWORD_FILE=/s/owner \
+            -e DATABASE_PASSWORD_FILE=/s/app -v "$d:/s:ro" classbeat-db-check)"
+          trap 'docker rm -f "$cid" >/dev/null' EXIT
+          ok=0
+          for _ in $(seq 1 60); do
+            if [ "$(docker exec "$cid" psql -U postgres -d classbeat -tAc \
+              "select count(*) from pg_roles where rolname in ('classbeat_owner','classbeat_app')" 2>/dev/null)" = 2 ]; then ok=1; break; fi
+            sleep 2
+          done
+          [ "$ok" = 1 ] || { docker logs "$cid" 2>&1 | tail -30; echo "::error::the database image did not initialise as postgres"; exit 1; }
 
       # Playwright steps run only when the UI, e2e, compose or Docker files changed (the
       # `playwright` output of scripts/ci-changes.sh, which also gives `changes` the one-shard
@@ -992,8 +1031,12 @@ jobs:
 
       # The takeover gate's before and after screenshots (public-takeover-cells.ts), kept from every
       # run, green or not: the pairs are what the final visual review looks at (ADR 0030).
+      # The two uploads are evidence for people (nothing in a workflow or script reads them back), so
+      # a failed upload (for example GitHub's artifact storage quota) never fails the job: the test
+      # step alone decides. The upload's own error stays in the run as an annotation.
       - name: Upload the takeover screenshots
         if: always() && needs.changes.outputs.playwright == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: takeover-screenshots-${{ matrix.shard }}
@@ -1003,6 +1046,7 @@ jobs:
 
       - name: Upload the report
         if: failure() && needs.changes.outputs.playwright == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
@@ -1037,14 +1081,15 @@ jobs:
     name: ci
     if: always()
     needs: [changes, checks, backend, backend-tests, frontend, e2e]
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Self-hosted runner: Docker sees the work directory, not the runner's /tmp.
+      # Self-hosted runner only: Docker sees the work directory there, not the runner's /tmp.
       - name: Keep temporary files in the work directory
+        if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 

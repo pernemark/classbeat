@@ -1005,6 +1005,35 @@ by the `backend` filter: a failed or cancelled shard, or the matrix skipped whil
 true, fails the gate. The `e2e` matrix is the same, gated by the `stack` filter. Add a new job to `needs` of `ci`, to `ci-gate.sh` (and its filter) and to
 the tests.
 
+### Which runners the jobs use
+
+Every job of `ci.yml`, `pr-title.yml` and `release.yml` runs on GitHub's standard `ubuntu-24.04`
+runners. One repository variable switches them to the self-hosted runners
+(`[self-hosted, linux, x64]`), with no code change:
+
+- **To self-hosted:** GitHub: Settings > Secrets and variables > Actions > Variables >
+  `CI_RUNNER` = `self-hosted`.
+- **Back to GitHub's runners:** delete the variable (any other value does the same; GitHub
+  compares strings without regard to letter case).
+- **When it applies:** to runs started after the change. Do not count on "Re-run jobs" to pick it
+  up: a re-run uses the commit and workflow file of the original run, and GitHub does not document
+  that it reads variables again. Push, or start a new run. A run of a commit or tag from before
+  this switch existed keeps that commit's own `runs-on`.
+- **Before switching back:** on 2026-12-23 the clocks of the self-hosted machines `win-1` and
+  `win-2` stepped back about 1.7 s every 30 s. Fix that first.
+
+**Forks.** The repository is public. A pull request from a fork (or from a deleted fork) always
+gets GitHub's runners, whatever `CI_RUNNER` says, and so does any event the expression does not
+list. This protects against workflows as they are, **not against a fork that edits them**: a
+`pull_request` run uses the pull request's own workflow file, which can name `self-hosted` itself.
+While self-hosted runners are registered for this repository, set Settings > Actions > General >
+fork pull request workflow approval to "Require approval for all external contributors", and do not
+approve a run whose pull request changes `.github/`; or remove the runners.
+
+Every job's `runs-on` line is the same text; `scripts/test-ci-runners.sh` (in `checks`) fails when
+one differs or is missing. A new job copies the line; a change to the rule changes the script and
+every job together.
+
 ### Security checks (CI)
 
 The `checks` job runs these as steps; the image scan is a step of `e2e`:
@@ -1047,7 +1076,7 @@ inside the base image: when Trivy fails on one, bump the base image tag in the D
 If the base tag does not carry the fix yet, upgrade just that package in the image (`apt-get install --only-upgrade`,
 with a comment naming the CVE and removing the block once the base has it): `docker/postgres/Dockerfile` does it
 for the DB image, and the app `Dockerfile` runtime stage does it for `libpam-modules`, `libpam-modules-bin`,
-`libpam-runtime` and `libpam0g` (CVE-2025-6020, #1553) and for `libzstd1` (CVE-2026-124851, #1585).
+`libpam-runtime` and `libpam0g` (CVE-2025-6020, #1553) for `libzstd1` (CVE-2026-124851, #1585) and for `zlib1g` (CVE-2026-85091, #1596).
 
 New advisory: **upgrade first** (bump the dependency or base image, refresh the lockfile). Only if
 no fix exists or the code path is unreachable, add a dated ignore: `.trivyignore` (one ID per line,
