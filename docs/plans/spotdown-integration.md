@@ -8,6 +8,8 @@ Companion repository: [magpern/spotdown](https://github.com/magpern/spotdown), [
 
 **Note 2026-11-20 (#1296, roadmap Amendment 32):** decision 1 of "Decisions that need the owner" is answered. The owner accepted the terms-of-service risk and deploys spotdown with YouTube switched on, and Spotify classes get their analysis through spotdown (the MOWL sections are the fallback, not the default). P6 is no longer gated by #1296; the default switch still waits for #1298 *(superseded 2026-11-21: #1298 gates nothing and there is no default switch or fallback; the note at the end of §7)*. classbeat does not police how the analysis service sources audio. The retention of the global entries is settled in [ADR 0040](../adr/0040-spotdown-analysis-service.md), amendment "#1296 accepted". The issue table row for P6 below, which lists #1296 as its blocker, is superseded by this note (#1296 is answered; only the default switch, #1298, remains). The body below is frozen and unchanged.
 
+**Note 2026-11-24 (#1525, owner decision):** spotdown is two images, a backend that is API only and a separate UI, and there is no "service mode" ([spotdown ADR 0005](https://github.com/magpern/spotdown/blob/main/docs/adr/0005-two-images-backend-api-and-ui.md)). The amendment at the end lists what changed; the places it changes are edited below and marked *(2026-11-24)*.
+
 ## Issues
 
 | Phase | Issue | Repo | Depends on | Owner blocker |
@@ -74,7 +76,7 @@ Owner decisions: #1296 (ToS risk, YouTube; **accepted 2026-11-20**: Spotify clas
 - `agent/revise.py` and the revision kinds of ADR 0007 already allow partial edits.
 - ADR 0010 and ADR 0021 §2 currently forbid audio processing tied to Spotify tracks. ADR 0012 provides an eval suite.
 
-**Consequence: spotdown needs no Spotify API in the integration.** classbeat sends the title, artists, duration and ISRC it already has. The Client Credentials client stays an optional adapter for spotdown's standalone UI. There is no exception to this boundary.
+**Consequence: spotdown needs no Spotify API in the integration.** classbeat sends the title, artists, duration and ISRC it already has. The Client Credentials client stays an optional adapter for spotdown's standalone UI. There is no exception to this boundary. *(2026-11-24: it is now an optional setting of the backend's link resolution, which classbeat does not call.)*
 
 ## 1. Flow: match → select → analyse → refine → design
 
@@ -136,21 +138,24 @@ Its layers:
 | Layer | Role | Required? |
 |---|---|---|
 | Core analyser | audio file in → analysis on the **file's own clock**. Knows no Spotify, no workouts, no users. | yes |
-| Sources | `upload` (bytes pushed), `url` (https, host allowlist set by the operator), `youtube` (yt-dlp, off by default) | `upload` yes; the others optional |
+| Sources | `upload` (bytes pushed), `url` (https, host allowlist set by the operator), `youtube` (yt-dlp, on by default, the operator can switch it off; *2026-11-24*) | `upload` yes; the others optional |
 | Matchers | metadata `{title, artists, duration_s, isrc?}` → ranked source candidates with confidences. YouTube first. | optional |
 | Alignment | `{reference: {kind, id, duration_s}}` → offset, residual, confidence. "spotify" is just one reference kind. | optional |
-| Standalone extras | web UI, Spotify URL resolution, file downloads | Spotify URL resolution and file downloads off in service mode. The web UI is an independent switch `SPOTDOWN_UI` (default off in service mode and in the image, on standalone; note 2026-11-24 below) |
+| Images *(2026-11-24; this row was "Standalone extras")* | `spotdown`: the backend (api and worker), API only, including Spotify link resolution and the mp3 of a matched YouTube video, all behind a caller key. `spotdown-ui`: the web UI, its own image, which calls the backend server-side with its own key | backend yes; UI optional |
 
 - The schema is source-neutral: today's `start_spotify` and `drops_spotify` are replaced by an `alignment` object that the consumer applies.
 - Callers pass an opaque `client_ref` and, for private sources, an opaque `cache_scope` (§5).
 - Nothing classbeat-specific enters spotdown.
 
-**API v2 (service mode):**
+**API v2** *(2026-11-24: the three last endpoints are new; classbeat calls none of them)*:
 - `POST /v2/match`
 - `PUT /v2/uploads`
 - `POST /v2/analyses` (by `upload_id`, `source_ref` or `url`; optional `reference` for alignment)
 - `GET /v2/jobs/{id}`
 - `DELETE /v2/scopes/{scope}`
+- `POST /v2/spotify/resolve` (a Spotify track, album or playlist link to track metadata; the official API when Spotify credentials are set, Spotify's public pages otherwise)
+- `POST /v2/audio` (a job that makes the mp3 of a matched YouTube video, polled with `GET /v2/jobs/{id}`)
+- `GET /v2/audio/{audio_id}` (the mp3)
 
 Two separate lookups, both limited to the caller's scope (§5):
 - **By source reference:** `GET /v2/analyses/lookup?source=<kind>:<ref>&cache_scope=…` (for example `youtube:<video id>`). It returns the cached analysis id if there is one. Used for YouTube, where classbeat never has the bytes. `/v2/match` also returns this id for each candidate.
@@ -357,13 +362,13 @@ a test server, from the owner's feedback. The rest of this plan stays frozen.*
 ## 8. Proportionate scope
 
 - **Hosting:** spotdown runs as extra services in classbeat's compose (api, worker, redis) on the same box, with ADR 0026 stage 1 CPU and memory ceilings. No new hosting environment.
-- **Auth:** one shared service key from a secrets file, on the internal compose network, with no published port. spotdown has no user accounts.
+- **Auth** *(2026-11-24)*: the backend accepts two caller keys, each from a secrets file: classbeat's (required) and the UI's (optional). It has no published port; only the UI image publishes one. spotdown has no user accounts. Both keys have the same rights on `/v2`, so the holder of a leaked UI key can also read and delete a classbeat scope, but only if they also know that scope's value: classbeat's scopes are HMACs that cannot be guessed, and no route lists scopes. The remedy is to replace that key (spotdown ADR 0005, Consequences).
 - **SwedeBeat and MOWL audio:** classbeat keeps its existing capped downloads and **streams the bytes** to `PUT /v2/uploads`. No signed-ticket feature is needed.
 - **Sandboxing in spotdown:** the analysis runs in a subprocess with rlimits (memory, CPU time, decoded length) inside the container's ceiling. It does not copy classbeat's seccomp/Landlock machinery.
-- **Audio:** in service mode, temporary audio is deleted at the end of each job and nothing is served.
+- **Audio** *(2026-11-24)*: temporary analysis audio is still deleted at the end of each job. By the owner's direction the backend can also return an mp3 to an authenticated caller (`GET /v2/audio/{audio_id}`, kept for `AUDIO_TTL_S`, default one day); no other route returns audio. classbeat never calls it.
 - **classbeat side:** one new egress builder (`spotdown` origin setting, modelled on the player URL, `tests/egress_scan.py` updated), a fake spotdown for tests, and a contract test against spotdown's versioned schema file. This is the one Opus-reviewed security piece.
 - **YouTube:**
-  - optional, off by default, enabled per deployment by the owner;
+  - optional; on by default, and the owner can switch it off per deployment *(2026-11-24; this said off by default)*;
   - documented: downloading from YouTube breaks YouTube's terms, and using it for Spotify-catalogue classes touches Spotify's Developer Policy. Returning only metadata and being noncommercial do **not** remove that risk; the risk is the owner's to accept;
   - licensed sources (SwedeBeat, user audio) always win when they exist;
   - agents and CI never call YouTube.
@@ -406,7 +411,7 @@ The ruleset on spotdown's `main` (PR required, required checks, squash only) is 
 | | Scope | Repo | Depends on |
 |---|---|---|---|
 | **P0** | ADR 0040 "spotdown analysis service": the boundary, the flow (§1), timing classes (§2), provenance (§4a), cache layers (§5), the failure taxonomy (§6), the quality gates (§7), the amendment to ADR 0010 and 0021 §2 (the owner's acceptance is needed before P6 only). Contract doc and schema v1 draft in spotdown. Status update. spotdown governance bootstrap (§9). | both | – |
-| **P1** | spotdown generic core and service mode: layer split (core, sources, alignment), `upload` and `url` sources, v2 API with both lookups, service key, caps and subprocess, the cache layers with scopes, the provenance record, the confidence fields, delete-after-job, the standalone extras behind a flag. Tests with faked yt-dlp and fixture audio. | spotdown | P0 |
+| **P1** | spotdown generic core and v2 API *(2026-11-24: no "service mode")*: layer split (core, sources, alignment), `upload` and `url` sources, v2 API with both lookups, service key, caps and subprocess, the cache layers with scopes, the provenance record, the confidence fields, delete-after-job, the web UI as a separate image *(2026-11-24; spotdown ADR 0005, magpern/spotdown#75 to #79)*. Tests with faked yt-dlp and fixture audio. | spotdown | P0 |
 | **P2** | **Bounded:** the quality harness (annotated fixtures, the metrics runner, the `quality_gates` file, the owner-run corpus procedure) and the **baseline** features to their gates: tempo, beats, energy, silence, boundaries, events, confidences, calibration. | spotdown | P1 (parallel with P3 and P4) |
 | **P2+** | Enhancements, each one PR with its own gate and **never a dependency**: verse/chorus/bridge labels, phrases, better downbeats and meter. | spotdown | P2 |
 | **P3** | Matching and alignment adapters: YouTube matcher with recording confidence, two-stage duration validation, alternates, the source-reference cache, failure statuses and rate-limit handling; the alignment layer. | spotdown | P1 |
@@ -424,7 +429,7 @@ The ruleset on spotdown's `main` (PR required, required checks, squash only) is 
 
 The following were decided by default, and the owner can override them:
 - the same-box hosting;
-- a single service key;
+- a single service key *(2026-11-24: now two, one for classbeat and one for the UI, §8)*;
 - relaying bytes instead of signed tickets;
 - the initial quality thresholds (§7).
 
@@ -433,7 +438,7 @@ The following were decided by default, and the owner can override them:
   - unit tests per layer;
   - no audio left after a job;
   - 401 without the key;
-  - `/files` returns 404 in service mode;
+  - the backend has no `/files`: every path but `/v2/...` and `/healthz` is 404 *(2026-11-24)*;
   - `url` source SSRF tests;
   - results validate against schema v1;
   - the metrics runner on the committed fixtures in CI.
@@ -450,4 +455,14 @@ The following were decided by default, and the owner can override them:
   - e2e against the fake.
 - **Quality:** the §7 corpus and the workout-level comparison before any default switch or removal.
 
-*Amendment note 2026-11-24 (Architect, owner direction on spotdown ADR 0004, spotdown PR 69; docs only): the standalone UI is no longer tied to service mode.* The UI is an independent switch `SPOTDOWN_UI`: default off in service mode and in the image, default on standalone. When it is on in service mode, the page uses the authenticated `/v2` API with a key the user types into the page and holds in memory only. Every other service-mode guarantee stays: `/v2` needs the key, `/files` answers 404, there is no CORS, and audio is deleted after each job. classbeat's deployment leaves the switch off, so nothing in classbeat changes. The "Standalone extras" row of the layer table above is amended accordingly; the rest of the plan is unchanged.
+*Amendment note 2026-11-24 (Architect, owner direction on spotdown ADR 0004, spotdown PR 69; docs only): the standalone UI is no longer tied to service mode.* **Superseded the same day by spotdown ADR 0005 (the amendment below): there is no `SPOTDOWN_UI` switch, no service mode and no page that takes a typed key.** The UI is an independent switch `SPOTDOWN_UI`: default off in service mode and in the image, default on standalone. When it is on in service mode, the page uses the authenticated `/v2` API with a key the user types into the page and holds in memory only. Every other service-mode guarantee stays: `/v2` needs the key, `/files` answers 404, there is no CORS, and audio is deleted after each job. classbeat's deployment leaves the switch off, so nothing in classbeat changes. The "Standalone extras" row of the layer table above is amended accordingly; the rest of the plan is unchanged.
+
+*Amendment 2026-11-24 (#1525; owner decision, [spotdown ADR 0005](https://github.com/magpern/spotdown/blob/main/docs/adr/0005-two-images-backend-api-and-ui.md), magpern/spotdown PR 80; issues magpern/spotdown#75 to #79, tracked in magpern/spotdown#81; docs only): two images.* The owner: "We provide a service and it can have a UI or not." and, on two images, "yes, go with two images."
+
+1. **Two images.** `spotdown` is the backend (api and worker): API only, with no mode. It serves `/v2/...` behind a caller key, plus `/healthz`; every other path is 404. `spotdown-ui` is a separate web service that calls the backend server-side with its own key, which never reaches a browser.
+2. **New on `/v2`:** Spotify link resolution, `POST /v2/audio` and `GET /v2/audio/{audio_id}` (§3). Spotify credentials are optional.
+3. **Audio and auth** (§8): analysis audio is still deleted after every job, and the mp3 is the only audio the backend returns. Two caller keys with the same rights.
+4. **YouTube sourcing is on by default** (spotdown ADR 0005, Decision 5 as amended; magpern/spotdown#86).
+5. **Unchanged for classbeat:** the `/v2` endpoints it calls, its key, the egress builder and the fake spotdown. classbeat keeps resolving Spotify itself and sends metadata to `POST /v2/match`. It never calls the link resolution or the mp3 routes. classbeat does not run spotdown (ADR 0040, amendment of 2026-11-25).
+
+ADR 0040 carries the same amendment, because it wins where the two differ.

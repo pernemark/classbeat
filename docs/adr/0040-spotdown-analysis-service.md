@@ -81,6 +81,7 @@ receives a user token, a signed URL or a password, and needs no per-user Spotify
 analysis paths (MOWL sections, `mixanalysis`, `mixchild`, `track_analysis`) stay as fallbacks until
 §9's gates and the owner's sign-off (#1299). spotdown is never a hard dependency (§8).
 *Superseded 2026-11-21 (owner, #1299): spotdown is the only analysis path, with no fallback; see the amendment "spotdown is the only analysis path" at the end.*
+*Amended 2026-11-24 (#1525): spotdown can return an mp3 to an authenticated caller; see the amendment "spotdown is two images" at the end.*
 
 ### 2. Flow: match → select → analyse → refine → design (plan §1)
 
@@ -154,6 +155,8 @@ rules are in §8.
   `alignment` object that the consumer applies.
 - Callers pass an opaque `client_ref` and, for private sources, an opaque `cache_scope` (§7).
 - Nothing classbeat-specific enters spotdown.
+
+*Amended 2026-11-24 (#1525): the last row of this table and "off by default" for `youtube` no longer hold, and `/v2` has three more endpoints; see the amendment "spotdown is two images" at the end.*
 
 **API v2 (service mode):** `POST /v2/match`; `PUT /v2/uploads`; `POST /v2/analyses` (by
 `upload_id`, `source_ref` or `url`; optional `reference` for alignment); `GET /v2/jobs/{id}`;
@@ -429,6 +432,7 @@ pass, a period of production use with no regression in the fallback rate, and th
   decoded length) inside the container's ceiling. It does not copy classbeat's seccomp/Landlock
   machinery.
 - **Audio:** in service mode temporary audio is deleted at the end of each job and nothing is served.
+  *(Amended 2026-11-24, #1525: the auth and audio items of this section; see the amendment "spotdown is two images" at the end.)*
 - **classbeat side:** one new egress builder (a `spotdown` origin setting, modelled on the player URL
   setting of ADR 0034 §2; `tests/egress_scan.py` updated), a fake spotdown for tests, and a contract
   test against spotdown's versioned schema file. This is the one Opus-reviewed security piece (#1301).
@@ -443,6 +447,7 @@ pass, a period of production use with no regression in the fallback rate, and th
   Developer Policy. Returning only metadata and being noncommercial do **not** remove that risk; the
   risk is the owner's to accept (§12, #1296; accepted 2026-11-20). Licensed sources (SwedeBeat, user audio) always win when
   they exist. Agents and CI never call YouTube.
+  *(Amended 2026-11-24, #1525: sourcing is now on by default in spotdown; see the amendment "spotdown is two images" at the end.)*
 
 Decided by default, and the owner can override: the same-box hosting; a single service key; relaying
 bytes instead of signed tickets; the initial quality thresholds (§9).
@@ -488,6 +493,7 @@ content.
    and enabled per deployment by the owner), with the timing class `approximate` at best (§3: such a
    match is never `exact`). The rest of ADR 0021 §2 is unchanged: part of a Spotify song stays not
    allowed, neither audio nor timing.
+   *(Amended 2026-11-24, #1525: that source is now on by default; see the amendment "spotdown is two images" at the end.)*
 2. **ADR 0010** gains an accepted risk and a table row for the beta circle: YouTube-derived analysis
    of Spotify-catalogue tracks. Downloading from YouTube breaks YouTube's terms; using it for
    Spotify-catalogue classes touches Spotify's Developer Policy (classbeat sends spotdown the
@@ -636,6 +642,7 @@ changes no code, setting, compose file or deployment.
 2. **YouTube sourcing may be enabled.** spotdown's `ALLOW_YTDLP_SOURCING` stays off by default in code.
    The owner deploys spotdown with it switched on; that is the owner's deployment step, never an
    agent's.
+   *(Amended 2026-11-24, #1525: it is now on by default in code; see the amendment "spotdown is two images" at the end.)*
    **Owner clarification (2026-11-20): classbeat does not police how the analysis service sources
    audio.** classbeat treats the analysis service as an **owner-chosen external service** (spotdown is
    the configured one) that returns the schema v1 JSON document (§5). Where that service gets its audio,
@@ -1378,6 +1385,26 @@ and 7 are not part of this).
 6. **Versions.** `song_match_policy.POLICY_VERSION` `song-match-3` and the record's version 3
    change what a stored record can hold; a record of version 2 still reads (every entry `spotdown`).
    `POLICY_VERSIONS` of the map are unchanged: a timed track's map does not change.
+
+### Amendment (2026-11-24, #1525): spotdown is two images (amends §1, §4 and §10; supersedes the 2026-11-24 note on `SPOTDOWN_UI` in §4)
+
+The owner's decision, recorded in [spotdown ADR 0005](https://github.com/magpern/spotdown/blob/main/docs/adr/0005-two-images-backend-api-and-ui.md) (magpern/spotdown PR 80; issues
+magpern/spotdown#75 to #79).
+
+1. **Two images, no mode.** `spotdown` is the backend (api and worker): API only, `/v2/...` behind a
+   caller key plus `/healthz`, every other path 404 (there is no `/files`). `spotdown-ui` is a separate
+   web service that calls the backend server-side with its own key. There is no "service mode": `SERVICE_MODE`,
+   `SERVE_UI` and `SPOTDOWN_UI` are still accepted for one release, but ignored.
+2. **New endpoints:** `POST /v2/spotify/resolve` (a Spotify link to track metadata; credentials
+   optional), `POST /v2/audio` and `GET /v2/audio/{audio_id}` (the mp3 of a matched YouTube video).
+3. **Audio (§1, §10):** analysis audio is still deleted after every job. The mp3 route is the one that
+   returns audio, by the owner's direction. spotdown still receives no user token, signed URL or password.
+4. **Auth (§10):** two caller keys from secret files, classbeat's and the UI's, with the same rights on
+   `/v2`: until it is replaced, the holder of a leaked UI key can read or delete a classbeat scope, but
+   only if they also know that scope's value (an HMAC that cannot be guessed; no route lists scopes). The backend
+   publishes no port; only the UI does.
+5. **YouTube sourcing is on by default** (spotdown ADR 0005, Decision 5 as amended; magpern/spotdown#86).
+6. **classbeat does not change:** no code, setting or compose file. It never calls the new endpoints.
 
 ## Status
 
