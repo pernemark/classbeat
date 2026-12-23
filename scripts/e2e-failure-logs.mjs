@@ -5,8 +5,10 @@
 // that CI has already searched for secret values: this reads no other log, so nothing unsearched is
 // printed. On top of that it is an allow-list. A request is its time, service, method, path (the
 // access log has no query string), status and duration; any other line is its level, logger and
-// message with anything that could be a key, a token, a code or an address masked. Fields beside
-// the message, tracebacks and Postgres lines (they carry row values) are never printed.
+// message, on one line, with what looks like a key, a token, a code or an address masked. The mask goes
+// by shape and is a second line of defence, not a guarantee (words joined by hyphens pass, say): the
+// backend must not log such a value in the first place. Fields beside the message, tracebacks and
+// Postgres lines (they carry row values) are never printed.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
@@ -17,24 +19,44 @@ const HEAD = 100
 const TAIL = 100
 const QUIET_PATHS = /^\/(?:api\/(?:ready|health|live)|assets\/|img\/|fonts\/|favicon|theme-init\.js|locale-init\.js)/
 
-const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const UUID = /(?<![\w-])([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?![\w-])/i
 
 /** `not_admitted`, `classbeat.auth.mfa`, `PermissionError`: words, not a random run. */
-const WORDS = /^(?:(?:[a-z]{1,20}(?:[._/=-]|$))+|(?:[A-Z][a-z]{2,})+)$/
+const WORDS = /^(?:(?:[a-z]{1,16}(?:[._/=-]|$))+|(?=.*[A-Z][a-z]{4})(?:[A-Z][a-z]{2,})+)$/
+/** Capitals that are not a piece of a key. */
+const NAMES = new Set(['CSRF', 'HTTP', 'HTTPS', 'JSON', 'MOWL', 'NULL', 'OIDC', 'PKCE', 'SMTP', 'TOTP', 'UUID', 'WARNING'])
+const LEVELS = new Set(['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'])
+const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'])
 
-/** Masks addresses and every long run that is not a UUID or a plain word, and short codes. */
+/**
+ * One line that cannot start a workflow command (`::` counts at the start of a line, the older `##[`
+ * anywhere). Control characters are removed, not turned into spaces, so a value they cut in pieces is
+ * whole again when it is masked.
+ */
+function oneLine(text) {
+  return text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, '').replace(/#+\[/g, '#[')
+}
+
+/** Masks addresses, long runs that are not plain words, and the shapes of short codes and keys; ids stay. */
 export function mask(text) {
+  return oneLine(text)
+    .split(UUID)
+    .map((part, i) => (i % 2 === 1 ? part : maskPart(part)))
+    .join('')
+}
+
+function maskPart(text) {
   return text
     .replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, '[address]')
-    .replace(/[A-Za-z0-9+/_=.~%-]{10,}/g, (run) =>
-      UUID.test(run) || WORDS.test(run) ? run : '[masked]',
-    )
-    .replace(/\b(?=[A-Z0-9-]*\d)[A-Z0-9]{4,}(?:-[A-Z0-9]{4,})*\b/g, '[masked]')
+    .replace(/[A-Za-z0-9+/_=.~%-]{10,}/g, (run) => (WORDS.test(run) ? run : '[masked]'))
+    .replace(/\b\d{3} \d{3}\b/g, '[masked]')
+    .replace(/\b[A-Z0-9]{4,}\b/g, (run) => (NAMES.has(run) ? run : '[masked]'))
+    .replace(/\b(?=[a-z]*\d)(?=\d*[a-z])[a-z0-9]{7,9}\b/gi, '[masked]')
 }
 
 /** One log line as `{ at, text }`, or null when it is not to be printed. */
 export function readLine(line) {
-  const parts = /^(\S+)\s+\|\s(\{.*\})\s*$/.exec(line)
+  const parts = /^(\S+)\s+\|\s(\{.*\})\s*$/s.exec(line)
   if (parts === null) return null
   let entry
   try {
@@ -44,14 +66,14 @@ export function readLine(line) {
   }
   const at = Date.parse(entry.ts)
   if (Number.isNaN(at)) return null
-  const start = `${new Date(at).toISOString().slice(11, 23)} ${parts[1]}`
+  const start = `${new Date(at).toISOString().slice(11, 23)} ${oneLine(parts[1])}`
   if (entry.logger === 'classbeat.access') {
     const path = String(entry.path)
     if (QUIET_PATHS.test(path)) return null
     const shown = path.split('?')[0].split('/').map(mask).join('/')
-    return { at, text: `${start} ${mask(String(entry.method))} ${shown} ${Number(entry.status)} ${Number(entry.duration_ms)}ms` }
+    return { at, text: `${start} ${METHODS.has(entry.method) ? entry.method : '[masked]'} ${shown} ${Number(entry.status)} ${Number(entry.duration_ms)}ms` }
   }
-  return { at, text: `${start} ${mask(String(entry.level))} ${mask(String(entry.logger))}: ${mask(String(entry.message)).slice(0, 300)}` }
+  return { at, text: `${start} ${LEVELS.has(entry.level) ? entry.level : '[masked]'} ${mask(String(entry.logger))}: ${mask(String(entry.message)).slice(0, 300)}` }
 }
 
 /** The lines to print for each failure, in time order. */
@@ -82,8 +104,8 @@ function main([timesFile, logFile]) {
   const failures = times.split('\n').filter((line) => line !== '').map((line) => JSON.parse(line))
   console.log('A request with no line here was never received, or never answered: it is logged when it is answered.')
   for (const { title, lines } of report(failures, readFileSync(logFile, 'utf8'))) {
-    // A title cannot start a workflow command of its own: it is one line after the command's `::`.
-    console.log(`::group::Service logs during ${title.replace(/[\r\n]/g, ' ')}`)
+    // The runner decodes `%0A` in a command's text, so `%` is escaped.
+    console.log(`::group::Service logs during ${oneLine(title).replaceAll('%', '%25')}`)
     console.log(lines.join('\n') || 'nothing was logged')
     console.log('::endgroup::')
   }

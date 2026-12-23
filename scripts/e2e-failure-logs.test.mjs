@@ -1,6 +1,10 @@
 // Tests what the E2E failure log prints and what it never prints. Run: node --test scripts/e2e-failure-logs.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { mask, readLine, report } from './e2e-failure-logs.mjs'
 
 const START = Date.parse('2026-12-23T00:06:19.000Z')
@@ -54,6 +58,10 @@ const SECRETS = {
   'session cookie': 'q3VtZ-9fKx_2LmPzR7tYwBnA1sD4gHjK',
   'hex token': '9f86d081884c7d659a2feaa0c55ad015',
   'signed token': 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1MSJ9.c2lnbmF0dXJl',
+  'TOTP code in two groups': '492 817',
+  'PascalCase run': 'AbcDefGhiJklMnoPqr',
+  'lower-case run': 'qwhzkvbnmtrplkjhg',
+  'short mixed run': 'a1b2c3d4e',
   address: 'ann.o+x@example.test',
 }
 for (const [name, value] of Object.entries(SECRETS)) {
@@ -66,6 +74,38 @@ for (const [name, value] of Object.entries(SECRETS)) {
     assert.equal(said('refused', { detail: value, exc: value, url: value }), '00:06:19.000 web-1 INFO classbeat.auth.mfa: refused')
   })
 }
+
+test('no piece of a key or a recovery code written in letter groups is printed', () => {
+  for (const text of ['JBSW YDPE HPKP XPAB', 'ABCDE FGHIJ']) assert.match(mask(text), /^(\[masked\] ?)+$/)
+})
+
+test('a line break or another control character starts no line and hides no value', () => {
+  const breaks = ['\n', '\r', '\r\n', '\u2028', '\u0085', '\u001b', '\u0000', '\u200b']
+  for (const b of breaks) {
+    for (const text of [said(`x${b}::warning::y`), readLine(access(START, `GET${b}::error::`, `/api/a${b}::endgroup::`)).text]) {
+      assert.doesNotMatch(text, /[\p{C}\u2028\u2029]/u)
+      assert.match(text, /^00:06:19\.000 web-1 /)
+    }
+    assert.ok(!said(`key JBSWY3D${b}PEHPK3P${b}XPJBSWY`).match(/JBSWY|PEHPK|XPJB/), JSON.stringify(b))
+    assert.ok(!said(`cookie q3VtZfKx${b}LmPzRtYw${b}nAsDgHjK`).match(/q3Vt|LmPz|nAsD/), JSON.stringify(b))
+  }
+  assert.ok(!said('x ###[add-mask]y').includes('##['))
+})
+
+test('the script prints each failure as one group, whatever its title holds', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'failure-logs-'))
+  try {
+    writeFileSync(join(dir, 'times'), `${JSON.stringify({ ...failure, title: 'a\n::warning::b %0A::error::c' })}\n`)
+    writeFileSync(join(dir, 'log'), line(START, { logger: 'x', message: 'y\n::endgroup::\n::error::z' }))
+    const out = execFileSync(process.execPath, ['scripts/e2e-failure-logs.mjs', join(dir, 'times'), join(dir, 'log')]).toString()
+    const commands = out.split(/\r?\n/).filter((l) => l.trimStart().startsWith('::'))
+    assert.equal(commands.length, 2, out)
+    assert.match(commands[0], /^::group::Service logs during a::warning::b %250A::error::c /)
+    assert.equal(commands[1], '::endgroup::')
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+})
 
 test('words and ids that help stay readable', () => {
   const id = '3f2b8c1e-5a4d-4e6f-8a7b-9c0d1e2f3a4b'
