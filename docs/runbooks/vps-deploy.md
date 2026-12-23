@@ -52,8 +52,7 @@ directly to a real SMTP service; Proton Mail Bridge is an alternative,
 
 ## 1. Prerequisites
 
-- Docker Engine with **Compose 2.26.0 or later** (`docker compose version`), but not 2.27.1 (with it the
-  check of section 9 refuses an install with Turnstile off), a non-root user in the
+- Docker Engine with **Compose 2.26.0 or later** (`docker compose version`), a non-root user in the
   `docker` group for the deploy, SSH (if any) by key only, automatic security updates, time sync on.
 - swag running and serving another site already (its certificate covers `classbeat.pernemark.se`:
   a wildcard, or the name in `SUBDOMAINS`/`EXTRA_DOMAINS`), its config volume at hand (`/config`).

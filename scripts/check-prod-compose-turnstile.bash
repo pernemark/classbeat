@@ -21,7 +21,8 @@ check_turnstile_keys() {
     # 1 = not an off spelling (on, or web's own parse fails; the keys are needed); anything else = jq failed.
     [[ $rc == 1 ]] || fail "the real render could not be read (Turnstile)" || return 1
   fi
-  site="$(jq -r '.services.web.environment.CLASSBEAT_TURNSTILE_SITE_KEY // ""' <<<"$j")"
+  site="$(jq -r '.services.web.environment.CLASSBEAT_TURNSTILE_SITE_KEY // ""' <<<"$j")" \
+    || fail "the real render could not be read (Turnstile)" || return 1
   [[ -n "${site//[[:space:]]/}" ]] \
     || fail "Turnstile is on (the default) but TURNSTILE_SITE_KEY in .env is empty, so web would refuse to start: set it (runbook section 5b) or put TURNSTILE_ENABLED=false in .env until the widget and keys exist" \
     || return 1

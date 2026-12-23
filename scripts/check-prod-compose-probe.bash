@@ -20,10 +20,14 @@ probe_verdict() {   # probe_verdict SERVICE OUTPUT
   (( n > 0 )) || fail "$svc: the probe listed no secret file (is the image pulled? docker compose pull)" || return 1
   (( bad == 0 )) || fail "$svc: a secret file is not readable there: fix the group and mode (runbook section 5), then try again" || return 1
 }
+secret_services() {
+  docker compose config --format json 2>/dev/null | jq -r '.services | to_entries[]
+    | select((.value.secrets // []) | length > 0) | .key' 2>/dev/null
+}
 probe_secrets() {
   local svcs svc out rc=0
-  mapfile -t svcs < <(docker compose config --format json 2>/dev/null | jq -r '.services | to_entries[]
-    | select((.value.secrets // []) | length > 0) | .key')
+  lines_of svcs secret_services \
+    || { fail "could not list the services that mount a secret (docker compose config or jq failed): run the check again"; return 1; }
   (( ${#svcs[@]} > 0 )) || { fail "no service mounts a secret (wrong COMPOSE_FILE?)"; return 1; }
   for svc in "${svcs[@]}"; do
     out="$(docker compose run --rm --no-deps -T --entrypoint sh "$svc" -c \

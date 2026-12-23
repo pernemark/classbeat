@@ -118,11 +118,15 @@ unset SPOTDOWN_URL
 lan_ip=192.168.1.20   # the dummy WEB_LAN_ADDRESS (a private address, not swag's)
 export WEB_LAN_ADDRESS="$lan_ip"
 dir="$native/${tmp##*/}"
+# An empty env file for every dummy render: Compose 2.27.1 otherwise also reads the .env of the folder
+# the script runs in, so the owner's settings would decide what "the default" is (#1631).
+: > "$tmp/no.env"
+no_env="$dir/no.env"
 # Every render enables all profiles: a service behind `profiles:` would otherwise be left out of the
 # rendered file and so of every check below (#512 review B5).
 # Compose's error output is never printed (#616 review: it can quote a line of a secret file).
 render() {
-  compose_json "$@" \
+  compose_json --env-file "$no_env" "$@" \
     || { [[ $? == 2 ]] || echo "check-prod-compose: docker compose config fails on the compose files with dummy values (Compose's message is not printed: run \`docker compose config -q\` yourself)" >&2; return 1; }
 }
 # compose.prod.yaml's defaults: no OAuth variable set, so every provider is off.

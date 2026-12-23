@@ -84,9 +84,9 @@ check_oauth() {
      and .CLASSBEAT_OAUTH_MICROSOFT_CLIENT_ID == "check-microsoft-client-id"
      and .CLASSBEAT_OAUTH_VISIBLE_PROVIDERS == "google,github"' \
     || fail "the OAuth client ids and visible providers come from their variables" || return 1
-  if grep -Fq -- "$oauth_canary" <<<"$J"; then
-    fail "an OAuth client secret's value is in the rendered compose file"; return 1
-  fi
+  n="$(matching -Fc -- "$oauth_canary" <<<"$J")" \
+    || fail "the rendered compose file could not be searched for a client secret's value (grep failed)" || return 1
+  [[ "$n" == 0 ]] || fail "an OAuth client secret's value is in the rendered compose file" || return 1
 }
 
 # compose.prod.yaml without any OAuth variable: every provider off, Google the only visible name.
@@ -106,14 +106,16 @@ check_oauth_defaults() {
 # (check_keys: variables by name, label_file and profiles by key, #610). Comment lines are skipped; a
 # mention after code on a line is not.
 check_prod_file_text() {   # check_prod_file_text DIR [FILE...] (default: the production files, prod_files)
-  local d="$1" f files=("${prod_files[@]}")
+  local d="$1" f code n files=("${prod_files[@]}")
   local re=$'(^|[[:space:]{,"\'])(env_file|label_file|profiles|extends|include)["\']?[[:space:]]*:'
   shift
   (( $# == 0 )) || files=("$@")
   for f in "${files[@]}"; do
-    if grep -Ev '^[[:space:]]*#' "$d/$f" | grep -E -- "$re" >/dev/null; then
-      fail "$f: no env_file, label_file, profiles, extends or include in the production files (the render drops them; settings go in .env, secrets in files under secrets/)"; return 1
-    fi
+    code="$(matching -Ev '^[[:space:]]*#' "$d/$f")" && n="$(matching -Ec -- "$re" <<<"$code")" \
+      || fail "$f: its text could not be searched (grep failed)" || return 1
+    [[ "$n" == 0 ]] \
+      || fail "$f: no env_file, label_file, profiles, extends or include in the production files (the render drops them; settings go in .env, secrets in files under secrets/)" \
+      || return 1
   done
 }
 
@@ -121,13 +123,15 @@ check_prod_file_text() {   # check_prod_file_text DIR [FILE...] (default: the pr
 # check_oauth_files DIR [FILE...] (default: the production files, prod_files; the repo mode adds the dev
 # compose.yaml, #521).
 check_oauth_files() {
-  local d="$1" f files=("${prod_files[@]}")
+  local d="$1" f found n files=("${prod_files[@]}")
   shift
   (( $# == 0 )) || files=("$@")
   for f in "${files[@]}"; do
-    if grep -E -i 'client_secret' "$d/$f" | grep -Evq '^[[:space:]]*(#.*|- oauth_(google|github|microsoft)_client_secret|oauth_(google|github|microsoft)_client_secret:|file: \./secrets/oauth_(google|github|microsoft)_client_secret)[[:space:]]*$'; then
-      fail "$f: client_secret only as the three secret names and their secrets/ files"; return 1
-    fi
+    found="$(matching -Ei 'client_secret' "$d/$f")" || fail "$f: its text could not be searched (grep failed)" || return 1
+    [[ -n "$found" ]] || continue
+    n="$(matching -Evc '^[[:space:]]*(#.*|- oauth_(google|github|microsoft)_client_secret|oauth_(google|github|microsoft)_client_secret:|file: \./secrets/oauth_(google|github|microsoft)_client_secret)[[:space:]]*$' <<<"$found")" \
+      || fail "$f: its text could not be searched (grep failed)" || return 1
+    [[ "$n" == 0 ]] || fail "$f: client_secret only as the three secret names and their secrets/ files" || return 1
   done
 }
 

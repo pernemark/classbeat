@@ -1,5 +1,5 @@
-# One grouped PR per ecosystem per week for minor/patch, and a separate one for majors, so a
-# breaking major does not hold back the rest, to keep the number of CI runs down (issue #62).
+# Weekly, one grouped PR for minor/patch and a separate one for majors, per ecosystem and for npm
+# per directory, so a breaking major does not hold back the rest and CI runs stay few (issue #62).
 # Runtime versions are fixed by ADR 0001: Python 3.12, Postgres 17, Node 24 LTS. Upgrading
 # one of them is a deliberate change with its own issue, so Dependabot only offers patch
 # updates for Python and minor/patch for Postgres and Node. @types/node follows the Node major.
