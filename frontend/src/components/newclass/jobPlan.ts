@@ -7,12 +7,12 @@ import { spotifyConnectionId, spotifyGate, type SpotifyGate } from '../start/spo
 // Which job the Advanced form starts (pure: no network, no React). The same rules as the start
 // screen's hand-off (roadmap Amendments 25 and 26, ADR 0008 amendment of 2026-11-16):
 // - "Pick for me" is a `design_with_songs` pick;
-// - a cycling class on the instructor's own Spotify playlist, with a Spotify connection, is a
+// - a class on the instructor's own Spotify playlist, with a Spotify connection, is a
 //   `design_with_songs` with that playlist as its `source`: the instructor approves the songs and
 //   classbeat makes a new private playlist in class order. While song picking does not admit the
 //   user (the server refuses `song_picking_off`, the kill switch of classbeat's Spotify writes)
 //   the form sends the write-free `design_draft` on that playlist instead (`fallback`);
-// - a Swedebeat mix, "No music", a running class, and a playlist while Spotify is not offered on
+// - a Swedebeat mix, "No music", and a playlist while Spotify is not offered on
 //   this server (`songs.kind === 'off'`) stay the `design_draft` they were.
 
 export interface PlanValues {

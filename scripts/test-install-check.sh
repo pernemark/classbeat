@@ -400,6 +400,21 @@ rb "rollback: empty alembic_version" 1 'no Alembic revision' '' "$old_files"
 rb "rollback: odd revision text" 1 'odd revision' $'0026; drop\n' "$old_files"
 rb "rollback: db not reachable" 1 'cannot read the database revision' '' "$old_files" 1
 rb "rollback: image not pulled" 1 'cannot list the migrations' $'0026_plan_gates\n' '' 0 1
+# Releases up to 0.4.0 have their images under the former owner's name only.
+former="$work/former"; mkdir "$former"
+cat > "$former/docker" <<STUB
+#!/usr/bin/env bash
+[[ " \$* " == *" ghcr.io/pernemark/classbeat:"* ]] && exit 125
+exec "$stub/docker" "\$@"
+STUB
+chmod +x "$former/docker"
+rc=0
+out="$(cd "$install" && PATH="$former:$PATH" DB_REV=$'0026_plan_gates\n' REVS_OUT="$old_files" \
+  ./check-prod-compose.sh --rollback-check 0.4.0 2>&1)" || rc=$?
+if [ "$rc" = 0 ] && grep -q 'every database revision is known' <<<"$out" \
+  && tail -1 "$work/ls-run.args" | grep -q 'ghcr\.io/magpern/classbeat:0\.4\.0 '; then
+  ok "rollback: an old release is found under the former image name"
+else bad "rollback: former image name (rc $rc): $(tail -2 <<<"$out")"; fi
 if [ -s "$work/ls-run.args" ] && ! grep -qv -- '--network none' "$work/ls-run.args"; then
   ok "rollback: the old image's ls runs with --network none"
 else bad "rollback: the old image's ls ran without --network none: $(tail -1 "$work/ls-run.args" 2>&1)"; fi

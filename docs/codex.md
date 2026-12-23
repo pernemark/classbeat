@@ -21,7 +21,7 @@ and set the equivalent instruction budget in its supported configuration.
 - A current Codex client with access to the configured models. Sign in using the client;
   keep its credentials outside the repository. Do not put a coding-agent credential in
   classbeat's secrets directory.
-- Git and GitHub access to magpern/classbeat: read repository/issues/checks, push issue
+- Git and GitHub access to pernemark/classbeat: read repository/issues/checks, push issue
   branches, create PRs and post review comments. Authenticate gh separately for CLI
   workflows; a connected GitHub tool can perform equivalent operations. Never display tokens.
 - Bash (Git Bash on Windows), Docker Desktop or Docker Engine with Compose v2, uv

@@ -25,8 +25,11 @@ rollback_check() {   # rollback_check OLD
   local old="$1" revs files
   revs="$(docker compose exec -T db psql -U postgres -d classbeat -X -At -c 'select version_num from alembic_version' 2>/dev/null)" \
     || { echo "check-prod-compose: cannot read the database revision (is db running? docker compose up -d db)" >&2; return 1; }
-  files="$(docker run --rm --network none --entrypoint ls "ghcr.io/magpern/classbeat:$old" /app/migrations/versions 2>/dev/null)" \
-    || { echo "check-prod-compose: cannot list the migrations of ghcr.io/magpern/classbeat:$old (docker login, then docker pull it)" >&2; return 1; }
+  # Releases up to 0.4.0 were published under the repository's former owner and stay there
+  # (runbook section 11), so going back to one of them needs the second name.
+  files="$(docker run --rm --network none --entrypoint ls "ghcr.io/pernemark/classbeat:$old" /app/migrations/versions 2>/dev/null)" \
+    || files="$(docker run --rm --network none --entrypoint ls "ghcr.io/magpern/classbeat:$old" /app/migrations/versions 2>/dev/null)" \
+    || { echo "check-prod-compose: cannot list the migrations of ghcr.io/pernemark/classbeat:$old or ghcr.io/magpern/classbeat:$old (docker login, then docker pull it)" >&2; return 1; }
   rollback_verdict "$old" "$revs" "$files"
 }
 if [[ -n "$rollback_old" ]]; then

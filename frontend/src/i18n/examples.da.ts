@@ -55,7 +55,7 @@ export const examplesDa: Catalogue = {
   'examples.notes.english':
     'Delnavne og instruktioner er på engelsk. Hold, vi designer, er på engelsk, uanset hvilket sprog du bruger siden på.',
   'examples.notes.running':
-    'Løbehold bruger en playliste, der allerede ligger i din MOWL-musik. De slås til pr. plan, så de er måske ikke tilgængelige for dig endnu.',
+    'Løbehold har de samme musikvalg som cykelhold, bortset fra "Ingen musik".',
 
   'examples.hill-challenge.title': 'Stigningsudfordring',
   'examples.hill-challenge.summary': 'Tre stigninger i zone 3 og 4, hver længere end den forrige, så en hård afslutning.',

@@ -14,6 +14,9 @@ always available) there is **no switch**: `RUNNING_ENABLED` and the admin's `run
 start a running class; it still designs on one of the user's MOWL playlists (without one the reading says
 "Running needs a playlist from your MOWL music.").
 
+*(2026-11-28, ADR 0018 Amendment 7: running takes the same music as cycling, a Spotify playlist, picked
+songs or a SwedeBeat mix, not only a MOWL playlist; only "No music" stays cycling only.)*
+
 The recorded eval still matters, for quality: a running design or revise uses the `design` route, and a
 route is **covered for running** when it is not stale for any reason (its result was recorded by
 `suite --live --record` on the running suite version and digest, with the running code's prompt versions of

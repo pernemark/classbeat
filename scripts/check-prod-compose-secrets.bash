@@ -26,7 +26,7 @@ check_secret_mounts() {
       | .user // "" | tostring] | all(. == "postgres" or . == "999" or . == "999:999")' \
     || fail "a postgres service that mounts a secret runs as postgres (a root start needs gosu, which drops the group and is not in classbeat-db)" || return 1
   # Only the app image has a non-root USER of its own; any other image must name one.
-  q '[.services[] | select((.secrets // []) | length > 0) | select(.image // "" | startswith("ghcr.io/magpern/classbeat:") | not)
+  q '[.services[] | select((.secrets // []) | length > 0) | select(.image // "" | startswith("ghcr.io/pernemark/classbeat:") | not)
       | .user // "" | tostring | select(. == "")] | length == 0' \
     || fail "a service that mounts a secret and is not the app image names its non-root user" || return 1
   # With one shared group, any secret file that reaches a container is readable there. volumes_from,

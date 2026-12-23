@@ -96,7 +96,7 @@ export const publicDa: Catalogue = {
   'feat.games.text': 'Bed om Racetrack, Power Pull, Fast Lane eller Overflow i et cyklinghold.',
   'feat.running.title': 'Lav også løbehold',
   'feat.running.text':
-    'Design et løbehold til en playliste fra din MOWL-musik. Løbehold har ingen spil.',
+    'Design et løbehold med de samme musikvalg som et cykelhold, bortset fra "Ingen musik". Løbehold har ingen spil.',
 
   'feat.save.title': 'Gem i MOWL, når du bestemmer',
   'feat.save.text':

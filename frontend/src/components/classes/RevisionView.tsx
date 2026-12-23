@@ -12,7 +12,7 @@ import { PageHeading } from '../ui/page-heading'
 import { RevisionStats } from './RevisionStats'
 import { versionLine } from './versionLine'
 import { PatternNotes } from './PatternNotes'
-import { ProfileChart } from './ProfileChart'
+import { ChartCard } from './ChartCard'
 import { ZoneTime } from './ZoneTime'
 
 /**
@@ -28,6 +28,8 @@ export function RevisionView({
   songs = null,
   classId = null,
   pageTitle = null,
+  arrive = false,
+  onArrived,
 }: {
   revision: Revision
   musicChanged: boolean
@@ -39,6 +41,9 @@ export function RevisionView({
    * the version's name is shown only when it differs from the title (an older version's name).
    */
   pageTitle?: string | null
+  /** The instructor watched this version being made: the placeholder becomes the chart (`ChartCard`). */
+  arrive?: boolean
+  onArrived?: () => void
 }) {
   const t = useT()
   const bars = flatten(revision.segments)
@@ -86,10 +91,7 @@ export function RevisionView({
           </ul>
         </div>
       ) : null}
-      <div className="chart-in relative overflow-hidden rounded-xl border border-line bg-surface p-3 pt-4 shadow-card">
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-heat" />
-        <ProfileChart segments={revision.segments} title={revision.name} songs={songs} />
-      </div>
+      <ChartCard segments={revision.segments} title={revision.name} songs={songs} arrive={arrive} onArrived={onArrived} />
       <ZoneTime bars={bars} running={running} />
       {games ? <GameLicence /> : null}
       <section aria-labelledby="song-by-song-title" className="flex flex-col gap-4">

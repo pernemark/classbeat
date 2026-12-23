@@ -88,7 +88,7 @@ Until SG-4 (#1080), release images were built with SwedeBeat's own app key from 
 key. **Only after a release that carries SG-4 exists** (before it, the release workflow needs the
 secret):
 
-1. delete the GitHub secret `SWEDEBEAT_APP` (`gh secret delete SWEDEBEAT_APP --repo magpern/classbeat`);
+1. delete the GitHub secret `SWEDEBEAT_APP` (`gh secret delete SWEDEBEAT_APP --repo pernemark/classbeat`);
 2. delete the older release image tags on GHCR that carry the key
    (`gh api -X DELETE /user/packages/container/classbeat/versions/<id>` or the package page);
 3. on a server, delete the leftover `secrets/swedebeat_app` once the SG-4 release runs
