@@ -183,7 +183,7 @@ async def connect_mowl_route(
     if failure is not None:
         await event(request, ctx, "connection_failed", provider=PROVIDER, category=failure.category)
         return failure_response(failure)
-    await attempt.succeed()
+    await auth.give_back_after_commit(attempt.succeed())
     await event(request, ctx, "connection_connected", provider=PROVIDER)
     rows = [row for row in await list_connections(factory, ctx) if row.provider == PROVIDER]
     if not rows:  # a parallel disconnect removed it meanwhile

@@ -26,7 +26,7 @@ from fastapi.responses import JSONResponse
 
 from classbeat.auth.deps import request_ip
 from classbeat.auth.events import record_event
-from classbeat.auth.flowtools import limiter, reserve
+from classbeat.auth.flowtools import give_back_after_commit, limiter, reserve
 from classbeat.auth.keys import new_token
 from classbeat.auth.oidc.code_store import RedeemedCode, redeem_code
 from classbeat.auth.oidc.flow import NO_STORE, provider_of
@@ -188,7 +188,7 @@ async def token(request: Request) -> JSONResponse:
         id_token = await _redeem(request, provider, form)
     except _Refused as refused:
         return _answer({"error": refused.error}, refused.status)
-    await attempt.succeed()
+    await give_back_after_commit(attempt.succeed())
     return _answer(
         {
             "id_token": id_token,

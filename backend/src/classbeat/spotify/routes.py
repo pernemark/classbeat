@@ -223,9 +223,8 @@ async def spotify_callback(
     )
     if ctx is not None:
         if result.connected:
-            await request.app.state.limiter.release(
-                auth.spotify_start_buckets(str(ctx.user_id), auth.request_ip(request))
-            )
+            buckets = auth.spotify_start_buckets(str(ctx.user_id), auth.request_ip(request))
+            await auth.give_back_after_commit(request.app.state.limiter.release(buckets))
             await _event(request, ctx, "connection_connected", provider=PROVIDER)
         else:
             await _event(

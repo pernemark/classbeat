@@ -61,6 +61,7 @@ EXPORTS: dict[str, str] = {
     "remember_device": "devices",
     "record_event": "events",
     "EmailAddress": "flowtools",
+    "give_back_after_commit": "flowtools",
     "register_reset_link_sender": "hooks",
     "send_reset_link": "hooks",
     "MailPreferences": "mailprefs",

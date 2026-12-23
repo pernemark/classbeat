@@ -4,26 +4,26 @@ The browser then keeps its old cookie. The page words these outcomes and offers 
 ``frontend/src/components/account/twoFactorNoAnswer.test.tsx`` replays them: a change here changes
 what that page may promise.
 
-It also pins which calls can answer 503 ``busy`` **after** they acted: the rate-limit slots are
-given back once the change is committed, and a lock timeout there is a ``busy`` like any other.
+It also pins that no call answers 503 ``busy`` after it acted (#1610): the rate-limit slots are
+given back once the change is committed, and a lock timeout there leaves them taken and the answer
+whole.
 """
 
 from typing import Any
 from uuid import UUID
 
 import httpx
-import psycopg
 import pytest
-from sqlalchemy.exc import OperationalError
-from sqlalchemy.sql.dml import Insert
 
 from authtools import ORIGIN, Env, session_cookie, set_cookies
-from classbeat.auth import limit_writes, totp
+from classbeat.auth import totp
 from flows import PASSWORD, user_with_password
 from mfatools import Actor, step_of
 from passkeytools import penv as penv
 from passkeytools import register, user_id_of
 from passkeytools import signed_in as passkey_browser
+from releasefake import StuckRelease
+from releasefake import stuck_release as stuck_release
 from webauthnfake import SoftAuthenticator
 
 ANONYMOUS = (401, "not_authenticated")
@@ -198,25 +198,7 @@ async def test_a_set_up_overtaken_by_another_device_ends_in_totp_changed(
     assert said(await here.post("/api/auth/mfa/totp/start")) == (200, None)
 
 
-# --- 503 ``busy`` after the commit ------------------------------------------------------------
-
-
-@pytest.fixture
-def stuck_release(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Call it, and every slot given back meets a lock timeout, until its result is called. Taking
-    one works."""
-    original = limit_writes.system_statement
-
-    async def statement(factory: Any, write: Any) -> Any:
-        if isinstance(write, Insert):
-            return await original(factory, write)
-        raise OperationalError("UPDATE rate_limits", {}, psycopg.errors.LockNotAvailable("stuck"))
-
-    def start() -> Any:
-        monkeypatch.setattr(limit_writes, "system_statement", statement)
-        return lambda: monkeypatch.setattr(limit_writes, "system_statement", original)
-
-    return start
+# --- 503 ``busy``: never after the commit (#1610) ------------------------------------------------
 
 
 async def session_row(env: Env, user_id: UUID) -> Any:
@@ -225,79 +207,72 @@ async def session_row(env: Env, user_id: UUID) -> Any:
     )
 
 
-async def test_busy_from_turn_on_comes_after_it_is_on(
-    env: Env, make_actor: Any, clock: list[float], stuck_release: Any
+async def test_turn_on_answers_its_codes_when_the_slots_cannot_be_given_back(
+    env: Env, make_actor: Any, clock: list[float], stuck_release: StuckRelease
 ) -> None:
     actor = await make_actor(await env.user("a@example.com", role="admin"))
-    secret, body = await started(actor)
-    release = stuck_release()
-    assert said(await actor.post("/api/auth/mfa/totp/confirm", body)) == BUSY
-    release()
-
-    status = (await actor.get("/api/auth/mfa")).json()
-    assert status == {"totp_enabled": True, "recovery_codes_left": 10}
-    # A second try cannot end well: it asks for a step-up, and the set-up is then out of date.
-    refused = said(await actor.post("/api/auth/mfa/totp/confirm", body))
-    assert refused == (403, "stepup_required")
-    # The way out: still signed in; a code from the app, then new recovery codes.
+    _, body = await started(actor)
+    stuck_release.stick()
+    done = await actor.post("/api/auth/mfa/totp/confirm", body)
+    assert said(done) == (200, None)
+    assert len(done.json()["recovery_codes"]) == 10
+    assert stuck_release.tries == 1
+    # The new cookie arrived: signed in, and past the admin gate.
     assert await signed_in(actor)
-    assert said(await actor.get("/api/admin/whoami")) == (403, "mfa_required")
-    code = {"code": next_code(clock, secret)}
-    assert said(await actor.post("/api/auth/mfa/verify", code)) == (200, None)
-    codes = await actor.post("/api/auth/mfa/recovery-codes")
-    assert len(codes.json()["recovery_codes"]) == 10
+    assert said(await actor.get("/api/admin/whoami")) == (200, None)
 
 
 @pytest.mark.parametrize("path", ["mfa/verify", "mfa/stepup", "reauth/totp"])
-async def test_busy_from_a_code_check_comes_after_the_code_is_spent(
-    env: Env, make_actor: Any, clock: list[float], stuck_release: Any, path: str
+async def test_a_code_check_replaces_the_session_when_the_slots_cannot_be_given_back(
+    env: Env, make_actor: Any, clock: list[float], stuck_release: StuckRelease, path: str
 ) -> None:
     user_id = await env.user("a@example.com", role="admin")
     actor = await make_actor(user_id)
     _, codes = await actor.enroll()
+    await env.run("UPDATE sessions SET stepup_at = now() - interval '6 minutes'")
     before = await session_row(env, user_id)
-    stuck_release()
-    assert said(await actor.post(f"/api/auth/{path}", {"code": codes[0]})) == BUSY
-    # The code is gone and gave nothing; the session is the same one, so a reload stays signed in.
-    assert (await actor.get("/api/auth/mfa")).json()["recovery_codes_left"] == 9
-    assert await session_row(env, user_id) == before
-    refused = said(await actor.post(f"/api/auth/{path}", {"code": codes[0]}))
-    assert refused == (400, "invalid_code")
+    stuck_release.stick()
+    assert said(await actor.post(f"/api/auth/{path}", {"code": codes[0]})) == (200, None)
+    assert stuck_release.tries == 1
+    after = await session_row(env, user_id)
+    assert after.id != before.id
+    assert after.stepup_at > before.stepup_at
+    assert await signed_in(actor)
 
 
-async def test_busy_from_a_passkey_check_comes_after_the_session_is_replaced(
-    penv: Env, stuck_release: Any
+async def test_a_passkey_check_brings_its_cookie_when_the_slots_cannot_be_given_back(
+    penv: Env, stuck_release: StuckRelease
 ) -> None:
     client, device = await passkey_browser(penv), SoftAuthenticator()
     assert (await register(client, device)).status_code == 201
     user_id = await user_id_of(penv)
     before = await session_row(penv, user_id)
     begun = await client.post("/api/auth/passkeys/reauth/start")
-    stuck_release()
+    stuck_release.stick()
     finish = {"credential": device.get(begun.json(), None)}
-    assert said(await client.post("/api/auth/passkeys/reauth/finish", finish)) == BUSY
+    assert said(await client.post("/api/auth/passkeys/reauth/finish", finish)) == (200, None)
+    assert stuck_release.tries == 1
     assert (await session_row(penv, user_id)).id != before.id
-    # The answer brought no new cookie: this browser is signed out.
-    assert (await client.get("/api/auth/session")).json()["authenticated"] is False
+    assert (await client.get("/api/auth/session")).json()["authenticated"] is True
 
 
 async def test_busy_from_a_password_check_changed_nothing(
-    env: Env, make_actor: Any, stuck_release: Any
+    env: Env, make_actor: Any, stuck_release: StuckRelease
 ) -> None:
     """It gives the slots back before it replaces the session: trying again is right."""
     user_id = await user_with_password(env, "a@example.com")
     actor = await make_actor(user_id)
     before = await session_row(env, user_id)
-    stuck_release()
+    stuck_release.stick()
     assert said(await actor.post("/api/auth/reauth", {"password": PASSWORD})) == BUSY
     assert await session_row(env, user_id) == before
 
 
 async def test_turn_off_and_new_codes_give_no_slot_back_so_busy_is_never_after_them(
-    env: Env, make_actor: Any, clock: list[float], stuck_release: Any
+    env: Env, make_actor: Any, clock: list[float], stuck_release: StuckRelease
 ) -> None:
     actor = await make_actor(await env.user())
     await actor.enroll()
-    stuck_release()
+    stuck_release.stick()
     assert said(await actor.post("/api/auth/mfa/recovery-codes")) == (200, None)
     assert said(await actor.call("DELETE", "/api/auth/mfa/totp")) == (204, None)

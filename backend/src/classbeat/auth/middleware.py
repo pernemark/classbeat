@@ -110,7 +110,7 @@ def rate_limited_response(retry_after: int) -> JSONResponse:
 def limit_busy_response() -> JSONResponse:
     """The 503 of a lock timeout in a limiter write (``LimitBusy``): the request was not served
     past it (never fail open), and the client may try again shortly. ``auth.setup``'s handler of
-    ``LimitBusy`` (a reserve or a release in a route, #1006) answers the same."""
+    ``LimitBusy`` (a route's reserve, or its release before it commits, #1006) answers the same."""
     return JSONResponse(
         {"detail": {"reason": "busy"}},
         status_code=503,

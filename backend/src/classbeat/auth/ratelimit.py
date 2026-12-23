@@ -4,7 +4,7 @@ Every attempt first takes a slot in each of its buckets with one atomic upsert, 
 committed transaction, and is refused above the limit before any password check runs, so
 parallel attempts cannot overshoot. Sign-in, re-auth and MFA limits count failures only: the
 success releases what it reserved (``Attempt.succeed``) and never touches a newer window. Every
-write is one statement (``limit_writes``); a lock timeout in one is ``LimitBusy``, the 503.
+write is one statement (``limit_writes``); a lock timeout in one is ``LimitBusy``.
 Bucket keys are an HMAC of ``(action, scope, value, window)``: no email or IP in the clear.
 """
 

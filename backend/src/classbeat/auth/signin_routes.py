@@ -25,7 +25,7 @@ from classbeat.auth.deps import (
 )
 from classbeat.auth.devices import is_known_device, remember_device
 from classbeat.auth.events import record_event
-from classbeat.auth.flowtools import factory, reserve, user_agent
+from classbeat.auth.flowtools import factory, give_back_after_commit, reserve, user_agent
 from classbeat.auth.passwords import PasswordHasher, PasswordRuleError, normalize_password
 from classbeat.auth.ratelimit import password_buckets
 from classbeat.auth.sessions import (
@@ -158,7 +158,7 @@ async def sign_in(body: LoginIn, request: Request, response: Response) -> Signed
                 db, "sign_in_failed", user_id=user.id, ip=ip, detail={"why": "changed"}
             )
         raise HTTPException(status_code=401, detail=INVALID) from None
-    await attempt.succeed()
+    await give_back_after_commit(attempt.succeed())
     set_session_cookie(response, issued)
     set_device_cookie(response, device)
     return SignedIn(id=user.id, email=user.email, role=role)
@@ -189,7 +189,7 @@ async def reauthenticate(
         async with system_session(factory(request)) as db:
             await record_event(db, "reauth_failed", user_id=ctx.user_id, ip=ip)
         raise HTTPException(status_code=401, detail=INVALID)
-    await attempt.succeed()
+    await attempt.succeed()  # nothing is committed yet: a ``busy`` here is a refusal
     try:
         async with system_session(factory(request)) as db:
             # The user row first (#639, ADR 0019 section 6): a reset that commits meanwhile has

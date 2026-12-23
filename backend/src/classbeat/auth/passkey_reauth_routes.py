@@ -48,7 +48,7 @@ from classbeat.auth.cookies import (
 )
 from classbeat.auth.deps import current_session, request_device_token, request_ip, require_user
 from classbeat.auth.devices import is_known_device
-from classbeat.auth.flowtools import factory, reserve
+from classbeat.auth.flowtools import factory, give_back_after_commit, reserve
 from classbeat.auth.middleware import rate_limited_response
 from classbeat.auth.passkey_assertion import (
     AssertionRefused,
@@ -198,7 +198,7 @@ async def reauth_finish(
     queue(background, request, outcome.notice)
     if outcome.issued is None:
         return _answer(400, "passkey_failed")
-    await attempt.succeed()
+    await give_back_after_commit(attempt.succeed())
     response = JSONResponse({"status": "ok"})
     clear_passkey_cookie(response, PURPOSE)
     set_session_cookie(response, outcome.issued)
