@@ -14,6 +14,7 @@ import { mapStudio } from '../../preview/timeModel'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Chip } from '../ui/chip'
+import { RollingNumber } from '../ui/rolling-number'
 import { BlockInspector } from './BlockInspector'
 import { CutPins } from './CutPins'
 import { EditOutcome } from './EditOutcome'
@@ -58,6 +59,11 @@ export function ClassEditor({ data, editor }: { data: EditorData; editor: Editor
   return (
     <div ref={root} className="flex flex-col gap-5" data-testid="class-editor">
       {cursor.rendered || spotify ? null : <p className="m-0 text-muted">{t('editor.noAudio')}</p>}
+      {/* Outside the toolbar, which is made afresh for each new length: this one stays and rolls. */}
+      <p className="m-0 flex items-baseline gap-2" data-testid="class-length">
+        <span className="text-muted">{t('class.revision.length')}</span>
+        <RollingNumber value={workoutMs / 1000} format={clock} className="font-display text-2xl font-bold" />
+      </p>
       <EditorToolbar
         key={workoutMs}
         canUndo={overlay.undo !== null}

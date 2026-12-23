@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // ADR 0013 section 2, amendment of 2026-11-11: the rules motion follows, checked on the sheets.
-const SHEETS = ['motion.css', 'flywheel.css', 'motion-app.css', 'motion-feedback.css'] as const
+const SHEETS = ['motion.css', 'flywheel.css', 'motion-app.css', 'motion-feedback.css', 'motion-class.css'] as const
 const css = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The sheet without its `@media <query> { … }` blocks (nested braces included). */
@@ -146,6 +146,46 @@ describe('the control transitions', () => {
     const rules = [...sheet.matchAll(/([^{}]*\.menu-content[^{}]*)\{/g)].map((m) => m[1]?.trim())
     expect(rules).toEqual([".menu-content[data-state='open']"])
     expect(keyframes(sheet, 'menu-grow')).toMatch(/^\s*from \{\s*scale: [\d.]+;\s*\}\s*$/)
+  })
+})
+
+// Amendment of 2026-12-22: the placeholder becomes the chart, and the class length rolls.
+describe('the arriving class', () => {
+  const sheet = css('motion-class.css')
+  const calm = without(sheet, 'prefers-reduced-motion: no-preference')
+
+  it('takes the placeholder away exactly where the chart is uncovered: one length, one curve, both ways', () => {
+    const plot = /\[data-arrival='playing'\] \.profile-plot \{\s*animation: plot-wipe ([^;]+);/.exec(sheet)?.[1]
+    const ghost = /\[data-arrival='playing'\] \.chart-ghost \{\s*animation: ghost-wipe ([^;]+);/.exec(sheet)?.[1]
+    expect(plot).toBe('0.6s var(--cb-ease-edge) both')
+    expect(ghost).toBe(plot)
+    expect(keyframes(sheet, 'plot-wipe')?.replace(/\s+/g, ' ').trim()).toBe('from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); }')
+    expect(keyframes(sheet, 'ghost-wipe')?.replace(/\s+/g, ' ').trim()).toBe('from { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); }')
+  })
+
+  it('shows no placeholder over the chart where nothing may move, and it takes no pointer', () => {
+    const ghost = /\.chart-ghost \{([^}]*)\}/.exec(calm)?.[1]
+    expect(ghost).toContain('display: none;')
+    expect(ghost).toContain('pointer-events: none;')
+    expect(calm).not.toMatch(/animation/)
+  })
+
+  it('wipes only a seen chart: before that the placeholder rests', () => {
+    expect(sheet).not.toMatch(/\[data-arrival\] \.(profile-plot|chart-ghost) \{[^}]*wipe/)
+    expect(sheet).toMatch(/\.chart-ghost \.ghost-bars rect \{\s*animation: none;/)
+  })
+
+  it('prints the chart, not the placeholder', () => {
+    const print = /@media print \{([\s\S]*?)\n {2}\}/.exec(sheet)?.[1] ?? ''
+    expect(print).toMatch(/\[data-arrival\] \.chart-ghost \{\s*display: none;/)
+    expect(print).toMatch(/\[data-arrival='playing'\] \.profile-plot \{\s*animation: none;/)
+    // After the rules it overrides, at the same weight.
+    expect(sheet.indexOf('@media print')).toBeGreaterThan(sheet.indexOf('animation: ghost-wipe'))
+  })
+
+  it('clips a rolling digit without fading or blurring it', () => {
+    expect(/\.roll-reel \{([^}]*)\}/.exec(sheet)?.[1]).toContain('clip-path: inset(0);')
+    expect(sheet).not.toMatch(/opacity|filter|mask/)
   })
 })
 
