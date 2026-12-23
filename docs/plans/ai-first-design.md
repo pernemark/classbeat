@@ -226,6 +226,8 @@ field is `{value, origin: explicit|inferred, quote?}`. Anything the model leaves
 4. Music order for cycling: the override, then a name match, then pick (if Spotify is ready), then
    the first MOWL playlist, then soundless. For running (ADR 0018): MOWL playlists only, otherwise
    Not as asked `needs_mowl_playlist`.
+   *(2026-11-28, ADR 0018 Amendment 7: the running rule is replaced; running takes cycling's music order,
+   except "No music".)*
 5. The allowed sports (`runningEnabled` and the plan) go to the interpreter.
 
 **`Brief` (moved into `agent/brief.py` in MA1b-1)**

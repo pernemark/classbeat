@@ -14,8 +14,7 @@ from uuid import UUID
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from classbeat.agent import AgentConfig, Brief, JobStageHost, run_stage
-from classbeat.agent.provider import ModelProvider
+from classbeat.agent import Brief, JobStageHost, run_stage
 from classbeat.agent.revise import ReviseContext, ReviseResult
 from classbeat.agent.running import revise_stage_for
 from classbeat.agent.stored_draft import stored_draft
@@ -27,12 +26,14 @@ from classbeat.design import (
     music_kind,
     revision,
     revision_overlay,
+    sport,
     spotify_overlay_calc,
 )
 from classbeat.design.games_policy import has_retired_game
 from classbeat.design.guidance import rule_set_for
 from classbeat.design.interpreted import with_interpretation
 from classbeat.jobs import Complete, FencedSession, JobFailure, JobRun
+from classbeat.models.jobs import GroupModel
 from classbeat.songs import revise_reading
 from classbeat.songs.config import SongConfig
 from classbeat.songs.inputs import ReviseSongsInput
@@ -58,13 +59,13 @@ async def run_revise_phase_two(
     given: ReviseSongsInput,
     *,
     keyring: KeyRing,
-    provider: ModelProvider,
-    agent: AgentConfig,
+    model: GroupModel,
     config: SongConfig,
     context_requests: int,
 ) -> Complete:
     if given.base_revision_hash is None or given.request_message_id is None:
         raise JobFailure("internal")
+    provider, agent = model.provider, model.agent
     base_id, message_id = given.base_revision_id, given.request_message_id
     base_hash = bytes.fromhex(given.base_revision_hash)
     p, final, step = await final_music(run, keyring, given, config, base_revision_id=base_id)
@@ -85,6 +86,8 @@ async def run_revise_phase_two(
             base_draft = stored_draft(base.content, brief.sport)
         except ValidationError:
             raise JobFailure("internal") from None
+        if brief.sport == sport.RUNNING:
+            sport.serve_model(model)  # served, or with the stale-route warning (ADR 0012, #1544)
         if has_retired_game(base.content):
             raise JobFailure("invalid_input")  # defence in depth: admit refuses ``game_retired``
         source = base.music_source.get("source") if isinstance(base.music_source, dict) else None

@@ -1,14 +1,12 @@
 import { lazy, Suspense, useState } from 'react'
-import { approveAndSave } from '../../api/approveAndSave'
 import type { Deleted } from '../../api/classes'
 import { fillSongs } from '../../api/fillSongs'
 import { pendingOf } from '../../lib/composer/driver'
 import { resumePlaylist } from '../../api/resumePlaylist'
-import { approveRefusal, startError } from '../../api/songMessages'
-import type { Song } from '../../api/songs'
-import { swapSong } from '../../api/swapSong'
+import type { ComposerFlag } from '../../hooks/composer/useComposerFlag'
 import { useComposerDriver } from '../../hooks/composer/useComposerDriver'
 import { usePendingMessages } from '../../hooks/composer/usePendingMessages'
+import { useListActions } from '../../hooks/composer/useListActions'
 import { useMusicSetup } from '../../hooks/composer/useMusicSetup'
 import { NO_EXTRAS } from '../../api/readingExtras'
 import { useReading } from '../../hooks/composer/useReading'
@@ -18,6 +16,7 @@ import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { useHandoff } from '../../hooks/useHandoff'
 import { useUseRevision } from '../../hooks/useUseRevision'
 import { useT } from '../../i18n/I18n'
+import { Button } from '../ui/button'
 import { deriveChip } from '../../lib/composer/chip'
 import { musicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
@@ -32,7 +31,7 @@ import { NotCurrent } from '../classes/ClassNotes'
 import { UncertainWrite } from '../classes/UncertainWrite'
 import { useSaveFlow } from '../classes/useSaveFlow'
 import { useSendToPlayer } from '../classes/useSendToPlayer'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
 import { ChatColumn } from './ChatColumn'
 import { ClassColumn } from './ClassColumn'
 import { MusicSetup } from './MusicSetup'
@@ -48,8 +47,12 @@ type Props = {
   data: ClassData
   reload: () => void
   onDeleted: (deleted: Deleted) => void
-  /** The operator has turned the composer off (`composer_flow` false for this user): a notice, no editing. */
-  paused?: boolean
+  /**
+   * `composer_flow` for this user. `off`: a notice, no editing. `unknown` (the read failed): the
+   * pending messages are not read, so nothing runs and nothing is sent until a retry says `on`.
+   */
+  flag: Exclude<ComposerFlag, 'loading'>
+  onRetryFlag: () => void
 }
 
 /**
@@ -57,20 +60,20 @@ type Props = {
  * and the web's one driver. On a phone the class comes first and the message box is fixed at the
  * bottom; from 1024 px the chat is on the left.
  */
-export function ComposerWorkspace({ classId, data, reload, onDeleted, paused = false }: Props) {
+export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRetryFlag }: Props) {
   const t = useT()
+  const paused = flag === 'off'
+  const unchecked = flag === 'unknown'
   const { summary, revisions, messages } = data
   const [chosen, setChosen] = useState<string | null>(null)
   const [more, setMore] = useState<MoreSection | null>(null)
   const [deleting, setDeleting] = useState(false)
-  // The song list a successful swap replaced; it stays on screen until the reads bring the new one.
-  const [replaced, setReplaced] = useState<string | null>(null)
   const [fromHistory, setCanChange] = useState(true)
   // The class answer says it at load (#1484); the history's value only fills in where it does not.
   const canChange = summary.canChange ?? fromHistory
   const handoff = useHandoff(summary, reload)
   const reading = useReading(classId, summary.currentRevisionId)
-  const stored = usePendingMessages(classId, summary, true)
+  const stored = usePendingMessages(classId, summary, flag === 'on')
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
   const list = useSongsOfClass(classId, summary.songs)
@@ -110,6 +113,8 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, paused = f
   const blocked =
     paused
       ? t('cw.paused')
+      : unchecked
+      ? t('cw.approve.checkFailed')
       : summary.currentRevisionId === null
       ? t('cw.chat.noVersion')
       : pending !== null
@@ -127,38 +132,8 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, paused = f
     shown.status === 'ready' && shown.revision.id === summary.currentRevisionId ? shown.revision.interpretation : null,
     ready ? list.unmet : null,
   )
-  const act = useAction()
-  const approve = useAction()
-
-  const run = (task: () => Promise<unknown>) =>
-    void act.run(task, startError).then((done) => {
-      if (done !== undefined) reload()
-    })
+  const { replaced, act, approve, run, onSwap, onApprove } = useListActions(classId, summary, list, reload)
   const sketchId = summary.currentRevisionId
-  const onSwap = (song: Song) => {
-    if (list === null) return
-    const replacing = list.id
-    run(async () => {
-      const job = await swapSong({
-        classId,
-        listRevisionId: replacing,
-        listJobId: list.jobId ?? summary.songs.jobId ?? list.id,
-        slot: song.position - 1,
-      })
-      // The server cancelled that list's job when it made the swap: it is not approvable from here on,
-      // however long the reads that show the new list take (#1521).
-      setReplaced(replacing)
-      return job
-    })
-  }
-  const onApprove = () => {
-    if (list === null || list.id === replaced) return
-    const jobId = list.jobId ?? summary.songs.jobId
-    if (jobId === null) return
-    void approve.run(() => approveAndSave(jobId, list.id, list.contentHash), (e) => approveRefusal(e).text).then((done) => {
-      if (done !== undefined) reload()
-    })
-  }
 
   const below = (
     <>
@@ -180,7 +155,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, paused = f
       ) : null}
       {using.error !== null ? <p className="notice" data-kind="error" role="alert">{using.error}</p> : null}
       {ready ? (
-        <ApproveBar holding={pending !== null} checking={stored.messages === null} checkFailed={stored.failed} onRetryCheck={stored.refresh} busy={approve.busy || running || list?.id === replaced} error={approve.error} onApprove={onApprove} notAsked={notAsked} />
+        <ApproveBar holding={pending !== null} checking={stored.messages === null} checkFailed={stored.failed || unchecked} onRetryCheck={unchecked ? onRetryFlag : stored.refresh} busy={approve.busy || running || list?.id === replaced} error={approve.error} onApprove={onApprove} notAsked={notAsked} />
       ) : (
         <SaveArea flow={save} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
       )}
@@ -210,6 +185,14 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, paused = f
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
       {paused ? <Notice>{t('cw.paused')}</Notice> : null}
+      {unchecked && !ready ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Notice>{t('cw.approve.checkFailed')}</Notice>
+          <Button variant="secondary" onClick={onRetryFlag}>
+            {t('cw.approve.checkRetry')}
+          </Button>
+        </div>
+      ) : null}
       <UncertainWrite classId={summary.id} version={save.version} onDecided={save.decided} onChanged={reload} />
       {player.offered ? (
         <Suspense fallback={null}>
