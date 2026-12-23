@@ -20,7 +20,7 @@ jobs:
   verify:
     name: Verify tag
     if: github.repository == 'magpern/classbeat'
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     permissions:
       contents: read
     steps:
@@ -52,7 +52,7 @@ jobs:
   image:
     name: Image
     needs: verify
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     permissions:
       contents: read
       packages: write
@@ -104,7 +104,7 @@ jobs:
   db-image:
     name: Database image
     needs: verify
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     permissions:
       contents: read
       packages: write
@@ -156,7 +156,7 @@ jobs:
   attest-images:
     name: Attest images
     needs: [image, db-image]
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     permissions:
       id-token: write
       attestations: write
@@ -174,7 +174,7 @@ jobs:
   release:
     name: GitHub Release
     needs: [image, db-image, attest-images]
-    runs-on: [self-hosted, linux, x64]
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && (contains(fromJSON('["push","schedule","workflow_dispatch","merge_group"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","linux","x64"]' || '["ubuntu-24.04"]') }}
     permissions:
       contents: write
       id-token: write
