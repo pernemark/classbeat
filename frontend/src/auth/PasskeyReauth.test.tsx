@@ -1,13 +1,17 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import { SIGNED_IN, fakeApi } from '../test/fakeApi'
+import { ANSWER_TIMEOUT_MS } from '../api/deadline'
+import { SIGNED_IN, fakeApi, reason } from '../test/fakeApi'
 import { REQUEST_OPTIONS, credential, installPasskeys, uninstallPasskeys } from '../test/passkeyMock'
 import { GuardProvider } from './GuardProvider'
 import { useGuard } from './prompts'
 import { SessionProvider } from './SessionContext'
 
-afterEach(uninstallPasskeys)
+afterEach(() => {
+  vi.useRealTimers()
+  uninstallPasskeys()
+})
 
 function Runner({ grant, reason }: { grant: { ok: boolean }; reason: string }) {
   const guard = useGuard()
@@ -25,16 +29,16 @@ function Runner({ grant, reason }: { grant: { ok: boolean }; reason: string }) {
   )
 }
 
-function routes(extra: { flag: boolean; passkeys: unknown[]; grant: { ok: boolean } }) {
+function routes(extra: { flag: boolean; passkeys: unknown[]; grant: { ok: boolean } }, finish?: () => unknown) {
   return fakeApi({
     'GET /api/auth/session': { ...SIGNED_IN, passkeys: extra.flag },
     'GET /api/auth/identities': { identities: [], has_password: true, available: [] },
     'GET /api/auth/passkeys': { passkeys: extra.passkeys, enabled: extra.flag, max: 10 },
     'POST /api/auth/passkeys/reauth/start': { publicKey: REQUEST_OPTIONS },
-    'POST /api/auth/passkeys/reauth/finish': () => {
+    'POST /api/auth/passkeys/reauth/finish': finish ?? (() => {
       extra.grant.ok = true
       return { status: 'ok' }
-    },
+    }),
   })
 }
 
@@ -66,6 +70,35 @@ describe('passkey option in the re-authentication prompt', () => {
     expect(api.to('POST', '/api/auth/passkeys/reauth/finish')[0]?.body).toMatchObject({
       credential: { id: 'cred-1' },
     })
+  })
+
+  it('listens on when the finish is late: Cancel is shut, the prompt says so, and the answer is used', async () => {
+    installPasskeys({ result: credential('platform') })
+    const grant = { ok: false }
+    let answer!: (value: object) => void
+    routes({ flag: true, passkeys: ONE, grant }, () => new Promise<object>((resolve) => { answer = resolve }))
+    open(grant)
+    const button = await screen.findByRole('button', { name: 'Use your passkey' })
+    vi.useFakeTimers()
+    fireEvent.click(button)
+    await act(() => vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS))
+    expect(screen.getByText(/^We cannot tell whether that worked/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    grant.ok = true
+    answer({ status: 'ok' })
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('a "busy" comes after the session was replaced: the prompt offers a reload, not another try', async () => {
+    installPasskeys({ result: credential('platform') })
+    const grant = { ok: false }
+    routes({ flag: true, passkeys: ONE, grant }, () => reason(503, 'busy'))
+    open(grant)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use your passkey' }))
+    expect(await screen.findByText(/^We cannot tell whether that worked/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload the page' })).toBeInTheDocument()
+    expect(screen.queryByText(/try again/i)).toBeNull()
   })
 
   it.each([

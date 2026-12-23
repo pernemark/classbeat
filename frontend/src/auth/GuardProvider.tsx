@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
+import { withDeadline } from '../api/deadline'
 import { ReauthPrompt, StepUpPrompt } from './GuardPrompts'
 import { PromptLayer } from './PromptLayer'
 import { PromptCancelled, GuardContext, type Guard } from './prompts'
@@ -88,19 +89,20 @@ export function GuardProvider({ children }: { children: ReactNode }) {
   )
 
   const finish = useCallback(
-    async (done: boolean) => {
+    async (done: boolean, failure?: ApiError) => {
       const current = open.current
       if (current === null) return
       open.current = null
       setPending(null)
       if (done) {
-        await refresh()
+        // Bounded: with no answer the waiting action still runs (the server decides), instead of never.
+        await withDeadline(refresh).catch(() => undefined)
         current.waiters.forEach((waiter) => {
           waiter.resolve()
         })
       } else {
         current.waiters.forEach((waiter) => {
-          waiter.reject(new PromptCancelled())
+          waiter.reject(failure ?? new PromptCancelled())
         })
       }
       current.settle()
@@ -115,9 +117,9 @@ export function GuardProvider({ children }: { children: ReactNode }) {
       {pending ? (
         <PromptLayer labelledBy="prompt-title">
           {pending.kind === 'reauth' ? (
-            <ReauthPrompt onDone={(ok) => void finish(ok)} />
+            <ReauthPrompt onDone={(ok, failure) => void finish(ok, failure)} />
           ) : (
-            <StepUpPrompt onDone={(ok) => void finish(ok)} />
+            <StepUpPrompt onDone={(ok, failure) => void finish(ok, failure)} />
           )}
         </PromptLayer>
       ) : null}

@@ -10,3 +10,8 @@
 # mentions an environment setting (the on/off switch of the Swedebeat feature) right after the words "the app key"; the
 # flagged 22-character text is that setting's name and value, not a key. The weekly scan reads every remote branch.
 49751394e3cb77075d1af9902694737a263b3044:docs/runbooks/swedebeat-match.md:generic-api-key:28
+# False positives (reviewed): scripts/e2e-failure-logs.test.mjs lines 55 and 56 are two invented samples ('hex token' and
+# 'signed token') that the tests assert are masked in the E2E failure log. They are not secrets. The test now joins them
+# from parts; the fingerprints are commit-bound (the PR #1609 commit that added them), as the PR scan reads that commit too.
+e038b5f779f2c530c5b005ae233105dfb100221f:scripts/e2e-failure-logs.test.mjs:generic-api-key:55
+e038b5f779f2c530c5b005ae233105dfb100221f:scripts/e2e-failure-logs.test.mjs:generic-api-key:56

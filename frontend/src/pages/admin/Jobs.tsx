@@ -25,7 +25,9 @@ function owner(userId: string, email: string | null) {
  * Jobs (ADR 0011 section 6), read only: counts per state, waiting approvals, recent failures by
  * category, uncertain external operations and (`PlayerEventsSection`, its own audited request)
  * the player events that could not be delivered (ADR 0034 section 2). An uncertain operation
- * stays the user's to resolve (ADR 0005 section 7), so there is no action here.
+ * is never resolved here: it is its user's to resolve (ADR 0005 section 7), or a later song pick or
+ * the output's own actions settle it. A pool write's own MOWL attach, which nobody resolves, is
+ * not listed (ADR 0006 amendment of 2026-12-22).
  */
 export function Jobs() {
   const onMfaRequired = useMfaRequired()

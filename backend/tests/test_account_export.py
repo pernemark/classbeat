@@ -28,6 +28,7 @@ FORBIDDEN_KEYS = {
     "device_hash",
     "granted_by",
     "idempotency_key",
+    "per_write_attach",  # generated from the key (#1549)
     "key_id",
     "last_hash",
     "lease_version",
@@ -127,6 +128,7 @@ async def test_connections_are_status_only_and_no_secret_or_hash_is_exported(
         "swedebeat": "not_connected",
         "player": "not_connected",
     }
+    assert document["external_operations"]  # else its omitted columns would prove nothing
     assert set(keys(document)).isdisjoint(FORBIDDEN_KEYS)
     assert document["account"]["has_password"] is True
     assert "argon2-secret-hash" not in answer.text

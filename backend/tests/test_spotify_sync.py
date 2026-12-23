@@ -26,13 +26,11 @@ from uuid import UUID
 
 import httpx
 
-from classbeat.jobs import KindRegistry, queue
-from classbeat.jobs.runner import Execution, RunConfig, execute
 from classbeat.swedebeat_studio import config as studio_config
-from classbeat.swedebeat_studio.sync_kind import SPOTIFY_SYNC
 from pickfake import POOL_14
 from songtools import song_id
 from spotifycore import API_HOST, Answer
+from studiodesigntools import run_sync
 from studiotools import LIST_8, StudioEnv, StudioRider
 
 ITEMS = r"/v1/playlists/[0-9A-Za-z]{22}/items"
@@ -95,33 +93,6 @@ async def again_job(rider: StudioRider, class_id: UUID, revision_id: UUID) -> UU
     assert answer.status_code == 201, answer.text
     assert answer.json()["kind"] == "spotify_sync"
     return UUID(answer.json()["job_id"])
-
-
-async def run_sync(studio: StudioEnv, job_id: UUID) -> Any:
-    songs = studio.songs
-    songs.sql(  # only this one is claimable now
-        "UPDATE jobs SET available_at = now() + interval '1 hour' WHERE kind = 'spotify_sync' "
-        "AND state = 'queued' AND id <> :id",
-        id=job_id,
-    )
-    # A sync never takes a spotdown slot (``spotdown_slot_by_default`` would give it one).
-    songs.sql(
-        "UPDATE jobs SET available_at = now(), spotdown_slot = false WHERE id = :id", id=job_id
-    )
-    lease = songs.spot.env.settings.job_lease_seconds
-    row = await queue.claim(songs.factory, "sync-w", lease, [SPOTIFY_SYNC.name])
-    assert row is not None, "nothing to claim"
-    assert row.job_id == job_id
-    registry = KindRegistry()
-    registry.register(SPOTIFY_SYNC)
-    await execute(
-        Execution(row),
-        songs.factory,
-        registry,
-        RunConfig(lease_seconds=lease, spotify_calls_per_job=songs.calls_per_job),
-        asyncio.Event(),
-    )
-    return songs.row(job_id)
 
 
 def pool_entries(studio: StudioEnv, owner: UUID) -> list[str | None]:
