@@ -511,6 +511,6 @@ async def perform_for(
             answered = outcome.failure
             if answered is not None and answered.category == "limit_exceeded":
                 # The request budget is used up: a reconciliation could send nothing either. The row
-                # stays ``uncertain`` (the next pick supersedes a pool row; the user decides others).
+                # stays ``uncertain`` (the next pick supersedes a pool row, the user the others).
                 raise answered
     return await _reconcile_once(run, kind, decision.operation_id, keyring, answered)
