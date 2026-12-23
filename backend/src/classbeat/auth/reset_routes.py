@@ -23,7 +23,13 @@ from classbeat.auth.clientip import bucket_ip
 from classbeat.auth.deps import current_session, request_ip, require_recent_auth
 from classbeat.auth.devices import forget_devices
 from classbeat.auth.events import record_event
-from classbeat.auth.flowtools import EmailAddress, factory, mailer, reserve
+from classbeat.auth.flowtools import (
+    EmailAddress,
+    factory,
+    give_back_after_commit,
+    mailer,
+    reserve,
+)
 from classbeat.auth.oidc.code_store import revoke_codes
 from classbeat.auth.passkey_recovery import passkeys_for_reset, remove_passkeys_except
 from classbeat.auth.passwords import PasswordRuleError, normalize_password
@@ -225,7 +231,7 @@ async def complete_reset(
             )
     if token is None or email is None:
         raise refuse(400, "invalid_token")  # a parallel request consumed it
-    await attempt.succeed()
+    await give_back_after_commit(attempt.succeed())
     queue(
         background,
         request,

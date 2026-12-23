@@ -27,11 +27,9 @@
     "english": "Spotify asks to slow down; trying again in about 1 minute."
   },
   {
-    "code": "spotify.quota_exhausted",
-    "params": {
-      "count": 1
-    },
-    "english": "Your Spotify app has used up its allowance for now. Try again in about 1 hour."
+    "code": "spotify.quota_exhausted_no_time",
+    "params": {},
+    "english": "Your Spotify app has used up its allowance for now. Try again later."
   },
   {
     "code": "spotify.upstream_unavailable",
@@ -74,6 +72,13 @@
       "count": 3
     },
     "english": "Spotify asks to slow down; trying again in about 3 minutes."
+  },
+  {
+    "code": "spotify.quota_exhausted",
+    "params": {
+      "count": 1
+    },
+    "english": "Your Spotify app has used up its allowance for now. Try again in about 1 hour."
   },
   {
     "code": "spotify.quota_exhausted",

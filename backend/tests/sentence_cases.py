@@ -23,7 +23,7 @@ def _swedebeat(state: str, category: str | None, hint: int | None) -> Sentence:
 def all_sentences() -> list[Sentence]:
     found = [sentence_of(c) for c in (*CATEGORIES, "unknown")]
     found += [sentence_of("rate_limited", s) for s in (60, 180)]
-    found += [sentence_of("quota_exhausted", s) for s in (7200, 3600 * 3)]
+    found += [sentence_of("quota_exhausted", s) for s in (3600, 7200, 3600 * 3)]
     found += [
         s for c in SONG_SENTENCES if (s := job_sentence_of("failed", c, None, None, _NOW, _NOW))
     ]

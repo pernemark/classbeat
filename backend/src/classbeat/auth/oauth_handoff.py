@@ -161,7 +161,7 @@ async def confirm_provider_signup(
     cookie = request.cookies.get(PENDING_COOKIE)
     if not cookie or not hmac.compare_digest(token_hash(cookie), browser_hash):
         raise _refuse(400, "wrong_browser")  # finish on the device where the sign-in started
-    await attempt.succeed()
+    await attempt.succeed()  # nothing is committed yet: a ``busy`` here is a refusal
     settings = request.app.state.settings
     try:
         async with system_session(factory(request)) as db:

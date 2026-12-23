@@ -8,7 +8,8 @@ the token endpoint; the library never does (``spotify_refresh_enabled=False``).
   ``client_id`` in the form and no ``client_secret`` parameter or Basic ``Authorization``.
 - Errors become ``ConnectionFailure(category)`` with no chained exception and no message: the
   token endpoint's JSON ``error`` code is read (a short enumerated value) and the body is parsed
-  and discarded, never logged and never put in an exception. ``Retry-After`` is kept.
+  and discarded, never logged and never put in an exception. ``Retry-After`` is kept. Of a
+  ``GET /me`` 429's body only the yes or no of Spotify's quota marker is used (#1589).
 - Requests ask for ``Accept-Encoding: identity``; an answer compressed anyway is decoded with
   the ``BODY_MAX`` cap on the decoded bytes (``classbeat.spotify.answer_body``, #1149).
 - Answers are validated: the access token and refresh token are non-empty strings of a bounded
@@ -27,7 +28,7 @@ from classbeat import egress
 from classbeat.connections import ConnectionFailure, RefreshedTokens
 from classbeat.connections.errors import MAX_RETRY_AFTER
 from classbeat.spotify.answer_body import CappedBody
-from classbeat.spotify.errors import by_oauth_code, by_status
+from classbeat.spotify.errors import by_oauth_code, by_status, quota_marker
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +101,14 @@ def _object(body: bytes) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise _Invalid
     return data  # pyright: ignore[reportUnknownVariableType]
+
+
+def _quota(body: bytes) -> bool:
+    """Whether a 429's body carries the quota marker; anything unreadable is no."""
+    try:
+        return quota_marker(_object(body))
+    except (ValueError, RecursionError, _Invalid):
+        return False
 
 
 class SpotifyHttp:
@@ -233,7 +242,8 @@ class SpotifyHttp:
 
     async def me(self, access_token: str) -> str:
         """The Spotify user id of ``access_token`` (``GET /me``, at connect). A 403 is
-        ``not_allowlisted``, a 401 ``invalid_grant``."""
+        ``not_allowlisted``, a 401 ``invalid_grant``, a 429 with the quota marker
+        ``quota_exhausted``."""
         status, body, hint = await self._send("GET", ME_URL, bearer=access_token)
         user_id: object = None
         if status == 200:
@@ -249,7 +259,8 @@ class SpotifyHttp:
                 return user_id
             category = "invalid_response"
         else:
-            category = by_status(status, hint, connect=True)
+            quota = status == 429 and _quota(body)
+            category = by_status(status, hint, connect=True, quota=quota)
         logger.warning(
             "spotify verification failed", extra={"category": category, "http_status": status}
         )

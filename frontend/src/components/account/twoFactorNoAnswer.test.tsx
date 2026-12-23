@@ -186,7 +186,7 @@ describe('turning two-factor on when the answer is late or lost', () => {
   it.each([
     ['a lost connection', LOST],
     ['a replaced session, after the browser sent it twice', anonymous],
-    ['a "busy" from after the commit', busy],
+    ['a "busy", which may be from after the commit', busy],
     ['codes that did not arrive whole', { recovery_codes: 'aaaa' }],
   ])('says it may be on after %s, and sends nothing more', async (_name, answer) => {
     const api = await turnOn(answer)
@@ -202,18 +202,6 @@ describe('turning two-factor on when the answer is late or lost', () => {
     await expectUnknown(MAYBE_ON)
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
     expect(api.to('POST', CONFIRM)).toHaveLength(2)
-  })
-
-  it('shows the codes that come with a session ended meanwhile', async () => {
-    await turnOn(
-      () =>
-        new Response(JSON.stringify({ detail: { reason: 'not_authenticated' }, enrolled: true, ...CODES }), {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    )
-    expect(screen.getByText('bbbb-2222')).toBeInTheDocument()
-    expectKnown()
   })
 
   it('keeps the codes until they are saved, whatever the session read would say', async () => {
@@ -338,7 +326,7 @@ describe('the code checks when the answer is late or lost', () => {
   it.each([
     ['a lost connection', LOST],
     ['the 401 of a replaced session', anonymous],
-    ['a "busy" from after the code was spent', busy],
+    ['a "busy", which may be from after the code was spent', busy],
   ])('after sign-in: says so after %s', async (_name, answer) => {
     await show(<MfaPrompt onVerified={vi.fn()} />, { 'POST /api/auth/mfa/verify': answer })
     type(LABEL, '123456')
@@ -439,7 +427,7 @@ describe('the code checks when the answer is late or lost', () => {
 
   it.each([
     ['a lost connection', LOST],
-    ['a "busy" from after the code was spent', busy],
+    ['a "busy", which may be from after the code was spent', busy],
   ])('admin step-up: says so after %s, and stays', async (_name, answer) => {
     await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={vi.fn()} /></StepUpProvider>, {
       'POST /api/auth/mfa/stepup': answer,

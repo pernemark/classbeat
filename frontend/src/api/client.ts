@@ -135,7 +135,7 @@ export interface RequestOptions {
   listener?: Listener
   /**
    * With `listener`: a 503 `busy` of this route is always from before it acted. Say so only when the backend
-   * does nothing that can answer `busy` after its commit (giving rate-limit slots back can); else it is unknown.
+   * does nothing that can answer `busy` after its commit; else it is unknown.
    */
   busyIsRefusal?: boolean
 }
@@ -144,9 +144,9 @@ export interface RequestOptions {
  * One API call. Unsafe methods carry `X-CSRF-Token`; a 403 that blames the token is retried
  * once with a fresh one (the session may have rotated). A 401 (a request in flight while the
  * session rotated, ADR 0003 section 3) is repeated once after refetching the session, for safe
- * methods only: some 401s of unsafe requests come after the server acted (second-factor routes,
- * /reauth), and an unsafe request across a rotation gets the CSRF 403 handled above. Returns the parsed JSON, or `undefined` for an
- * empty answer. Anything but 2xx throws an `ApiError`.
+ * methods only: a 401 to an unsafe request can mean that an earlier send of it acted (it replaced
+ * the session), and an unsafe request across a rotation gets the CSRF 403 handled above. Returns the
+ * parsed JSON, or `undefined` for an empty answer. Anything but 2xx throws an `ApiError`.
  */
 export async function request(
   method: string,

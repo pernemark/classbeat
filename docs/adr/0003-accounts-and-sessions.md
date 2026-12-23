@@ -149,6 +149,20 @@ so the SPA can prompt.
   period: a request in flight with the old token gets 401. The SPA repeats only safe requests
   (GET, HEAD, OPTIONS), once, after refetching the session; an unsafe one never, on a 401 (across
   a rotation it gets the CSRF 403 instead, which the SPA retries once).
+
+  *(#1622, 2026-12-23)* A session is replaced or created **in the transaction of the change it
+  belongs to**, under the user row lock (an account made in that transaction has none to wait for),
+  and its cookie is set only after that commit. So a database failure before it leaves both as
+  they were: turning on or replacing TOTP stores nothing (no codes to lose, no mail to send), a TOTP
+  or recovery code stays unspent, and the old session stays valid with the rights it had. The same
+  request can be sent again. A session that was ended meanwhile (a reset, a
+  sign-out elsewhere) answers 401 `not_authenticated` and changes nothing either; before,
+  `totp/confirm` turned two-factor on all the same and sent the codes with that 401.
+  **What stays:** when the connection is lost during the `COMMIT` itself, the server cannot know
+  whether it happened and answers 500. If it did, the old session is gone and no new cookie arrived;
+  the recovery codes and the mail of `totp/confirm` are lost, while the event is in the user's
+  activity. The page treats every 5xx here as an unknown outcome and says how to go on: sign in,
+  use a code from the authenticator app, make new recovery codes.
 - **Revocation:**
   - A password change or an email change revokes every other session of the user.
   - A reset, and a role change (CLI or the `ADMIN_EMAILS` grant at sign-in), revoke **all** of
@@ -638,11 +652,15 @@ Fixed windows are counted in `rate_limits` with one upsert per check. There is n
   refused above the limit before any password check runs, so parallel attempts can't overshoot.
   The reserve is its own implicit (autocommit) transaction (#998): Postgres commits it before it
   answers, so no row lock outlives the statement, whatever the request does next. So is every
-  release below, one statement per row (#1006). A lock timeout on a reserve or a release is 503
-  `busy` with `Retry-After: 2`, and the request is not served past it. The bucket that timed out
-  took no slot, but in `begin` the buckets reserved before it keep theirs (the general limit's
-  one statement takes all or none); a release that timed out gave back neither that slot nor any
-  after it, so they stay counted. A release drops each slot before its write, so a cancelled
+  release below, one statement per row (#1006). A lock timeout on a reserve is 503
+  `busy` with `Retry-After: 2`, and the request is not served past it. So is one on a release that
+  comes before the route's change is committed. After the commit, the release
+  itself never fails the request (#1610): a database failure in it is logged and the route goes
+  on. `totp/confirm` and the code checks need the database no more after it (#1622, section 3). The
+  provider connects do, so while it is down they answer an error although the change is stored.
+  The bucket that timed out took no slot, but in `begin` the buckets reserved before it keep
+  theirs (the general limit's one statement takes all or none); a release that timed out gave
+  back neither that slot nor any after it, so they stay counted. A release drops each slot before its write, so a cancelled
   one gives back fewer slots, never more. (The cover
   read's cooldown write is not a reserve: any database error there is its `{covers: []}`.)
   Every such statement passes an allowlist before it is sent (`db.statement_policy`): one

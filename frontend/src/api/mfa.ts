@@ -1,4 +1,4 @@
-import { ApiError, request } from './client'
+import { request } from './client'
 import { count, flag, object, strings, text } from './decode'
 import { ANSWER_TIMEOUT_MS, OutcomeUnknownError, type Listener } from './deadline'
 
@@ -66,17 +66,7 @@ function recoveryCodes(body: unknown): string[] {
 }
 
 export async function confirmTotp(pending: string, code: string, listener: Listener): Promise<string[]> {
-  try {
-    return recoveryCodes(await listenOn('POST', '/api/auth/mfa/totp/confirm', listener, { pending, code }))
-  } catch (error) {
-    // Two-factor is on but the session was ended meanwhile: the codes come with the 401.
-    if (error instanceof ApiError && error.status === 401 && hasCodes(error.body)) return recoveryCodes(error.body)
-    throw error
-  }
-}
-
-function hasCodes(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'recovery_codes' in body
+  return recoveryCodes(await listenOn('POST', '/api/auth/mfa/totp/confirm', listener, { pending, code }))
 }
 
 export async function removeTotp(listener: Listener): Promise<void> {

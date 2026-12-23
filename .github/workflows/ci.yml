@@ -244,7 +244,7 @@ jobs:
             rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
             -color
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # Must equal the ghcr.io/astral-sh/uv tag in the Dockerfile (checked above).
           version: 0.14.0
@@ -269,7 +269,7 @@ jobs:
               -r "$RUNNER_TEMP/$f.txt"
           done
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -331,7 +331,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -403,7 +403,7 @@ jobs:
           # Idempotent: a second run must succeed too.
           psql -v ON_ERROR_STOP=1 -d classbeat -f docker/postgres/init/10-roles.sql
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # Must equal the ghcr.io/astral-sh/uv tag in the Dockerfile (checked by the `checks` job).
           version: 0.14.0
@@ -519,7 +519,7 @@ jobs:
           # Idempotent: a second run must succeed too.
           psql -v ON_ERROR_STOP=1 -d classbeat -f docker/postgres/init/10-roles.sql
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # Must equal the ghcr.io/astral-sh/uv tag in the Dockerfile (checked by the `checks` job).
           version: 0.14.0
@@ -585,7 +585,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

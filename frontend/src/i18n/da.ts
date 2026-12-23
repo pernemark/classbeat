@@ -1154,7 +1154,7 @@ const da: Catalogue = {
   'songs.failure.rate_limited.detail': 'Vent nogle minutter, og prøv igen.',
   'songs.failure.quota_exhausted.title': 'Din Spotify-app har brugt sin kvote op',
   'songs.failure.quota_exhausted.detail':
-    'Din Spotify-app har brugt sin kvote op for nu. Prøv igen om nogle timer.',
+    'Din Spotify-app har brugt sin kvote op for nu. Prøv igen senere.',
   'songs.failure.upstream_unavailable.title': 'Spotify eller MOWL kunne ikke nås',
   'songs.failure.upstream_unavailable.detail': 'Vi prøvede flere gange. Prøv igen om nogle minutter.',
   'songs.failure.not_found.title': 'En playliste findes ikke længere i Spotify',
@@ -1620,7 +1620,7 @@ const da: Catalogue = {
   'mfa.unknown.onCodes':
     'Hvis tofaktor er slået til: lav nye gendannelseskoder under Konto, Login og sikkerhed.',
   'mfa.unknown.onAgain':
-    'Hvis den er slået fra: sæt den op igen. Slet først den gamle post i appen, når den nye virker.',
+    'Hvis den er slået fra: sæt den op igen. Vent med at slette den gamle post i appen, til den nye virker.',
   'mfa.unknown.off':
     'Vi kan ikke se, om det lykkedes. Tofaktor kan allerede være slået fra. Genindlæs siden for at se det.',
   'mfa.unknown.codes':

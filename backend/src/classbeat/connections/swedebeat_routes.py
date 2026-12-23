@@ -130,7 +130,7 @@ async def connect_swedebeat_route(
             await attempt.succeed()  # this server's configuration, not the user's attempt
         await event(request, ctx, "connection_failed", provider=PROVIDER, category=refusal.reason)
         return _refusal_response(refusal)
-    await attempt.succeed()
+    await auth.give_back_after_commit(attempt.succeed())
     await event(request, ctx, "connection_connected", provider=PROVIDER)
     rows = [row for row in await list_connections(factory, ctx) if row.provider == PROVIDER]
     if not rows:  # a parallel disconnect removed it meanwhile
