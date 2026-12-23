@@ -3,20 +3,18 @@ import { clearSubmittedInputs } from '../lib/submittedInput'
 import { captchaField, decodeCaptcha, type CaptchaConfig } from './captcha'
 import { del, fetchSessionJson, get, post } from './client'
 import {
-  count,
   flag,
   list,
   object,
   optionalText,
   strings,
   text,
-  type JsonObject,
 } from './decode'
 
 export type { CaptchaAction, CaptchaConfig } from './captcha'
 
-// Endpoints of ADR 0003 (backend/src/classbeat/auth/*_routes.py). Every answer is decoded
-// and checked here, so pages only see typed values.
+// Endpoints of ADR 0003 (backend/src/classbeat/auth/*_routes.py); two-factor and "confirm it is you"
+// are in `mfa.ts`. Every answer is decoded and checked here, so pages only see typed values.
 
 export interface SessionUser {
   id: string
@@ -117,15 +115,6 @@ export async function logout(): Promise<void> {
 export async function logoutAll(): Promise<void> {
   await post('/api/auth/logout-all')
   clearSubmittedInputs()
-}
-
-export async function reauthWithPassword(password: string): Promise<void> {
-  await post('/api/auth/reauth', { password })
-}
-
-/** Admins only (ADR 0003 section 6): one code is a re-authentication and a step-up. */
-export async function reauthWithTotp(code: string): Promise<void> {
-  await post('/api/auth/reauth/totp', { code })
 }
 
 // --- password reset and change ---------------------------------------------------------
@@ -285,66 +274,7 @@ export async function submitPendingEmail(email: string, captchaToken?: string | 
   })
 }
 
-// --- two-factor ------------------------------------------------------------------------
-
-export interface MfaStatus {
-  totpEnabled: boolean
-  recoveryCodesLeft: number
-}
-
-export async function getMfaStatus(signal?: AbortSignal): Promise<MfaStatus> {
-  const body = object(await get('/api/auth/mfa', signal), 'mfa')
-  return {
-    totpEnabled: flag(body, 'totp_enabled'),
-    recoveryCodesLeft: count(body, 'recovery_codes_left'),
-  }
-}
-
-export interface Enrollment {
-  secret: string
-  qrSvg: string
-  pending: string
-}
-
-export async function startTotp(): Promise<Enrollment> {
-  const body = object(await post('/api/auth/mfa/totp/start'), 'enrollment')
-  return {
-    secret: text(body, 'secret'),
-    qrSvg: text(body, 'qr_svg'),
-    pending: text(body, 'pending'),
-  }
-}
-
-function recoveryCodes(body: JsonObject): string[] {
-  return strings(body, 'recovery_codes')
-}
-
-export async function confirmTotp(pending: string, code: string): Promise<string[]> {
-  const body = object(await post('/api/auth/mfa/totp/confirm', { pending, code }), 'confirm')
-  return recoveryCodes(body)
-}
-
-export async function removeTotp(): Promise<void> {
-  await del('/api/auth/mfa/totp')
-}
-
-export async function regenerateRecoveryCodes(): Promise<string[]> {
-  return recoveryCodes(object(await post('/api/auth/mfa/recovery-codes'), 'recovery codes'))
-}
-
-/** The second step after sign-in: a TOTP or recovery code. */
-export async function verifyMfa(code: string): Promise<void> {
-  await post('/api/auth/mfa/verify', { code })
-}
-
-/** A TOTP or recovery code, good for five minutes. */
-export async function stepUp(code: string): Promise<void> {
-  await post('/api/auth/mfa/stepup', { code })
-}
-
-export async function adminWhoami(signal?: AbortSignal): Promise<string> {
-  return text(object(await get('/api/admin/whoami', signal), 'whoami'), 'email')
-}
+// --- devices, deletion and export ---------------------------------------------------------
 
 export interface DeviceSession {
   id: string

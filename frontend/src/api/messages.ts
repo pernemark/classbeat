@@ -1,6 +1,7 @@
 import type { CatalogueKey } from '../i18n/en'
 import { t } from '../i18n/t'
 import { ApiError } from './client'
+import { NoAnswerError } from './deadline'
 
 // Plain-language texts for the `reason` codes of the auth API, worded by the catalogue (`error.reason.<code>`).
 // Unknown codes get a generic message; the raw code is never shown.
@@ -131,6 +132,7 @@ export function errorMessage(error: unknown): string {
     if (error.status === 422) return t('error.fields')
     if (error.status >= 500) return t('error.server')
   }
+  if (error instanceof NoAnswerError) return t('error.noAnswer')
   if (error instanceof TypeError) return t('error.network')
   return t('error.generic')
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { expect, type APIResponse, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type APIResponse, type Browser, type BrowserContext, type Page, type Request } from '@playwright/test'
 import { PLAYLISTS, connectMowl, getJob } from './design-helpers'
 import { withSpotify } from './spotify-helpers'
 import { PASSWORD, nextTotp, passCaptcha, signInThroughUi, signUpThroughUi, uniqueEmail } from './helpers'
@@ -186,12 +186,41 @@ export async function cancelJob(page: Page, id: string): Promise<void> {
   expect(answer.status()).toBe(200)
 }
 
+/**
+ * Press "Set up authenticator" and read the key. When none is shown, the error names what became of
+ * the request and what the page says, so the job log alone tells the cause (#1608). It never holds
+ * the key: there is none then, and only alerts and dialog titles are read.
+ */
+export async function startTotpSetup(page: Page): Promise<string> {
+  const seen: string[] = []
+  const isStart = (r: Request) => new URL(r.url()).pathname === '/api/auth/mfa/totp/start'
+  page.on('request', (r) => void (isStart(r) && seen.push('sent')))
+  page.on('response', (r) => void (isStart(r.request()) && seen.push(`answered ${String(r.status())}`)))
+  page.on('requestfailed', (r) => void (isStart(r) && seen.push(`failed ${r.failure()?.errorText ?? ''}`)))
+  await page.getByRole('button', { name: 'Set up authenticator' }).click()
+  const key = page.locator('code').first()
+  // Longer than the page's own deadline (35 s, frontend/src/api/deadline.ts), so its message is there to read.
+  const shown = await key.waitFor({ timeout: 45_000 }).then(
+    () => true,
+    () => false,
+  )
+  if (!shown) {
+    const texts = [
+      ...(await page.getByRole('alert').allTextContents()),
+      ...(await page.getByRole('dialog').getByRole('heading').allTextContents()),
+    ]
+    throw new Error(
+      `two-factor set-up showed no key. Start request: ${seen.join(', ') || 'never sent'}. Page: ${texts.join(' | ') || 'no message'}`,
+    )
+  }
+  return (await key.textContent())!.trim()
+}
+
 /** The first admin visit: the page offers two-factor set-up (the session still says `user`). */
 export async function enrollTotp(page: Page): Promise<string> {
   await page.goto('/admin')
   await expect(page.getByRole('heading', { name: 'Set up two-factor' })).toBeVisible()
-  await page.getByRole('button', { name: 'Set up authenticator' }).click()
-  const secret = (await page.locator('code').first().textContent())!.trim()
+  const secret = await startTotpSetup(page)
   await page.getByLabel('Code from the app').fill(await nextTotp(secret))
   await page.getByRole('button', { name: 'Turn on two-factor' }).click()
   await page.getByRole('button', { name: 'I saved them' }).click()
