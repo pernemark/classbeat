@@ -136,10 +136,35 @@ printf 'services:\n  web:\n    "env_file": ./secrets/app_secret_key\n' > "$insta
 expect "real render: a quoted env_file of a secret file" 1 'services\.web\.environment: 1 variable'
 printf 'services:\n  worker:\n    ? env_file\n    : ./secrets/connection_kek\n' > "$install/compose.extra.yaml"
 expect "real render: an explicit env_file key" 1 'services\.worker\.environment: 1 variable'
-# A secret file of one line without `=` (the real shape, #1611): v5.8.1 adds no variable for it.
+# A secret file of one line without `=` (the real shape, #1611): v5.8.0 and later add no variable for it.
 printf '%s' "$canary" > "$install/secrets/connection_kek"
-expect "real render: an env_file of a bare-line secret file" 1 'env_file'
+expect "real render: an env_file of a bare-line secret file" 1 'no env_file, .*remove it, set .*\.env.*secrets/.*services\.worker\.env_file'
 mksecrets
+# An env_file that sets only a variable the files already set is refused too (#1611).
+printf 'CLASSBEAT_LOG_LEVEL=INFO\n' > "$install/allowed.env"
+printf 'services:\n  web:\n    env_file: ./allowed.env\n' > "$install/compose.extra.yaml"
+expect "real render: an env_file of allowed variables only" 1 'no env_file, .*services\.web\.env_file'
+# A Compose that does not show the key (stub: it refuses --no-interpolate): the files' lines are read.
+noshow="$work/noshow"; mkdir -p "$noshow"
+cat > "$noshow/docker" <<STUB
+#!/usr/bin/env bash
+[[ " \$* " != *" --no-interpolate "* ]] || exit 1
+exec "$real_docker" "\$@"
+STUB
+chmod +x "$noshow/docker"
+read_case() {   # read_case NAME WANT_RC PATTERN OVERLAY
+  printf '%b' "$4" > "$install/compose.extra.yaml"
+  PATH="$noshow:$PATH" expect "files read: $1" "$2" "$3"
+}
+refused='no env_file, .*compose\.extra\.yaml \(an env_file, extends or include line\)'
+read_case "block env_file" 1 "$refused" 'services:\n  web:\n    env_file: ./allowed.env\n'
+read_case "quoted flow env_file" 1 "$refused" 'services: {web: {"env_file": [./allowed.env]}}\n'
+read_case "explicit env_file key" 1 "$refused" 'services:\n  web:\n    ? env_file\n    : ./allowed.env\n'
+printf 'services:\n  web:\n    env_file: ./allowed.env\n' > "$install/included.yaml"
+read_case "include" 1 "$refused" 'include: [./included.yaml]\n'
+read_case "extends" 1 "$refused" 'services:\n  web:\n    extends: {file: ./included.yaml, service: web}\n'
+read_case "comments do not count" 0 'install check .*: ok' '# env_file: x\nx-note: fine   # include: y\n'
+rm -f "$install/allowed.env" "$install/included.yaml" "$install/compose.extra.yaml"
 printf 'services:\n  spy:\n    image: busybox\n    profiles: [ops]\n' > "$install/compose.extra.yaml"
 expect "real render: a profiled service" 1 'not on the allow-list.*services\.spy'
 printf 'services:\n  web:\n    networks: [spynet]\nnetworks:\n  spynet:\n    external: true\n    name: other\n' > "$install/compose.extra.yaml"

@@ -12,20 +12,51 @@ runbook=docs/runbooks/vps-deploy.md
 owner_proxy_ip_set="${PROXY_IP+set}"
 owner_proxy_ip="${PROXY_IP-}"
 env_file="${PROD_CHECK_ENV_FILE:-$root/.env}"
-# `docker compose ... --profile '*' config` as JSON, plus `x-env-files`: the services with an env_file
-# (#1611). The plain render drops the key, so an env_file that adds no variable to it (a line without
-# `=` in Compose v5.8.1) shows nowhere; --no-env-resolution keeps the key. A Compose without that flag
-# renders such a line as a variable, which check_keys refuses.
-compose_help="$(docker compose config --help 2>/dev/null || true)"
+# `docker compose ... --profile '*' config` as JSON, plus `x-env-files`: where an env_file is (#1611).
+# The plain render drops the key, so an env_file that adds no variable (in Compose v5.8.0 and later, a
+# file whose line has no `=`) shows nowhere in it. `config --no-interpolate` keeps the
+# key on some Compose versions and not on others: a file of this script's own shows which. Where it
+# does not, or that render fails, the compose files themselves are read, and an env_file, extends or
+# include line in any of them is listed (the last two bring in text that is not read here).
+env_files_shown() {   # env_files_shown [-f FILE...]: the services with an env_file, as JSON
+  docker compose "$@" --profile '*' config --no-interpolate --format json 2>/dev/null \
+    | jq -c '[.services // {} | to_entries[] | select(.value.env_file) | "services.\(.key).env_file"]' 2>/dev/null
+}
+printf 'services:\n  p:\n    image: busybox\n    env_file: ./probe.env\n' > "$tmp/probe.yaml"
+: > "$tmp/probe.env"
+key_shown=0
+[[ "$(env_files_shown -f "$native/${tmp##*/}/probe.yaml" || true)" != '["services.p.env_file"]' ]] || key_shown=1
+compose_files() {   # compose_files [-f FILE...]: the files that render reads, one per line
+  local list="${COMPOSE_FILE:-}" f
+  if (( $# )); then for f in "$@"; do [[ "$f" == -f ]] || printf '%s\n' "$f"; done; return 0; fi
+  [[ -n "$list" || ! -f .env ]] \
+    || list="$(sed -nE "s/^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:][[:space:]]*[\"']?([^\"'#[:space:]]*).*/\2/p" .env | tail -n 1)"
+  if [[ -n "$list" ]]; then tr "${COMPOSE_PATH_SEPARATOR:-:}" '\n' <<<"$list"; return 0; fi
+  for f in {,docker-}compose{,.override}.{yaml,yml}; do [[ ! -f "$f" ]] || printf '%s\n' "$f"; done
+}
+env_files_read() {   # env_files_read FILE...: the files with such a line, as JSON; comments do not count
+  local f found=()
+  local key="[\"']?(env_file|extends|include)"
+  local re="(^|[[:space:]{,])${key}[\"']?[[:space:]]*:|\\?[[:space:]]*([!&][^[:space:]]*[[:space:]]+)*${key}"
+  (( $# )) || return 1
+  for f in "$@"; do
+    [[ -f "$f" && -r "$f" ]] || return 1
+    # Not grep -q: it would stop early and, with pipefail, a found line could read as none.
+    if sed -E 's/(^|[[:space:]])#.*//' "$f" | grep -E -- "$re" >/dev/null; then
+      found+=("${f##*/} (an env_file, extends or include line)")
+    fi
+  done
+  jq -cn '$ARGS.positional' --args ${found[@]+"${found[@]}"}
+}
 compose_json() {   # compose_json [-f FILE...]
-  local json kept
+  local json kept files
   json="$(docker compose "$@" --profile '*' config --format json 2>/dev/null)" || return 1
-  if [[ "$compose_help" == *--no-env-resolution* ]]; then
-    kept="$(docker compose "$@" --profile '*' config --no-env-resolution --format json 2>/dev/null)" || return 1
-    kept="$(jq -c '[.services // {} | to_entries[] | select(.value.env_file) | .key]' <<<"$kept" 2>/dev/null)" || return 1
-    json="$(jq --argjson kept "$kept" '."x-env-files" = $kept' <<<"$json" 2>/dev/null)" || return 1
+  if ! { (( key_shown )) && kept="$(env_files_shown "$@")"; }; then
+    mapfile -t files < <(compose_files "$@")
+    kept="$(env_files_read ${files[@]+"${files[@]}"})" \
+      || { echo "check-prod-compose: cannot read the compose files to look for env_file (does COMPOSE_FILE name a file that is not there?)" >&2; return 1; }
   fi
-  printf '%s\n' "$json"
+  jq --argjson kept "$kept" '."x-env-files" = $kept' <<<"$json" 2>/dev/null
 }
 # Every variable the dummies below replace, as the owner had it: --probe runs compose with these.
 dummy_names=(CLASSBEAT_VERSION CLASSBEAT_DOMAIN PROXY_IP SMTP_HOST SMTP_SENDER SMTP_CA_FILE COMPOSE_PROJECT_NAME
@@ -49,7 +80,7 @@ if [[ "$mode" == install ]]; then
   # secret, a JSON key, base64) would be printed. A fixed sentence instead; the owner can run
   # `docker compose config -q` by hand to see Compose's message on their own terminal.
   real_json="$(docker compose config --format json 2>/dev/null)" \
-    || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse. Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
+    || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse (no env_file is allowed: remove it). Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
   # The same with every profile, for the allow-list (check_real, #610).
   real_all_json="$(compose_json)" \
     || { echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
@@ -64,10 +95,10 @@ for n in postgres_password database_owner_password database_password database_ma
   swedebeat_gateway_key turnstile_secret_key spotdown_service_key; do
   # One `NAME=value` line (a dummy, never a real secret): an env_file of it, however spelled, gives
   # the variable DUMMY_SECRET in the render, which check_keys refuses (#610). Not a bare line without
-  # `=`: Compose versions differ on it. The newer v5.8.1 reads it as "take this name from the shell" and
-  # drops it when unset, so the plain render shows nothing (#1594); older ones (v2.17.3 to v5.0.0) make
-  # the variable "" with the line as its value. check_keys refuses the env_file key itself for the first
-  # (compose_json above; the self-test has a bare-line file). An empty file would add nothing.
+  # `=`: Compose versions differ on it. Up to v5.7.0 it becomes the variable "" with the line as its
+  # value; v5.8.0 and later read it as "take this name from the shell" and drop it when unset, so the
+  # plain render shows nothing (#1594). The self-test has a bare-line file for the env_file key itself
+  # (compose_json above). An empty file would add nothing.
   printf 'DUMMY_SECRET=dummy-secret-%s' "$n" > "$tmp/secrets/$n"
 done
 # The OAuth client secret files hold a canary (a dummy, never a real secret): it must not appear in

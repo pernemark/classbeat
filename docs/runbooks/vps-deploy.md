@@ -1039,13 +1039,21 @@ secrets). Any other key is refused by its name: `configs`, `post_start`/`pre_sto
 `uts`, `runtime`, `gpus`, `provider`, `network_mode`, a driver option or a bind on a volume, and a key
 Compose adds later. **Adding a compose key or a service to the production files therefore needs a
 change to the allow-list in the script** (`check_keys`), reviewed with it. Each service's variables
-are allowed **by name** too (#610): Compose drops `env_file` from the render but copies the file into
+are allowed **by name** too (#610): Compose drops `env_file` from the render but copies the file's lines into
 `environment`, however the key is spelled (`"env_file"`, `? env_file`, a flow mapping), so a variable the
 files do not set is refused, and its name is never printed (an env file of a secret file puts the secret
 in the name or the value). The top-level networks are allowed by key (`backend`, `egress`, `web-out`, the
 project's own, and the external `proxy`). `env_file`, `label_file`, `profiles`, `extends` and `include`
 are also refused in the files' text, as a fast lint only (a quoted or explicit key gets past a line
-match; the render is the check). In section 9 the script also renders **your** configuration (`.env`,
+match; the render is the check).
+
+**No `env_file` anywhere** (#1611), in the production files or in an overlay of your own, even one that
+only sets allowed variables. If the check refuses one, remove the `env_file` key, set the documented
+variables (section 5) in `.env`, and keep every secret as its own file under `secrets/`. Where your
+Compose does not show the key to the script, it reads the lines of the files `COMPOSE_FILE` names
+instead, and then also refuses `extends` and `include`: write the settings out in the file itself.
+
+In section 9 the script also renders **your** configuration (`.env`,
 the files `COMPOSE_FILE` names, every profile) and runs it through the same allow-list and secret-mount
 rules, printing only key names and rule messages; the one addition of your own it accepts is
 `compose.bridge.yaml` exactly as [proton-bridge-smtp.md](proton-bridge-smtp.md) writes it (the read-only

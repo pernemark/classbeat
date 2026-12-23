@@ -111,8 +111,8 @@ check_prod_file_text() {   # check_prod_file_text DIR [FILE...] (default: the pr
   shift
   (( $# == 0 )) || files=("$@")
   for f in "${files[@]}"; do
-    if grep -Ev '^[[:space:]]*#' "$d/$f" | grep -Eq -- "$re"; then
-      fail "$f: no env_file, label_file, profiles, extends or include in the production files (the render drops them)"; return 1
+    if grep -Ev '^[[:space:]]*#' "$d/$f" | grep -E -- "$re" >/dev/null; then
+      fail "$f: no env_file, label_file, profiles, extends or include in the production files (the render drops them; settings go in .env, secrets in files under secrets/)"; return 1
     fi
   done
 }
