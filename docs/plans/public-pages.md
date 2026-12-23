@@ -212,7 +212,7 @@ First-visit and stored-theme cases included.
 |---|---|
 | Content flash | Observer installed before load: `#root` is never empty after first paint and never shows a loading card |
 | Language change | The `<h1>` holds one value through the transition; no English text on sv/da |
-| Layout shift | `layout-shift` entries sum under 0.05 across takeover; heading and chart boxes stay within 2 px. Shifts made by the gate's own screenshots are left out (#1614) |
+| Layout shift | `layout-shift` entries sum under 0.05 across takeover; heading and chart boxes stay within 2 px. Only the shifts the gate's own screenshots make are left out: those inside a screenshot's window whose latest input (the view's resize) is inside it too (#1614). Every other shift counts, `hadRecentInput` or not |
 | Wrong theme imagery | No request for the other theme's image; `currentSrc` matches the theme; chart bars have the zone colour before and after |
 | Security policy | No CSP violation at any point |
 | Visual | Before and after screenshots per combination, compared in the run with image slots masked, and kept as artifacts |
