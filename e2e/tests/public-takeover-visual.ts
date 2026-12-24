@@ -52,6 +52,27 @@ async function showPictures(page: Page): Promise<void> {
   })
 }
 
+/**
+ * Brings the page to rest for a picture: cancels every scroll-driven animation (motion.css: the
+ * entrances and fills) and names them, so the caller can compare which elements had one.
+ *
+ * Playwright's `animations: 'disabled'` leaves these running, and the full-page screenshot does not
+ * move their timelines on, so a block below the fold is pictured mid-entrance, scaled to 0.96.
+ * Chromium may have painted it at that size or at full size and stretched it, depending on what it
+ * had time to paint before the picture, so the same page gave two different pictures (#1638).
+ */
+export async function restEntrances(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const scrollDriven = document.getAnimations().filter((a) => a.timeline !== document.timeline)
+    return scrollDriven.map((a) => {
+      const { target, pseudoElement } = a.effect as KeyframeEffect
+      const name = (a as CSSAnimation).animationName
+      a.cancel()
+      return `${name} ${target?.tagName.toLowerCase() ?? '?'}.${target?.getAttribute('class') ?? ''}${pseudoElement ?? ''}`
+    })
+  })
+}
+
 /** One screenshot of the whole page, pictures hidden and the account area masked, saved under SHOT_DIR. */
 export async function shoot(page: Page, name: string): Promise<Buffer> {
   mkdirSync(SHOT_DIR, { recursive: true })
