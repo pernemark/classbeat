@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DraftSegment } from '../../api/jobs'
 import type { Song } from '../../api/songs'
 import { heightShare } from '../../lib/profile'
+import { setWidth } from '../../test/layout'
+import { PHONE_PLOT_PX, PLOT_H, plotHeight } from './plotHeight_calc'
 import { ProfileChart } from './ProfileChart'
 import { ZoneTime } from './ZoneTime'
 import { flatten } from '../../lib/profile'
@@ -140,5 +142,52 @@ describe('the class profile', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(7)
     expect(screen.getByText('Z6 Anaerobic').closest('li')).toHaveTextContent('10:00')
     expect(screen.getByText('Z1 Recovery').closest('li')).toHaveTextContent('0:00')
+  })
+})
+
+// Issue #1656: on a phone the class pages draw a taller plot by more units of height, never by scaling one axis.
+describe('the plot on a phone', () => {
+  const box = (px: number) => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  const draw = (tall: boolean) => {
+    const { container, unmount } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} tall={tall} />)
+    const svg = container.querySelector('svg.profile-plot')!
+    const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
+    const marker = screen.getByTestId('marker-flame')
+    const shape = {
+      width: w,
+      fonts: [...svg.querySelectorAll('text')].map((text) => text.getAttribute('font-size')),
+      marker: [marker.getAttribute('width'), marker.getAttribute('height')],
+      ratio: svg.getAttribute('preserveAspectRatio'),
+    }
+    unmount()
+    return { plot: h - 32, shape }
+  }
+
+  it.each([[256], [308], [334], [576]])('is %i px wide and at least 200 px tall on a class page', (px) => {
+    setWidth(390)
+    box(px)
+    const { plot, shape } = draw(true)
+    expect((plot * px) / 600).toBeGreaterThanOrEqual(200)
+    // The same width, text and markers in the drawing's own units as every other chart, and no stretching.
+    expect(shape).toEqual(draw(false).shape)
+    expect(shape.ratio).toBeNull()
+  })
+
+  it('leaves every other chart, and a class page on a wide screen, as they were', () => {
+    setWidth(390)
+    box(334)
+    expect(draw(false).plot).toBe(PLOT_H)
+    setWidth(1280)
+    expect(draw(true).plot).toBe(PLOT_H)
+  })
+
+  it('keeps the shape it had while the width is not known, and never gets lower', () => {
+    expect(plotHeight(0, 600, true)).toBe(PLOT_H)
+    expect(plotHeight(5000, 600, true)).toBe(PLOT_H)
+    expect(plotHeight(600, 600, true)).toBe(PHONE_PLOT_PX)
   })
 })

@@ -1,11 +1,14 @@
 import { Flame, Gamepad2, Zap } from 'lucide-react'
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, type Bar } from '../../lib/profile'
 import { gameLabel, gameMarkerName } from '../../lib/games'
 import { clock, totalSeconds } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
+import { useBoxWidth } from '../../hooks/useBoxWidth'
+import { useLayout } from '../../hooks/useLayout'
+import { plotHeight } from './plotHeight_calc'
 import { SongStrip } from './SongStrip'
 import { zoneStopBottom, zoneStopTop } from './zoneClasses'
 
@@ -18,7 +21,6 @@ const W = 600
 const LEFT = 34
 const PLOT_W = W - LEFT
 const TOP = 6
-const PLOT_H = 150
 const MARKER = 18
 /** Extra room on top when a game marker is stacked over a flame or a bolt. */
 const GAME_ROOM = MARKER + 2
@@ -29,12 +31,15 @@ export function ProfileChart({
   title,
   songs,
   overlay = null,
+  tall = false,
 }: {
   segments: DraftSegment[]
   title: string
   songs: Song[] | null
   /** A picture laid over the plot, and only the plot (the arriving placeholder of `ChartCard`). */
   overlay?: ReactNode
+  /** The class pages: on a phone the plot is as tall as `plotHeight` says. Every other chart keeps its shape. */
+  tall?: boolean
 }) {
   const t = useT()
   const id = useId()
@@ -45,6 +50,9 @@ export function ProfileChart({
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
   const total = totalSeconds(segments)
   const [selected, setSelected] = useState<number | null>(null)
+  const plot = useRef<HTMLDivElement>(null)
+  const phone = useLayout() === 'phone' && tall
+  const PLOT_H = plotHeight(useBoxWidth(plot, phone), W, phone)
   if (total <= 0) return null
   const scale = PLOT_W / total
   const AXIS_Y = TOP + (bars.some((b) => b.game !== undefined && b.zone >= 6) ? GAME_ROOM : 0) + PLOT_H
@@ -81,7 +89,7 @@ export function ProfileChart({
         className="rounded-lg bg-stage p-3 text-stage-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         data-testid="profile"
       >
-        <div className="relative">
+        <div ref={plot} className="relative">
           <svg viewBox={`0 0 ${String(W)} ${String(H)}`} role="img" aria-label={summary} className="profile-plot block h-auto w-full">
             <defs>
               {zones.map((z) => (

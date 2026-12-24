@@ -55,6 +55,7 @@ export function ChartCard({
         segments={segments}
         title={title}
         songs={songs}
+        tall
         overlay={
           arrival === null ? null : (
             <div
