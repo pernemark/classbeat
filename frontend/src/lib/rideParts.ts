@@ -19,26 +19,35 @@ function countAt(list: string[], i: number): number | null {
   return low ?? number
 }
 
+/** A count, and whether a number says it ("a climb" is one, but only a word). */
+interface Counted {
+  n: number
+  numbered: boolean
+}
+
+const numbered = (n: number | null): Counted | null => (n === null ? null : { n, numbered: true })
+
 /** The number directly before the part at `i`: "three big climbs", "8 x 30 sec sprints". */
-function countBefore(list: string[], i: number): number | null {
+function countBefore(list: string[], i: number): Counted | null {
   let j = i - 1
   while (w.ADJECTIVES.has(list[j] ?? '') && j > i - 4) j -= 1
   if (isTimes(list[j]) || list[j] === 'st' || list[j] === 'stk') j -= 1
   const token = list[j] ?? ''
   // "three 5 min climbs" and "8 x 30 sec sprints" count; "20 min sprints" does not
-  if (isUnit(token)) return numberAt(list, j - 1) === null ? null : countAt(list, isTimes(list[j - 2]) ? j - 3 : j - 2)
-  if (numberAt(list, j) !== null) return countAt(list, j)
+  if (isUnit(token)) return numberAt(list, j - 1) === null ? null : numbered(countAt(list, isTimes(list[j - 2]) ? j - 3 : j - 2))
+  // sv "ett", da "et" are also "a"
+  if (numberAt(list, j) !== null && !w.ARTICLES.has(token)) return numbered(countAt(list, j))
   // "a climb" is one; "a hill session" and "a sprinter" are not
   const one = w.ARTICLES.has(token) && w.SINGULAR_PARTS.has(list[i] ?? '') && !w.CLASS_WORDS.has(list[i + 1] ?? '')
-  return one ? 1 : null
+  return one ? { n: 1, numbered: false } : null
 }
 
 /** "sprints: 8", "sprints x 8". */
-function countAfter(list: string[], i: number): number | null {
+function countAfter(list: string[], i: number): Counted | null {
   const link = list[i + 1]
   if (!isTimes(link) && link !== COLON) return null
   const after = list[i + 3]
-  return after === undefined || isTimes(after) ? numberAt(list, i + 2) : null
+  return after === undefined || isTimes(after) ? numbered(numberAt(list, i + 2)) : null
 }
 
 /** "sprint finish", "spurt på slutet", "sprint at the end". */
@@ -50,8 +59,8 @@ interface Said {
   refused: boolean
 }
 
-/** What one plain clause says of the parts, and what a doubtful one leaves unread. */
-function sayClause({ words, plain, refused, unsure }: Clause): Map<Topic, Said | null> {
+/** What one clause says of the parts, and what it leaves unread. */
+function sayClause({ words, sound, plain, refused, unsure }: Clause): Map<Topic, Said | null> {
   const out = new Map<Topic, Said | null>()
   const at = (topic: Topic): Said => {
     const said = out.get(topic) ?? { counts: new Set<number>(), wanted: false, refused: false }
@@ -64,7 +73,9 @@ function sayClause({ words, plain, refused, unsure }: Clause): Map<Topic, Said |
     const kind = finish ? null : kindOf(token)
     const topic: Topic | null = finish ? 'finish' : kind
     if (topic === null) return
-    if (!plain || unsure.has(i)) {
+    const counted = kind === null || repeats ? null : (countBefore(words, i) ?? countAfter(words, i))
+    // only a number says enough in a clause with unknown words
+    if (!sound || unsure.has(i) || (!plain && !(counted?.numbered && !refused.has(i)))) {
       out.set(topic, null)
       return
     }
@@ -72,7 +83,7 @@ function sayClause({ words, plain, refused, unsure }: Clause): Map<Topic, Said |
       at(topic).refused = true
       return
     }
-    const count = kind === null || repeats ? null : (countBefore(words, i) ?? countAfter(words, i))
+    const count = counted?.n ?? null
     if (count === 0) at(topic).refused = true
     else if (kind === 'sprints' && atTheEnd(words, i) && (count === null || count === 1)) at('finish').wanted = true
     else {

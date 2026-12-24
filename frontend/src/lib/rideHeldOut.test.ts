@@ -168,8 +168,8 @@ function measure(table: Table) {
   return { share: stated === 0 ? 1 : found / stated, stated, found, missed, wrong }
 }
 
-// The share of stated fields read when the rule was written, rounded down.
-const REACHED = { en: 0, sv: 0, da: 0 }
+// The share of stated fields read when the rule was first run, rounded down. Not a target to tune to.
+const REACHED = { en: 0.7, sv: 0.7, da: 0.66 }
 
 describe('held-out sentences', () => {
   it.each([

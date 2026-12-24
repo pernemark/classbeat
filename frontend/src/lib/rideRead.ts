@@ -1,8 +1,9 @@
 // What the instructor's words say about the ride, in en, sv and da (ADR 0043 section 5). Pure: no
 // React, storage, catalogue or API. It is not the reading: `interpret_request` decides.
 //
-// It reads only what is plain (`rideClause`). Missing a wish is fine, a wrong reading is not.
-// Known limits: a clause with any unknown word is not read; a doubt said in a clause of its own
+// Missing a wish is fine, a wrong reading is not (`rideClause`): a number tied to its field is read
+// unless a known sign of doubt stands by it; a bare word only from a clause of known words. Known
+// limits: a way of leaving out that `rideDoubt` lacks can be read the wrong way round beside a number; a doubt said in a clause of its own
 // that names nothing ("sprints, I hate them") is not carried back; an effort word about one part,
 // said far from it, can be taken for the class; music is seen by music words and a few genres,
 // never by an artist's name; a bare number ("90") is no length.
@@ -107,7 +108,7 @@ function judged(text: string): Clause[] {
   for (const words of clauses(tokens(text))) {
     const before = out.at(-1)
     const takesBack = words.every((token) => w.TAKE_BACK.has(token)) && !words.every((token) => ['thanks', 'tack', 'tak'].includes(token))
-    if (before && takesBack) before.plain = false
+    if (before && takesBack) before.sound = before.plain = false
     else out.push(judge(words))
   }
   return out

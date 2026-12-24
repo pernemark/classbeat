@@ -1,8 +1,10 @@
-// The doubt gate: one clause, and whether it is plain enough to be read. A clause is plain when
-// every word of it is known and each negator in it is a plain refusal directly on a part or on
-// music. Everything else (a negation, a hedge, a comparison, another time, an unknown word) is
-// doubt, and nothing in such a clause is read. Pure.
+// The doubt gate: one clause, and how far it can be read. It is sound when it has no known sign of
+// doubt (`rideDoubt`; a negator is one unless it is a plain refusal directly on a part or on music).
+// It is plain when it is sound and every word of it is known. A number tied to its field is strong
+// evidence and needs a sound clause; a bare word ("sprints", "hard", "music") is weak and needs a
+// plain one. Pure.
 
+import { DOUBT_SIGNS } from './rideDoubt'
 import { NEUTRAL } from './rideNeutral'
 import { COLON, DOUBT, numberAt } from './rideTokens'
 import * as w from './rideWords'
@@ -22,6 +24,9 @@ export function kindOf(token: string): w.PartKind | null {
 
 export interface Clause {
   words: string[]
+  /** No known sign of doubt. */
+  sound: boolean
+  /** Sound, and every word is known. */
   plain: boolean
   /** Where a part or music word is refused ("no sprints"). */
   refused: Set<number>
@@ -140,25 +145,42 @@ function refusal(words: string[], i: number): { refused: number[]; unsure: numbe
   }
 }
 
+const TOO_WHAT = ['many', 'much', 'många', 'mycket', 'mange', 'meget']
+
+/** A known sign of doubt at `i`. */
+function doubtful(words: string[], i: number, refused: Set<number>): boolean {
+  const token = words[i] ?? ''
+  const after = words[i + 1] ?? ''
+  // sv "för hårt", da "for mange", "to many": too hard, too many
+  const effort = Object.values(w.EFFORT_WORDS).some((list) => list.has(after))
+  if ((token === 'för' || token === 'for') && (effort || TOO_WHAT.includes(after))) return true
+  if (token === 'to' && TOO_WHAT.includes(after)) return true
+  // a noun in one language that is a verb in another: da "hold" is a class, "hold the music" is not
+  if ((token === 'hold' || token === 'pass') && ['the', 'that', 'those', 'these', 'on', 'off', 'back'].includes(after)) return true
+  // "up to 3 climbs" is a bound, "build up to" is not
+  if (['up', 'upp', 'op'].includes(token) && ['to', 'till', 'til'].includes(after) && numberAt(words, i + 2) !== null) return true
+  // "starts in 45 minutes"
+  const unit = words[i + 2] ?? ''
+  if (token === 'in' && numberAt(words, i + 1) !== null && (w.MINUTE_UNITS.has(unit) || w.HOUR_UNITS.has(unit))) return true
+  // "no climbs or sprints": the "or" of a refusal
+  if (w.OR.has(token) && refused.has(i - 1)) return false
+  return token === DOUBT || token.endsWith("n't") || DOUBT_SIGNS.has(token)
+}
+
 export function judge(clause: string[]): Clause {
   const words = markBuild(clause)
-  const out: Clause = { words, plain: true, refused: new Set(), unsure: new Set() }
+  const out: Clause = { words, sound: true, plain: true, refused: new Set(), unsure: new Set() }
   words.forEach((token, i) => {
     if (w.NEGATORS.has(token)) {
       const found = refusal(words, i)
-      if (found === null) out.plain = false
+      if (found === null) out.sound = false
       found?.refused.forEach((n) => out.refused.add(n))
       found?.unsure.forEach((n) => out.unsure.add(n))
       return
     }
-    // sv "för hårt", da "for mange": too hard, too many
-    const after = words[i + 1] ?? ''
-    const tooMuch =
-      (token === 'för' || token === 'for' || (token === 'to' && ['many', 'much'].includes(after))) && // "to many" is "too many"
-     
-      (['many', 'much', 'många', 'mycket', 'mange', 'meget'].includes(after) || Object.values(w.EFFORT_WORDS).some((list) => list.has(after)))
-    const between = w.OR.has(token) && out.refused.has(i - 1)
-    if (tooMuch || token === DOUBT || (!between && token !== COLON && !known(words, i))) out.plain = false
+    if (doubtful(words, i, out.refused)) out.sound = false
+    else if (token !== COLON && !(w.OR.has(token) && out.refused.has(i - 1)) && !known(words, i)) out.plain = false
   })
+  out.plain &&= out.sound
   return out
 }

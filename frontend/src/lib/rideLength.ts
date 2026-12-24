@@ -8,6 +8,8 @@ import * as w from './rideWords'
 /** The backend's class lengths (`Brief.length_min`). */
 export const MIN_LENGTH = 10
 export const MAX_LENGTH = 180
+/** Beside unknown words a shorter time is more likely something else ("stretch for 10 minutes"). */
+const MIN_UNPLAIN = 20
 
 interface Span {
   minutes: number
@@ -121,11 +123,20 @@ function spans(list: string[]): Span[] {
 const hasParts = ({ words, refused }: Clause) =>
   words.some((token, i) => (kindOf(token) !== null && !refused.has(i)) || w.BLOCKS.has(token) || w.PART_OF_CLASS.has(token))
 
+const TODAY = new Set(['today', 'tonight', 'now', 'idag', 'ikväll', 'nu', 'dag', 'i'])
+
+/** "but today 45": a number on its own, which the length would be chosen over. */
+function isRival({ words }: Clause): boolean {
+  const rest = words.filter((token) => !TODAY.has(token))
+  const only = rest.length === 1 && rest.length < words.length ? numberAt(rest, 0) : null
+  return only !== null && only >= MIN_LENGTH && only <= MAX_LENGTH
+}
+
 const bounded = (minutes: number) => Math.min(Math.round(minutes), MAX_LENGTH)
 
 /**
- * The class's length, within the backend's bounds: the one a plain clause ties to the class, or the
- * only length in the whole text when its clause is plain and names no part. Else null, and the
+ * The class's length, within the backend's bounds: the one a sound clause ties to the class, or the
+ * only length in the whole text when its clause is sound and names no part. Else null, and the
  * sketch assumes. Under `MIN_LENGTH` is a part's length.
  */
 export function readLength(clauses: Clause[]): number | null {
@@ -136,8 +147,8 @@ export function readLength(clauses: Clause[]): number | null {
     const parts = hasParts(clause) // once: a clause may hold many lengths
     for (const span of spans(clause.words)) {
       count += 1
-      // a doubtful clause takes back what came before it
-      if (!clause.plain) {
+      // a doubtful clause takes back what came before it; unknown words leave a short length unread
+      if (!clause.sound || (!clause.plain && span.minutes < MIN_UNPLAIN)) {
         tied.clear()
         lone = null
       } else if (span.minutes >= MIN_LENGTH && !isPart(clause.words, span)) {
@@ -148,5 +159,5 @@ export function readLength(clauses: Clause[]): number | null {
   }
   const [only] = tied
   if (tied.size > 0) return tied.size === 1 ? (only ?? null) : null
-  return count === 1 ? lone : null
+  return count === 1 && !clauses.some(isRival) ? lone : null
 }
