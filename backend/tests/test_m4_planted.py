@@ -29,7 +29,7 @@ import pytest
 
 from classbeat.log import JsonFormatter
 from classbeat.operations.kinds import ref_of
-from optools import TOKEN_A
+from optools import ACCOUNT_BASE, PLANTED_MOWL_BASE, TOKEN_A
 from pickfake import everything_sent
 from songtools import CHOSEN, POOL, SongEnv, design_script
 from spotifycore import album_images
@@ -66,9 +66,9 @@ def logs() -> Iterator[Everything]:
 
 
 def leaked(values: list[str], text: str) -> list[str]:
-    """The values found in ``text``. A value of digits only (a fake MOWL id such as ``1001``)
-    counts only as a number of its own: not inside a longer number or a decimal, such as the
-    ``created`` timestamp of a log record."""
+    """The values found in ``text``. A value of digits only (a fake MOWL id) counts only as a
+    number of its own: not inside a longer number or a decimal, such as the ``created``
+    timestamp of a log record."""
     return [v for v in values if v and _found(v, text)]
 
 
@@ -78,9 +78,18 @@ def _found(value: str, text: str) -> bool:
     return re.search(rf"(?<!\d)(?<!\d\.){value}(?!\d)(?!\.\d)", text) is not None
 
 
+def test_a_planted_mowl_id_in_an_event_is_found_and_a_chance_number_is_not() -> None:
+    planted = str(PLANTED_MOWL_BASE + 2)
+    for payload in ({"mowl_playlist_id": int(planted)}, {"external_id": planted}):
+        assert leaked([planted], json.dumps([["external_operation", payload]])) == [planted]
+    noise = {"wait_ms": 1002, "revision_id": "1b0065f1-1002-41e7-be71-e3b67d96ba1d"}
+    assert leaked([planted], json.dumps([["claimed", noise]])) == []
+
+
 async def test_no_planted_or_made_value_leaves_its_place_over_the_whole_flow(
-    songenv: SongEnv, logs: Everything
+    songenv: SongEnv, logs: Everything, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setitem(ACCOUNT_BASE, TOKEN_A, PLANTED_MOWL_BASE)
     songenv.fake.users[USER_A] = PLANTED_NAME
     rider = await songenv.rider()
     own = songenv.fake.add_playlist(USER_A, PLANTED_PLAYLIST, [f"spotify:track:{POOL[0]}"])
@@ -115,6 +124,10 @@ async def test_no_planted_or_made_value_leaves_its_place_over_the_whole_flow(
     shapes = ["spotify:track", "open.spotify.com", "api.spotify.com", "Bearer", "access_token"]
     shapes += ["refresh_token", "scdn.co", "classbeat ref"]
     everything = [*secrets, *made, *shapes]
+    # A short number would be found by chance in a time or a count (see ``PLANTED_MOWL_BASE``).
+    numbers = [v for v in everything if v.isdigit()]
+    assert str(final.mowl_playlist_id) in numbers
+    assert all(int(v) > PLANTED_MOWL_BASE for v in numbers)
 
     # 1. Model input, both phases.
     sent = "\n".join(everything_sent(p) for p in songenv.providers)
