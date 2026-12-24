@@ -146,7 +146,6 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
             <Link to={inviteRequestTo}>{t('inviteRequest.link')}</Link>
           </p>
         ) : null}
-        {mode === 'signup' ? inviteUnread : null}
         {providers.length > 0 || onPasskeySignedIn ? (
           <>
             <div className="auth__social">
@@ -169,9 +168,13 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
             </p>
           </>
         ) : null}
-        {offer.data === undefined && offer.failure !== null ? (
-          <ReadFailed failure={offer.failure} reading={offer.reading} onRetry={offer.retry} message={t('auth.providersFailed')} />
-        ) : null}
+        {/* Always here: it takes the focus when what it said goes away (`ReadFailed`). */}
+        <div className="flex flex-col gap-4 [&:not(:empty)]:mb-4">
+          {mode === 'signup' ? inviteUnread : null}
+          {offer.data === undefined && offer.failure !== null ? (
+            <ReadFailed failure={offer.failure} reading={offer.reading} onRetry={offer.retry} message={t('auth.providersFailed')} />
+          ) : null}
+        </div>
         <form onSubmit={submit}>
           <Field
             label={t('common.email')}
