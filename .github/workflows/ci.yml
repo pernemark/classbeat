@@ -235,6 +235,17 @@ jobs:
           [ "$from" = "$db" ] \
             || { echo "::error::docker/postgres/Dockerfile must be FROM $db (found '$from')"; exit 1; }
 
+      # The check below and the install check run `nginx -t` in this image; the name is read from the
+      # check script, so the two cannot differ. Pulled here because that script also runs on the
+      # owner's server, without CI's scripts (#1646).
+      - name: Pull the swag config check's image
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016  # a sed program
+          image="$(sed -n 's/^nginx_image="${PROD_CHECK_NGINX_IMAGE:-\([^}]*\)}"$/\1/p' scripts/check-prod-compose-setup.bash)"
+          [ -n "$image" ] || { echo "::error::no nginx image in scripts/check-prod-compose-setup.bash"; exit 1; }
+          scripts/ci-pull.sh "$image"
+
       # compose.prod.yaml behind swag (issues #341, #492, #500): config parses with dummy values alone
       # and with each overlay; the production invariants hold (no caddy, no published port but web,
       # one private trusted proxy, no mailpit, internal backend network, no model key on web, the
@@ -485,6 +496,9 @@ jobs:
       - name: Stop Postgres
         if: always()
         working-directory: .
+        env:
+          # Not success: its log is printed first.
+          JOB_STATUS: ${{ job.status }}
         run: scripts/ci-postgres.sh stop
 
   # pytest in parallel shards, each with its own Postgres (tests/shards.py: a stable hash of the
@@ -567,6 +581,9 @@ jobs:
       - name: Stop Postgres
         if: always()
         working-directory: .
+        env:
+          # Not success: its log is printed first.
+          JOB_STATUS: ${{ job.status }}
         run: scripts/ci-postgres.sh stop
 
   # The stack, its checks and Playwright, in shards. `workers: 1` stays (the fakes are one shared

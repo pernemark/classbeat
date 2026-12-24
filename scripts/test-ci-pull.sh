@@ -83,18 +83,48 @@ run "$here/ci-postgres.sh" start
 check "postgres: unhealthy fails, container not restarted" test "$got/$(count 'docker run')" = 1/1
 
 reset 0
-run "$here/ci-postgres.sh" stop
+JOB_STATUS=success run "$here/ci-postgres.sh" stop
 check "postgres: stop removes the container" grep -qE '^docker rm --force --volumes ci-postgres-' "$STUB/calls"
+check "postgres: no log after a successful job" test "$(count 'docker logs')" = 0
+
+reset 0
+JOB_STATUS=failure run "$here/ci-postgres.sh" stop
+check "postgres: a failed job prints the log before the container goes" \
+  test "$got/$(sed -n 's/^docker \([a-z]*\) .*/\1/p' "$STUB/calls" | tr '\n' ' ')" = "0/logs rm "
+
+# The workflow's own step that pulls the swag config check's image.
+reset 0
+step="$(yq -r '.jobs.checks.steps[] | select(.name == "Pull the swag config check'"'"'s image") | .run' .github/workflows/ci.yml)"
+# shellcheck disable=SC2016  # a sed program
+nginx="$(sed -n 's/^nginx_image="${PROD_CHECK_NGINX_IMAGE:-\([^}]*\)}"$/\1/p' scripts/check-prod-compose-setup.bash)"
+run bash -c "$step"
+check "the checks job pulls the check script's nginx image" \
+  test -n "$nginx" -a "$got/$(grep '^docker pull' "$STUB/calls")" = "0/docker pull --quiet $nginx"
 
 reset 0
 cat > "$STUB/compose.json" <<'JSON'
 {"services": {"web": {"build": {}, "image": "app:local"}, "worker": {"image": "app:local"},
   "fake": {"image": "other:local", "pull_policy": "never"}, "db": {"image": "pg:1"}, "db2": {"image": "pg:1"}}}
 JSON
-printf '# syntax=front:1\nFROM tool:1 AS tool\nFROM --platform=linux/amd64 base:2 as build\nFROM build\nFROM tool\nFROM scratch\n' > "$work/Dockerfile"
+cat > "$work/Dockerfile" <<'DOCKERFILE'
+# syntax=front:1
+FROM tool:1 AS tool
+FROM --platform=linux/amd64 base:2 as build
+COPY --from=copied:3 /a /a
+COPY --chown=1 --from=tool /b /b
+COPY --from=0 /c /c
+RUN --mount=from=tool,source=/x,target=/x \
+    --mount=type=bind,from=mounted:4,target=/y \
+    echo --from=not-an-image
+# COPY --from=commented:5 /d /d
+FROM build
+FROM tool
+COPY --from=later /e /e
+FROM scratch AS later
+DOCKERFILE
 run "$here/ci-stack-images.sh" "$work/Dockerfile"
 check "stack images: compose's and the Dockerfile's, once each, no stage or local image" \
-  test "$got/$(tr '\n' ' ' < "$work/out")" = "0/base:2 front:1 pg:1 tool:1 "
+  test "$got/$(tr '\n' ' ' < "$work/out")" = "0/base:2 copied:3 front:1 mounted:4 pg:1 tool:1 "
 
 # Against this repository's own Dockerfiles: every base is listed.
 run "$here/ci-stack-images.sh"

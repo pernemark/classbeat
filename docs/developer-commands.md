@@ -1023,8 +1023,9 @@ A request with no line was not received or not answered. Tests: `node --test scr
 pulls before the image is used, up to 5 times with waits of 15, 30, 45 and 60 seconds (each attempt at most 3
 minutes), and ends with `download refused: <image>`. Only the pull is repeated, never a build, a container or a
 test. The backend jobs' database is a step (`scripts/ci-postgres.sh start` and `stop`), not a service container,
-whose pull no step can retry. The `e2e` job pulls what `scripts/ci-stack-images.sh` lists (compose's images and
-the Dockerfiles' `# syntax=` and `FROM` images) before the stack builds. Tests: `scripts/test-ci-pull.sh` (stub
+whose pull no step can retry (`stop` prints the database's log when the job did not succeed). The `checks` job pulls the nginx image of the
+swag config check first (the name is read from `scripts/check-prod-compose-setup.bash`). The `e2e` job pulls what `scripts/ci-stack-images.sh` lists (compose's images and
+the Dockerfiles' `# syntax=`, `FROM`, `COPY --from=` and `RUN --mount=from=` images) before the stack builds. Tests: `scripts/test-ci-pull.sh` (stub
 `docker`). The release workflow's builders pull their own images and are not covered.
 
 ### Which runners the jobs use
