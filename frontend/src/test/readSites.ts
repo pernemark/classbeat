@@ -249,6 +249,7 @@ export const CATCHING_READS: readonly string[] = [
   'api/billing.ts getBilling',
   'api/classEdits.ts getOverlay',
   'api/jobEvents.ts readJobEvents',
+  'api/previewClips.ts askForClip',
   'api/previewClips.ts probeClip',
   'api/spotify.ts getSpotifyStatus',
   'api/spotifySync.ts getSpotifySync',
@@ -256,4 +257,11 @@ export const CATCHING_READS: readonly string[] = [
   'api/studioOutputs.ts getTimeline',
   'api/swedebeatMatch.ts getHandoff',
   'api/swedebeatMixes.ts getSwedebeatMixes',
+]
+
+/** Requests in `api/` made without `request`. Each must end by itself when no answer comes (`api/deadline.ts`). */
+export const RAW_READS: readonly string[] = [
+  'api/client.ts fetchSessionJson: fetch', // `readSessionJson` has the deadline; before a write its write decides
+  'api/jobEvents.ts readJobEvents: fetch', // dropped when the stream is silent
+  'api/previewClips.ts askForClip: fetch', // `probeClip` has the deadline
 ]

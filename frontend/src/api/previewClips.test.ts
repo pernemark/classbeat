@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi, json } from '../test/fakeApi'
+import { ANSWER_TIMEOUT_MS } from './deadline'
 import { PreviewError, createPreviewSession, probeClip } from './previewClips'
 
 const answer = (status: number, headers: Record<string, string> = {}, body: BodyInit | null = 'x') => new Response(body, { status, headers })
@@ -67,6 +68,25 @@ describe('probeClip', () => {
       await expect(probe()).rejects.toMatchObject({ reason: failure })
     })
   }
+
+  it('gives up when no answer comes, and says so as a lost connection', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)))
+      const asked = probe().then(
+        () => 'answered',
+        (error: unknown) => (error instanceof PreviewError ? error.reason : 'other'),
+      )
+      let over = false
+      void asked.then(() => { over = true })
+      await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS - 1)
+      expect(over).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await asked).toBe('network')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('maps an answer with no JSON to its status', async () => {
     stub(answer(410, {}, 'gone'))

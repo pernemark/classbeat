@@ -21,6 +21,8 @@ export interface Scan {
   sites: string[]
   /** Reading functions in `api/` that catch something: a failure may leave them as an answer. */
   catching: string[]
+  /** Requests in `api/` that do not go through `request`, so nothing gives them a deadline by itself. */
+  raw: string[]
 }
 
 type Owner = ts.Declaration & { name: ts.Identifier }
@@ -133,7 +135,10 @@ export function scanReads(program: ts.Program, root: string): Scan {
     .flatMap((symbol) => symbol.declarations ?? [])
     .filter((d) => fileOf(d).startsWith('api/') && fileOf(d) !== CLIENT && catches(d))
     .map((d) => `${fileOf(d)} ${(d as Owner).name.text}`)
-  return { sites: sites.sort(), catching: catching.sort() }
+  const raw = uses.flatMap(({ of, in: owner, file }) =>
+    typeof of === 'string' && of !== 'request' && file.startsWith('api/') ? [`${file} ${owner?.name.text ?? '(top)'}: ${of}`] : [],
+  )
+  return { sites: sites.sort(), catching: catching.sort(), raw: raw.sort() }
 }
 
 const OPTIONS: ts.CompilerOptions = {

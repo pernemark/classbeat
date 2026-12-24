@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { scanSource, scanText } from './readScan'
-import { CATCHING_READS, READ_SITES } from './readSites'
+import { CATCHING_READS, RAW_READS, READ_SITES } from './readSites'
 
 const HELP = 'what each word means is at the top of src/test/readSites.ts'
 const MISSING = `Reads that are not in src/test/readSites.ts. Decide what the user gets when each one fails or brings no answer, build and test that, then list it there (${HELP}). A read that only moved needs its new name`
@@ -24,6 +24,12 @@ describe('every read of the page is listed with what happens when it brings noth
   it('lists every read in api/ that catches a failure', () => {
     const { missing, stale } = compare(scan.catching, CATCHING_READS)
     expect(missing, 'Reads in api/ that catch something. Rethrow every failure the page must know of, then add them to CATCHING_READS in src/test/readSites.ts').toEqual([])
+    expect(stale, STALE).toEqual([])
+  })
+
+  it('lists every request in api/ that must bring its own deadline', () => {
+    const { missing, stale } = compare(scan.raw, RAW_READS)
+    expect(missing, 'Requests in api/ that do not go through `get`. Use `get`, or give it a deadline (`withDeadline`) and add it to RAW_READS in src/test/readSites.ts').toEqual([])
     expect(stale, STALE).toEqual([])
   })
 
@@ -86,6 +92,11 @@ describe('the scan itself: a planted read is found', () => {
   it('a moved read is missing under its new name and stale under the old one', () => {
     const sites = scanText({ ...base, 'components/Card.tsx': '', 'components/Moved.tsx': base['components/Card.tsx'] }).sites
     expect(compare(sites, known)).toEqual({ missing: ['components/Moved.tsx Card: usePlan'], stale: ['components/Card.tsx Card: usePlan'] })
+  })
+
+  it('a request in api/ that goes past the client is named', () => {
+    const past = "export const getPast = () => fetch('/api/x')"
+    expect(without(scanText({ ...base, 'api/past.ts': past }).raw, scanText(base).raw)).toEqual(['api/past.ts getPast: fetch'])
   })
 
   it('a read in api/ that catches a failure is named', () => {
