@@ -78,7 +78,7 @@ broken "the Turnstile site key" jq is '.services.web.environment.CLASSBEAT_TURNS
 co="$work/checkout"; mkdir -p "$co/docs"
 cp -r "$root/scripts" "$co/scripts"; cp -r "$root/docs/runbooks" "$co/docs/runbooks"
 cp "$root"/compose*.yaml "$root/.env.example" "$co/"
-for part in compose spotdown yaml; do echo '# left out' > "$co/scripts/check-prod-compose-selftest-$part.bash"; done
+for part in compose spotdown player yaml; do echo '# left out' > "$co/scripts/check-prod-compose-selftest-$part.bash"; done
 repo_broken() {   # repo_broken NAME TOOL HOW ARG CALL SECRETS_DIR REFUSAL
   local out rc=0
   : > "$work/broke-calls"

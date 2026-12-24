@@ -25,7 +25,7 @@ bad()  { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 "$root/scripts/release-assets.sh" build "$work/assets"
 ( cd "$work/assets" && sha256sum -c --quiet SHA256SUMS ) || bad "SHA256SUMS does not verify"
 # The asset list is exactly what the runbook downloads.
-want="SHA256SUMS backup.sh check-prod-compose-owner.bash check-prod-compose-probe.bash check-prod-compose-real.bash check-prod-compose-rollback.bash check-prod-compose-rules.bash check-prod-compose-runbook.bash check-prod-compose-secretfiles.bash check-prod-compose-secrets.bash check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-setup.bash check-prod-compose-site-selftest.bash check-prod-compose-site.bash check-prod-compose-spotdown.bash check-prod-compose-stack.bash check-prod-compose-turnstile.bash check-prod-compose.sh compose.prod.lan.yaml compose.prod.loopback.yaml compose.prod.spotdown.yaml compose.prod.yaml install-swag-logrotate.sh prod.env.example restore.sh swag-classbeat-logrotate.conf swag-classbeat.subdomain.conf validate-backup.sh"
+want="SHA256SUMS backup.sh check-prod-compose-owner.bash check-prod-compose-player.bash check-prod-compose-probe.bash check-prod-compose-real.bash check-prod-compose-rollback.bash check-prod-compose-rules.bash check-prod-compose-runbook.bash check-prod-compose-secretfiles.bash check-prod-compose-secrets.bash check-prod-compose-selftest-compose.bash check-prod-compose-selftest-player.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-setup.bash check-prod-compose-site-selftest.bash check-prod-compose-site.bash check-prod-compose-spotdown.bash check-prod-compose-stack.bash check-prod-compose-turnstile.bash check-prod-compose.sh compose.prod.lan.yaml compose.prod.loopback.yaml compose.prod.player.yaml compose.prod.spotdown.yaml compose.prod.yaml install-swag-logrotate.sh prod.env.example restore.sh swag-classbeat-logrotate.conf swag-classbeat.subdomain.conf validate-backup.sh"
 # find, not a glob: a glob (`*`) would not list a dotfile, so a hidden asset (a .env) could never fail this.
 list_dir() { find "$work/assets" -mindepth 1 -maxdepth 1 -printf '%f\n'; }
 got="$(list_dir | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
@@ -168,7 +168,7 @@ expect "real render: an env_file through extends" 1 "$refused"
 # it, is a refusal that says what to do, and nothing else is printed. Stubs of docker and jq make each
 # fault; the files themselves hold no env_file, so only the fault can refuse them.
 min="$(sed -n 's/^compose_min=//p' "$root/scripts/check-prod-compose-setup.bash")"
-for f in docs/runbooks/vps-deploy.md compose.prod.lan.yaml compose.prod.loopback.yaml compose.prod.spotdown.yaml; do
+for f in docs/runbooks/vps-deploy.md compose.prod.lan.yaml compose.prod.loopback.yaml compose.prod.spotdown.yaml compose.prod.player.yaml; do
   if [ -n "$min" ] && [ "$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+ or later' "$root/$f")" = "$min or later" ]; then ok "$f names the minimum Compose version"
   else bad "$f does not name Compose $min or later, the minimum of the check"; fi
 done
@@ -475,7 +475,7 @@ $canary" ./check-prod-compose.sh --install 2>&1)" || rc=$?
 fi
 
 # 3d. A command that fails is a refusal (#1631); 3e. the values are the ones Compose uses (#1636);
-# 3f. every rule of the stack on the real render (#1639).
+# 3f. every rule of the stack on the real render (#1639); 3g. the player's sign-in provider (#1640).
 if (( can_gid )); then
   # shellcheck source=test-install-check-status.bash
   source "$root/scripts/test-install-check-status.bash"
@@ -483,6 +483,8 @@ if (( can_gid )); then
   source "$root/scripts/test-install-check-values.bash"
   # shellcheck source=test-install-check-real.bash
   source "$root/scripts/test-install-check-real.bash"
+  # shellcheck source=test-install-check-player.bash
+  source "$root/scripts/test-install-check-player.bash"
 fi
 
 # 4. --rollback-check OLD: the database's revision must be one OLD's image carries (stub docker).

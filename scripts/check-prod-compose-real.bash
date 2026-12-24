@@ -104,7 +104,8 @@ strip_bridge='
 # real_ref, compose.prod.yaml's own render; no value is printed.
 # shellcheck disable=SC2016  # jq variables, not shell ones
 check_real_values() {
-  local want
+  # Compared with the same .env and shell, so only another file can be the cause: not rule_where's list.
+  local want rule_where=" (on your real render)"
   want="$(jq -c '["CLASSBEAT_PUBLIC_BASE_URL","CLASSBEAT_SMTP_CA_FILE","CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID",
       "CLASSBEAT_OAUTH_GITHUB_CLIENT_ID","CLASSBEAT_OAUTH_MICROSOFT_CLIENT_ID","CLASSBEAT_OAUTH_VISIBLE_PROVIDERS"] as $names
     | if .services.web.image then .services | with_entries(.value = {image: .value.image,
@@ -112,17 +113,17 @@ check_real_values() {
       else error("") end' <<<"${real_ref-}" 2>/dev/null)" && [[ -n "$want" ]] \
     || fail "compose.prod.yaml's own render could not be read, so your settings were not compared (jq failed?)" || return 1
   rule '.services | to_entries[] | select(.value.image != $w[.key].image) | .key' \
-    "the image is not the release's, as compose.prod.yaml gives it from CLASSBEAT_VERSION in .env" \
+    "the image is not the release's, as compose.prod.yaml gives it from CLASSBEAT_VERSION in .env, so a file in COMPOSE_FILE sets it: remove the line from that file" \
     --argjson w "$want" || return 1
   rule '.services | to_entries[] | .key as $s | .value.environment // {} | to_entries[]
       | .key as $k | select($w[$s].env | has($k)) | select(.value != $w[$s].env[$k]) | "services.\($s).environment.\(.key)"' \
-    "not what compose.prod.yaml gives from your .env: set it there (CLASSBEAT_DOMAIN, SMTP_CA_FILE, OAUTH_*)" \
+    "not what compose.prod.yaml gives from your .env, so a file in COMPOSE_FILE sets it: remove the line from that file and set CLASSBEAT_DOMAIN, SMTP_CA_FILE or OAUTH_* in .env" \
     --argjson w "$want" || return 1
 }
 
 # The owner's real render (#610, #598 review finding 2): compose.prod.yaml with the overlays
 # COMPOSE_FILE names, the real .env and every profile, run through the rules of every render
-# (check_stack, #1639), spotdown's when COMPOSE_FILE names its overlay (#1481), and check_real_values.
+# (check_stack, #1639), spotdown's (#1481) and the player's (#1640) when COMPOSE_FILE names their overlay, and check_real_values.
 # Nothing here reads a secret file: compose renders a file secret as its path. Only key names, service
 # names and rule messages are printed, never a value or a variable name the files do not set.
 check_real() {
@@ -134,5 +135,6 @@ check_real() {
   check_oauth || return 1
   check_stack || return 1
   check_spotdown_parts real || return 1   # the link to spotdown in COMPOSE_FILE: all of it (#1526)
+  check_player_parts real || return 1     # the player's sign-in provider: the same (#1640)
   check_real_values || return 1
 }

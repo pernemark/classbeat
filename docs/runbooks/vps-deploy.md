@@ -33,7 +33,8 @@ version of this runbook (#341), was removed in #492: swag already owns ports 80 
 machine, and a second, unused edge config would only drift. spotdown, the music-analysis service
 (ADR 0040 section 10), is a separate project that you install on its own: classbeat never runs it.
 The optional overlay `compose.prod.spotdown.yaml` only links classbeat's worker to it: **off** until
-you add it to `COMPOSE_FILE` (section 5d).
+you add it to `COMPOSE_FILE` (section 5d). The optional overlay `compose.prod.player.yaml` makes classbeat
+the sign-in provider of classbeat-player, **off** in the same way (section 5f).
 
 **Nothing is cloned.** The server needs Docker, the files of one GitHub Release (section 3), a
 `.env`, a `secrets/` folder and a token to pull the private images (section 4): ADR 0020, #519.
@@ -81,9 +82,9 @@ public, so no login is needed to download them (the images are private, section 
 sudo mkdir -p /opt/classbeat && sudo chown "$USER" /opt/classbeat
 cd /opt/classbeat
 V=X.Y.Z                                           # the release, without the v
-for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml check-prod-compose.sh \
-  check-prod-compose-rollback.bash check-prod-compose-setup.bash check-prod-compose-rules.bash check-prod-compose-spotdown.bash check-prod-compose-secrets.bash \
-  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-stack.bash check-prod-compose-real.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
+for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml compose.prod.player.yaml check-prod-compose.sh \
+  check-prod-compose-rollback.bash check-prod-compose-setup.bash check-prod-compose-rules.bash check-prod-compose-spotdown.bash check-prod-compose-player.bash check-prod-compose-secrets.bash \
+  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-player.bash check-prod-compose-selftest-yaml.bash check-prod-compose-stack.bash check-prod-compose-real.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
   check-prod-compose-turnstile.bash check-prod-compose-runbook.bash check-prod-compose-site.bash check-prod-compose-site-selftest.bash check-prod-compose-probe.bash \
   swag-classbeat.subdomain.conf swag-classbeat-logrotate.conf install-swag-logrotate.sh prod.env.example backup.sh restore.sh validate-backup.sh SHA256SUMS; do
   curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/pernemark/classbeat/releases/download/v$V/$f"
@@ -108,7 +109,7 @@ anything else runs:
 
 ```bash
 gh attestation verify SHA256SUMS -R pernemark/classbeat --signer-workflow pernemark/classbeat/.github/workflows/release.yml || echo "NOT VERIFIED: SHA256SUMS"
-for a in $(awk '{print $2}' SHA256SUMS); do        # the names in the verified list: the other twenty-six assets
+for a in $(awk '{print $2}' SHA256SUMS); do        # the names in the verified list: the other thirty-two assets
   gh attestation verify "$a" -R pernemark/classbeat --signer-workflow pernemark/classbeat/.github/workflows/release.yml || echo "NOT VERIFIED: $a"
 done
 ```
@@ -488,6 +489,26 @@ again, delete the lines (or set `false`) and run `up -d --wait` again.
 Every live step is the owner's: connecting a real Spotify or MOWL account, a playlist or workout write
 and the model run need the owner's authorization for that action (AGENTS.md, safety envelope). Agents
 only prepare the files.
+
+### 5f. classbeat-player: signing in with classbeat (optional, off by default)
+
+classbeat can be the sign-in provider of a classbeat-player server ([ADR 0034](../adr/0034-classbeat-player-connection.md)),
+and tell it when an account is deleted or signed out everywhere. An installation without a player does
+nothing here: no new file, no new setting.
+
+[oidc-keys.md](oidc-keys.md) section 1 has the steps of both servers in order. On this one: make the three
+key files (`secrets/oidc_client_secret_hash`, `secrets/oidc_pairwise_key`, `secrets/oidc_signing_keys`), then
+put `compose.prod.player.yaml` in `COMPOSE_FILE` (after any overlay above, bridge still last) and
+`OIDC_PLAYER_CLIENT_ID` and `OIDC_PLAYER_REDIRECT_URI` in `.env`, then hand the secret over, and add
+`PLAYER_BASE_URL` last. The overlay mounts all three files into `web` and the signing keys into the
+`worker`, and nothing into another service. With it, the files must exist, or `up` fails.
+
+`./check-prod-compose.sh` refuses a half set (one setting without the other, `PLAYER_BASE_URL` without
+them, the settings without the file in `COMPOSE_FILE`), a redirect address without `https` and a missing or
+empty key file, but not one with the wrong content (oidc-keys.md, intro), and its last line says what is
+on. **To switch it off**, empty the settings and leave the file in `COMPOSE_FILE` (oidc-keys.md, "Switch it
+off again"): once anybody has signed in to the player, web needs `oidc_pairwise_key` to delete such an
+account or end its sessions.
 
 ## 6. The proxy network and the client address
 
@@ -886,9 +907,9 @@ OLD="$(sed -n 's/^CLASSBEAT_VERSION=//p' .env | tr -d "\"' \r")"; NEW=X.Y.Z   # 
 echo "$OLD"                                       # write it down: a new shell has no $OLD (Rollback, below)
 # 1. Download into a staging folder and verify there: a failed download changes nothing that runs.
 rm -rf "staging-$NEW" && mkdir "staging-$NEW"
-for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml check-prod-compose.sh \
-  check-prod-compose-rollback.bash check-prod-compose-setup.bash check-prod-compose-rules.bash check-prod-compose-spotdown.bash check-prod-compose-secrets.bash \
-  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-stack.bash check-prod-compose-real.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
+for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml compose.prod.player.yaml check-prod-compose.sh \
+  check-prod-compose-rollback.bash check-prod-compose-setup.bash check-prod-compose-rules.bash check-prod-compose-spotdown.bash check-prod-compose-player.bash check-prod-compose-secrets.bash \
+  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-player.bash check-prod-compose-selftest-yaml.bash check-prod-compose-stack.bash check-prod-compose-real.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
   check-prod-compose-turnstile.bash check-prod-compose-runbook.bash check-prod-compose-site.bash check-prod-compose-site-selftest.bash check-prod-compose-probe.bash \
   swag-classbeat.subdomain.conf swag-classbeat-logrotate.conf install-swag-logrotate.sh prod.env.example backup.sh restore.sh validate-backup.sh SHA256SUMS; do
   curl --proto '=https' --tlsv1.2 -fsSLo "staging-$NEW/$f" "https://github.com/pernemark/classbeat/releases/download/v$NEW/$f"
@@ -912,7 +933,7 @@ docker compose up -d --wait
 ```
 
 Your own `compose.bridge.yaml` (`proton-bridge-smtp.md`) is not a release asset and is never touched.
-With spotdown in `COMPOSE_FILE` (section 5d) the same steps update its compose file;
+With spotdown (section 5d) or the player (section 5f) in `COMPOSE_FILE` the same steps update its compose file;
 spotdown itself is updated from its own release, never from this one.
 
 **From the release that carries SG-4 (#1080, ADR 0035 section 8)** no service mounts
@@ -959,6 +980,10 @@ image is gone), and answers either "every database revision is known to release 
 names the revision OLD lacks and tells you to restore the backup (exit 1). Some migrations also drop
 or reshape data, so even a pass is a rollback of the software, not of data written since.
 
+- **Going back to a release without `compose.prod.player.yaml`** (before #1640), with the player in use:
+  that release has no such file, so take it out of `COMPOSE_FILE` first, or Compose fails. Nobody can sign
+  in to the player then, and web refuses to delete or sign out everywhere an account that ever did, until
+  you are back on a release that has it. Keep `secrets/oidc_*`.
 - **Going back to a release before SG-4** (#1080, ADR 0035 section 8): its compose files mount
   `secrets/swedebeat_app` into `web`, so recreate the empty file first, or `up` fails:
   `( umask 027; touch secrets/swedebeat_app )`. Leave it empty. A release from SG-2 (#1083) to just
@@ -1004,14 +1029,15 @@ run from `/opt/classbeat`, where `COMPOSE_FILE` in `.env` (section 5) picks the 
 is a developer tool that needs a checkout (run it on any machine against your own backup, or copy the
 file from the release tag). Install the schedule (cron or a systemd timer as the deploy user), keep
 the copies off this machine, and run the drill once on your own data before the testers arrive. The
-secret files are backed up separately (section 5), `secrets/spotdown_service_key` with them; spotdown's
+secret files are backed up separately (section 5), `secrets/spotdown_service_key` and the player's
+`secrets/oidc_*` with them (a lost `oidc_pairwise_key` orphans every player account); spotdown's
 volumes are not part of the backup (section 5d says what losing them costs and how to copy them).
 
 ## 13. What agents checked, and what they did not
 
 `scripts/check-prod-compose.sh` (also a CI step, and the release asset `check-prod-compose.sh` you run
 in section 9; it sources the `check-prod-compose-*.bash` assets beside it, which section 3 downloads with it
-and which it refuses to run without) renders `compose.prod.yaml` alone and with the loopback, LAN and spotdown overlays
+and which it refuses to run without) renders `compose.prod.yaml` alone and with the loopback, LAN, spotdown and player overlays
 using dummy values, checks the invariants (no Caddy and no published port, web on
 `127.0.0.1` only with the overlay, one private trusted proxy equal to `PROXY_IP` or the `web-out`
 gateway, the real `PROXY_IP` from the shell or `.env` when one is set, swag's address outside the
@@ -1037,7 +1063,7 @@ against honest mistakes** in the owner's own committed, reviewed compose files. 
 boundary** against someone who can edit those files (such a person could run anything). The boundary
 for the secrets is on the server: each file's mode and group (`<deploy user>:10010`, 640, in a 2700
 folder; section 5) and which services mount which secret. The script is **default-deny** (#517). It renders every variant (`compose.prod.yaml` alone and with
-the loopback and LAN overlays) with all profiles (`--profile '*'`), and every key of the rendered
+each overlay) with all profiles (`--profile '*'`), and every key of the rendered
 file must be on an allow-list of exactly what those files use today: at the top level (`name`,
 `services`, `networks`, `volumes`, `secrets`, `x-*`), per service **by name** (a new service is
 refused) and in each nested block (secret mounts, volume entries, `healthcheck`, `logging` and its
@@ -1102,6 +1128,12 @@ the release assets build with a verifying `SHA256SUMS`, the runbook's download l
 assets, the `classbeat-db` image holds the repository's SQL, and the released `check-prod-compose.sh`
 passes and fails (a local compose edit, a bad `.env`, each wrong secret mode or group, the LAN
 overlay's address, `--probe` and `--rollback-check` against a stub `docker`) from a folder with no `docs/`.
+
+For the player (section 5f, `check-prod-compose-player.bash`) a render holds all of it or none of it: the
+client secret's hash and the pairwise key on web only, the signing keys on web and the worker, the client
+id on both, the redirect address on web only, the player's address on the worker only. In an install folder
+it also refuses a half set of settings, a redirect address without `https` and an empty key file (size only; no file is opened).
+`backend/tests/test_player_compose_settings.py` compares the overlay with what the code reads.
 
 For spotdown (section 5d, `check-prod-compose-spotdown.bash`) it refuses any production render with a
 service named `spotdown*`, a service running a spotdown image (under any name), a volume named `spotdown*`

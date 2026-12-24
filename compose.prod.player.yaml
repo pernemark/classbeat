@@ -1,0 +1,43 @@
+# Overlay for compose.prod.yaml (ADR 0034 sections 1 and 2, #1640): classbeat as the sign-in provider of
+# classbeat-player, and the signed events to it. OFF until the owner adds this file to COMPOSE_FILE:
+# without it the stack, its settings and the secret files it needs are exactly compose.prod.yaml's.
+#
+#   COMPOSE_FILE=compose.prod.yaml:compose.prod.player.yaml        (in .env; runbook section 5f)
+#   (with an overlay of section 5d, 6b or 6c: those first, this file after them, bridge last)
+#
+# The steps, the keys and how to switch it off again: docs/runbooks/oidc-keys.md. In .env (none is a secret):
+#   OIDC_PLAYER_CLIENT_ID      the player's client id                    both or neither: neither is off
+#   OIDC_PLAYER_REDIRECT_URI   the player's one exact redirect address   (web refuses to start on one)
+#   PLAYER_BASE_URL            the player's origin, for the events; needs the client id. Empty: no events
+#
+# Each service gets what it reads, nothing more; the keys are secret files (group 10010, mode 640):
+#   web     oidc_client_secret_hash, oidc_pairwise_key, oidc_signing_keys (it signs the ID tokens)
+#   worker  oidc_signing_keys (it signs the events, once PLAYER_BASE_URL is set); it alone calls the player
+# All three files must exist, or `up` fails. Keep this file in COMPOSE_FILE once anybody has signed in to
+# the player, also while the settings are empty: web needs oidc_pairwise_key to delete such an account or
+# end its sessions. scripts/check-prod-compose.sh checks all of this. Needs Docker Compose 2.26.0 or later.
+
+services:
+  web:
+    environment:
+      CLASSBEAT_OIDC_PLAYER_CLIENT_ID: ${OIDC_PLAYER_CLIENT_ID:-}
+      CLASSBEAT_OIDC_PLAYER_REDIRECT_URI: ${OIDC_PLAYER_REDIRECT_URI:-}
+    secrets:
+      - oidc_client_secret_hash
+      - oidc_pairwise_key
+      - oidc_signing_keys
+
+  worker:
+    environment:
+      CLASSBEAT_OIDC_PLAYER_CLIENT_ID: ${OIDC_PLAYER_CLIENT_ID:-}
+      CLASSBEAT_PLAYER_BASE_URL: ${PLAYER_BASE_URL:-}
+    secrets:
+      - oidc_signing_keys
+
+secrets:
+  oidc_client_secret_hash:
+    file: ./secrets/oidc_client_secret_hash
+  oidc_pairwise_key:
+    file: ./secrets/oidc_pairwise_key
+  oidc_signing_keys:
+    file: ./secrets/oidc_signing_keys

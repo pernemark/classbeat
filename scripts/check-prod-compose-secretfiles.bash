@@ -25,6 +25,7 @@ check_secret_files() {   # check_secret_files DIR GID NAME...
     || fail "$d: mode $a has no setgid bit, so new files would not get group $gid. One-time, needs sudo: sudo chmod 2700 $d" || return 1
   for n in "$@"; do
     [[ ! -L "$d/$n" ]] || fail "$s/$n is a symbolic link: replace it with a regular file" || return 1
+    [[ -f "$d/$n" || "$n" != oidc_* ]] || fail "$s/$n $player_file_hint" || return 1
     [[ -f "$d/$n" ]] || fail "$s/$n is missing: ( umask 027; install -m 640 /dev/null $s/$n ) for an empty one (runbook section 5)" || return 1
     st="$(stat -c '%g %a' "$d/$n")" || fail "$s/$n: stat failed" || return 1
     g="${st% *}"; a="${st#* }"; m=$(( 8#$a ))
@@ -103,9 +104,10 @@ fi
 if [[ $mode == repo ]]; then   # the self-tests and the checkout-only checks (ADR 0020)
 # Self-test with throwaway empty files of this user's own group (no root needed to make them).
 st_dir="$tmp/secret-files"
-# The self-test covers every production secret, spotdown's overlay included (#1481).
-lines_of secret_names jq -r '.secrets | keys[]' <<<"$spotdown" || { unlisted; exit 1; }
+# The self-test covers every production secret, spotdown's (#1481) and the player's (#1640) overlay included.
+lines_of secret_names jq -r '.secrets | keys[]' <<<"$spotdown"$'\n'"$player" || { unlisted; exit 1; }
 [[ " ${secret_names[*]} " == *" spotdown_service_key "* ]] || { fail "compose.prod.spotdown.yaml names no spotdown_service_key"; exit 1; }
+[[ " ${secret_names[*]} " == *" oidc_signing_keys "* ]] || { fail "compose.prod.player.yaml names no oidc_signing_keys"; exit 1; }
 mygid="$(id -g)"
 reset_secret_files() {
   rm -rf "$st_dir"; mkdir "$st_dir"; chmod 2700 "$st_dir"
@@ -132,7 +134,9 @@ for m in 'chmod 644 "$st_dir/app_secret_key"' 'chmod 600 "$st_dir/connection_kek
   'rm "$st_dir/turnstile_secret_key"; install -m 640 /dev/null "$tmp/outside"; ln -s "$tmp/outside" "$st_dir/turnstile_secret_key"' \
   'rm "$st_dir/deepseek_api_key"; mkdir -m 750 "$st_dir/deepseek_api_key"' \
   'rm "$st_dir/swedebeat_gateway_key"' 'chmod 644 "$st_dir/swedebeat_gateway_key"' \
-  'rm "$st_dir/spotdown_service_key"' 'chmod 604 "$st_dir/spotdown_service_key"' 'chmod 660 "$st_dir/spotdown_service_key"'; do
+  'rm "$st_dir/spotdown_service_key"' 'chmod 604 "$st_dir/spotdown_service_key"' 'chmod 660 "$st_dir/spotdown_service_key"' \
+  'rm "$st_dir/oidc_signing_keys"' 'chmod 644 "$st_dir/oidc_signing_keys"' 'chmod 604 "$st_dir/oidc_pairwise_key"' \
+  'chmod 660 "$st_dir/oidc_client_secret_hash"'; do
   reset_secret_files
   eval "$m"
   if (check_secret_files "$st_dir" "$mygid" "${secret_names[@]}" 2>/dev/null); then

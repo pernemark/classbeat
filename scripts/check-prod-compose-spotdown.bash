@@ -2,7 +2,8 @@
 # spotdown's link (compose.prod.spotdown.yaml, ADR 0040 section 10 and its amendment of 2026-11-25, #1526).
 # Sourced by check-prod-compose.sh, never run on its own; it shares that script's shell, variables and functions.
 # classbeat never runs spotdown: it is its own project, installed from its own release, and classbeat's
-# worker calls it at CLASSBEAT_SPOTDOWN_URL. Two rules, both called by check_common on every render:
+# worker calls it at CLASSBEAT_SPOTDOWN_URL. Two rules, on every render: the dummy ones (check_stack and
+# check_common) and the owner's real one (check_real):
 #   check_no_spotdown_hosted  every production render, overlay or not: no service named spotdown*, no
 #                             service running a spotdown image (whatever its name), no volume named
 #                             spotdown*, no spotdown* network but the one external `spotdown` network;

@@ -7,7 +7,8 @@
 #    with compose.prod.loopback.yaml (a proxy on the host, web on 127.0.0.1), with
 #    compose.prod.spotdown.yaml (the worker's link to a spotdown that runs elsewhere, off unless COMPOSE_FILE
 #    names it; #1526: classbeat never runs spotdown, and any production render with a spotdown service,
-#    image or volume is refused);
+#    image or volume is refused), and with compose.prod.player.yaml (the player's sign-in provider and its
+#    events, off unless COMPOSE_FILE names it, #1640);
 # 2. the invariants of the production stack hold for both (with the OAuth settings of #507: the
 #    client ids only from their variables, the client secrets as files on web only, never a value
 #    in the rendered files; #511: every service that mounts a secret has group 10010 and a non-root
@@ -36,7 +37,7 @@
 #    secret is a file under secrets/ only;
 # 4c. on the server (an install folder, or a checkout whose env file's COMPOSE_FILE names
 #    compose.prod.yaml, or PROD_CHECK_SECRETS_DIR): each real secret file, in an install folder in the
-#    folder the real render takes them from is a regular file of group 10010, mode 640 or stricter, in a
+#    folder the real render takes them from, is a regular file of group 10010, mode 640 or stricter, in a
 #    folder that gives the group and others nothing (mode 2700), and no host account has that group
 #    (#511, #517; metadata only, no content);
 # 4d. in an install folder, when the swag container is running (PROD_CHECK_SWAG_CONTAINER, default
@@ -54,6 +55,8 @@
 # 4e. in an install folder: with Turnstile on in the real render (the default since #792), TURNSTILE_SITE_KEY
 #    must be set and secrets/turnstile_secret_key must not be empty (size only, never read), or web would
 #    refuse to start; TURNSTILE_ENABLED=false skips it (#798, runbook sections 5b and 11);
+# 4f. in an install folder: the player's sign-in settings are all there or none (a half set would stop web
+#    or the worker), and the key files they need are not empty (size only, #1640, runbook section 5f);
 # and a self-test for 4, 4b, 4c, 4d, 5 and 6 as for 2. On the server: run it in /opt/classbeat after writing
 # .env (runbook section 9).
 #
@@ -110,7 +113,7 @@ else
 fi
 [[ "$mode" != auto ]] || { [[ "$layout" == install ]] && mode=install || mode=repo; }
 # The production compose files (the release assets), the one list every part reads.
-prod_files=(compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml)
+prod_files=(compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml compose.prod.player.yaml)
 for f in "${prod_files[@]}"; do
   [[ -f "$root/$f" ]] || { echo "check-prod-compose: ${prod_files[*]} must be next to this script ($f is missing)" >&2; exit 1; }
 done
@@ -121,7 +124,7 @@ cd "$root"
 # sourced into this shell, in the order the checks always ran, and holds one responsibility (its first
 # lines say which). They sit beside this script: a checkout's scripts/ and the install folder alike
 # (release-assets.sh ships them as assets), so the script alone, without them, is refused here.
-parts=(rollback setup rules stack real spotdown secrets selftest-compose selftest-spotdown selftest-yaml owner secretfiles turnstile runbook
+parts=(rollback setup rules stack real spotdown player secrets selftest-compose selftest-spotdown selftest-player selftest-yaml owner secretfiles turnstile runbook
   site site-selftest probe)
 for p in "${parts[@]}"; do
   [[ -f "$here/check-prod-compose-$p.bash" ]] \
@@ -141,6 +144,8 @@ source "$here/check-prod-compose-real.bash"
 source "$here/check-prod-compose-setup.bash"
 # shellcheck source=check-prod-compose-spotdown.bash
 source "$here/check-prod-compose-spotdown.bash"
+# shellcheck source=check-prod-compose-player.bash
+source "$here/check-prod-compose-player.bash"
 # shellcheck source=check-prod-compose-secrets.bash
 source "$here/check-prod-compose-secrets.bash"
 
@@ -149,6 +154,8 @@ if [[ $mode == repo ]]; then   # the self-tests and the checkout-only checks (AD
   source "$here/check-prod-compose-selftest-compose.bash"
   # shellcheck source=check-prod-compose-selftest-spotdown.bash
   source "$here/check-prod-compose-selftest-spotdown.bash"
+  # shellcheck source=check-prod-compose-selftest-player.bash
+  source "$here/check-prod-compose-selftest-player.bash"
   # shellcheck source=check-prod-compose-selftest-yaml.bash
   source "$here/check-prod-compose-selftest-yaml.bash"
 fi
@@ -161,6 +168,11 @@ source "$here/check-prod-compose-secretfiles.bash"
 source "$here/check-prod-compose-turnstile.bash"
 if [[ $mode == install ]]; then   # spotdown's key file, wherever it is, when COMPOSE_FILE names its overlay (#1526)
   for i in "${!real_jsons[@]}"; do check_spotdown_key "${real_jsons[i]}" "${real_dirs[i]}" || exit 1; done
+  # The player's sign-in (#1640): no half set of settings, and the key files they need are filled.
+  for i in "${!real_jsons[@]}"; do
+    player_note="$(check_player_settings "${real_jsons[i]}" "${real_dirs[i]}" "$env_file")" || exit 1
+    (( i > 0 )) || owner_note="$owner_note; $player_note"
+  done
 fi
 # shellcheck source=check-prod-compose-runbook.bash
 source "$here/check-prod-compose-runbook.bash"
@@ -184,4 +196,4 @@ if [[ $mode == install ]]; then
   echo "install check (compose files with dummies, the real render on the allow-list, .env, secrets/): ok; $owner_note"
   exit 0
 fi
-echo "compose.prod.yaml (shared network, loopback, LAN, the link to spotdown, default-deny keys, variables and networks, OAuth secrets on web only, secret files by group 10010), runbook network, swag site config and self-tests: ok; $owner_note"
+echo "compose.prod.yaml (shared network, loopback, LAN, the link to spotdown, the player's sign-in, default-deny keys, variables and networks, OAuth secrets on web only, secret files by group 10010), runbook network, swag site config and self-tests: ok; $owner_note"

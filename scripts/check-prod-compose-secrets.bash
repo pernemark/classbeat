@@ -143,9 +143,9 @@ check_oauth_files() {
   for f in "${files[@]}"; do
     found="$(matching -Ei 'client_secret' "$d/$f")" || fail "$f: its text could not be searched (grep failed)" || return 1
     [[ -n "$found" ]] || continue
-    n="$(matching -Evc '^[[:space:]]*(#.*|- oauth_(google|github|microsoft)_client_secret|oauth_(google|github|microsoft)_client_secret:|file: \./secrets/oauth_(google|github|microsoft)_client_secret)[[:space:]]*$' <<<"$found")" \
+    n="$(matching -Evc '^[[:space:]]*(#.*|- oauth_(google|github|microsoft)_client_secret|oauth_(google|github|microsoft)_client_secret:|file: \./secrets/oauth_(google|github|microsoft)_client_secret|- oidc_client_secret_hash|oidc_client_secret_hash:|file: \./secrets/oidc_client_secret_hash)[[:space:]]*$' <<<"$found")" \
       || fail "$f: its text could not be searched (grep failed)" || return 1
-    [[ "$n" == 0 ]] || fail "$f: client_secret only as the three secret names and their secrets/ files" || return 1
+    [[ "$n" == 0 ]] || fail "$f: client_secret only as the names of the client secrets (and of the player's hash) and their secrets/ files" || return 1
   done
 }
 
@@ -192,4 +192,5 @@ J="$shared"; check_shared || exit 1
 J="$loopback"; check_loopback || exit 1
 J="$lan"; check_lan || exit 1
 J="$spotdown"; check_withspotdown || exit 1
+J="$player"; check_withplayer || exit 1
 J="$defaults"; check_oauth_defaults || exit 1
