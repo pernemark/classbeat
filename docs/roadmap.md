@@ -17,6 +17,8 @@ stop and ask for each, just do them, complete the task". The design is [ADR 0043
 
 - **Unchanged:** the reading is confirmed before a design and music is never guessed (Amendment 37), every external write needs the
   user's approval, classbeat has no class-performance mode (ADR 0042), the review gate, and deployment, which stays the owner's.
+- **Changed:** Amendment 25's "MOWL stays required" no longer holds for reading a request, sketching a class and changing that sketch. MOWL
+  is still required from the song search on, for a class with no music, and for every save (ADR 0043 section 6).
 - **Open for the owner:** whether the ride may be used on the bike during class. Nothing waits for the answer.
 
 ## Amendment 40 (2026-11-28, owner decision: a small owner-driven change needs no issue)

@@ -4,6 +4,8 @@ Status: Accepted (owner decision and mockup approval, 2026-11-17; roadmap Amendm
 Implementation: #1185, #1186, #1188, #1189, #1190, #1191. Behind the `composer_flow` flag until the owner's
 live check.
 
+> **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** where the approval stands on the page; its rules are unchanged.
+
 Amends:
 - [ADR 0008](0008-song-picking.md) §4 and §5 for composer classes: phase 1 also designs the class, and the
   design is stored **inside the `song_list` revision** (content `v: 3`, §5), so the approval's hash covers

@@ -3,14 +3,20 @@
 Status: Accepted (owner decisions 2026-12-24, roadmap Amendment 41). Milestone RP.
 
 Amends:
-- [ADR 0013](0013-ui-design-night-studio.md): §2 with its Afterburn amendment (tokens A1, the heat line, type, logo, the dark
-  default), and §4 on a composer class page. §3 (brand boundaries), §6 (wording), the zone values, the motion rules of 2026-11-11
-  and the accessibility rules stay.
-- [ADR 0028](0028-ui-refresh.md): owner decision 1 (violet accent, wide titles).
+- [ADR 0013](0013-ui-design-night-studio.md): §2 with its Afterburn amendment (A1 tokens, heat line, type, logo; A2 on a composer class
+  page; A3's screens where they show the heat line or violet; A4's "violet or the heat gradient" for our own controls); the sentence of
+  §3 that our controls stay violet; §4 on a composer class page; §5 where it describes those screens; §7's charcoal stage; and §12's
+  answer that dark is the default. The rest of §3 (brand boundaries), §6 (wording), the zone values, the motion rules and §10
+  (accessibility) stay.
+- [ADR 0028](0028-ui-refresh.md): owner decision 1 (violet accent, the stage, wide titles).
+- [ADR 0030](0030-public-pages-prerender.md): what Landing shows, and the takeover matrix's "no light first visit". Its mechanism and its
+  other rules stay.
 - [ADR 0038](0038-composer-flow.md) §7 and §10: where the approval stands on the page, not what it does.
-- [ADR 0030](0030-public-pages-prerender.md): what Landing shows. Its mechanism and its rules stay.
+- [ADR 0005](0005-jobs-and-leases.md) §6: one more event kind (§7 below). What a payload may hold does not change.
+- Roadmap Amendment 25 ("MOWL stays required") and [ADR 0007](0007-classes-revisions-and-saving.md) (a job input names the MOWL connection,
+  also for a class with no music): only for the job kinds of §6 below.
 
-Related: [ADR 0005](0005-jobs-and-leases.md) §6, [ADR 0042](0042-class-preview-and-editor.md).
+Related: [ADR 0042](0042-class-preview-and-editor.md).
 
 ## Context
 
@@ -48,10 +54,11 @@ illustration beside the controls.
   `role="alert"` and the strongest border. Colour was never the only sign (ADR 0013), so nothing is lost for a reader who cannot see it.
 - **Marks of others keep their rules:** Spotify's logo and cover art unaltered, and the sign-in providers' own buttons.
 - **The ride stands on the page's ground**, not on a charcoal stage, with an ink outline along its top of at least 3 px. The outline
-  carries the 3:1 contrast that yellow lacks on white. Zones stay told by height, number and markers too.
+  carries the 3:1 contrast that grey (2.9), blue (2.9), green (2.2) and yellow (1.3) lack on white. Zones stay told by height, number and markers too.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
-- **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays.
+- **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
+  now possible, so the takeover matrix gains that cell.
 - **Pictures** of the public pages are shown without colour, by CSS, until better ones exist.
 - **Logo:** the ride's outline and the wordmark, in ink.
 - **One release.** The parts merge one after another and no release is tagged between the first and the last, so no user meets half
@@ -61,8 +68,9 @@ illustration beside the controls.
 
 On a phone a composer class page has one fixed bar: the message box and the class's next step. The tab bar is not shown there; the link
 to My classes at the top is the way out. **Approve and save** opens a sheet that lists what will be written, and only the sheet's button
-approves. The approval, its revision, its `content_hash` and every reason to refuse it are those of ADR 0038 §7. A sheet open over a list
-that changes cannot approve the old one.
+approves. The approval, its revision, its `content_hash` and every reason to refuse it are those of ADR 0038 §7. It is
+disabled while a message is pending (ADR 0038 §8), and what was not done as asked is shown before it (Amendment 36). A sheet open over
+a list that changes cannot approve the old one.
 
 ### 4. Rehearse and change (#1660, #1661)
 
@@ -70,11 +78,12 @@ that changes cannot approve the old one.
   the part the controls change.
 - **Rehearse** runs the class past in about a minute. **Hear the beat** is a click made in the browser at the song's BPM. Neither plays
   a recording or makes a request.
-- **No class-performance mode.** ADR 0042's limit stands: no real-time run, no full screen, no wake lock. Whether the ride may be used on the
-  bike is an open question to the owner, and nothing is built towards it.
-- The controls are built from ADR 0042's edits and keep its rules: one press is one revision, `base_revision_id` on every write. While a
-  composer list waits for approval ADR 0042 §4 offers no direct edit. There the controls write a sentence in the message box, and the
-  instructor sends it.
+- **Limits of this ADR.** ADR 0042 says that classbeat has no class-performance mode. To stay clear of one, Rehearse and the class page get no
+  real-time run, no full screen and no wake lock. This does not touch ADR 0042's editor, whose transports do run in real time to audition
+  a class. Whether the ride may be used on the bike is an open question to the owner, and nothing is built towards it.
+- The controls are built from ADR 0042's edits and keep its rules: one press is one revision, `base_revision_id` on every write. The
+  composer flow has no direct edit before approval (ADR 0042 §4), on a sketch as well as on a waiting list. There the controls write a
+  sentence in the message box, and the instructor sends it as an ordinary change (ADR 0038 §4 and §6).
 - The full editor stays as **Fine-tune**.
 
 ### 5. The ride draws itself (#1662)
@@ -89,15 +98,34 @@ yes; that is not adopted, since the browser's reading and the model's can differ
 - Landing holds the box and the ride and stays a prerendered page with no API client. No model is called before sign-in, so there is no
   new cost and no new abuse surface on the server.
 - The visitor's words are personal text. They are kept in this browser only, for at most 24 hours, never in a URL, `return_to` or a log,
-  used once and removed on use and on sign-out. The rule that a link cannot pre-fill text (PP6) stays.
-- After sign-in, connections are asked for when a step needs them, not before the first word. Which admissions can do without MOWL is
-  settled in #1664 from the code. No job that needs a connection starts without one.
+  used once and removed on use and on sign-out. They only fill the box: they never start a job, and the
+  instructor presses the button. The rule that a link cannot pre-fill text (PP6) stays.
+- The 24 hours is checked when the text is next read, since nothing runs while the site is closed. Until then the next person at a shared
+  browser could see it, so the page says that the text is kept on this device and offers to clear it. The privacy page gets the entry.
+- **MOWL later, for three kinds of work only:** `interpret_request`, `design_draft` in mode `sketch`, and `revise_draft` on a sketch. Their input
+  may leave out `mowl_connection_id`. If it names one, that connection is checked exactly as today.
+- Everything else keeps "MOWL stays required" and fails closed without it: `design_with_songs` in every mode, a design on a MOWL
+  playlist, a class with no music (its first design is the class itself), phase 2, saving and updating. The page asks for MOWL and Spotify
+  before the song search, and the sketch is kept meanwhile.
+- Credits, plan limits, rate limits and the invite gate are those of today for these kinds. #1664 lists every admission path with its
+  test. If the code shows that one of the three does need MOWL, that kind keeps it and this ADR is amended.
 
 ### 7. Songs that land one by one (#1665)
 
-One new closed event kind says that the part at a place in the class has a verified song. Its payload is whole numbers only: ADR 0005 §6 keeps titles, ids
-and model text out of events, and this ADR does not change that. The page shows a mark on the ride. Titles appear with the stored list. An
-older worker sends no such event and the page then behaves as today.
+A song search has no songs in places until the whole list is chosen: `find_songs` checks candidates without a place, and `choose_songs`
+submits the list at once. After that the songs are analysed one by one, each at its position in the list (`pick_analyse_batch.analyse_tracks`),
+and that is the longest wait. So a mark lands when a chosen song has been **timed**, not when it is found.
+
+- **The event** is `song_timed {position, of}`: the song's 1-based position in the chosen list and the list's length, whole numbers, `extra="forbid"`. ADR
+  0005 §6 keeps titles, artists, ids of others and model text out of payloads, and that does not change.
+- **Written** by the run that holds the lease, through the fence, during the analysis of the chosen list. A song that ends without timing
+  writes nothing.
+- **Bounds:** at most one for each position and attempt. `of` is at most the list's own cap. A new `claimed` event starts the count again, so a retry
+  never shows more songs than there are. A replaced song keeps its position and its mark.
+- **Migration first:** `job_events` has a CHECK on its kinds (`job_events_kind`, migration 0004). The migration that adds the kind is deployed
+  before a worker that writes it, in the usual order. #1665 shows what an older web process does with a row of a kind it does not know, and
+  an older page ignores it.
+- The page shows a mark on the ride and "5 of 11". Titles appear with the stored list. With no such event the page behaves as today.
 
 ## Alternatives
 
