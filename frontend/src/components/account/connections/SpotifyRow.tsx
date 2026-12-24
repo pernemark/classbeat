@@ -6,6 +6,8 @@ import { Button } from '../../ui/button'
 import { ConnectionTile } from './ConnectionTile'
 import { SpotifyDialog } from './SpotifyDialog'
 import { SPOTIFY_ICON } from './spotifyIcon'
+import { ConnectionUnread } from './ConnectionUnread'
+import { useRead } from '../../../hooks/useRead'
 
 /** The address that opens the Spotify dialog, and where Spotify's callback lands (`?result=`). */
 export const SPOTIFY_PATH = '/account/spotify'
@@ -20,7 +22,8 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
   const t = useT()
   const { path, navigate } = useRouter()
   const fromAddress = path === SPOTIFY_PATH
-  const [status, setStatus] = useState<SpotifyStatus | null>(null)
+  const read = useRead(getSpotifyStatus)
+  const status = read.data ?? null
   const [open, setOpen] = useState(fromAddress)
 
   // A link to /account/spotify while Connections is already shown opens the dialog too.
@@ -29,19 +32,6 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
     setWasFromAddress(fromAddress)
     if (fromAddress) setOpen(true)
   }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getSpotifyStatus(controller.signal).then(
-      (found) => {
-        if (!controller.signal.aborted) setStatus(found)
-      },
-      () => undefined, // no Spotify row; the rest of the list still works
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   useEffect(() => {
     onStatus?.(status?.status ?? null)
@@ -55,6 +45,9 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
 
   return (
     <>
+      {read.data === undefined && read.failure !== null ? (
+        <ConnectionUnread name={t('spot.title')} failure={read.failure} reading={read.reading} onRetry={read.retry} />
+      ) : null}
       {status !== null ? (
         <ConnectionTile
           testId="connection-spotify"
@@ -85,7 +78,7 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
           }
         />
       ) : null}
-      <SpotifyDialog open={open} onClose={close} onStatus={setStatus} />
+      <SpotifyDialog open={open} onClose={close} onStatus={read.replace} />
     </>
   )
 }

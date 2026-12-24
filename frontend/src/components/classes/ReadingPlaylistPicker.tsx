@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
 import { getMowlPlaylists } from '../../api/jobs'
 import { useT } from '../../i18n/I18n'
 import { MusicTagRow } from '../start/MusicTagRow'
 import { togglePlaylist, type MusicTags, type PlaylistTag } from '../start/musicTags'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * The playlist picker of the confirm screen (#1538), shown under the closed "Use one of my
@@ -12,28 +13,17 @@ import { togglePlaylist, type MusicTags, type PlaylistTag } from '../start/music
  */
 export function ReadingPlaylistPicker({ tags, onChange }: { tags: MusicTags; onChange: (tags: MusicTags) => void }) {
   const t = useT()
-  const [offered, setOffered] = useState<readonly PlaylistTag[] | null>(null)
-  useEffect(() => {
-    const abort = new AbortController()
-    getMowlPlaylists(abort.signal).then(
-      (found) => {
-        if (!abort.signal.aborted) setOffered(found.map((p) => ({ id: p.spotifyPlaylistId, name: p.name })))
-      },
-      () => {
-        if (!abort.signal.aborted) setOffered([])
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-  }, [])
-  if (offered === null) {
-    return (
+  const { data, failure, reading, retry } = useRead(getMowlPlaylists)
+  if (data === undefined) {
+    return failure === null ? (
       <p className="m-0 text-muted" role="status" aria-busy="true">
         {t('common.loading')}
       </p>
+    ) : (
+      <ReadFailed failure={failure} reading={reading} onRetry={retry} />
     )
   }
+  const offered: readonly PlaylistTag[] = data.map((p) => ({ id: p.spotifyPlaylistId, name: p.name }))
   return (
     <div className="flex flex-col gap-2" data-testid="reading-playlists">
       <p className="m-0 text-[0.875rem] text-muted">{t('cw.music.playlists.hint')}</p>

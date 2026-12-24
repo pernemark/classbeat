@@ -18,13 +18,18 @@ export function useStudioOutputs(classId: string, enabled: boolean, open: boolea
   useEffect(() => {
     if (!enabled) return
     const abort = new AbortController()
+    let open = false
     const read = () => {
-      getOutputs(classId, abort.signal).then(
+      if (open) return // a slow read is not doubled: the next tick after its answer reads again
+      open = true
+      void getOutputs(classId, abort.signal).then(
         (view) => {
+          open = false
           if (!abort.signal.aborted) setLoad({ key, value: { status: 'done', view } })
         },
         () => {
           // A failed poll keeps the last answer.
+          open = false
           if (!abort.signal.aborted) setLoad((was) => (was?.value.status === 'done' ? was : { key, value: { status: 'failed' } }))
         },
       )

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { readJobEvents, type JobEvent } from '../api/jobEvents'
 import { getJob, isTerminal, type Job } from '../api/jobs'
+import { slowPollGate } from '../lib/readState'
 
 /** What the Designing page shows, folded from the job's events (ADR 0005 section 6). */
 export interface Progress {
@@ -147,6 +148,8 @@ export function useJobProgress(jobId: string): JobProgress {
     void (async () => {
       let after = seen.current
       let wait = MIN_WAIT_MS
+      // One unanswered read of a job that is already shown is only a slow one.
+      const slow = slowPollGate()
       while (!signal.aborted) {
         let current: Job
         try {
@@ -161,11 +164,12 @@ export function useJobProgress(jobId: string): JobProgress {
             setProblem('signed_out')
             return
           }
-          setProblem('failed')
+          if (!slow.tolerate(error)) setProblem('failed')
           await pause(wait, signal)
           wait = Math.min(wait * 2, MAX_WAIT_MS)
           continue
         }
+        slow.answered()
         setProblem(null)
         setJobState(current)
         if (isTerminal(current.state) || current.state === 'waiting_for_approval') return

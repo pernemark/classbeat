@@ -89,6 +89,7 @@ export const en = {
   'auth.inviteFirst': 'Enter your invite code first.',
   'auth.inviteCode': 'Invite code',
   'auth.continueWith': 'Continue with {provider}',
+  'auth.providersFailed': 'The other ways to sign in could not be loaded.',
   'auth.or': 'OR',
   'auth.passwordHint': '12 to 128 characters. You will type it again when you confirm.',
   'auth.legal': 'By continuing you agree to take part in the invite-only beta. classbeat is not made by or affiliated with MOWL, Spotify or Swedebeat.',
@@ -248,6 +249,7 @@ export const en = {
   'error.fields': 'Check the fields and try again.',
   'error.server': 'Something went wrong on the server. Try again in a moment.',
   'error.network': 'The server could not be reached. Check your connection.',
+  'read.failed': 'This could not be loaded.',
   'error.noAnswer': 'The server did not answer in time. Try again.',
   'error.generic': 'That did not work. Try again.',
 
@@ -549,7 +551,7 @@ export const en = {
   'class.page.notCurrent': 'You are looking at version {viewing}. The class uses version {current}, and changes start from that one.',
   'class.page.back': 'Back to version {number}',
   'class.page.loadingVersion': 'Loading the version',
-  'class.page.versionFailed': 'This version could not be loaded. Reload the page to try again.',
+  'class.page.versionFailed': 'This version could not be loaded.',
   'class.side.label': 'Change and versions',
   'class.songStrip.label': 'Songs',
   'class.songStrip.title': '{title}, {bpm} BPM',
@@ -1464,7 +1466,7 @@ export const en = {
   'songs.change.notConnected': 'Spotify or MOWL is not connected. Connect it on your account page first.',
   'songs.change.title': 'Change songs',
   'songs.change.wait': 'Wait for the running task to finish first.',
-  'songs.change.loadFailed': 'The songs could not be loaded. Reload the page.',
+  'songs.change.loadFailed': 'The songs could not be loaded.',
   'songs.change.loading': 'Loading the songs',
   'songs.change.intro': 'Mark songs to replace. Nothing is written to Spotify until you approve.',
   'songs.change.different': 'What should be different?',
@@ -1477,7 +1479,7 @@ export const en = {
   'songs.ended.expiredSongs': 'These songs expired',
   'songs.ended.expiredApprovedDetail': 'The job took too long and was ended.',
   'songs.ended.expiredSongsDetail': 'Nobody approved the songs in time. Nothing was written to your Spotify.',
-  'songs.ended.loadFailed': 'What is left to decide could not be loaded. Reload the page.',
+  'songs.ended.loadFailed': 'What is left to decide could not be loaded.',
   'songs.ended.checking': 'Checking what happened',
   'songs.ended.nothingLeft': 'Nothing is left to decide. You can create the playlist again.',
   'songs.ended.reconnect': 'Reconnect Spotify',
@@ -1775,7 +1777,7 @@ export const en = {
   'delete.confirm': 'Delete for good',
   'delete.keep': 'Keep my account',
   'devices.title': 'Signed-in devices',
-  'devices.loadFailed': 'The devices could not be loaded. Reload the page to try again.',
+  'devices.loadFailed': 'The devices could not be loaded.',
   'devices.unknownBrowser': 'Unknown browser',
   'devices.lastUsed': 'Last used {when}',
   'devices.movedCurrent':
@@ -1787,7 +1789,7 @@ export const en = {
   'devices.signOutAll': 'Sign out everywhere',
   'activity.title': 'Security activity',
   'activity.intro': 'Last 30 days. Not you? Sign out everywhere and change your password.',
-  'activity.loadFailed': 'The security activity could not be loaded. Reload the page to try again.',
+  'activity.loadFailed': 'The security activity could not be loaded.',
   'activity.empty': 'Nothing in the last 30 days.',
   'activity.more': 'Show older',
   'activity.from': 'From {ip}',
@@ -2065,7 +2067,7 @@ export const en = {
     'See which of these songs Swedebeat has. Only titles and artists are looked up; nothing is written to your Swedebeat account.',
   'swstart.connectFirst': 'Connect Swedebeat on your account page first',
   'swstart.match': 'Match with Swedebeat',
-  'swstart.loadFailed': 'The Swedebeat match could not be loaded. Reload the page.',
+  'swstart.loadFailed': 'The Swedebeat match could not be loaded.',
   'swstart.loading': 'Loading the Swedebeat match',
   'swreconnect.text': 'Swedebeat or MOWL no longer accepts the stored sign-in, so nothing was sent. Connect again, then come back to this class.',
   'swreconnect.link': 'Open Connections',
@@ -2232,7 +2234,7 @@ export const en = {
   'studio.loading':
     'Loading the songs…',
   'studio.loadFailed':
-    'The songs could not be loaded. Reload the page and try again.',
+    'The songs could not be loaded.',
   'studio.list':
     'Songs in SwedeBeat’s versions',
   'studio.length':
@@ -2408,7 +2410,7 @@ export const en = {
   'studio.tl.hint.downbeats_not_locked':
     'The crossfade between songs {songs} does not line up on the beat. Ask for a different crossfade length.',
   'studio.tl.loadFailed':
-    'The timeline could not be loaded. Reload the page.',
+    'The timeline could not be loaded.',
   'studio.musicChanged.title':
     'The music needs a new analysis',
   'studio.changeSongs':

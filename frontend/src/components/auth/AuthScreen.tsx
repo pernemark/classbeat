@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { SignInOutcome } from '../../auth/passkeyCeremony'
 import { getOAuthProviders, startOAuth } from '../../api/auth'
 import { providerName } from '../../api/messages'
@@ -12,6 +12,8 @@ import { PasskeySignIn } from './PasskeySignIn'
 import { ProviderButton } from './ProviderButton'
 import { useCaptcha } from './Turnstile'
 import { Button } from '../ui/button'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 export type AuthMode = 'signin' | 'signup'
 
@@ -64,7 +66,8 @@ const COPY = {
 export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySignedIn, inviteRequestTo, onSubmit }: Props) {
   const t = useT()
   const copy = COPY[mode]
-  const [providers, setProviders] = useState<string[]>([])
+  const offer = useRead(getOAuthProviders)
+  const providers = offer.data ?? []
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [invite, setInvite] = useState('')
@@ -74,14 +77,6 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
   const action = useAction()
   // ADR 0025 section 1: the email and password form waits for the check; the provider buttons do not.
   const captcha = useCaptcha(mode)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getOAuthProviders(controller.signal).then(setProviders, () => undefined)
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -170,6 +165,9 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
               <span>{t('auth.or')}</span>
             </p>
           </>
+        ) : null}
+        {offer.data === undefined && offer.failure !== null ? (
+          <ReadFailed failure={offer.failure} reading={offer.reading} onRetry={offer.retry} message={t('auth.providersFailed')} />
         ) : null}
         <form onSubmit={submit}>
           <Field

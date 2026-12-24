@@ -1,7 +1,7 @@
 import { resolveBrowserLocale } from '../i18n/locales'
 import { clearSubmittedInputs } from '../lib/submittedInput'
 import { captchaField, decodeCaptcha, type CaptchaConfig } from './captcha'
-import { del, fetchSessionJson, get, post } from './client'
+import { del, get, post, readSessionJson } from './client'
 import {
   flag,
   list,
@@ -47,7 +47,7 @@ export interface SessionState {
 }
 
 export async function getSession(signal?: AbortSignal): Promise<SessionState> {
-  const body = await fetchSessionJson(signal)
+  const body = await readSessionJson(signal)
   const authenticated = flag(body, 'authenticated')
   const locales = body.locales === undefined ? [] : strings(body, 'locales')
   const captcha = decodeCaptcha(body.captcha)

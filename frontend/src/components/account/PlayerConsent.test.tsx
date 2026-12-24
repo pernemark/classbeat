@@ -63,7 +63,7 @@ describe('the player consent on Account', () => {
   it('shows an error when the answer cannot be read, and keeps the rest of the page', async () => {
     fakeApi({ ...ROUTES, [`GET ${CONSENT}`]: () => json({}, 500) })
     renderAt('/account')
-    expect(await screen.findByText('That did not work. Try again.')).toBeInTheDocument()
+    expect(await screen.findByText('This could not be loaded.')).toBeInTheDocument()
     await waitFor(() => {
       expect(screen.getByTestId('connection-mowl')).toBeInTheDocument()
     })

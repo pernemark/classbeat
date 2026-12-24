@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { listActivity, type ActivityEvent, type ActivityKind } from '../../api/activity'
 import { providerName } from '../../api/messages'
 import type { CatalogueKey } from '../../i18n/en'
@@ -6,6 +6,9 @@ import { dateTime } from '../../i18n/format'
 import { useT } from '../../i18n/I18n'
 import { Section } from '../forms'
 import { Button } from '../ui/button'
+import { ReadFailed } from '../ReadFailed'
+import { failureOf, type ReadFailure } from '../../lib/readState'
+import { useRead } from '../../hooks/useRead'
 
 const LABELS: Record<ActivityKind, CatalogueKey> = {
   sign_in: 'activity.kind.sign_in',
@@ -73,39 +76,25 @@ function useLabel() {
 export function SecurityActivity() {
   const t = useT()
   const label = useLabel()
-  const [events, setEvents] = useState<ActivityEvent[] | null>(null)
-  const [next, setNext] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
+  const first = useRead((signal) => listActivity(null, signal))
+  // The pages asked for with "Show more", after the first one.
+  const [extra, setExtra] = useState<{ events: ActivityEvent[]; next: string | null } | null>(null)
+  const [moreFailure, setMoreFailure] = useState<ReadFailure | null>(null)
   const [loading, setLoading] = useState(false)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listActivity(null, controller.signal).then(
-      (page) => {
-        if (controller.signal.aborted) return
-        setEvents(page.events)
-        setNext(page.nextBefore)
-      },
-      () => {
-        if (!controller.signal.aborted) setFailed(true)
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
+  const events = first.data === undefined ? null : [...first.data.events, ...(extra?.events ?? [])]
+  const next = first.data === undefined ? null : extra === null ? first.data.nextBefore : extra.next
 
   const more = () => {
     if (next === null) return
     setLoading(true)
     listActivity(next).then(
       (page) => {
-        setEvents((shown) => [...(shown ?? []), ...page.events])
-        setNext(page.nextBefore)
+        setExtra((shown) => ({ events: [...(shown?.events ?? []), ...page.events], next: page.nextBefore }))
+        setMoreFailure(null)
         setLoading(false)
       },
-      () => {
-        setFailed(true)
+      (error: unknown) => {
+        setMoreFailure(failureOf(error))
         setLoading(false)
       },
     )
@@ -114,8 +103,10 @@ export function SecurityActivity() {
   return (
     <Section title={t('activity.title')}>
       <p className="text-muted">{t('activity.intro')}</p>
-      {failed ? <p className="text-muted">{t('activity.loadFailed')}</p> : null}
-      {events === null && !failed ? <p>{t('common.loading')}</p> : null}
+      {events === null && first.failure !== null ? (
+        <ReadFailed failure={first.failure} reading={first.reading} onRetry={first.retry} message={t('activity.loadFailed')} />
+      ) : null}
+      {events === null && first.failure === null ? <p>{t('common.loading')}</p> : null}
       {events !== null && events.length === 0 ? <p>{t('activity.empty')}</p> : null}
       {events !== null && events.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="security-activity">
@@ -130,7 +121,10 @@ export function SecurityActivity() {
           ))}
         </ul>
       ) : null}
-      {next !== null && !failed ? (
+      {next !== null && moreFailure !== null ? (
+        <ReadFailed failure={moreFailure} reading={loading} onRetry={more} message={t('activity.loadFailed')} />
+      ) : null}
+      {next !== null && moreFailure === null ? (
         <p>
           <Button variant="secondary" disabled={loading} onClick={more}>
             {t('activity.more')}

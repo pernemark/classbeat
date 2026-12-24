@@ -1,10 +1,12 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { PLAYER_PATH, getPlayerStatus, type PlayerStatus } from '../../../api/player'
+import { lazy, Suspense, useState } from 'react'
+import { PLAYER_PATH, getPlayerStatus } from '../../../api/player'
 import { useT } from '../../../i18n/I18n'
 import { useRouter } from '../../../router/Router'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../ui/dialog'
 import { ConnectionTile } from './ConnectionTile'
+import { ConnectionUnread } from './ConnectionUnread'
+import { useRead } from '../../../hooks/useRead'
 
 // The dialog's body loads when the dialog opens.
 const PlayerConnection = lazy(() => import('./PlayerConnection').then((m) => ({ default: m.PlayerConnection })))
@@ -19,7 +21,8 @@ export function PlayerRow() {
   const t = useT()
   const { path, navigate } = useRouter()
   const fromAddress = path === PLAYER_PATH
-  const [status, setStatus] = useState<PlayerStatus | null>(null)
+  const read = useRead(getPlayerStatus)
+  const status = read.data ?? null
   const [open, setOpen] = useState(fromAddress)
 
   // A link to /account/player while Connections is already shown opens the dialog too.
@@ -28,19 +31,6 @@ export function PlayerRow() {
     setWasFromAddress(fromAddress)
     if (fromAddress) setOpen(true)
   }
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getPlayerStatus(controller.signal).then(
-      (found) => {
-        if (!controller.signal.aborted) setStatus(found)
-      },
-      () => undefined, // no player row; the rest of the list still works
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   const close = () => {
     setOpen(false)
@@ -51,6 +41,9 @@ export function PlayerRow() {
 
   return (
     <>
+      {read.data === undefined && read.failure !== null ? (
+        <ConnectionUnread name={t('player.name')} failure={read.failure} reading={read.reading} onRetry={read.retry} />
+      ) : null}
       {offered ? (
         <ConnectionTile
           testId="connection-player"
@@ -92,7 +85,7 @@ export function PlayerRow() {
           <DialogDescription>{t('conn.player.purpose')}</DialogDescription>
           {status !== null ? (
             <Suspense fallback={<p>{t('common.loading')}</p>}>
-              <PlayerConnection status={status} onStatus={setStatus} />
+              <PlayerConnection status={status} onStatus={read.replace} />
             </Suspense>
           ) : null}
         </DialogContent>

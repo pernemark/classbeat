@@ -24,6 +24,8 @@ import { OneStepLeft } from './OneStepLeft'
 import { PlayerRow } from './PlayerRow'
 import { SPOTIFY_PATH, SpotifyRow } from './SpotifyRow'
 import { SwedebeatDialog } from './SwedebeatDialog'
+import { ReadFailed } from '../../ReadFailed'
+import { failureOf, type ReadFailure } from '../../../lib/readState'
 
 type Open = { kind: 'connect' | 'disconnect'; which: Which } | null
 
@@ -48,7 +50,13 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
   const layout = useLayout()
   const action = useAction()
   const [view, setView] = useState<View | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [failure, setFailure] = useState<ReadFailure | null>(null)
+  const [reading, setReading] = useState(true)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setReading(true)
+    setAttempt((n) => n + 1)
+  }
   const [open, setOpen] = useState<Open>(null)
   const [note, setNote] = useState<string | null>(null)
   // Spotify's row loads its own status; null while unknown or when song picking is off.
@@ -74,16 +82,21 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     const controller = new AbortController()
     getConnectionsView().then(
       (all) => {
-        if (!controller.signal.aborted) show(all)
+        if (controller.signal.aborted) return
+        show(all)
+        setFailure(null)
+        setReading(false)
       },
-      () => {
-        if (!controller.signal.aborted) setLoadFailed(true)
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        setFailure(failureOf(error))
+        setReading(false)
       },
     )
     return () => {
       controller.abort()
     }
-  }, [show])
+  }, [show, attempt])
 
   const close = () => {
     setOpen(null)
@@ -115,7 +128,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     })
   }
 
-  if (loadFailed)
+  if (view === null && failure !== null)
     // Spotify's row loads its own status and owns its dialog, so a link to /account/spotify (the
     // return from Spotify) still opens it when the list could not be loaded.
     return (
@@ -123,7 +136,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
         <h2 id="connections-title" className="m-0 font-display text-2xl font-extrabold">
           {t('conn.title')}
         </h2>
-        <Notice kind="error">{t('mowl.loadFailed')}</Notice>
+        <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('mowl.loadFailed')} />
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0 empty:hidden">
           <SpotifyRow />
           <PlayerRow />

@@ -41,6 +41,7 @@ import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { Link } from '../../router/Router'
 import { useT } from '../../i18n/I18n'
 import { versionLine as versionLineOf } from './versionLine'
+import { ReadFailed } from '../ReadFailed'
 
 // The undecided player sends load only for a user who has the player (`player.offered`).
 const UncertainPlayer = lazy(() =>
@@ -241,7 +242,9 @@ export function ClassBody({
                 />
               ) : null}
               {shown.status === 'loading' ? <p className="m-0">{t('class.page.loadingVersion')}</p> : null}
-              {shown.status === 'failed' ? <Notice kind="error">{t('class.page.versionFailed')}</Notice> : null}
+              {shown.status === 'failed' ? (
+                <ReadFailed failure={shown.failure} reading={shown.reading} onRetry={shown.retry} message={t('class.page.versionFailed')} />
+              ) : null}
               {shown.status === 'ready' ? (
                 <RevisionView
                   revision={shown.revision}

@@ -83,6 +83,7 @@ const da: Catalogue = {
   'auth.inviteFirst': 'Skriv først din invitationskode.',
   'auth.inviteCode': 'Invitationskode',
   'auth.continueWith': 'Fortsæt med {provider}',
+  'auth.providersFailed': 'De andre måder at logge ind på kunne ikke indlæses.',
   'auth.or': 'ELLER',
   'auth.passwordHint': '12 til 128 tegn. Du skriver den igen, når du bekræfter.',
   'auth.legal':
@@ -238,6 +239,7 @@ const da: Catalogue = {
   'error.fields': 'Tjek felterne, og prøv igen.',
   'error.server': 'Noget gik galt på serveren. Prøv igen om lidt.',
   'error.network': 'Serveren kunne ikke nås. Tjek din forbindelse.',
+  'read.failed': 'Det kunne ikke indlæses.',
   'error.noAnswer': 'Serveren svarede ikke i tide. Prøv igen.',
   'error.generic': 'Det virkede ikke. Prøv igen.',
 
@@ -586,7 +588,7 @@ const da: Catalogue = {
     'Du ser på version {viewing}. Holdet bruger version {current}, og ændringer tager udgangspunkt i den.',
   'class.page.back': 'Tilbage til version {number}',
   'class.page.loadingVersion': 'Indlæser versionen',
-  'class.page.versionFailed': 'Denne version kunne ikke indlæses. Genindlæs siden, og prøv igen.',
+  'class.page.versionFailed': 'Denne version kunne ikke indlæses.',
   'class.side.label': 'Ændr og versioner',
   'class.songStrip.label': 'Sange',
   'class.songStrip.title': '{title}, {bpm} BPM',
@@ -1279,7 +1281,7 @@ const da: Catalogue = {
   'songs.change.notConnected': 'Spotify eller MOWL er ikke tilsluttet. Tilslut det først på din kontoside.',
   'songs.change.title': 'Skift sange',
   'songs.change.wait': 'Vent først, til den igangværende opgave er færdig.',
-  'songs.change.loadFailed': 'Sangene kunne ikke indlæses. Genindlæs siden.',
+  'songs.change.loadFailed': 'Sangene kunne ikke indlæses.',
   'songs.change.loading': 'Indlæser sangene',
   'songs.change.intro': 'Markér sange, der skal udskiftes. Intet skrives til Spotify, før du godkender.',
   'songs.change.different': 'Hvad skal være anderledes?',
@@ -1293,7 +1295,7 @@ const da: Catalogue = {
   'songs.ended.expiredSongs': 'Disse sange udløb',
   'songs.ended.expiredApprovedDetail': 'Jobbet tog for lang tid og blev afsluttet.',
   'songs.ended.expiredSongsDetail': 'Ingen godkendte sangene i tide. Intet blev skrevet til din Spotify.',
-  'songs.ended.loadFailed': 'Det, der mangler at blive afgjort, kunne ikke indlæses. Genindlæs siden.',
+  'songs.ended.loadFailed': 'Det, der mangler at blive afgjort, kunne ikke indlæses.',
   'songs.ended.checking': 'Tjekker, hvad der skete',
   'songs.ended.nothingLeft': 'Der er intet tilbage at afgøre. Du kan oprette playlisten igen.',
   'songs.ended.reconnect': 'Tilslut Spotify igen',
@@ -1532,7 +1534,7 @@ const da: Catalogue = {
   'delete.confirm': 'Slet for altid',
   'delete.keep': 'Behold min konto',
   'devices.title': 'Enheder, der er logget ind',
-  'devices.loadFailed': 'Enhederne kunne ikke indlæses. Genindlæs siden, og prøv igen.',
+  'devices.loadFailed': 'Enhederne kunne ikke indlæses.',
   'devices.unknownBrowser': 'Ukendt browser',
   'devices.lastUsed': 'Sidst brugt {when}',
   'devices.movedCurrent':
@@ -1544,7 +1546,7 @@ const da: Catalogue = {
   'devices.signOutAll': 'Log ud overalt',
   'activity.title': 'Sikkerhedshændelser',
   'activity.intro': 'Seneste 30 dage. Ikke dig? Log ud overalt, og skift adgangskode.',
-  'activity.loadFailed': 'Sikkerhedshændelserne kunne ikke indlæses. Genindlæs siden, og prøv igen.',
+  'activity.loadFailed': 'Sikkerhedshændelserne kunne ikke indlæses.',
   'activity.empty': 'Intet i de seneste 30 dage.',
   'activity.more': 'Vis ældre',
   'activity.from': 'Fra {ip}',
@@ -1830,7 +1832,7 @@ const da: Catalogue = {
   'swstart.blurb': 'Se, hvilke af disse sange Swedebeat har. Kun titler og kunstnere slås op; intet skrives til din Swedebeat-konto.',
   'swstart.connectFirst': 'Tilslut først Swedebeat på din kontoside',
   'swstart.match': 'Match med Swedebeat',
-  'swstart.loadFailed': 'Swedebeat-matchet kunne ikke indlæses. Genindlæs siden.',
+  'swstart.loadFailed': 'Swedebeat-matchet kunne ikke indlæses.',
   'swstart.loading': 'Indlæser Swedebeat-matchet',
   'swreconnect.text':
     'Swedebeat eller MOWL accepterer ikke længere det gemte login, så intet blev sendt. Tilslut igen, og kom derefter tilbage til dette hold.',
@@ -2350,7 +2352,7 @@ const da: Catalogue = {
   'studio.loading':
     'Henter sangene…',
   'studio.loadFailed':
-    'Sangene kunne ikke hentes. Genindlæs siden og prøv igen.',
+    'Sangene kunne ikke hentes.',
   'studio.list':
     'Sange i SwedeBeats versioner',
   'studio.length':
@@ -2526,7 +2528,7 @@ const da: Catalogue = {
   'studio.tl.hint.downbeats_not_locked':
     'Overgangen mellem sangene {songs} går ikke i takt. Bed om en anden længde på den.',
   'studio.tl.loadFailed':
-    'Tidslinjen kunne ikke hentes. Genindlæs siden.',
+    'Tidslinjen kunne ikke hentes.',
   'studio.musicChanged.title':
     'Musikken skal analyseres igen',
   'studio.changeSongs':

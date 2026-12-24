@@ -8,6 +8,7 @@ import { useSpotlight } from '../../hooks/useSpotlight'
 import { forgetExample } from '../../lib/exampleHandoff'
 import { useRouter } from '../../router/Router'
 import { useAction } from '../forms'
+import { SessionUnread } from '../SessionUnread'
 import { AvatarMenu } from './AvatarMenu'
 import { PhoneSignInNotice } from './PhoneSignInNotice'
 import { BrandLink } from './BrandLink'
@@ -73,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         }
         mainClass="app-main"
-        alert={null}
+        alert={status === 'error' ? <SessionUnread /> : null}
       >
         {children}
       </Frame>

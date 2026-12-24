@@ -10,6 +10,7 @@ import {
   type Revision,
   type RevisionSummary,
 } from '../api/classes'
+import { failureOf, type ReadFailure } from '../lib/readState'
 
 export interface ClassData {
   summary: ClassSummary
@@ -28,7 +29,7 @@ export type ClassState =
 export type RevisionState =
   | { status: 'none' }
   | { status: 'loading' }
-  | { status: 'failed' }
+  | { status: 'failed'; failure: ReadFailure; reading: boolean; retry: () => void }
   | { status: 'ready'; revision: Revision }
 
 /** The ended job of a class its failed first creation discarded (a 404 `class_discarded`), or null. */
@@ -91,6 +92,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
 export function useRevision(classId: string, revisionId: string | null): RevisionState {
   const [results, setResults] = useState<Record<string, RevisionState>>({})
   const requested = useRef(new Set<string>())
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (revisionId === null || requested.current.has(revisionId)) return
@@ -102,12 +104,19 @@ export function useRevision(classId: string, revisionId: string | null): Revisio
       (revision) => {
         finish({ status: 'ready', revision })
       },
-      () => {
+      (error: unknown) => {
         requested.current.delete(revisionId) // a later visit may read it again
-        finish({ status: 'failed' })
+        const retry = () => {
+          setResults((previous) => {
+            const was = previous[revisionId]
+            return was?.status === 'failed' ? { ...previous, [revisionId]: { ...was, reading: true } } : previous
+          })
+          setAttempt((n) => n + 1)
+        }
+        finish({ status: 'failed', failure: failureOf(error), reading: false, retry })
       },
     )
-  }, [classId, revisionId])
+  }, [classId, revisionId, attempt])
 
   if (revisionId === null) return { status: 'none' }
   return results[revisionId] ?? { status: 'loading' }

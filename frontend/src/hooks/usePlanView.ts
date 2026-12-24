@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getPlan, getPlanCatalogue, type CataloguePlan, type Plan } from '../api/plan'
+import { useRead } from './useRead'
+import type { ReadFailure } from '../lib/readState'
 
 /** The public catalogue alone (null while unknown or after a failed call). */
 export function useCatalogue(): CataloguePlan[] | null {
@@ -7,24 +9,21 @@ export function useCatalogue(): CataloguePlan[] | null {
 }
 
 /** The catalogue, and whether its call failed (so a screen can say so instead of loading forever). */
-export function useCatalogueResult(): { catalogue: CataloguePlan[] | null; failed: boolean } {
-  const [catalogue, setCatalogue] = useState<CataloguePlan[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    const abort = new AbortController()
-    getPlanCatalogue(abort.signal).then(
-      (found) => {
-        if (!abort.signal.aborted) setCatalogue(found)
-      },
-      () => {
-        if (!abort.signal.aborted) setFailed(true)
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-  }, [])
-  return { catalogue, failed }
+export function useCatalogueResult(): {
+  catalogue: CataloguePlan[] | null
+  failed: boolean
+  failure: ReadFailure | null
+  reading: boolean
+  retry: () => void
+} {
+  const read = useRead(getPlanCatalogue)
+  return {
+    catalogue: read.data ?? null,
+    failed: read.data === undefined && read.failure !== null,
+    failure: read.failure,
+    reading: read.reading,
+    retry: read.retry,
+  }
 }
 
 export interface PlanView {

@@ -8,6 +8,12 @@
 /** A little over the database's 30 s statement limit, so a slow server's own error comes first. */
 export const ANSWER_TIMEOUT_MS = 35_000
 
+/**
+ * For a read the server answers only after asking MOWL or Spotify: a token refresh (lock wait and
+ * timeout, about 30 s) can come before the provider's own request (up to 30 s).
+ */
+export const PROVIDER_READ_TIMEOUT_MS = 70_000
+
 /** Given up at the deadline. Nothing was changed, so trying again is right. */
 export class NoAnswerError extends Error {
   constructor() {

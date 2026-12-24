@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { getIdentities, startOAuth, type IdentitiesState } from '../api/auth'
+import { useState, type FormEvent } from 'react'
+import { getIdentities, startOAuth } from '../api/auth'
 import { ApiError } from '../api/client'
 import { reauthWithPassword, reauthWithTotp, stepUp } from '../api/mfa'
 import { providerName } from '../api/messages'
 import { UnknownOutcome } from '../components/account/UnknownOutcome'
 import { useAccountChange } from '../components/account/useAccountChange'
-import { PasskeyReauth } from '../components/auth/PasskeyReauth'
+import { PasskeyReauth, usePasskeyWay } from '../components/auth/PasskeyReauth'
 import { Field, Notice } from '../components/forms'
+import { ReadFailed } from '../components/ReadFailed'
+import { useRead } from '../hooks/useRead'
 import { useLocale, useT } from '../i18n/I18n'
 import { goToProvider } from '../lib/navigation'
 import { reauthReturnTo } from './prompts'
@@ -23,19 +25,20 @@ export function ReauthPrompt({ onDone }: PromptProps) {
   const t = useT()
   const { locale } = useLocale()
   const { session } = useSession()
-  const [state, setState] = useState<IdentitiesState | null>(null)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const action = useAccountChange()
   const isAdmin = session?.user?.role === 'admin'
 
-  useEffect(() => {
-    const controller = new AbortController()
-    getIdentities(controller.signal).then(setState, () => undefined)
-    return () => {
-      controller.abort()
-    }
-  }, [])
+  const ways = useRead(getIdentities)
+  const state = ways.data
+  const passkey = usePasskeyWay()
+  // One message and one retry for the ways to confirm that could not be listed.
+  const unread = ways.failure ?? passkey.failure
+  const retryWays = () => {
+    if (ways.failure !== null) ways.retry()
+    if (passkey.failure !== null) passkey.retry()
+  }
 
   const submitPassword = (event: FormEvent) => {
     event.preventDefault()
@@ -74,6 +77,11 @@ export function ReauthPrompt({ onDone }: PromptProps) {
       <p>{t('guard.reauthIntro')}</p>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {action.unknown ? <UnknownOutcome of="check" /> : null}
+      {unread !== null ? (
+        <ReadFailed failure={unread} reading={ways.reading || (passkey.failure !== null && passkey.reading)} onRetry={retryWays} />
+      ) : state === undefined ? (
+        <p>{t('common.loading')}</p>
+      ) : null}
       {state?.hasPassword ? (
         <form onSubmit={submitPassword}>
           <Field
@@ -107,7 +115,7 @@ export function ReauthPrompt({ onDone }: PromptProps) {
           </button>
         </form>
       ) : null}
-      <PasskeyReauth action={action} onDone={onDone} />
+      <PasskeyReauth action={action} onDone={onDone} has={passkey.has} />
       {linked.map((provider) => (
         <button
           key={provider}

@@ -38,6 +38,7 @@ import { MusicSetup } from './MusicSetup'
 import { MoreMenu, MorePanel, type MoreSection } from './MoreMenu'
 import { ApproveBar } from './ApproveBar'
 import { SaveArea } from './SaveArea'
+import { ReadFailed } from '../ReadFailed'
 
 // The undecided player sends load only for a user who has the player (`player.offered`).
 const UncertainPlayer = lazy(() => import('../player/UncertainPlayer').then((m) => ({ default: m.UncertainPlayer })))
@@ -154,6 +155,9 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
         />
       ) : null}
       {using.error !== null ? <p className="notice" data-kind="error" role="alert">{using.error}</p> : null}
+      {shown.status === 'failed' ? (
+        <ReadFailed failure={shown.failure} reading={shown.reading} onRetry={shown.retry} message={t('class.page.versionFailed')} />
+      ) : null}
       {ready ? (
         <ApproveBar holding={pending !== null} checking={stored.messages === null} checkFailed={stored.failed || unchecked} onRetryCheck={unchecked ? onRetryFlag : stored.refresh} busy={approve.busy || running || list?.id === replaced} error={approve.error} onApprove={onApprove} notAsked={notAsked} />
       ) : (

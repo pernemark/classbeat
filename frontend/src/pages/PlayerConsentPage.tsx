@@ -65,6 +65,9 @@ export function PlayerConsentPage() {
     body = <Notice kind="error">{t('playerConsent.expired')}</Notice>
   } else if (status === 'loading') {
     body = <p>{t('common.loading')}</p>
+  } else if (status === 'error') {
+    // Not known whether anyone is signed in; the frame offers the retry (`SessionUnread`).
+    body = <p>{t('shell.requireAuth.errorTryAgain')}</p>
   } else if (!session?.authenticated) {
     // Back through the server's continue step, which checks the request again (and this browser).
     const returnTo = encodeURIComponent(`/oidc/authorize/continue?r=${requestId}`)

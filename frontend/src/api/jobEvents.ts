@@ -1,3 +1,4 @@
+import { withDeadline } from './deadline'
 import { ApiError } from './client'
 
 // The job's progress as server-sent events (ADR 0005 section 6). Read with `fetch` rather than
@@ -62,10 +63,28 @@ export async function readJobEvents(
 ): Promise<boolean> {
   const headers: Record<string, string> = { Accept: 'text/event-stream' }
   if (after > 0) headers['Last-Event-ID'] = String(after)
-  const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/events`, {
-    headers,
-    signal,
-  })
+  // The server writes a keepalive every 15 s, so a stream that is silent for the whole deadline
+  // (before its answer or after it) is lost: it is dropped, and the caller reads the job again.
+  const stream = new AbortController()
+  const stop = () => {
+    stream.abort(signal.reason)
+  }
+  if (signal.aborted) stop()
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    const response = await withDeadline(() =>
+      fetch(`/api/jobs/${encodeURIComponent(jobId)}/events`, { headers, signal: stream.signal }),
+    )
+    return await readStream(response, onEvent)
+  } catch (error) {
+    stream.abort(error)
+    throw error
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
+
+async function readStream(response: Response, onEvent: (event: JobEvent) => void): Promise<boolean> {
   if (!response.ok) {
     const retry = Number(response.headers.get('Retry-After'))
     throw new ApiError(
@@ -83,7 +102,7 @@ export async function readJobEvents(
   let ended = false
   try {
     for (;;) {
-      const { done, value } = await reader.read()
+      const { done, value } = await withDeadline(() => reader.read())
       if (done) break
       buffer += decoder.decode(value, { stream: true })
       const blocks = buffer.split(/\r?\n\r?\n/)
@@ -96,7 +115,8 @@ export async function readJobEvents(
       }
     }
   } finally {
-    await reader.cancel().catch(() => undefined)
+    // Not awaited: a lost connection may never confirm the cancel.
+    void reader.cancel().catch(() => undefined)
   }
   return ended
 }
