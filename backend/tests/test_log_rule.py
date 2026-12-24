@@ -162,6 +162,7 @@ def test_a_failure_is_named_by_its_types_and_places(tmp_path: Path) -> None:
         running.wait_until(lambda: running.output().count("log line not written") >= 2, "two")
         messages = [line["message"] for line in running.lines()]
         assert "own line: RuntimeError" in messages
+        assert sum(m.startswith("ends: \n") for m in messages) == 1  # and lines() found it whole
         assert sum(m.startswith("UserWarning at ") for m in messages) == 1
         assert sum(m.startswith("line not shown, from ") for m in messages) >= 3
         running.assert_clean()

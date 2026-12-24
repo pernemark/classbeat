@@ -94,6 +94,7 @@ async def report(kind, text):
             fail(text)
         except RuntimeError as error:
             own.warning("own line: %s", error, extra={"cause": error, "raw": text.encode()})
+        own.warning("ends: %s", "a".join(chr(c) for c in (10, 11, 12, 13, 28, 133, 8232, 8233)))
     elif kind == "unwritable":
         own.warning("number %d", text)
         own.warning("%s", Unwritable(text))
