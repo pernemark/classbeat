@@ -1,15 +1,16 @@
 // What the instructor's words say about the ride, in en, sv and da (ADR 0043 section 5). Pure: no
-// React, storage, catalogue or API. It is not the reading: `interpret_request` decides. When in
-// doubt it reads nothing, and the sketch assumes.
+// React, storage, catalogue or API. It is not the reading: `interpret_request` decides.
 //
-// Known limits: a denial after its word ("spurter nej") is read as wanted; an effort word about one
-// part, said far from it, is taken for the class; music is seen by music words and a few genres,
-// never by an artist's name; a bare number ("90") is no length; "rolig" and "låt" are left out, as
-// they mean other things across the three languages.
+// It reads only what is plain (`rideClause`). Missing a wish is fine, a wrong reading is not.
+// Known limits: a clause with any unknown word is not read; a doubt said in a clause of its own
+// that names nothing ("sprints, I hate them") is not carried back; an effort word about one part,
+// said far from it, can be taken for the class; music is seen by music words and a few genres,
+// never by an artist's name; a bare number ("90") is no length.
 
 import { readLength } from './rideLength'
-import { denied, kindOf, readParts } from './rideParts'
-import { BREAK, MAX_CHARS, numberAt, tokens } from './rideTokens'
+import { BUILD, judge, kindOf, type Clause } from './rideClause'
+import { readParts } from './rideParts'
+import { clauses, MAX_CHARS, numberAt, tokens } from './rideTokens'
 import * as w from './rideWords'
 import { sportHint, type Sport } from './sportHint'
 
@@ -32,67 +33,96 @@ export interface RideReading {
   music?: 'named' | 'none'
 }
 
-/** The one effort level the words give the class; none, or two that differ, is null. */
-function readEffort(list: string[], length: number | null): w.Effort | null {
-  const found = new Set<w.Effort>()
-  list.forEach((token, i) => {
-    const next = list[i + 1] ?? ''
-    const level =
-      token === 'let' && w.DANISH_EASY_BEFORE.has(next)
-        ? 'easy'
-        : (['easy', 'moderate', 'hard'] as const).find((effort) => w.EFFORT_WORDS[effort].has(token))
-    if (level === undefined || denied(list, i) || ['too', 'för', 'for'].includes(list[i - 1] ?? '')) return
-    const beside = [list[i - 1], list[i - 2] === BREAK ? undefined : list[i - 2], next, list[i + 2]]
-    if (kindOf(next) !== null || beside.some((other) => other !== undefined && w.NOT_THE_CLASS.has(other))) return
-    // "30 seconds hard", or "20 min hard" where 20 is not the class's length: a stretch of it
-    const before = list[i - 1] ?? ''
-    if (w.SECOND_UNITS.has(before) || (w.MINUTE_UNITS.has(before) && numberAt(list, i - 2) !== length)) return
-    found.add(level)
-  })
-  const [only] = found
-  return found.size === 1 && only !== undefined ? only : null
+const LEVELS = ['easy', 'moderate', 'hard'] as const
+
+/** The effort word at `i`; Danish "let" only where it cannot be the English one. */
+function levelAt(list: string[], i: number): w.Effort | undefined {
+  const token = list[i] ?? ''
+  if (token === 'let' && w.DANISH_EASY_BEFORE.has(list[i + 1] ?? '')) return 'easy'
+  return LEVELS.find((effort) => w.EFFORT_WORDS[effort].has(token))
+}
+
+/** Whether the effort word at `i` is said of the class, not of a part or a stretch of it. */
+function ofTheClass(list: string[], i: number, length: number | null): boolean {
+  const next = list[i + 1] ?? ''
+  const before = list[i - 1] ?? ''
+  if (kindOf(next) !== null || kindOf(before) !== null) return false
+  if ([list[i - 1], list[i - 2], next, list[i + 2]].some((other) => other !== undefined && w.NOT_THE_CLASS.has(other))) return false
+  // "30 seconds hard", or "20 min hard" where 20 is not the class's length: a stretch of it
+  return !w.SECOND_UNITS.has(before) && !(w.MINUTE_UNITS.has(before) && numberAt(list, i - 2) !== length)
+}
+
+/** The one effort the words give the class; two different efforts anywhere in the text is none. */
+function readEffort(all: Clause[], length: number | null): w.Effort | null {
+  const said = new Set<w.Effort>()
+  let found: w.Effort | null = null
+  for (const { words, plain } of all) {
+    words.forEach((_, i) => {
+      const level = levelAt(words, i)
+      if (level === undefined) return
+      said.add(level)
+      if (!plain) found = null
+      else if (ofTheClass(words, i, length)) found = level
+    })
+  }
+  return said.size === 1 ? found : null
 }
 
 function isSteady(list: string[], i: number): boolean {
   const token = list[i] ?? ''
   const zoneTwo = (token === 'zone' || token === 'zon') && numberAt(list, i + 1) === 2
   const even = ['jämnt', 'jämn', 'jævnt', 'jævn'].includes(token) && ['tempo', 'fart', 'pass', 'pas'].includes(list[i + 1] ?? '')
-  return (zoneTwo || even || w.STEADY_WORDS.has(token)) && kindOf(list[i + 1] ?? '') === null && !denied(list, i)
+  return (zoneTwo || even || w.STEADY_WORDS.has(token)) && kindOf(list[i + 1] ?? '') === null
 }
 
 function isBuild(list: string[], i: number): boolean {
   const token = list[i] ?? ''
-  if (denied(list, i)) return false
-  if (w.BUILD_WORDS.has(token)) return true
-  if ((token === 'build' || token === 'building') && list[i + 1] === 'up') return true
-  if (!w.HARDER.has(token)) return false
-  const before = list.slice(Math.max(i - 3, 0), i)
-  // "harder and harder", "each one harder"
-  return (w.AND.has(before.at(-1) ?? '') && before.at(-2) === token) || before.some((word) => w.EACH.has(word))
+  return token === BUILD || w.BUILD_WORDS.has(token) || ((token === 'build' || token === 'building') && list[i + 1] === 'up')
 }
 
-function readMusic(list: string[]): 'named' | 'none' | null {
-  let named = false
-  for (let i = 0; i < list.length; i += 1) {
-    const token = list[i] ?? ''
-    if (!w.MUSIC_WORDS.has(token)) continue
-    if (!denied(list, i)) named = true
-    else if (w.MUSIC_ITSELF.has(token)) return 'none'
+/** What the last clause that touches a yes-or-no wish says: true only from a plain one. */
+function wished(all: Clause[], at: (words: string[], i: number) => boolean): boolean {
+  let found = false
+  for (const { words, plain } of all) if (words.some((_, i) => at(words, i))) found = plain
+  return found
+}
+
+function readMusic(all: Clause[]): 'named' | 'none' | null {
+  let found: 'named' | 'none' | null = null
+  for (const { words, plain, refused } of all) {
+    words.forEach((token, i) => {
+      if (!w.MUSIC_WORDS.has(token)) return
+      // a refused genre ("no metal") says neither
+      const said = !refused.has(i) ? 'named' : w.MUSIC_ITSELF.has(token) ? 'none' : null
+      if (!plain) found = null
+      else if (said !== null && found !== 'none') found = said
+    })
   }
-  return named ? 'named' : null
+  return found
+}
+
+/** The clauses, judged; a "no thanks" of its own takes back the one before it. */
+function judged(text: string): Clause[] {
+  const out: Clause[] = []
+  for (const words of clauses(tokens(text))) {
+    const before = out.at(-1)
+    if (before && words.every((token) => w.TAKE_BACK.has(token))) before.plain = false
+    else out.push(judge(words))
+  }
+  return out
 }
 
 export function readRide(text: string): RideReading {
-  const list = tokens(text)
+  const all = judged(text)
   const out: RideReading = { sport: sportHint(text.slice(0, MAX_CHARS)) }
-  const length = readLength(list)
+  const length = readLength(all)
   if (length !== null) out.length = length
-  Object.assign(out, readParts(list))
-  const effort = readEffort(list, length)
+  Object.assign(out, readParts(all))
+  const effort = readEffort(all, length)
   if (effort !== null) out.effort = effort
-  if (list.some((_, i) => isSteady(list, i))) out.steady = true
-  if (list.some((_, i) => isBuild(list, i))) out.build = true
-  const music = readMusic(list)
+  if (wished(all, isSteady)) out.steady = true
+  if (wished(all, isBuild)) out.build = true
+  const music = readMusic(all)
   if (music !== null) out.music = music
   return out
 }

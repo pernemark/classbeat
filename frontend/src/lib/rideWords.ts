@@ -1,6 +1,10 @@
 // The words `rideRead` knows, in en, sv and da. Data only. All three languages are tried on every
-// text, since people mix them, so a word that means something else in another one is left out
-// (sv "rolig" is fun, sv "låt" is let, "let" is also English).
+// text, since people mix them, so a word that means something else in another one is left out of
+// the effort and music words (sv "rolig" is fun, sv "låt" is let, "let" is also English).
+//
+// The reader reads only what is plain: a clause with a word that is in none of these lists is in
+// doubt and nothing in it is read. So a word belongs here only if no sentence it can stand in turns
+// the reading round: never a negation, a hedge, a comparison, "or", "each", "last" or another time.
 
 const set = (words: string): ReadonlySet<string> => new Set(words.split(' '))
 
@@ -56,7 +60,7 @@ export const MINUTE_UNITS = set('min mins minute minutes minuter minuters minute
 export const SECOND_UNITS = set('s sec secs second seconds sek sekunder sekunders')
 
 export const HALF = set('half halv halvt')
-export const QUARTER = set('quarter quarters kvart kvarts')
+export const QUARTER = set('quarter quarters kvart kvarts kvarter kvarters')
 export const AND = set('and och og')
 
 /** The class itself: "a 45 minute ride", "ett pass på 45 minuter". */
@@ -75,22 +79,26 @@ export const REPEATS = set('repeats repeat reps rep')
 export const PART_OF_CLASS = set(
   'warm warmup cool cooldown uppvärmning uppvärmningen opvarmning opvarmningen nedvarvning nedvarvningen nedkøling nedjogging rest vila pause paus',
 )
-/** "the last 10 minutes", "every 10 min". */
-export const SLICE = set('last first final sista första sidste første every each varje hver hvert')
+/** Repetitions: beside one, a number is not the class's count and a length not the class's. */
+export const BLOCKS = set('block blocks set sets round rounds main omgång omgångar runde runder varv')
 /** "climbs of 15 minutes": with a part word before it, a part's length. */
 export const OF = set('of på a à')
 
-export const NEGATORS = set('no not without zero inga ingen inget inte utan uden ikke skip nada')
-/** What may stand between a negator and what it denies ("no more big climbs", "inte några spurter"). */
-export const NEGATION_FILLERS = set(
-  'any more real big long hard short heavy extra the a or nor eller ha have har want vill med några någon nogen nogle fler flere music songs',
+/** The closed list of plain refusals, read only directly on the word they refuse. */
+export const NEGATORS = set('no without zero inga ingen inget utan uden')
+/** What may stand between them ("without any music", "inga några"). */
+export const ANY = set('any några nogen nogle')
+/** "no climbs or sprints": the refusal carries on. After "and" it may not, so that one is unread. */
+export const OR = set('or nor eller')
+/** What may follow a refusal's word; anything else ("no sprint finish") leaves it in doubt. */
+export const AFTER_REFUSAL = set('and och og or nor eller with med please thanks tack tak')
+/** A clause of only these takes back the one before it ("sprints, no thanks"). */
+export const TAKE_BACK = set('no none nej nope not thanks tack tak inte ikke')
+
+/** What may stand between a count and its part ("three big climbs"). */
+export const ADJECTIVES = set(
+  'big long short hard heavy real steep good seated standing tough all out stora långa korta tunga branta tuffa hårda store lange korte tunge stejle hårde',
 )
-/** "not too many sprints" names sprints; it does not deny them. */
-export const HEDGES = set('too many much för for många mange lika så')
-
-/** Words a count never reaches across ("45 min with sprints"). */
-export const COUNT_STOPS = set('with med and och og of the then sedan så after efter before före før i in on at last sista sidste zone zon till til half halv kvart quarter')
-
 export const EFFORT_WORDS: Record<Effort, ReadonlySet<string>> = {
   easy: set('easy easier gentle recovery chill relaxed lätt lätta lugn lugnt lugna återhämtning restitution rolige afslappet'),
   moderate: set('moderate medium medel måttlig måttligt moderat middel mellanhård mellemhård'),
@@ -108,9 +116,18 @@ export const STEADY_WORDS = set(
 export const BUILD_WORDS = set('progressive progressively progression progressiv progressivt progressiva builds stegrande stegring stegringar stigande stigende opbyggende uppbyggande')
 export const HARDER = set('harder tougher hårdare tuffare hårdere tungere tyngre')
 export const EACH = set('each every varje hver hvert')
+/** "each one harder", "varje gång hårdare". */
+export const EACH_OF = set('one time gång gang')
+/** "each harder than the last": the only comparisons that are understood. */
+export const THAN_BEFORE = ['than the last', 'than the one before', 'than the previous', 'than the last one']
 
 export const MUSIC_WORDS = set(
   'music song songs playlist playlists spotify tracks soundtrack musik musiken musikken spellista spellistan låtar låtarna playliste spilleliste sange sangene rock pop techno edm disco metal schlager hiphop house',
 )
 /** What "no" before them means: no music at all. A denied genre ("no metal") does not. */
 export const MUSIC_ITSELF = set('music song songs musik musiken musikken låtar sange')
+
+/** Words that carry no doubt and say nothing by themselves. */
+export const FILLERS = set(
+  'a an the i jag jeg we vi me us my our vår vores oss want wants need would like give make have has ha har vill vil gerne gärna please thanks tack tak with med and och og then sedan for för of på to till til at it det den som that der gets get blir bliver be only just bara kun some few couple dozen lot lots bunch par lite zone zon x × st stk - : class ride session length längd længde modstand motstånd resistance köra låt fun rolig indoor cycling cycle bike cykel running run jog i\'d',
+)

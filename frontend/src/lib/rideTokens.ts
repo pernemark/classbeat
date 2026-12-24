@@ -1,29 +1,45 @@
-// Words to tokens for `rideRead`: words, numbers and breaks. Pure, linear in the text.
+// Words to tokens and clauses for `rideRead`: words, numbers and the marks that matter. Pure,
+// linear in the text.
 
 import { DANISH_TWO_BEFORE, NUMBER_WORDS } from './rideWords'
 
 /** Longer texts are cut here: the sketch is rough, and it is drawn while the instructor types. */
 export const MAX_CHARS = 2000
 
-/** A clause ends: no number, negation or unit reaches across it. */
+/** A sentence, comma, line or "but" ends a clause: nothing reaches across it. */
 export const BREAK = '|'
-/** "sprints: 8" keeps its colon; a clause ends there for everything else. */
-export const COLON = ':'
-export const isBreak = (token: string) => token === BREAK || token === COLON
 /** "45-50": a range. Other hyphens ("warm-up", "5-min") just separate words. */
 export const RANGE = '-'
+/** "sprints: 8" keeps its colon. */
+export const COLON = ':'
+/** A question, or a sign the reader does not know ("~45", "45+"): its clause is in doubt. */
+export const DOUBT = '?'
 
 export function tokens(text: string): string[] {
-  // "45'" is 45 minutes; "80's" is not
+  // "45'" is 45 minutes; "80's" is not. An apostrophe inside a word keeps it whole ("don't").
   const cut = text.slice(0, MAX_CHARS).normalize('NFC').toLowerCase().replace(/(\d)['′’](?![\p{L}\d])/gu, '$1 min ')
-  const raw = cut.match(/\d+(?:[.,]\d+)?|\p{L}+|×|[-–—]|[.,;:!?()\n]/gu) ?? []
+  const raw = cut.match(/\d+(?:[.,]\d+)?|\p{L}+(?:['′’]\p{L}+)*|[^\S\n]+|[\s\S]/gu) ?? []
+  const words = raw.filter((token) => !/^[^\S\n]+$/.test(token))
   const out: string[] = []
-  raw.forEach((token, i) => {
+  words.forEach((token, i) => {
     if (token === '-' || token === '–' || token === '—') {
-      if (numberAt(raw, i - 1) !== null && numberAt(raw, i + 1) !== null) out.push(RANGE)
-    } else out.push(/^[.,;!?()\n]$/.test(token) ? BREAK : token)
+      if (numberAt(words, i - 1) !== null && numberAt(words, i + 1) !== null) out.push(RANGE)
+    } else if (/^[\p{L}\d]/u.test(token)) out.push(token === 'but' || token === 'men' ? BREAK : token.replace(/[′’]/g, "'"))
+    else if (/^[.,;!\n]$/.test(token)) out.push(BREAK)
+    else if (token === ':' || token === '×') out.push(token)
+    else if (token === '?') out.push(DOUBT, BREAK)
+    else if (!/^["'“”‘’«»()&]$/.test(token)) out.push(DOUBT)
   })
   return joinTens(out)
+}
+
+export function clauses(list: string[]): string[][] {
+  const out: string[][] = [[]]
+  for (const token of list) {
+    if (token === BREAK) out.push([])
+    else out.at(-1)?.push(token)
+  }
+  return out.filter((clause) => clause.length > 0)
 }
 
 /** "forty five" and "forty-five" are one number. */

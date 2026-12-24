@@ -32,23 +32,23 @@ describe('what the words say', () => {
     ['no climbs or sprints please', { climbs: 0, sprints: 0 }],
     ['no sprints, three big climbs', { sprints: 0, climbs: 3 }],
     ['45 min with 8 x 30 sec sprints', { length: 45, sprints: 8 }],
-    ['three 5 min climbs, 50 minutes', { length: 50, climbs: 3 }],
-    ['45 min, 10 min warm up, 4 climbs of 5 minutes', { length: 45, climbs: 4 }],
+    ['three 5 min climbs, 50 minutes', { climbs: 3 }],
+    ['45 min, 10 min warm up, 4 climbs of 5 minutes', { climbs: 4 }],
     ['6 x 3 min intervals', { intervals: 6 }],
     ['climbs with a sprint finish', { climbs: 'some', finish: true }],
     ['four climbs, each harder than the last', { climbs: 4, build: true }],
     ['a progressive ride that gets harder and harder', { build: true }],
     ['ninety minutes of rock music', { length: 90, music: 'named' }],
     ['45 min, easy warm-up, hard climbs', { length: 45, climbs: 'some' }],
-    ['not too hard, not too many sprints', { sprints: 'some' }],
+    ['not too hard, not too many sprints', {}],
     ['a climb and a hill session', { climbs: 1 }],
     ['build me a class', {}],
     ['I want to sprint', { sprints: 'some' }],
     ['3 sets of 4 sprints', { sprints: 'some' }],
-    ['every 10 min a sprint, 40 min', { length: 40, sprints: 'some' }],
-    ['45 minuter utan backar och spurter', { length: 45, climbs: 0, sprints: 0 }],
+    ['every 10 min a sprint, 40 min', {}],
+    ['45 minuter utan backar och spurter', { climbs: 0 }],
     ['I have 2 hours, make it 45 minutes', { length: 45 }],
-    ['a 45 minute ride, 1 hour at most', { length: 45 }],
+    ['a 45 minute ride, 1 hour at most', {}],
     ['45 min, 20 min hard', {}],
     ['two lengths: 30 min or 60 min', {}],
     ['45 min with a 15 min climb', { length: 45, climbs: 'some' }],
@@ -82,7 +82,7 @@ describe('what the words say', () => {
     ['backintervaller, varje backe hårdare', { climbs: 'some', build: true }],
     ['tre långa backar och en slutspurt', { climbs: 3, finish: true }],
     ['spurt på slutet', { finish: true }],
-    ['inte med några spurter, men fem klättringar', { sprints: 0, climbs: 5 }],
+    ['inte med några spurter, men fem klättringar', { climbs: 5 }],
     ['en rolig klass med en spellista', { music: 'named' }],
     ['låt oss köra stegrande, medel', { build: true, effort: 'moderate' }],
     ['uthållighetspass på 40 minuter', { length: 40, steady: true }],
@@ -106,10 +106,212 @@ describe('what the words say', () => {
     ['0 minutes', {}],
     ['a 5 min class', {}],
     ['3 x 15 min', {}],
-    ['the last 10 minutes on the top of the climb', { climbs: 'some' }],
+    ['the last 10 minutes on the top of the climb', {}],
     ['no metal', {}],
   ])('%j', (text, expected) => {
     expect(read(text)).toEqual(expected)
+  })
+
+  it.each<[string, Read]>([
+    ['en time og et kvarter', { length: 75 }],
+    ['en timme och ett kvarter', { length: 75 }],
+    ['make it 45 minutes', { length: 45 }],
+    ['ett pass på 45 minuter', { length: 45 }],
+    ['en løbetur på 45 minutter', { length: 45 }],
+    ['no sprints', { sprints: 0 }],
+    ['without sprints', { sprints: 0 }],
+    ['inga spurter', { sprints: 0 }],
+    ['utan spurter', { sprints: 0 }],
+    ['ingen sprints', { sprints: 0 }],
+    ['uden bakker', { climbs: 0 }],
+    ['no music', { music: 'none' }],
+    ['no climbs or sprints', { climbs: 0, sprints: 0 }],
+    ['a few sprints', { sprints: 'some' }],
+    ['a dozen sprints', { sprints: 'some' }],
+    ['ett par backar', { climbs: 'some' }],
+    ['et par bakker', { climbs: 'some' }],
+    ['a sprint', { sprints: 1 }],
+    ['3 x 4 sprints', { sprints: 'some' }],
+    ['2 climbs and 3 climbs', { climbs: 'some' }],
+    ['climb for 10 minutes', { climbs: 'some' }],
+    ['15 minutes of climbing then sprints', { climbs: 'some', sprints: 'some' }],
+    ['half an hour', { length: 30 }],
+    ['all out sprints', { sprints: 'some' }],
+    ['build up to an all out sprint finish', { build: true, finish: true }],
+    ['sprints, no thanks', {}],
+    ['spurter, nej tack', {}],
+    ['easy climbs, then a hard class', { climbs: 'some' }],
+    ['an easy class, a hard class', {}],
+    ['a hard 45 min class, make it easy', { length: 45 }],
+    ['45 min hard, not sure about sprints', { length: 45, effort: 'hard' }],
+    ['3 climbs, maybe 4 climbs', {}],
+    ['maybe 3 climbs, 4 climbs', { climbs: 4 }],
+  ])('plain or not: %j', (text, expected) => {
+    expect(read(text)).toEqual(expected)
+  })
+
+  // Every one of these read something wrong, or could: nothing may be read from them.
+  it.each([
+    // the reviewer's sentences (en)
+    "I don't want sprints",
+    "I don't want any sprints",
+    "please don't include sprints",
+    'I don’t want sprints',
+    "We don't need climbs today",
+    "We can't do climbs",
+    "she doesn't like intervals",
+    "I don't want music",
+    'avoid sprints',
+    'drop the sprints',
+    'remove all sprints',
+    'never sprint',
+    'I hate sprints',
+    'leave out the climbs',
+    'nothing with climbs',
+    'instead of climbs, do less intervals',
+    'rather than sprints, fewer climbs',
+    'no standing climbs',
+    'no all-out sprints',
+    'sprints are not needed',
+    'sprints: no',
+    'climbs: none',
+    "it shouldn't be hard",
+    "don't make it hard",
+    'not very hard',
+    'not so intense',
+    'less intense than last time',
+    "I don't want it easy",
+    'the finish should be hard',
+    'not a single sprint',
+    'one sprint after each of the 4 climbs',
+    'twice 4 sprints',
+    '5 sprints in each of 3 blocks',
+    'between 3 and 5 climbs',
+    '3 or 4 climbs',
+    'not 60 minutes, 45',
+    'we usually do 60 minutes but today 45',
+    '10 min warm up, 30 min main, 5 min cool down',
+    'three blocks of 12 minutes',
+    'hold each climb for 10 minutes',
+    'under an hour',
+    'climbs are out',
+    'skip climbs',
+    'no sprint finish',
+    'no long climbs',
+    'up to 3 climbs',
+    'give the sprints a rest',
+    'slut med spurter',
+    'last class had 5 climbs',
+    // sv
+    'det ska inte vara tufft',
+    'inte så hårt',
+    'mindre intensivt än sist',
+    'skippa spurterna',
+    'hoppa över backarna',
+    'vi hoppar över spurterna',
+    'ta bort spurterna',
+    'undvik backar',
+    'slipp backar',
+    'varken backar eller spurter',
+    'backar behövs inte',
+    'spurter vill jag inte ha',
+    'spurter: nej',
+    'inte en enda spurt',
+    'ett intervallpass i backe',
+    '3 eller 4 backar',
+    'inte 60 minuter utan 45',
+    'om en timme börjar passet',
+    'knappt en timme',
+    // da
+    'ikke så hårdt',
+    'det må ikke være hårdt',
+    'drop spurterne',
+    'spring spurterne over',
+    'fjern spurterne',
+    'undgå bakker',
+    'hverken bakker eller spurter',
+    'bakker behøves ikke',
+    'spurter vil jeg ikke have',
+    'ikke 60 minutter, men 45',
+    // more of our own, en
+    'we had hard climbs yesterday',
+    'maybe some sprints',
+    'almost an hour',
+    'fewer sprints this time',
+    'a bit less than 45 minutes',
+    'can we do without the usual 60 minute format?',
+    'should it be hard?',
+    'the group finds climbs boring',
+    'sprints wear them out',
+    'my knees hate hills',
+    'we skipped the climbs on Monday',
+    'same as the 45 minute class on Friday',
+    'class starts in 45 minutes',
+    'something between easy and hard',
+    'every other song a sprint',
+    'hills? not for me',
+    'stay away from hard intervals',
+    'go light on the sprints',
+    'cut the sprints',
+    '45+ minutes',
+    // sv
+    'kanske några spurter',
+    'nästan en timme',
+    'färre spurter den här gången',
+    'lite mindre än 45 minuter',
+    'förra passet hade 5 backar',
+    'gruppen tycker backar är tråkiga',
+    'vi kör aldrig spurter',
+    'passet börjar om 45 minuter',
+    'hellre intervaller än backar',
+    'strunta i spurterna',
+    'mina knän gillar inte backar',
+    'efter varje backe en spurt',
+    'det blir för hårt',
+    'samma som förra veckans 60 minuter',
+    'spurter eller backar?',
+    'undvik hårda intervaller',
+    // da
+    'måske nogle spurter',
+    'næsten en time',
+    'færre spurter denne gang',
+    'lidt under 45 minutter',
+    'sidste hold havde 5 bakker',
+    'holdet synes bakker er kedelige',
+    'vi kører aldrig spurter',
+    'holdet starter om 45 minutter',
+    'hellere intervaller end bakker',
+    'glem spurterne',
+    'mine knæ kan ikke lide bakker',
+    'efter hver bakke en spurt',
+    'det bliver for hårdt',
+    'samme som sidste uges 60 minutter',
+    'spurter eller bakker?',
+    'undlad de hårde intervaller',
+  ])('reads nothing from %j', (text) => {
+    expect(read(text)).toEqual({})
+  })
+
+  it('reads nothing from a plain sentence wrapped in doubt', () => {
+    const plain = [
+      '45 minute class, three climbs, eight sprints, hard',
+      '30 minute intervals with eight sprints',
+      'make it an hour, steady, with rock music',
+      'ett pass på 45 minuter, tre backar, lugnt, med musik',
+      'en løbetur på 45 minutter, otte spurter, stigende',
+      'progressive 20 min sprints, sprint finish',
+    ]
+    const before = ['maybe', 'almost', 'instead of', 'less', 'under', 'last week', 'yesterday', 'never', 'avoid', 'every', "don't want", 'not', 'kanske', 'inte', 'aldrig', 'undvik', 'hoppa över', 'måske', 'ikke', 'undgå', 'hver']
+    const after = ['or so', 'instead', 'not', '?', 'inte', 'ikke', 'eller så', 'maybe']
+    for (const sentence of plain) {
+      expect(Object.keys(read(sentence)).length, sentence).toBeGreaterThan(0)
+      const parts = sentence.split(', ')
+      const wrapped = [
+        ...before.map((sign) => parts.map((part) => `${sign} ${part}`).join(', ')),
+        ...after.map((sign) => parts.map((part) => `${part} ${sign}`).join(', ')),
+      ]
+      for (const text of wrapped) expect(read(text), text).toEqual({})
+    }
   })
 
   it('bounds what is absurd', () => {
@@ -198,13 +400,21 @@ describe('any text', () => {
   })
 
   it.each(['10 min, 999 climbs, 999 sprints, 999 intervals', '9'.repeat(100_000), 'no '.repeat(50_000), '1 h '.repeat(50_000), 'a'.repeat(100_000), '\u0000🚴‍♀️ 45'])(
-    'takes absurd input quickly (%#)',
-    (text) => {
-      const start = performance.now()
-      check(text)
-      expect(performance.now() - start).toBeLessThan(100)
-    },
+    'takes absurd input (%#)',
+    (text) => check(text),
   )
+
+  it.each(['no ', 'each harder ', '1 h and a ', 'sprints and ', '3 x '])('does work that grows about in line with %j', (piece) => {
+    const time = (chars: number) => {
+      const text = piece.repeat(Math.ceil(chars / piece.length)).slice(0, chars)
+      const start = performance.now()
+      for (let i = 0; i < 20; i += 1) sketchRide(text)
+      return performance.now() - start
+    }
+    time(MAX_CHARS) // warm up
+    // four times the text: about four times the work; squared work would be sixteen
+    expect(time(MAX_CHARS)).toBeLessThan(12 * time(MAX_CHARS / 4) + 50)
+  })
 
   it('reads no further than its limit', () => {
     expect(read(' '.repeat(MAX_CHARS) + '45 min')).toEqual({})

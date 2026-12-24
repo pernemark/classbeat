@@ -1,114 +1,113 @@
-// The climbs, sprints and intervals the words name, and what they deny. Pure.
+// The climbs, sprints and intervals the clauses name, and what they refuse. Pure.
 
-import { COLON, isBreak, numberAt, RANGE } from './rideTokens'
+import { kindOf, PART_KINDS, type Clause, type Topic } from './rideClause'
+import { COLON, numberAt, RANGE } from './rideTokens'
 import type { Count } from './rideRead'
 import * as w from './rideWords'
 
 export const MAX_COUNT: Record<w.PartKind, number> = { climbs: 10, sprints: 20, intervals: 20 }
 
-const KINDS: readonly w.PartKind[] = ['climbs', 'sprints', 'intervals']
-
-export function kindOf(token: string): w.PartKind | null {
-  return (
-    KINDS.find((kind) => w.PART_WORDS[kind].has(token) || w.PART_PREFIXES[kind].some((start) => token.startsWith(start))) ?? null
-  )
-}
-
-/** "no sprints", "inga stora backar": a negator before `i`, over fillers and other part words only. */
-export function denied(list: string[], i: number): boolean {
-  for (let j = i - 1; j >= Math.max(i - 4, 0); j -= 1) {
-    const token = list[j] ?? ''
-    if (w.NEGATORS.has(token)) return true
-    // "utan backar och spurter": "and" carries a denial only from one part word to the next
-    if (w.AND.has(token) && kindOf(list[j - 1] ?? '') !== null) continue
-    if (w.HEDGES.has(token) || !(w.NEGATION_FILLERS.has(token) || kindOf(token) !== null)) return false
-  }
-  return false
-}
-
-const SETS = /^(x|×|sets?|blocks?|rounds?|omgångar|omgange)$/
-
+const isTimes = (token: string | undefined) => token === 'x' || token === '×'
 const isUnit = (token: string) => token === 'm' || w.MINUTE_UNITS.has(token) || w.SECOND_UNITS.has(token) || w.HOUR_UNITS.has(token)
 
-/** The first number of "5-7" at its second. */
-function lowEnd(list: string[], i: number): number | null {
-  const link = list[i - 1]
+/** The count a number at `i` says; a range is its lower end, a zone or "3 x 4" is none. */
+function countAt(list: string[], i: number): number | null {
+  const number = numberAt(list, i)
+  const link = list[i - 1] ?? ''
+  if (number === null || isTimes(link) || link === 'zone' || link === 'zon') return null
   const low = link === RANGE || link === 'to' || link === 'till' || link === 'til' ? numberAt(list, i - 2) : null
-  return low ?? numberAt(list, i)
+  return low ?? number
 }
 
-/** The number that counts the part word at `i`: "three big climbs", "8 x 30 sec sprints". */
+/** The number directly before the part at `i`: "three big climbs", "8 x 30 sec sprints". */
 function countBefore(list: string[], i: number): number | null {
-  let skipped = 0
-  for (let j = i - 1; j >= 0 && skipped < 3; j -= 1) {
-    const token = list[j] ?? ''
-    if (isBreak(token) || w.COUNT_STOPS.has(token) || kindOf(token) !== null) return null
-    if (isUnit(token)) {
-      // "8 x 30 sec sprints" counts eight; "20 min sprints" counts none
-      const before = list[j - 2] === 'x' || list[j - 2] === '×' ? j - 3 : j - 2
-      return numberAt(list, j - 1) === null ? null : lowEnd(list, before)
-    }
-    const number = numberAt(list, j)
-    if (number !== null) {
-      // a zone's number, or the repetitions inside "3 sets of 4", is not the class's count
-      const set = SETS.test(list[j - 1] ?? '') || SETS.test(list[j - 2] ?? '')
-      return set || ['zone', 'zon'].includes(list[j - 1] ?? '') ? null : lowEnd(list, j)
-    }
-    // "a climb" is one; "a hill session" is not a count
-    if (w.ARTICLES.has(token)) {
-      // "every 10 min a sprint" is many; "a sprinter" is a person
-      const many = list.slice(Math.max(j - 5, 0), j).some((word) => w.EACH.has(word))
-      return many || w.CLASS_WORDS.has(list[i + 1] ?? '') ? null : 1
-    }
-    if (token !== 'x' && token !== '×') skipped += 1
-  }
-  return null
+  let j = i - 1
+  while (w.ADJECTIVES.has(list[j] ?? '') && j > i - 4) j -= 1
+  if (isTimes(list[j]) || list[j] === 'st' || list[j] === 'stk') j -= 1
+  const token = list[j] ?? ''
+  // "three 5 min climbs" and "8 x 30 sec sprints" count; "20 min sprints" does not
+  if (isUnit(token)) return numberAt(list, j - 1) === null ? null : countAt(list, isTimes(list[j - 2]) ? j - 3 : j - 2)
+  if (numberAt(list, j) !== null) return countAt(list, j)
+  // "a climb" is one; "a hill session" and "a sprinter" are not
+  const one = w.ARTICLES.has(token) && w.SINGULAR_PARTS.has(list[i] ?? '') && !w.CLASS_WORDS.has(list[i + 1] ?? '')
+  return one ? 1 : null
 }
 
 /** "sprints: 8", "sprints x 8". */
 function countAfter(list: string[], i: number): number | null {
   const link = list[i + 1]
-  if (link !== 'x' && link !== '×' && link !== COLON) return null
-  return isUnit(list[i + 3] ?? '') ? null : numberAt(list, i + 2)
-}
-
-/** "a sprinter", "sprinter friendly": a person, not a sprint. */
-function isPerson(list: string[], i: number): boolean {
-  return list[i] === 'sprinter' && (w.ARTICLES.has(list[i - 1] ?? '') || ['friendly', 'type'].includes(list[i + 1] ?? ''))
+  if (!isTimes(link) && link !== COLON) return null
+  const after = list[i + 3]
+  return after === undefined || isTimes(after) ? numberAt(list, i + 2) : null
 }
 
 /** "sprint finish", "spurt på slutet", "sprint at the end". */
-function atTheEnd(list: string[], i: number): boolean {
-  const after = list.slice(i + 1, i + 4)
-  const stop = after.findIndex(isBreak)
-  return (stop < 0 ? after : after.slice(0, stop)).some((token) => w.END_WORDS.has(token))
+const atTheEnd = (list: string[], i: number) => list.slice(i + 1, i + 4).some((token) => w.END_WORDS.has(token))
+
+interface Said {
+  counts: Set<number>
+  wanted: boolean
+  refused: boolean
 }
 
-export function readParts(list: string[]): Partial<Record<w.PartKind, Count>> & { finish?: true } {
-  const out: Partial<Record<w.PartKind, Count>> & { finish?: true } = {}
-  const counts: Partial<Record<w.PartKind, number>> = {}
-  const named = new Set<w.PartKind>()
-  const refused = new Set<w.PartKind>()
-  list.forEach((token, i) => {
-    if (w.FINISH_WORDS.has(token)) {
-      if (!denied(list, i)) out.finish = true
+/** What one plain clause says of the parts, and what a doubtful one leaves unread. */
+function sayClause({ words, plain, refused, unsure }: Clause): Map<Topic, Said | null> {
+  const out = new Map<Topic, Said | null>()
+  const at = (topic: Topic): Said => {
+    const said = out.get(topic) ?? { counts: new Set<number>(), wanted: false, refused: false }
+    out.set(topic, said)
+    return said
+  }
+  const repeats = words.some((token) => w.BLOCKS.has(token))
+  words.forEach((token, i) => {
+    const finish = w.FINISH_WORDS.has(token)
+    const kind = finish ? null : kindOf(token)
+    const topic: Topic | null = finish ? 'finish' : kind
+    if (topic === null) return
+    if (!plain || unsure.has(i)) {
+      out.set(topic, null)
       return
     }
-    const kind = kindOf(token)
-    if (kind === null || isPerson(list, i)) return
-    const count = countBefore(list, i) ?? countAfter(list, i)
-    if ((count === null && denied(list, i)) || count === 0 || (count !== null && w.NEGATORS.has(list[i - 2] ?? ''))) {
-      refused.add(kind)
-    } else if (kind === 'sprints' && atTheEnd(list, i) && (count === null || count === 1)) {
-      out.finish = true
-    } else {
-      named.add(kind)
-      if (count !== null) counts[kind] = Math.max(counts[kind] ?? 0, Math.min(Math.max(Math.round(count), 1), MAX_COUNT[kind]))
+    if (refused.has(i)) {
+      at(topic).refused = true
+      return
+    }
+    const count = kind === null || repeats ? null : (countBefore(words, i) ?? countAfter(words, i))
+    if (count === 0) at(topic).refused = true
+    else if (kind === 'sprints' && atTheEnd(words, i) && (count === null || count === 1)) at('finish').wanted = true
+    else {
+      const said = at(topic)
+      said.wanted = true
+      if (count !== null && kind !== null) said.counts.add(Math.min(Math.max(Math.round(count), 1), MAX_COUNT[kind]))
     }
   })
-  for (const kind of KINDS) {
-    if (named.has(kind)) out[kind] = counts[kind] ?? 'some'
-    else if (refused.has(kind)) out[kind] = 0
+  return out
+}
+
+/** Two clauses of a topic together. A doubtful one (null) is forgotten by a later plain one. */
+function both(before: Said | null | undefined, after: Said): Said {
+  if (!before) return after
+  return {
+    counts: new Set([...before.counts, ...after.counts]),
+    wanted: before.wanted || after.wanted,
+    refused: before.refused || after.refused,
+  }
+}
+
+export function readParts(clauses: Clause[]): Partial<Record<w.PartKind, Count>> & { finish?: true } {
+  const said = new Map<Topic, Said | null>()
+  for (const clause of clauses) {
+    for (const [topic, next] of sayClause(clause)) said.set(topic, next === null ? null : both(said.get(topic), next))
+  }
+  const out: Partial<Record<w.PartKind, Count>> & { finish?: true } = {}
+  const finish = said.get('finish')
+  if (finish?.wanted && !finish.refused) out.finish = true
+  for (const kind of PART_KINDS) {
+    const parts = said.get(kind)
+    // asked for and refused in one text: unread
+    if (!parts || parts.wanted === parts.refused) continue
+    const [only] = parts.counts
+    out[kind] = parts.refused ? 0 : parts.counts.size === 1 && only !== undefined ? only : 'some'
   }
   return out
 }

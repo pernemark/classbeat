@@ -1,7 +1,7 @@
 // The class length the words give, in minutes. Pure.
 
-import { kindOf } from './rideParts'
-import { isBreak, numberAt, RANGE } from './rideTokens'
+import { kindOf, type Clause } from './rideClause'
+import { numberAt, RANGE } from './rideTokens'
 import * as w from './rideWords'
 
 /** The backend's class lengths (`Brief.length_min`). */
@@ -50,6 +50,8 @@ function spanAt(list: string[], i: number): Span | null {
     return span(value * 60, 2)
   }
   if (number !== null && w.MINUTE_UNITS.has(word(1))) return span(number, 2)
+  // "30 sec" is a duration too; "90s pop" is not
+  if (number !== null && w.SECOND_UNITS.has(word(1)) && !w.MUSIC_WORDS.has(word(2))) return span(number / 60, 2)
   if (number !== null && word(1) === 'm' && number <= MAX_LENGTH && kindOf(word(2)) === null && !w.REPEATS.has(word(2))) return span(number, 2)
   return null
 }
@@ -59,7 +61,7 @@ function near(list: string[], from: number, step: 1 | -1, reach: number): string
   const out: string[] = []
   for (let n = 0; n < reach; n += 1) {
     const token = list[from + step * n]
-    if (token === undefined || isBreak(token)) break
+    if (token === undefined) break
     out.push(token)
   }
   return out
@@ -70,7 +72,7 @@ function isPart(list: string[], { start, end }: Span): boolean {
   const before = near(list, start - 1, -1, 3)
   const [first = '', second = ''] = before
   if (first === 'x' || first === '×') return true
-  if (w.SLICE.has(first) || (w.OF.has(first) && Object.values(w.PART_WORDS).some((words) => words.has(second)))) return true
+  if (w.OF.has(first) && kindOf(second) !== null) return true
   const after = near(list, end, 1, 2)
   return isOneOfThem(first, after) || [...before, ...after].some((token) => w.PART_OF_CLASS.has(token))
 }
@@ -82,40 +84,67 @@ function isOneOfThem(before: string, [noun = '', next = '']: string[]): boolean 
   return (numberAt([before], 0) ?? 0) >= 2
 }
 
-/** "a 45 minute ride", "make it 45 minutes", "ett pass på 45 minuter": the class's own length. */
-function isTheClass(list: string[], { start, end }: Span): boolean {
-  const [first = '', second = ''] = near(list, start - 1, -1, 2)
-  if ((w.IT.has(first) && w.MAKE.has(second)) || (w.OF.has(first) && w.CLASS_WORDS.has(second))) return true
-  return near(list, end, 1, 2).some((token) => w.CLASS_WORDS.has(token))
-}
+const isCompound = (token: string) => Object.values(w.PART_PREFIXES).some((starts) => starts.some((start) => token.startsWith(start)))
 
 /**
- * The class's length, within the backend's bounds. Parts are left out (under `MIN_LENGTH` is one).
- * Of two different lengths the one said to be the class's wins; with no such one, null: the sketch
- * assumes. A range counts as its lower end.
+ * The clause ties the length to the class: "a 45 minute ride", "make it 45 minutes", "ett pass på
+ * 45 minuter", "20 min sprintpass"; or, from 20 minutes on, it opens the clause and goes on "with"
+ * or names the parts ("30 minute intervals", "20 min sprints").
  */
-export function readLength(list: string[]): number | null {
-  const all = new Set<number>()
-  const ofClass = new Set<number>()
+function isTheClass(list: string[], { start, end, minutes }: Span): boolean {
+  const [first = '', second = ''] = near(list, start - 1, -1, 2)
+  if ((w.IT.has(first) && w.MAKE.has(second)) || (w.OF.has(first) && w.CLASS_WORDS.has(second))) return true
+  if (near(list, end, 1, 2).some((token) => w.CLASS_WORDS.has(token) || isCompound(token))) return true
+  const opens = start === 0 || (start === 1 && w.ARTICLES.has(first))
+  const next = list[end] ?? ''
+  return opens && minutes >= 20 && (next === 'with' || next === 'med' || (kindOf(next) !== null && !w.SINGULAR_PARTS.has(next)))
+}
+
+/** Every length written in the clause, a range counting as its lower end. */
+function spans(list: string[]): Span[] {
+  const out: Span[] = []
   for (let i = 0; i < list.length; i += 1) {
     const span = spanAt(list, i)
     if (span === null) continue
-    let { minutes } = span
-    let { start } = span
-    const link = list[start - 1] ?? ''
-    const low = numberAt(list, start - 2)
-    if (low !== null && low < minutes && (link === RANGE || link === 'to' || link === 'till' || link === 'til')) {
-      minutes = low
-      start -= 2
-    }
-    const whole = { ...span, start }
-    if (minutes >= MIN_LENGTH && !isPart(list, whole)) {
-      const length = Math.min(Math.round(minutes), MAX_LENGTH)
-      all.add(length)
-      if (isTheClass(list, whole)) ofClass.add(length)
-    }
+    const link = list[i - 1] ?? ''
+    const low = numberAt(list, i - 2)
+    const range = low !== null && low < span.minutes && (link === RANGE || link === 'to' || link === 'till' || link === 'til')
+    out.push(range ? { minutes: low, start: i - 2, end: span.end } : span)
     i = span.end - 1
   }
-  const [only] = all.size === 1 ? all : ofClass.size === 1 ? ofClass : []
-  return only ?? null
+  return out
+}
+
+/** A part word that is not refused, or a block word: a lone length beside it may be a part's. */
+const hasParts = ({ words, refused }: Clause) =>
+  words.some((token, i) => (kindOf(token) !== null && !refused.has(i)) || w.BLOCKS.has(token) || w.PART_OF_CLASS.has(token))
+
+const bounded = (minutes: number) => Math.min(Math.round(minutes), MAX_LENGTH)
+
+/**
+ * The class's length, within the backend's bounds: the one a plain clause ties to the class, or the
+ * only length in the whole text when its clause is plain and names no part. Else null, and the
+ * sketch assumes. Under `MIN_LENGTH` is a part's length.
+ */
+export function readLength(clauses: Clause[]): number | null {
+  const tied = new Set<number>()
+  let count = 0
+  let lone: number | null = null
+  for (const clause of clauses) {
+    const parts = hasParts(clause) // once: a clause may hold many lengths
+    for (const span of spans(clause.words)) {
+      count += 1
+      // a doubtful clause takes back what came before it
+      if (!clause.plain) {
+        tied.clear()
+        lone = null
+      } else if (span.minutes >= MIN_LENGTH && !isPart(clause.words, span)) {
+        if (isTheClass(clause.words, span)) tied.add(bounded(span.minutes))
+        else if (!parts) lone = bounded(span.minutes)
+      }
+    }
+  }
+  const [only] = tied
+  if (tied.size > 0) return tied.size === 1 ? (only ?? null) : null
+  return count === 1 ? lone : null
 }
