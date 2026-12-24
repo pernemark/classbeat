@@ -18,6 +18,8 @@ from typing import Final, NoReturn, Protocol
 
 from pydantic import SecretStr
 
+from classbeat.operator_words import SettingRefused
+
 KEY_MIN: Final = 32
 KEY_MAX: Final = 256
 FILE_NAME: Final = "spotdown_service_key"
@@ -33,7 +35,7 @@ def check_key(value: SecretStr | None) -> SecretStr | None:
         return None  # the empty placeholder: no key on this server
     visible = all("\x21" <= c <= "\x7e" for c in key)
     if not (KEY_MIN <= len(key) <= KEY_MAX and visible):
-        raise ValueError(
+        raise SettingRefused(
             f"{FILE_NAME} must be {KEY_MIN} to {KEY_MAX} printable ASCII characters without"
             " whitespace"
         )
@@ -49,7 +51,7 @@ class ServiceKey:
     def __init__(self, value: SecretStr) -> None:
         checked = check_key(value)
         if checked is None:
-            raise ValueError(f"{FILE_NAME} is empty")
+            raise SettingRefused(f"{FILE_NAME} is empty")
         self._value = checked
 
     def bearer(self) -> str:

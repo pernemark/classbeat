@@ -23,6 +23,7 @@ def _settings_of(config: uvicorn.Config) -> dict[str, Any]:
         "loop": config.loop,
         "access_log": config.access_log,
         "proxy_headers": config.proxy_headers,
+        "ws": config.ws,
         "timeout_graceful_shutdown": config.timeout_graceful_shutdown,
     }
 
@@ -42,6 +43,7 @@ def test_main_runs_uvicorn_with_the_json_logging(monkeypatch: pytest.MonkeyPatch
         # Our own access log replaces uvicorn's, and X-Forwarded-For is read by classbeat.auth.
         "access_log": False,
         "proxy_headers": False,
+        "ws": "none",  # HTTP only (#1648)
         # Open requests get a bounded time after SIGTERM (#116 item 3).
         "timeout_graceful_shutdown": GRACEFUL_SHUTDOWN_SECONDS,
     }

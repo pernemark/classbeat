@@ -21,6 +21,8 @@ import re
 from typing import Final
 from urllib.parse import urlsplit
 
+from classbeat.operator_words import SettingRefused
+
 SCHEME: Final = "https"
 PORT: Final = 443
 URL_MAX: Final = 300
@@ -31,7 +33,7 @@ _LOCAL_NAMES: Final = frozenset({"localhost"})
 _LOCAL_SUFFIXES: Final = (".local", ".internal", ".localhost")
 
 
-class PlayerUrlRefused(ValueError):
+class PlayerUrlRefused(SettingRefused):
     """``CLASSBEAT_PLAYER_BASE_URL`` breaks a rule; the message names it, never the value."""
 
 

@@ -41,6 +41,8 @@ from classbeat.player.delivery import run_player_delivery
 from classbeat.playlists.runtime import playlists_runtime
 from classbeat.preview import render_kind  # noqa: F401 - registers preview_render (#1394)
 from classbeat.preview import storage as preview_storage
+from classbeat.process_reports import take_process_reports
+from classbeat.settings_start import load_settings
 from classbeat.spotdown import studio_tracks_config
 from classbeat.spotdown.scope_key import scope_key
 from classbeat.swedebeat_studio import (  # noqa: F401 - each registers its kind on import
@@ -132,7 +134,7 @@ def main() -> int:
     # through the outbound allowlist (ADR 0006 §9).
     # Without a model host until the settings say which providers the worker can use.
     install_worker_allowlist()
-    settings = Settings()
+    settings = load_settings()
     configure_logging(settings.log_level)
     try:
         check_worker_model_provider(settings)
@@ -162,4 +164,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    take_process_reports()
     sys.exit(main())
