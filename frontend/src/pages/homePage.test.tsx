@@ -30,7 +30,7 @@ describe('Home', () => {
   it('greets the user and shows recent classes as rows', async () => {
     home({ 'GET /api/connections': { connections: [MOWL] } })
     renderAt('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome back' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Tuesday climb' })).toHaveAttribute('href', expect.stringMatching(/^\/en\/classes\//))
     expect(screen.getByRole('img', { name: /Class profile/ })).toBeInTheDocument()
     const recent = screen.getByRole('region', { name: 'Recent classes' })
@@ -38,10 +38,29 @@ describe('Home', () => {
     expect(within(recent).getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/en/classes')
   })
 
+  it('greets a new user without "Welcome back", with the same heading before and after the class list arrives', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    home({
+      'GET /api/classes': () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    })
+    renderAt('/')
+    const title = await screen.findByRole('heading', { level: 1, name: 'Welcome' })
+    const before = title.parentElement?.textContent
+    expect(before).toContain('Design a class in a minute.')
+    expect(screen.getByText('Loading your classes')).toBeInTheDocument()
+    answer(json({ classes: [] }))
+    expect(await screen.findByText('No classes yet. Your first one will show up here.')).toBeInTheDocument()
+    expect(title.parentElement?.textContent).toBe(before)
+    expect(screen.queryByText(/Welcome back/)).toBeNull()
+  })
+
   it('has an Afterburn title block: eyebrow, display title and one intro line', async () => {
     home()
     renderAt('/')
-    const title = await screen.findByRole('heading', { level: 1, name: 'Welcome back' })
+    const title = await screen.findByRole('heading', { level: 1, name: 'Welcome' })
     expect(title.parentElement).toHaveTextContent('Home')
     expect(title.parentElement).toHaveTextContent('Design a class in a minute')
   })

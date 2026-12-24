@@ -123,6 +123,10 @@ exists today (2026-10-30):
 >   glows on focus, chips, length and music-source cards, **Design my class** with the classes-left
 >   line; beside it the sketch on the stage and "What happens next" in three steps. A missing
 >   connection is a warning card inside "Music from" with its connect action, not a bare sentence.
+>   *Amended 2026-12-24 (#1655, owner): there is no length card and no music-source card. Under the brief
+>   box comes one group with the sport and the music, then **Design my class** (in the composer: **Start**),
+>   then the classes-left line with the plan's class length, the starter chips and the other notes. The
+>   whole button is on the first screen at 390×844. The missing-MOWL warning card is unchanged.*
 > - **Music.** A title block with the Spotify attribution and "Playlists we made" as a tile grid.
 >   *("Your playlists in MOWL", a grid or an empty-state card, was removed on 2026-11-19, #1285.)*
 >

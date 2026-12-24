@@ -49,7 +49,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, Props<TextareaHTMLAttrib
           id={id}
           rows={4}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className={cn(CONTROL, 'py-2', className)}
+          className={cn(CONTROL, 'py-2 font-sans', className)}
           {...area}
         />
       </Labelled>

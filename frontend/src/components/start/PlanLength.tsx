@@ -2,8 +2,8 @@ import { useT } from '../../i18n/I18n'
 import type { PlanAllowance } from '../newclass/usePlanAllowance'
 
 /**
- * The Length card's note: the plan's class length once known, a skeleton line while the plan is still loading,
- * and a plain sentence when it could not be read (the server still enforces the cap), so the card is never empty.
+ * The plan's class length as a note beside the classes-left line: a skeleton line while the plan is still loading,
+ * and a plain sentence when it could not be read (the server still enforces the cap).
  */
 export function PlanLength({ allowed, settled }: { allowed: PlanAllowance['allowed']; settled: boolean }) {
   const t = useT()
@@ -17,7 +17,7 @@ export function PlanLength({ allowed, settled }: { allowed: PlanAllowance['allow
   if (!settled) {
     return (
       <p
-        className="m-0 h-5 w-3/4 rounded-sm bg-raised motion-safe:animate-pulse"
+        className="m-0 h-5 w-48 max-w-full rounded-sm bg-raised motion-safe:animate-pulse"
         data-testid="plan-length-loading"
         role="status"
         aria-label={t('common.loading')}

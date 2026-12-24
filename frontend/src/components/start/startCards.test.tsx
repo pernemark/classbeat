@@ -35,7 +35,7 @@ describe('start screen cards', () => {
   })
 })
 
-describe('the Length note', () => {
+describe("the plan's length note", () => {
   it('shows a skeleton while the plan loads, the cap once known, and a plain sentence if it could not be read', async () => {
     const { rerender } = show(<PlanLength allowed={null} settled={false} />)
     expect(await screen.findByTestId('plan-length-loading')).toBeInTheDocument()
