@@ -5,6 +5,7 @@ what they write. Each case also checks that its line is there, so a case that di
 
 import socket
 import sys
+from base64 import b64encode
 from pathlib import Path
 from typing import Any
 
@@ -110,7 +111,8 @@ def test_upgrade_and_malformed_requests(tmp_path: Path) -> None:
     with web(tmp_path, CLASSBEAT_LOG_LEVEL=LEVEL) as running:
         socket_headers = (
             "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"
-            "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Protocol: {mark}\r\n"
+            f"Sec-WebSocket-Key: {b64encode(bytes(16)).decode()}\r\n"
+            "Sec-WebSocket-Protocol: {mark}\r\n"
         )
         for target in ("/api/jobs/1/events?{mark}", "/live%3F{mark}", "/live#{mark}"):
             ask(running, target, extra=socket_headers)
