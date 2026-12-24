@@ -240,6 +240,7 @@ const da: Catalogue = {
   'error.server': 'Noget gik galt på serveren. Prøv igen om lidt.',
   'error.network': 'Serveren kunne ikke nås. Tjek din forbindelse.',
   'read.failed': 'Det kunne ikke indlæses.',
+  'read.stale': 'Din anmodning gik igennem, men siden kunne ikke opdateres.',
   'error.noAnswer': 'Serveren svarede ikke i tide. Prøv igen.',
   'error.generic': 'Det virkede ikke. Prøv igen.',
 
@@ -1859,7 +1860,7 @@ const da: Catalogue = {
   'swnext.checking': 'Tjekker dine mix i MOWL',
   'swnext.prefOff': 'Swedebeat er slået fra. Åbn {link} for at tilslutte og bruge trinnet.',
   'swnext.accountPage': 'din kontoside',
-  'swnext.prefUnknown': 'Vi kunne ikke tjekke din Swedebeat-indstilling. Genindlæs siden for at designe holdet på mixet.',
+  'swnext.prefUnknown': 'Vi kunne ikke tjekke din Swedebeat-indstilling.',
   'swnext.verified': 'Mixet er verificeret',
   'swnext.design': 'Design holdet',
   'swnext.checkAgain': 'Tjek igen',

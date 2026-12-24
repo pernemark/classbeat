@@ -107,7 +107,9 @@ export function NextStep({
   const [jobProblem, setJobProblem] = useState<string | null>(null)
   // The user's "I use Swedebeat" (#525): starting this step and designing on the mix need it.
   // `unknown` when it could not be read: the page then claims nothing about the switch.
-  const [preference, setPreference] = useState<'on' | 'off' | 'unknown' | null>(null)
+  const setting = useRead(getConnectionsView)
+  const preference =
+    setting.data !== undefined ? (setting.data.swedebeat.usesSwedebeat ? 'on' : 'off') : setting.failure !== null ? 'unknown' : null
   const action = useAction()
   const locked = useRef(false)
   const alive = useRef(true)
@@ -118,21 +120,6 @@ export function NextStep({
     alive.current = true
     return () => {
       alive.current = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let live = true
-    getConnectionsView().then(
-      (view) => {
-        if (live) setPreference(view.swedebeat.usesSwedebeat ? 'on' : 'off')
-      },
-      () => {
-        if (live) setPreference('unknown')
-      },
-    )
-    return () => {
-      live = false
     }
   }, [])
 
@@ -170,6 +157,10 @@ export function NextStep({
         }
         const fresh = await getHandoff(classId)
         if (alive.current && fresh !== null) setHandoff(fresh)
+      } catch (error) {
+        // The check was accepted: a read of it that brings nothing is not the check failing.
+        if (!(error instanceof NoAnswerError)) throw error
+        if (alive.current) setJobProblem(t('read.stale'))
       } finally {
         if (alive.current) setWaiting(false)
       }
@@ -184,7 +175,7 @@ export function NextStep({
       setExpired(true)
       setHandoff(null)
     }
-    return error instanceof NoAnswerError ? t('error.noAnswer') : swedebeatError(error)
+    return swedebeatError(error)
   }
 
   const press = () => {
@@ -317,10 +308,10 @@ export function NextStep({
           />
         </p>
       ) : null}
-      {preference === 'unknown' ? (
-        <p className="m-0 text-muted" data-testid="preference-unknown">
-          {t('swnext.prefUnknown')}
-        </p>
+      {setting.failure !== null && setting.data === undefined ? (
+        <div data-testid="preference-unknown">
+          <ReadFailed failure={setting.failure} reading={setting.reading} onRetry={setting.retry} message={t('swnext.prefUnknown')} />
+        </div>
       ) : null}
       {jobProblem !== null ? <Notice kind="error">{jobProblem}</Notice> : null}
       {reconnect ? <ReconnectPrompt /> : null}

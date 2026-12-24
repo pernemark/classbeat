@@ -29,6 +29,9 @@ beforeEach(() => {
   window.sessionStorage.clear()
 })
 
+/** The class page also reads the approved list's job, to know whether the class is a studio class. */
+const CLASS_PAGE = { ...SESSION_ROUTES, [`GET /api/jobs/${JOB_ID}`]: jobBody('completed', { kind: 'song_pick' }) }
+
 describe('the Designing page of a song pick', () => {
   it('shows the phase-1 stages in words and marks the running one', async () => {
     fakeApi({
@@ -354,7 +357,7 @@ describe('the class page', () => {
 
   it('shows the own playlist link only as a Spotify playlist link', async () => {
     fakeApi({
-      ...SESSION_ROUTES,
+      ...CLASS_PAGE,
       ...classRoutes({
         cls: {
           songs: SONGS,
@@ -372,7 +375,7 @@ describe('the class page', () => {
 
   it('drops a link that is not a Spotify playlist link', async () => {
     fakeApi({
-      ...SESSION_ROUTES,
+      ...CLASS_PAGE,
       ...classRoutes({ cls: { songs: SONGS, playlist: { name: 'Mix', link: 'https://evil.example/x' } } }),
       [`GET ${LIST_PATH}`]: listBody({ status: 'approved' }),
     })
@@ -382,7 +385,7 @@ describe('the class page', () => {
   })
 
   it('has no Change songs for a class whose music AI did not pick', async () => {
-    fakeApi({ ...SESSION_ROUTES, ...classRoutes() })
+    fakeApi({ ...CLASS_PAGE, ...classRoutes() })
     renderAt(`/classes/${CLASS_ID}`)
     await screen.findByText('Tuesday climb')
     expect(screen.queryByRole('region', { name: 'Change songs' })).toBeNull()
@@ -390,7 +393,7 @@ describe('the class page', () => {
 
   it('starts revise_songs for the marked songs from the current version', async () => {
     const api = fakeApi({
-      ...SESSION_ROUTES,
+      ...CLASS_PAGE,
       ...classRoutes({ cls: { songs: SONGS } }),
       [`GET ${LIST_PATH}`]: listBody({ status: 'approved' }),
       'GET /api/connections': connectionsBody(),
@@ -426,7 +429,7 @@ describe('the class page', () => {
 
   it('can change all songs, and words not_song_picked', async () => {
     const api = fakeApi({
-      ...SESSION_ROUTES,
+      ...CLASS_PAGE,
       ...classRoutes({ cls: { songs: SONGS } }),
       [`GET ${LIST_PATH}`]: listBody({ status: 'approved' }),
       'GET /api/connections': connectionsBody(),
@@ -516,7 +519,7 @@ describe('a request that only asks for other songs (use_change_songs)', () => {
 
   function routes(cls: Record<string, unknown>) {
     return {
-      ...SESSION_ROUTES,
+      ...CLASS_PAGE,
       ...classRoutes({ cls, messages: [message(1, 'user', 'Other <b>songs</b> please')] }),
       [`GET /api/jobs/${REVISE_JOB}`]: jobBody('failed', { id: REVISE_JOB, error_category: 'use_change_songs' }),
       [`GET ${LIST_PATH}`]: listBody({ status: 'approved' }),
@@ -639,7 +642,7 @@ describe('the refusals of starting a song job', () => {
     it(`words ${code} when a change is started`, async () => {
       const SONGS = { state: 'approved', job_id: JOB_ID, revision_id: LIST_ID, content_hash: HASH, expires_at: null }
       fakeApi({
-        ...SESSION_ROUTES,
+        ...CLASS_PAGE,
         ...classRoutes({ cls: { songs: SONGS } }),
         [`GET ${LIST_PATH}`]: listBody({ status: 'approved' }),
         'GET /api/connections': connectionsBody(),

@@ -17,7 +17,7 @@ const PlayerConnection = lazy(() => import('./PlayerConnection').then((m) => ({ 
  * player's link returns (`?result=`), opens the dialog; closing it goes back to
  * `/account#connections`, so the result is not shown twice.
  */
-export function PlayerRow() {
+export function PlayerRow({ held = false }: { held?: boolean }) {
   const t = useT()
   const { path, navigate } = useRouter()
   const fromAddress = path === PLAYER_PATH
@@ -42,7 +42,7 @@ export function PlayerRow() {
   return (
     <>
       {read.data === undefined && read.failure !== null ? (
-        <ConnectionUnread name={t('player.name')} failure={read.failure} reading={read.reading} onRetry={read.retry} />
+        <ConnectionUnread name={held || fromAddress ? t('player.name') : null} failure={read.failure} reading={read.reading} onRetry={read.retry} />
       ) : null}
       {offered ? (
         <ConnectionTile

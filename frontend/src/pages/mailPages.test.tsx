@@ -28,7 +28,7 @@ describe('sign-up', () => {
   })
 
   it('shows the invite error in plain words', async () => {
-    fakeApi({ 'POST /api/auth/signup': reason(400, 'invalid_invite') })
+    fakeApi({ 'POST /api/auth/signup': reason(400, 'invalid_invite'), 'GET /api/auth/oauth/providers': { providers: [] } })
     renderAt('/signup')
     type('Email', 'ann@example.test')
     type('Password', 'correct horse battery')

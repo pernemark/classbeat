@@ -6,6 +6,7 @@ import { dateTime } from '../../i18n/format'
 import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
 
 function when(iso: string): string {
   return dateTime(iso)
@@ -20,7 +21,8 @@ function when(iso: string): string {
  */
 export function Devices({ busy, onSignOutEverywhere }: { busy: boolean; onSignOutEverywhere: () => void }) {
   const t = useT()
-  const { data: devices, failure, reading, retry, reload } = useRead(listDevices)
+  const read = useRead(listDevices)
+  const { data: devices, failure, reading, retry, reload } = read
   const action = useAction()
 
   const signOut = (id: string) => {
@@ -33,6 +35,7 @@ export function Devices({ busy, onSignOutEverywhere }: { busy: boolean; onSignOu
   return (
     <Section title={t('devices.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <ReadStale read={read} />
       {devices === undefined && failure !== null ? (
         <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('devices.loadFailed')} />
       ) : null}

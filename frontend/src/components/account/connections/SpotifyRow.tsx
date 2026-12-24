@@ -18,7 +18,14 @@ export const SPOTIFY_PATH = '/account/spotify'
  * screens, and the return from Spotify) opens the dialog; closing it goes back to
  * `/account#connections`, so the callback result is not shown twice.
  */
-export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['status'] | null) => void }) {
+export function SpotifyRow({
+  onStatus,
+  held = false,
+}: {
+  onStatus?: (status: SpotifyStatus['status'] | null) => void
+  /** The connections list has a Spotify row for this user. */
+  held?: boolean
+}) {
   const t = useT()
   const { path, navigate } = useRouter()
   const fromAddress = path === SPOTIFY_PATH
@@ -46,7 +53,7 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
   return (
     <>
       {read.data === undefined && read.failure !== null ? (
-        <ConnectionUnread name={t('spot.title')} failure={read.failure} reading={read.reading} onRetry={read.retry} />
+        <ConnectionUnread name={held || fromAddress ? t('spot.title') : null} failure={read.failure} reading={read.reading} onRetry={read.retry} />
       ) : null}
       {status !== null ? (
         <ConnectionTile

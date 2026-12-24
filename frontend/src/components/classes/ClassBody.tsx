@@ -17,7 +17,7 @@ import { RequestBlock } from './RequestBlock'
 import { PlanningView } from './PlanningView'
 import { DesigningView } from './DesigningView'
 import { useArriving } from '../../hooks/useArriving'
-import { useSubmitPending } from '../../hooks/useSubmitPending'
+import { ClassReads } from './ClassReads'
 import { readingOf, requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
 import { Workspace, type WorkspaceTab } from './Workspace'
@@ -78,7 +78,7 @@ export function ClassBody({
   // other class (#1173).
   const studioView = useStudioTimeline(classId, summary.currentRevisionId, summary.openJob === null, summary.studio)
   // A studio class's songs are the studio's own; the legacy song panels do not apply (#1119).
-  const kind = useClassKind(summary, studioView)
+  const { kind, unread } = useClassKind(summary, studioView)
   const studio = kind === 'studio'
   // The legacy panels wait until the kind is known (a studio class has no legacy song list).
   const legacySongs = kind === 'other'
@@ -103,8 +103,6 @@ export function ClassBody({
   const request = requestOf(messages)
   const items = readingOf(shown.status === 'ready' ? shown.revision : null, handoff.items)
   const job = summary.openJob
-  // A change queued while designing becomes a revision once the first version is there.
-  useSubmitPending(classId, summary.currentRevisionId !== null, job === null, reload)
   return (
     <div className={`mx-auto flex w-full flex-col gap-5 ${early === null ? 'max-w-6xl' : 'max-w-[88rem]'}`}>
       <p className="m-0">
@@ -126,6 +124,7 @@ export function ClassBody({
         }}
         early={early}
       />
+      <ClassReads classId={classId} hasVersion={summary.currentRevisionId !== null} idle={job === null} reload={reload} kind={unread} />
       <UncertainWrite classId={summary.id} version={save.version} onDecided={save.decided} onChanged={reload} />
       {player.offered ? (
         <Suspense fallback={null}>

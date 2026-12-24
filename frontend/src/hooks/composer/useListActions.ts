@@ -2,13 +2,12 @@ import { useState } from 'react'
 import { approveAndSave } from '../../api/approveAndSave'
 import type { ClassSummary } from '../../api/classes'
 import { approveRefusal, startError } from '../../api/songMessages'
-import type { Song } from '../../api/songs'
+import type { Song, SongList } from '../../api/songs'
 import { swapSong } from '../../api/swapSong'
 import { useAction } from '../../components/forms'
-import type { useSongsOfClass } from './useSongsOfClass'
 
 /** What the composer workspace does to its song list: swap a song, approve the list, run a job start. */
-export function useListActions(classId: string, summary: ClassSummary, list: ReturnType<typeof useSongsOfClass>, reload: () => void) {
+export function useListActions(classId: string, summary: ClassSummary, list: SongList | null, reload: () => void) {
   // The song list a successful swap replaced; it stays on screen until the reads bring the new one.
   const [replaced, setReplaced] = useState<string | null>(null)
   const act = useAction()

@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 export function DeleteAccount({ email }: { email: string }) {
   const t = useT()
   const guard = useGuard()
-  const { refresh } = useSession()
+  const { refresh, ended } = useSession()
   const { navigate } = useRouter()
   const action = useAction()
   const [open, setOpen] = useState(false)
@@ -36,10 +36,11 @@ export function DeleteAccount({ email }: { email: string }) {
         await guard(() => deleteAccount(confirmEmail))
         return true
       })
-      .then(async (deleted) => {
+      .then((deleted) => {
         if (deleted === true) {
-          await refresh()
+          ended()
           navigate('/')
+          void refresh()
         }
       })
   }

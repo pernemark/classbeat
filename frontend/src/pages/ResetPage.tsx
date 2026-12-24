@@ -93,7 +93,7 @@ function ChoosePassword({ token }: { token: string }) {
   const [password, setPassword] = useState('')
   const [done, setDone] = useState(false)
   const action = useAction()
-  const { refresh } = useSession()
+  const { refresh, ended } = useSession()
 
   useEffect(() => {
     let current = true
@@ -128,8 +128,9 @@ function ChoosePassword({ token }: { token: string }) {
       const keepPasskeys = shown.passkeys.filter((p) => !removePasskeys.has(p.id)).map((p) => p.id)
       await completeReset(token, password, keep, keepPasskeys)
       // A reset revokes every session: update the nav without a reload.
-      await refresh()
       setDone(true)
+      ended()
+      await refresh()
     })
   }
 

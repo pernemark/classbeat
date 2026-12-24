@@ -77,7 +77,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
   const stored = usePendingMessages(classId, summary, flag === 'on')
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
-  const list = useSongsOfClass(classId, summary.songs)
+  const { list, read: songList } = useSongsOfClass(classId, summary.songs)
   const currentOrigin = revisions.find((r) => r.id === summary.currentRevisionId)?.origin ?? null
   // The music question and Spotify gate the song search while it has not started for the current sketch.
   const decision = summary.composer.musicDecision
@@ -158,9 +158,17 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
       {shown.status === 'failed' ? (
         <ReadFailed failure={shown.failure} reading={shown.reading} onRetry={shown.retry} message={t('class.page.versionFailed')} />
       ) : null}
+      {songList.failure !== null && list === null ? (
+        <ReadFailed failure={songList.failure} reading={songList.reading} onRetry={songList.retry} message={t('songs.change.loadFailed')} />
+      ) : null}
+      {stored.failure !== null && !(ready && stored.messages === null) ? (
+        // The approve bar says it itself; anywhere else the driver would wait with nothing said.
+        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.refresh} message={t('cw.approve.checkFailed')} />
+      ) : null}
       {ready ? (
         <ApproveBar holding={pending !== null} checking={stored.messages === null} checkFailed={stored.failed || unchecked} onRetryCheck={unchecked ? onRetryFlag : stored.refresh} busy={approve.busy || running || list?.id === replaced} error={approve.error} onApprove={onApprove} notAsked={notAsked} />
-      ) : (
+      ) : songList.failure !== null && list === null && summary.songs.state === 'waiting' ? null : (
+        // Without the waiting list the page cannot say what there is to save: the retry above is the way on.
         <SaveArea flow={save} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
       )}
       <MorePanel

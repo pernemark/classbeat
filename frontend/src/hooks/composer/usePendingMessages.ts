@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listPending, type PendingMessage } from '../../api/pendingMessages'
+import { failureOf, type ReadFailure } from '../../lib/readState'
 
 /**
  * The class's stored chat messages (ADR 0038 section 8). Read when the page mounts, whenever
@@ -15,11 +16,20 @@ export function usePendingMessages(
   classId: string,
   version: unknown,
   enabled: boolean,
-): { messages: PendingMessage[] | null; failed: boolean; refresh: () => void } {
+): {
+  messages: PendingMessage[] | null
+  failed: boolean
+  /** Why the last read failed, and whether another is open. */
+  failure: ReadFailure | null
+  reading: boolean
+  refresh: () => void
+} {
   const [messages, setMessages] = useState<PendingMessage[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<ReadFailure | null>(null)
+  const [reading, setReading] = useState(false)
   const [round, setRound] = useState(0)
   const refresh = useCallback(() => {
+    setReading(true)
     setRound((n) => n + 1)
   }, [])
   useEffect(() => {
@@ -29,15 +39,18 @@ export function usePendingMessages(
       (found) => {
         if (abort.signal.aborted) return
         setMessages(found)
-        setFailed(false)
+        setFailure(null)
+        setReading(false)
       },
-      () => {
-        if (!abort.signal.aborted) setFailed(true)
+      (error: unknown) => {
+        if (abort.signal.aborted) return
+        setFailure(failureOf(error))
+        setReading(false)
       },
     )
     return () => {
       abort.abort()
     }
   }, [classId, version, round, enabled])
-  return { messages, failed, refresh }
+  return { messages, failed: failure !== null, failure, reading, refresh }
 }

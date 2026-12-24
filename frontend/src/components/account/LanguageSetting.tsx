@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { setAccountLocale } from '../../api/locale'
 import { useSession } from '../../auth/SessionContext'
 import { useT } from '../../i18n/I18n'
@@ -16,7 +16,8 @@ export function LanguageSetting() {
   const action = useAction()
   const id = useId()
   const codes = offeredLanguages(offered)
-  const saved = session?.user?.locale ?? null
+  const [chosen, setChosen] = useState<string | null>()
+  const saved = chosen !== undefined ? chosen : (session?.user?.locale ?? null)
   if (codes.length < 2) return null
 
   const choose = (value: string) => {
@@ -24,7 +25,9 @@ export function LanguageSetting() {
     void action.run(async () => {
       await setAccountLocale(next)
       chooseLanguage(next)
-      await refresh()
+      setChosen(next)
+      // With no answer the session still says the old language: the saved choice is shown meanwhile.
+      if ((await refresh()) !== null) setChosen(undefined)
     })
   }
 

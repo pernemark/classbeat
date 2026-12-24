@@ -83,7 +83,7 @@ export function AccountPage() {
  */
 function Account() {
   const t = useT()
-  const { session, refresh } = useSession()
+  const { session, refresh, ended } = useSession()
   const { navigate, path } = useRouter()
   const outcome = useQuery().get('oauth')
   // /account/spotify and /account/player are Connections with that service's dialog open.
@@ -101,8 +101,9 @@ function Account() {
   const signOut = (everywhere: boolean) => {
     void action.run(async () => {
       await (everywhere ? logoutAll() : logout())
-      await refresh()
+      ended()
       navigate('/signin')
+      void refresh()
     })
   }
 

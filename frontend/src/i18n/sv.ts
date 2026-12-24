@@ -238,6 +238,7 @@ const sv: Catalogue = {
   'error.server': 'Något gick fel på servern. Försök igen om en stund.',
   'error.network': 'Det gick inte att nå servern. Kontrollera din anslutning.',
   'read.failed': 'Det gick inte att läsa in.',
+  'read.stale': 'Din begäran gick igenom, men sidan kunde inte uppdateras.',
   'error.noAnswer': 'Servern svarade inte i tid. Försök igen.',
   'error.generic': 'Det fungerade inte. Försök igen.',
 
@@ -1872,7 +1873,7 @@ const sv: Catalogue = {
   'swnext.checking': 'Kontrollerar dina mixar i MOWL',
   'swnext.prefOff': 'Swedebeat är avstängt. Öppna {link} för att ansluta det och använda steget.',
   'swnext.accountPage': 'din kontosida',
-  'swnext.prefUnknown': 'Vi kunde inte kontrollera din Swedebeat-inställning. Ladda om sidan för att utforma passet på mixen.',
+  'swnext.prefUnknown': 'Vi kunde inte kontrollera din Swedebeat-inställning.',
   'swnext.verified': 'Mixen är verifierad',
   'swnext.design': 'Utforma passet',
   'swnext.checkAgain': 'Kontrollera igen',

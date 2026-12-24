@@ -34,6 +34,8 @@ interface View {
   swedebeat: Connection | null
   access: SwedebeatAccess
   qrEnabled: boolean
+  /** The providers the user has a connection row for: those they are known to be offered. */
+  held: string[]
 }
 
 /**
@@ -72,10 +74,20 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
       swedebeat: all.connections.find((item) => item.provider === 'swedebeat') ?? null,
       access: all.swedebeat,
       qrEnabled: all.mowlQrEnabled,
+      held: all.connections.map((item) => item.provider),
     })
   }, [])
+  // Read after a change: the change went through, so a read that brings nothing is shown as stale.
   const load = useCallback(async () => {
-    show(await getConnectionsView())
+    await getConnectionsView().then(
+      (all) => {
+        show(all)
+        setFailure(null)
+      },
+      (error: unknown) => {
+        setFailure(failureOf(error))
+      },
+    )
   }, [show])
 
   useEffect(() => {
@@ -145,7 +157,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     )
   if (view === null) return <p>{t('common.loading')}</p>
 
-  const { mowl, swedebeat, access } = view
+  const { mowl, swedebeat, access, held } = view
   const words = {
     connected: t('mowl.statusConnected'),
     again: t('mowl.statusAgain'),
@@ -205,6 +217,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
       </h2>
       {note ? <Notice kind="success">{note}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {failure !== null ? <ReadFailed failure={failure} reading={reading} onRetry={retry} stale /> : null}
       <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
         <ConnectionTile
           testId="connection-mowl"
@@ -218,8 +231,8 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
               : askConnect('mowl', mowl ? t('mowl.connectAgainButton') : t('mowl.connectButton'), t('conn.connect'))
           }
         />
-        <SpotifyRow onStatus={setSpotify} />
-        <PlayerRow />
+        <SpotifyRow onStatus={setSpotify} held={held.includes('spotify')} />
+        <PlayerRow held={held.includes('player')} />
         <ConnectionTile
           testId="connection-swedebeat"
           mark="Sb"

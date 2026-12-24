@@ -11,6 +11,8 @@ interface Props {
   onRetry: () => void
   /** What to say when the read failed; an unanswered one always says that no answer came. */
   message?: string
+  /** A change went through and only the read after it brought nothing: say that, never that it failed. */
+  stale?: boolean
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * out while the retry is open, so a second failure is announced again. When the content arrives and
  * takes this box's place while it holds the focus, the focus goes to what contained it.
  */
-export function ReadFailed({ failure, reading = false, onRetry, message }: Props) {
+export function ReadFailed({ failure, reading = false, onRetry, message, stale = false }: Props) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
 
@@ -43,7 +45,7 @@ export function ReadFailed({ failure, reading = false, onRetry, message }: Props
         <Notice key="reading">{t('common.loading')}</Notice>
       ) : (
         <Notice key="failed" kind="error">
-          {failure === 'unanswered' ? t('error.noAnswer') : (message ?? t('read.failed'))}
+          {stale ? t('read.stale') : failure === 'unanswered' ? t('error.noAnswer') : (message ?? t('read.failed'))}
         </Notice>
       )}
       <Button

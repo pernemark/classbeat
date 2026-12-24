@@ -132,7 +132,7 @@ function StepUpDialog({
   busy: boolean
   onBusy: (busy: boolean) => void
 }) {
-  const { refresh } = useSession()
+  const { refresh, ended } = useSession()
   const [code, setCode] = useState('')
   const [unknown, setUnknown] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -157,7 +157,8 @@ function StepUpDialog({
         setBusy(false)
         if (caught instanceof ApiError && caught.status === 401) {
           onDone('cancelled')
-          void refresh() // the session is gone: the page asks the admin to sign in again
+          ended() // the session is gone: the page asks the admin to sign in again
+          void refresh()
         } else if (isReason(caught, 409, 'totp_not_enabled') || isReason(caught, 403, 'mfa_required')) {
           onDone('mfa')
         } else {

@@ -21,6 +21,7 @@ import { ConsentSwitch } from './ConsentSwitch'
 import { SpotifyPreview } from './SpotifyPreview'
 import { SpotifyWizard } from './SpotifyWizard'
 import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
 import { useRead } from '../../hooks/useRead'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
@@ -48,8 +49,9 @@ function startError(error: unknown): string {
 type Dialog = 'disconnect' | 'change' | null
 
 function useSpotifyStatus() {
-  const { data: status, failure, reading, retry, reload } = useRead(getSpotifyStatus)
-  return { status, failure, reading, retry, reload }
+  const read = useRead(getSpotifyStatus)
+  const { data: status, failure, reading, retry, reload } = read
+  return { read, status, failure, reading, retry, reload }
 }
 
 /**
@@ -63,7 +65,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
   const query = useQuery()
   const result = query.get('result')
   const retryAfter = parseRetryAfter(query.get('retry_after'))
-  const { status, failure, reading, retry, reload } = useSpotifyStatus()
+  const { read, status, failure, reading, retry, reload } = useSpotifyStatus()
   const [note, setNote] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [changing, setChanging] = useState(false)
@@ -119,6 +121,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
       ) : null}
       {note ? <Notice kind="success">{note}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <ReadStale read={read} />
       <ul className="rows">
         <li>
           <span>{t('mowl.status')}</span>

@@ -110,7 +110,7 @@ describe('the Swedebeat verify poll', () => {
 
   async function checking(jobRead: () => unknown) {
     const api = fakeApi({
-      'GET /api/connections': { connections: [], swedebeat: { enabled: true, uses_swedebeat: true } },
+      'GET /api/connections': { connections: [], swedebeat: { enabled: true, available: true, uses_swedebeat: true } },
       [`GET ${step}`]: HANDOFF,
       [`POST /api/classes/${CLASS_ID}/swedebeat-handoff/check`]: { handoff: null, job_id: JOB_ID },
       [`GET /api/jobs/${JOB_ID}`]: jobRead,
@@ -135,7 +135,9 @@ describe('the Swedebeat verify poll', () => {
     await pass(ANSWER_TIMEOUT_MS)
     expect(screen.queryByRole('alert')).toBeNull()
     await pass(ANSWER_TIMEOUT_MS + timing.pollMs)
-    expect(screen.getByRole('alert')).toHaveTextContent('The server did not answer in time. Try again.')
+    // The check was accepted: only the read after it brought nothing, and that is what is said.
+    expect(screen.getByText('Your request went through, but the page could not be updated.')).toBeInTheDocument()
+    expect(screen.queryByText('The server did not answer in time. Try again.')).toBeNull()
     expect(api.to('GET', `/api/jobs/${JOB_ID}`)).toHaveLength(2)
   })
 })
@@ -165,5 +167,42 @@ describe('the poll while the request is being read', () => {
     expect(result.current.phase).toBe('reading')
     await pass(2000 + ANSWER_TIMEOUT_MS)
     expect(result.current.phase).toBe('error')
+  })
+})
+
+describe('the studio outputs of a class with no open job', () => {
+  const path = `/api/classes/${CLASS_ID}/outputs`
+  const view = (state: string) => ({
+    enabled_outputs: ['spotify_playlist'],
+    outputs: [{ revision_id: 'r1', output: 'spotify_playlist', attempt: 1, state, actions: [] }],
+  })
+
+  it('are read once: no timer runs', async () => {
+    const api = fakeApi({ [`GET ${path}`]: view('done') })
+    renderHook(() => useStudioOutputs(CLASS_ID, true, false))
+    await pass(60_000)
+    expect(api.to('GET', path)).toHaveLength(1)
+  })
+
+  it('a poll that started before an action answer is not shown over it', async () => {
+    let answer!: (value: unknown) => void
+    let reads = 0
+    fakeApi({
+      [`GET ${path}`]: () => {
+        reads += 1
+        return reads === 1 ? view('failed') : new Promise((resolve) => (answer = resolve))
+      },
+    })
+    const { result } = renderHook(() => useStudioOutputs(CLASS_ID, true, true))
+    await pass(5000)
+    const shown = () => (result.current.load.status === 'done' ? result.current.load.view?.outputs[0] : undefined)
+    act(() => {
+      result.current.replace({ ...shown()!, state: 'running' })
+    })
+    await act(async () => {
+      answer(view('failed'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(shown()?.state).toBe('running')
   })
 })

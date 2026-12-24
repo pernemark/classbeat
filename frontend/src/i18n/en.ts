@@ -250,6 +250,7 @@ export const en = {
   'error.server': 'Something went wrong on the server. Try again in a moment.',
   'error.network': 'The server could not be reached. Check your connection.',
   'read.failed': 'This could not be loaded.',
+  'read.stale': 'Your request went through, but the page could not be updated.',
   'error.noAnswer': 'The server did not answer in time. Try again.',
   'error.generic': 'That did not work. Try again.',
 
@@ -2092,7 +2093,7 @@ export const en = {
   'swnext.checking': 'Checking your mixes in MOWL',
   'swnext.prefOff': 'Swedebeat is off. Open {link} to connect it and use this step.',
   'swnext.accountPage': 'your account page',
-  'swnext.prefUnknown': 'We could not check your Swedebeat setting. Reload the page to design on this mix.',
+  'swnext.prefUnknown': 'We could not check your Swedebeat setting.',
   'swnext.verified': 'Mix verified',
   'swnext.design': 'Design the class',
   'swnext.checkAgain': 'Check again',

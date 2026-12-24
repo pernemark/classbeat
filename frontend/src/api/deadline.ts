@@ -10,9 +10,12 @@ export const ANSWER_TIMEOUT_MS = 35_000
 
 /**
  * For a read the server answers only after asking MOWL or Spotify: a token refresh (lock wait and
- * timeout, about 30 s) can come before the provider's own request (up to 30 s).
+ * timeout, about 30 s) can come before the provider's own request (up to 30 s). The reverse proxy
+ * ends any request at 60 s (`proxy_read_timeout`, `docs/runbooks/swag-classbeat.subdomain.conf`),
+ * so this is a little over that: the proxy's own answer comes first, and the deadline is for a
+ * connection that brings nothing at all.
  */
-export const PROVIDER_READ_TIMEOUT_MS = 70_000
+export const PROVIDER_READ_TIMEOUT_MS = 65_000
 
 /** Given up at the deadline. Nothing was changed, so trying again is right. */
 export class NoAnswerError extends Error {

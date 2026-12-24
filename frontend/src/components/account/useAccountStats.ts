@@ -39,10 +39,10 @@ export function useAccountStats(): AccountStats & { reload: () => void } {
     )
     const spotify = getSpotifyStatus(abort.signal).then(
       (status) => status !== null && status.status === 'connected',
-      () => false, // Spotify is switched off or unreadable: not linked
+      () => null, // unread: the tile is left out rather than say "not linked" (switched off reads as null above)
     )
     void Promise.all([mowl, spotify]).then(([m, s]) => {
-      if (m !== null) patch({ linked: (m ? 1 : 0) + (s ? 1 : 0) })
+      if (m !== null && s !== null) patch({ linked: (m ? 1 : 0) + (s ? 1 : 0) })
     })
     return () => {
       abort.abort()

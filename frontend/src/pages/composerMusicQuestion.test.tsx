@@ -35,6 +35,8 @@ interface Setup {
   statusGate?: Promise<void>
   /** Mutable: the next read of `GET /api/connections` answers with this (a connection made in another tab, or a failure). */
   connections?: { spotify: boolean; fail: boolean }
+  /** Reads that fail while `true`. */
+  broken?: { status?: boolean; playlists?: boolean }
 }
 
 /** A composer class whose sketch is current. The music answer is stored by `PUT`, and the class then reads it back. */
@@ -58,11 +60,13 @@ function setup(over: Setup = {}) {
     'GET /api/connections/spotify': async () => {
       // The first read is the availability check; the second one is the consent card's own status.
       statusReads += 1
+      if (over.broken?.status === true) return reason(500, 'boom')
       if (statusReads > 1) await over.statusGate
       const version = consent ? STATUS.consent_version : (over.olderConsent ?? null)
       return json({ ...STATUS, status: spotify ? 'connected' : 'not_connected', pool_consent: consent, consent_version: version })
     },
-    'GET /api/music/mowl-playlists': { playlists: IDS.map((id, i) => ({ spotify_playlist_id: id, name: NAMES[i] })) },
+    'GET /api/music/mowl-playlists': () =>
+      over.broken?.playlists === true ? reason(500, 'boom') : json({ playlists: IDS.map((id, i) => ({ spotify_playlist_id: id, name: NAMES[i] })) }),
     [`GET ${CLASS_PATH}`]: () => classBody({ sport: 'cycling', composer: true, ...(decision === null ? {} : { music_decision: decision }) }),
     [`GET ${CLASS_PATH}/revisions`]: { revisions: [summaryBody(REV1, 1, { origin: 'sketch' })] },
     [`GET ${CLASS_PATH}/messages`]: { messages: [message(1, 'user', 'Forty-five minutes, three climbs', { job_id: JOB_ID, base_revision_id: null })] },
@@ -398,5 +402,33 @@ describe('the consent before the first song search', () => {
     })
     expect(screen.queryByTestId('music-question')).toBeNull()
     expect(api.to('GET', '/api/connections/spotify')).toHaveLength(0)
+  })
+})
+
+describe('a music read that brought nothing (#1649)', () => {
+  it('is not reported as "not available": the retry reads it again', async () => {
+    const broken = { status: true }
+    setup({ decision: DECIDED, broken })
+    renderAt(PAGE)
+    expect(await screen.findByTestId('read-failed')).toBeInTheDocument()
+    expect(screen.queryByText('Song picking is not available right now.')).toBeNull()
+    broken.status = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(screen.queryByTestId('read-failed')).toBeNull()
+    })
+  })
+
+  it.each([UNDECIDED, DECIDED])('says that the playlists could not be read ($state)', async (decision) => {
+    const broken = { playlists: true }
+    const api = setup({ decision, broken })
+    renderAt(PAGE)
+    expect(await screen.findByTestId('read-failed')).toBeInTheDocument()
+    broken.playlists = false
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(screen.queryByTestId('read-failed')).toBeNull()
+    })
+    expect(api.to('GET', '/api/music/mowl-playlists')).toHaveLength(2)
   })
 })

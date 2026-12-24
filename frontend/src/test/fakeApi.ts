@@ -87,7 +87,7 @@ export const SIGNED_IN = {
  * JSON value (answered 200); a missing route fails the test loudly. `/api/auth/session`
  * defaults to anonymous, `/api/connections` and `/api/external-operations` to none, `/api/connections/player` to off, `/api/connections/spotify` to
  * 404 `feature_off`, `/api/account/billing` to 403 `billing_closed` and
- * `/api/mail/preferences` to everything on, `/api/auth/sessions` and `/api/auth/oauth/providers` to none, `/api/usage` to an empty month, `/api/music/playlist-covers` and
+ * `/api/mail/preferences` to everything on, `/api/usage` to an empty month, `/api/music/playlist-covers` and
  * `/api/auth/events` to none. A class's `/timeline` has no default: the page asks for it only when the
  * class summary says `studio` (#1173), so a test that sets that flag names the route.
  */
@@ -111,8 +111,6 @@ export function fakeApi(routes: Record<string, Handler | object | string>) {
     'GET /api/music/playlist-covers': { covers: [] },
     'GET /api/mail/preferences': { unsubscribed_all: false, opted_out: [] },
     'GET /api/auth/events': { events: [], next_before: null },
-    'GET /api/auth/sessions': [],
-    'GET /api/auth/oauth/providers': { providers: [] },
     ...routes,
   }
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {

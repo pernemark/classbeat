@@ -5,6 +5,7 @@ import { useT } from '../../i18n/I18n'
 import { Notice, Section, useAction } from '../forms'
 import { Button } from '../ui/button'
 import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
 import { useRead } from '../../hooks/useRead'
 
 /**
@@ -14,7 +15,8 @@ import { useRead } from '../../hooks/useRead'
  */
 export function PlayerConsent() {
   const t = useT()
-  const { data: consent, failure, reading, retry, reload } = useRead(getPlayerConsent)
+  const read = useRead(getPlayerConsent)
+  const { data: consent, failure, reading, retry, reload } = read
   const [done, setDone] = useState(false)
   const action = useAction()
 
@@ -42,6 +44,7 @@ export function PlayerConsent() {
           ? t('player.consent.given', { date: date(consent.consentAt) })
           : t('player.consent.none')}
       </p>
+      <ReadStale read={read} />
       {done ? <Notice kind="success">{t('player.consent.withdrawn')}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {consent.consentAt !== null ? (

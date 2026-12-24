@@ -28,7 +28,7 @@ export function SignInPage() {
   const finish = async (role: string, crossPlatform: boolean) => {
     // Only the browser's exact "cross-platform" counts (ADR 0019, owner question 4).
     setPhoneSignIn(crossPlatform)
-    const next = await refresh()
+    const next = await refresh({ newSession: true })
     const saved = next?.user?.locale ?? null
     const lang = saved !== null && isLocale(saved) ? bestLocale(next?.locales ?? [], saved) : undefined
     navigate(returnTo ?? (role === 'admin' ? '/admin' : '/account'), { lang })

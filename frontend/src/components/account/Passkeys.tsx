@@ -7,6 +7,8 @@ import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { Field, Notice, Section, useAction } from '../forms'
 import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
+import { useSession } from '../../auth/SessionContext'
 import { PasskeyRow } from './PasskeyRow'
 
 /**
@@ -23,12 +25,15 @@ function PasskeysCard() {
   const t = useT()
   const guard = useGuard()
   const action = useAction()
-  const { data: state, failure, reading, retry, reload } = useRead(listPasskeys)
+  const read = useRead(listPasskeys)
+  const { data: state, failure, reading, retry, reload } = read
+  // Without the list, only a user who is offered passkeys is told it could not be read.
+  const offered = useSession().session?.passkeys === true
   const [name, setName] = useState('')
 
   if (state === undefined) {
     // No card while it is read (with the flag off and no passkey there is none at all), but a failed read says so.
-    return failure === null ? null : (
+    return failure === null || !offered ? null : (
       <Section title={t('passkey.title')}>
         <ReadFailed failure={failure} reading={reading} onRetry={retry} />
       </Section>
@@ -60,6 +65,7 @@ function PasskeysCard() {
   return (
     <Section title={t('passkey.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <ReadStale read={read} />
       {state.enabled ? <p>{t('passkey.intro')}</p> : <Notice>{t('passkey.off')}</Notice>}
       {state.passkeys.length === 0 ? (
         <p className="muted">{t('passkey.none')}</p>

@@ -10,7 +10,10 @@ export interface Read<T> {
   reading: boolean
   /** The user's "Try again". Does nothing while a read is open. */
   retry: () => void
-  /** Reads again after a change; rejects when that read brings nothing, so the action can say so. */
+  /**
+   * Reads again after a change. Never rejects: the change went through, so a read that brings nothing
+   * is the read's `failure` (shown by `ReadStale`), not the action's error.
+   */
   reload: () => Promise<void>
   /** Takes newer data from elsewhere (an action's answer): an open read is dropped, not shown over it. */
   replace: (data: T) => void
@@ -55,14 +58,13 @@ export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, key = '', 
           failure: failureOf(error),
           reading: false,
         }))
-        throw error
       },
     )
   }, [])
 
   useEffect(() => {
     if (!enabled) return
-    start(key).catch(() => undefined) // the failure is in the state
+    void start(key)
     return () => {
       open.current?.abort()
       open.current = null
@@ -72,7 +74,7 @@ export function useRead<T>(read: (signal: AbortSignal) => Promise<T>, key = '', 
   const retry = useCallback(() => {
     if (open.current !== null) return
     setState((was) => ({ ...was, reading: true }))
-    start(key).catch(() => undefined)
+    void start(key)
   }, [key, start])
   const reload = useCallback(() => start(key), [key, start])
   const replace = useCallback(

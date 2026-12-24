@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getMfaStatus, regenerateRecoveryCodes, removeTotp, verifyMfa, type MfaStatus } from '../../api/mfa'
 import { ApiError } from '../../api/client'
-import { withDeadline, type Listener } from '../../api/deadline'
+import { type Listener } from '../../api/deadline'
 import { errorMessage } from '../../api/messages'
 import { useGuard } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
@@ -21,7 +21,7 @@ export function MfaPrompt({ onVerified }: { onVerified: () => void }) {
     event.preventDefault()
     void change.send(async (listener) => {
       await verifyMfa(code.trim(), listener)
-      await withDeadline(refresh).catch(() => undefined) // the code was right: go on without the answer
+      await refresh() // the code was right: with no answer the page goes on as it is
       onVerified()
     })
   }
@@ -106,7 +106,7 @@ export function TwoFactor() {
       await guard(() => removeTotp(listener))
       setCodes(null)
       setStatus(OFF)
-      await withDeadline(refresh).catch(() => undefined)
+      await refresh()
     })
   }
 

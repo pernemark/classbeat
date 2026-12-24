@@ -112,7 +112,7 @@ const CASES: Case[] = [
     session: { ...SIGNED_IN, passkeys: true },
     passkeys: true,
   },
-  { name: 'passkeys card', path: '/api/auth/passkeys', ui: () => <Passkeys />, passkeys: true },
+  { name: 'passkeys card', path: '/api/auth/passkeys', ui: () => <Passkeys />, passkeys: true, session: { ...SIGNED_IN, passkeys: true } },
   { name: 'devices', path: '/api/auth/sessions', ui: () => <Devices busy={false} onSignOutEverywhere={nothing} />, failed: 'The devices could not be loaded.' },
   { name: 'security activity', path: '/api/auth/events', ui: () => <SecurityActivity />, failed: 'The security activity could not be loaded.' },
   { name: 'player consent', path: '/api/auth/player-consent', ui: () => <PlayerConsent /> },
@@ -265,5 +265,12 @@ describe('a public page', () => {
     await pass(ANSWER_TIMEOUT_MS)
     expect(screen.getAllByRole('heading', { level: 3 }).length).toBeGreaterThan(0)
     expect(screen.queryByText('Loading')).toBeNull()
+  })
+})
+
+describe('the passkeys card for someone who is not offered passkeys', () => {
+  it('shows nothing when its read brings nothing', async () => {
+    await show({ name: 'not offered', path: '/api/auth/passkeys', ui: () => <Passkeys />, passkeys: true }, () => reason(500, 'internal'))
+    expect(screen.queryByTestId('read-failed')).toBeNull()
   })
 })

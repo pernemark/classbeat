@@ -69,6 +69,7 @@ describe('the retry of the session read', () => {
       'GET /api/auth/session': () => (signedIn ? SIGNED_IN : new Promise(() => undefined)),
       'GET /api/auth/identities': { identities: [], has_password: true, available: [] },
       'GET /api/auth/mfa': { totp_enabled: false, recovery_codes_left: 0 },
+      'GET /api/auth/sessions': [],
     })
     await open('/en/account#security')
     await pass(ANSWER_TIMEOUT_MS * 3)

@@ -70,7 +70,7 @@ describe('useRead', () => {
     expect(result.current).toMatchObject({ data: 'here', failure: null, reading: false })
   })
 
-  it('keeps the shown data when reading again fails, and tells the caller', async () => {
+  it('keeps the shown data when reading again fails, and does not fail the action that asked', async () => {
     const { asked, read } = reads()
     const { result } = renderHook(() => useRead(read))
     await settle(() => asked[0]!.give('shown'))
@@ -78,9 +78,8 @@ describe('useRead', () => {
     act(() => {
       again = result.current.reload()
     })
-    const rejected = expect(again).rejects.toThrow('boom')
     await settle(() => asked[1]!.fail(new Error('boom')))
-    await rejected
+    await expect(again).resolves.toBeUndefined()
     expect(result.current).toMatchObject({ data: 'shown', failure: 'failed' })
   })
 })

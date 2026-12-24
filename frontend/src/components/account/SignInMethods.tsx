@@ -6,12 +6,14 @@ import { useT } from '../../i18n/I18n'
 import { goToProvider } from '../../lib/navigation'
 import { Notice, Section, useAction } from '../forms'
 import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
 
 /** Linked providers and the password: link, unlink (recent auth and step-up as needed). */
 export function SignInMethods() {
   const t = useT()
   const guard = useGuard()
-  const { data: state, failure, reading, retry, reload } = useRead(getIdentities)
+  const read = useRead(getIdentities)
+  const { data: state, failure, reading, retry, reload } = read
   const action = useAction()
 
   const unlink = (id: string) => {
@@ -39,6 +41,7 @@ export function SignInMethods() {
   return (
     <Section title={t('signin.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <ReadStale read={read} />
       <ul className="rows">
         <li>
           <span>{t('signin.password')}</span>
