@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Deleted } from '../../api/classes'
 import { fillSongs } from '../../api/fillSongs'
 import { pendingOf } from '../../lib/composer/driver'
@@ -9,39 +9,36 @@ import { usePendingMessages } from '../../hooks/composer/usePendingMessages'
 import { useListActions } from '../../hooks/composer/useListActions'
 import { useMusicSetup } from '../../hooks/composer/useMusicSetup'
 import { NO_EXTRAS } from '../../api/readingExtras'
+import { useClassStep } from '../../hooks/composer/useClassStep'
 import { useReading } from '../../hooks/composer/useReading'
 import { useSendMessage } from '../../hooks/composer/useSendMessage'
 import { useSongsOfClass } from '../../hooks/composer/useSongsOfClass'
 import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { useHandoff } from '../../hooks/useHandoff'
+import { useTwoColumns } from '../../hooks/useTwoColumns'
 import { useUseRevision } from '../../hooks/useUseRevision'
 import { useT } from '../../i18n/I18n'
-import { Button } from '../ui/button'
+import { chatBlocked } from '../../lib/composer/chatBlocked_policy'
 import { deriveChip } from '../../lib/composer/chip'
 import { musicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
 import { recallRequest } from '../../lib/startRequest'
 import { requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
-import { sendOf } from '../player/operations'
 import { Link } from '../../router/Router'
 import { DeleteClass } from '../classes/DeleteClass'
-import { HandoffStatus } from '../classes/HandoffStatus'
-import { NotCurrent } from '../classes/ClassNotes'
-import { UncertainWrite } from '../classes/UncertainWrite'
 import { useSaveFlow } from '../classes/useSaveFlow'
 import { useSendToPlayer } from '../classes/useSendToPlayer'
-import { Notice } from '../forms'
 import { ChatColumn } from './ChatColumn'
 import { ClassColumn } from './ClassColumn'
 import { MusicSetup } from './MusicSetup'
 import { MoreMenu, MorePanel, type MoreSection } from './MoreMenu'
-import { ApproveBar } from './ApproveBar'
+import { ApproveSheet } from './ApproveSheet'
 import { SaveArea } from './SaveArea'
+import { StepAction } from './StepAction'
+import { WorkspaceNotices } from './WorkspaceNotices'
+import { WorkspaceTop } from './WorkspaceTop'
 import { ReadFailed } from '../ReadFailed'
-
-// The undecided player sends load only for a user who has the player (`player.offered`).
-const UncertainPlayer = lazy(() => import('../player/UncertainPlayer').then((m) => ({ default: m.UncertainPlayer })))
 
 type Props = {
   classId: string
@@ -58,8 +55,9 @@ type Props = {
 
 /**
  * The class page of a composer class (ADR 0038 sections 8 and 10.2): the chat beside the class
- * and the web's one driver. On a phone the class comes first and the message box is fixed at the
- * bottom; from 1024 px the chat is on the left.
+ * and the web's one driver. On a phone the class comes first and one bar at the bottom holds the message
+ * box and the class's next step (ADR 0043 section 3); from 1024 px the chat is on the left and the step
+ * is in the title line.
  */
 export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRetryFlag }: Props) {
   const t = useT()
@@ -107,22 +105,11 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
   const sender = useSendMessage(classId, stored.refresh)
   const pending = pendingOf(stored.messages ?? [])
   const newest = stored.messages?.at(-1) ?? null
-  const failed = newest !== null && newest.status === 'failed' ? newest : null
+  const failed = newest?.status === 'failed' ? newest : null
   const running = summary.openJob !== null && (summary.openJob.state === 'queued' || summary.openJob.state === 'running')
   const request = requestOf(messages)
   const shownMessages = messages.filter((m) => m.seq !== request?.seq && (request === null || m.jobId !== request.jobId))
-  const blocked =
-    paused
-      ? t('cw.paused')
-      : unchecked
-      ? t('cw.approve.checkFailed')
-      : summary.currentRevisionId === null
-      ? t('cw.chat.noVersion')
-      : pending !== null
-        ? t('cw.chat.messagePending')
-        : !canChange
-          ? t('class.chat.unavailable')
-          : null
+  const blocked = chatBlocked({ paused, unchecked, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
 
   const ready = chip.state === 'ready' && list !== null && list.status === 'waiting'
   // A waiting list shows its own designed class: that is what the approval covers.
@@ -133,45 +120,58 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
     shown.status === 'ready' && shown.revision.id === summary.currentRevisionId ? shown.revision.interpretation : null,
     ready ? list.unmet : null,
   )
-  const { replaced, act, approve, run, onSwap, onApprove } = useListActions(classId, summary, list, reload)
+  const actions = useListActions(classId, summary, list, reload)
+  const { act, run } = actions
   const sketchId = summary.currentRevisionId
+  const unreadList = songList.failure !== null && list === null ? songList : null
+  // The page cannot say what there is to save: the retry under the class is the way on.
+  const listUnread = unreadList !== null && summary.songs.state === 'waiting'
+  const { step, sheet, press } = useClassStep({
+    summary,
+    chip: chip.state,
+    currentOrigin,
+    list,
+    listUnread,
+    flag,
+    messages: stored.messages,
+    checkFailed: stored.failed,
+    running,
+    actions,
+    save,
+  })
+  const stepSaysCheck = step.kind === 'approve' && step.wait === 'checkFailed'
+  const wide = useTwoColumns()
+  const stepButton = useRef<HTMLButtonElement>(null)
+  const action = (
+    <StepAction
+      step={step}
+      again={save.again === 'update'}
+      onPress={press}
+      onRetryCheck={unchecked ? onRetryFlag : stored.refresh}
+      error={sheet.state === 'closed' ? actions.approveError : null}
+      buttonRef={stepButton}
+    />
+  )
 
   const below = (
     <>
-      <HandoffStatus classId={classId} handoff={handoff} />
-      {driver.error !== null ? <p className="notice" data-kind="error" role="alert">{driver.error}</p> : null}
-      {driver.unread !== null ? <ReadFailed {...driver.unread} /> : null}
-      {viewing !== undefined && !viewing.isCurrent ? (
-        <NotCurrent
-          viewing={viewing.number}
-          current={summary.currentRevisionNumber}
-          busy={summary.openJob !== null}
-          working={using.busy}
-          onUse={() => {
-            using.use(viewing)
-          }}
-          onBack={() => {
-            setChosen(null)
-          }}
-        />
-      ) : null}
-      {using.error !== null ? <p className="notice" data-kind="error" role="alert">{using.error}</p> : null}
-      {shown.status === 'failed' ? (
-        <ReadFailed failure={shown.failure} reading={shown.reading} onRetry={shown.retry} message={t('class.page.versionFailed')} />
-      ) : null}
-      {songList.failure !== null && list === null ? (
-        <ReadFailed failure={songList.failure} reading={songList.reading} onRetry={songList.retry} message={t('songs.change.loadFailed')} />
-      ) : null}
-      {stored.failure !== null && !(ready && stored.messages === null) ? (
-        // The approve bar says it itself; anywhere else the driver would wait with nothing said.
-        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.refresh} message={t('cw.approve.checkFailed')} />
-      ) : null}
-      {ready ? (
-        <ApproveBar holding={pending !== null} checking={stored.messages === null} checkFailed={stored.failed || unchecked} onRetryCheck={unchecked ? onRetryFlag : stored.refresh} busy={approve.busy || running || list?.id === replaced} error={approve.error} onApprove={onApprove} notAsked={notAsked} />
-      ) : songList.failure !== null && list === null && summary.songs.state === 'waiting' ? null : (
-        // Without the waiting list the page cannot say what there is to save: the retry above is the way on.
-        <SaveArea flow={save} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
-      )}
+      <WorkspaceNotices
+        classId={classId}
+        handoff={handoff}
+        driver={driver}
+        viewing={viewing}
+        current={summary.currentRevisionNumber}
+        busy={summary.openJob !== null}
+        using={using}
+        onUse={using.use}
+        onBack={() => {
+          setChosen(null)
+        }}
+        shown={shown}
+        unreadList={unreadList}
+        stored={stored}
+        stepSaysCheck={stepSaysCheck}
+      />
       <MorePanel
         section={more}
         summary={summary}
@@ -193,25 +193,11 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 max-lg:pb-36" data-testid="composer-workspace">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5" data-testid="composer-workspace">
       <p className="m-0">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
-      {paused ? <Notice>{t('cw.paused')}</Notice> : null}
-      {unchecked && !ready ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Notice>{t('cw.approve.checkFailed')}</Notice>
-          <Button variant="secondary" onClick={onRetryFlag}>
-            {t('cw.approve.checkRetry')}
-          </Button>
-        </div>
-      ) : null}
-      <UncertainWrite classId={summary.id} version={save.version} onDecided={save.decided} onChanged={reload} />
-      {player.offered ? (
-        <Suspense fallback={null}>
-          <UncertainPlayer keep={sendOf(summary.id)} version={player.version} onDecided={player.onDecided} onChanged={reload} />
-        </Suspense>
-      ) : null}
+      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} save={save} player={player} onChanged={reload} />
       <DeleteClass
         summary={summary}
         open={deleting}
@@ -221,6 +207,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
         onDeleted={onDeleted}
         onReload={reload}
       />
+      <ApproveSheet sheet={sheet} step={step} notAsked={notAsked} error={actions.approveError} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
           <ClassColumn
@@ -244,11 +231,17 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
                 }}
               />
             }
+            step={wide ? action : null}
+            save={
+              step.kind === 'approve' || listUnread ? null : (
+                <SaveArea flow={save} step={step} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
+              )
+            }
             below={below}
             runningJob={running}
-            canSwap={ready && !running && act.busy === false && list?.id !== replaced}
+            canSwap={ready && !running && act.busy === false && !actions.replaced}
             swapping={act.busy}
-            onSwap={onSwap}
+            onSwap={actions.onSwap}
             onFinished={reload}
             onFindAgain={() => {
               if (sketchId !== null) run(() => fillSongs({ classId, sketchRevisionId: sketchId, retry: true }))
@@ -291,7 +284,8 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
             }
             stored={{ pending, failed }}
             send={{ run: sender.send, busy: sender.busy, error: sender.error }}
-            blocked={blocked}
+            blocked={blocked === null ? null : t(blocked)}
+            step={wide ? null : action}
             restore={failed === null ? null : { id: failed.messageId, text: failed.body }}
           />
         </section>

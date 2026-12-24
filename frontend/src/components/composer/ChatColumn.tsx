@@ -8,6 +8,7 @@ import type { Confirmation } from '../../hooks/useHandoff'
 import { useT } from '../../i18n/I18n'
 import { recallRequest } from '../../lib/startRequest'
 import { Chip } from '../ui/chip'
+import { ClassBar } from './ClassBar'
 import { MessageBox } from './MessageBox'
 import { ReadingCard } from './ReadingCard'
 
@@ -62,6 +63,7 @@ export function ChatColumn({
   send,
   blocked,
   restore,
+  step = null,
 }: {
   classId: string
   request: ClassMessage | null
@@ -81,6 +83,8 @@ export function ChatColumn({
   send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null }
   blocked: string | null
   restore: { id: string; text: string } | null
+  /** The class's next step, over the message box in the bottom bar (`StepAction`); null on a wide screen. */
+  step?: React.ReactNode
 }) {
   const t = useT()
   const { pending, failed } = stored
@@ -140,7 +144,10 @@ export function ChatColumn({
           </Bubble>
         ) : null}
       </ol>
-      <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} error={send.error} restore={restore} />
+      <ClassBar>
+        {step}
+        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} error={send.error} restore={restore} />
+      </ClassBar>
     </div>
   )
 }

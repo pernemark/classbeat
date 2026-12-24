@@ -1,28 +1,30 @@
 import type { WorkspaceState } from '../../lib/composer/chip'
+import { savesByHand, type ClassStep } from '../../lib/composer/classStep_policy'
 import type { InterpretationItem } from '../../api/interpretationItems'
 import { useT } from '../../i18n/I18n'
 import { NotAskedBefore } from '../classes/NotAskedBefore'
-import { Button } from '../ui/button'
 import { SaveNotices } from '../classes/SavePanel'
 import type { SaveFlow } from '../classes/useSaveFlow'
 
 /**
- * What stands where the approve bar was once the class is a draft (ADR 0038 sections 7 and 10.2):
- * nothing while `save_pending` is set (the chip says "Saving…" and no Save button shows, so the
- * driver and a manual Save never both save), the ordinary **Save** after a failed save or a fit that
- * did not keep the preview, and **Update workout** once the saved class has changed. When the server
- * says the final songs differed (`phase2.state` is `differed`: the draft was re-designed and is not
- * saved by itself) the note asks the instructor to check the class; it goes once that draft is saved
- * and up to date. The confirmation, progress and outcome are the class page's own (`SaveNotices`).
+ * What belongs to saving a draft by hand, under the title line (ADR 0038 sections 7 and 10.2). The
+ * button that starts it is the class's next step (`StepAction`); here are what the draft does not do
+ * as asked, and the class page's own confirmation, progress and outcome (`SaveNotices`). While the
+ * confirmation is open the list is inside it, so it is read before the save is confirmed. When the
+ * server says the final songs differed (`phase2.state` is `differed`: the draft was re-designed and is
+ * not saved by itself) the note asks the instructor to check the class; it goes once that draft is
+ * saved and up to date.
  */
 export function SaveArea({
   flow,
+  step,
   chip,
   currentOrigin,
   differed,
   notAsked = [],
 }: {
   flow: SaveFlow
+  step: ClassStep
   chip: WorkspaceState
   currentOrigin: string | null
   /** The class answer's `phase2.state === 'differed'`. */
@@ -31,39 +33,13 @@ export function SaveArea({
   notAsked?: readonly InterpretationItem[]
 }) {
   const t = useT()
-  const isDraft = currentOrigin !== null && currentOrigin !== 'sketch'
-  const showSave = isDraft && chip !== 'saving' && flow.mode === null && !flow.hasSaved
-  const showUpdate = isDraft && chip !== 'saving' && flow.mode === null && flow.showUpdate
-  const showDiffered = differed && isDraft && chip !== 'saving' && !(flow.hasSaved && flow.upToDate)
+  const showDiffered = differed && savesByHand(chip, currentOrigin) && !(flow.hasSaved && flow.upToDate)
+  const list = <NotAskedBefore items={notAsked} before="save" />
   return (
-    <section aria-label={t('cw.save.region')} data-testid="save-area" className="flex flex-col gap-3">
+    <section aria-label={t('cw.save.region')} data-testid="save-area" className="flex flex-col gap-3 empty:hidden">
       {showDiffered ? <p className="m-0 text-[0.9375rem] text-muted">{t('cw.approve.differed')}</p> : null}
-      {showSave || showUpdate ? <NotAskedBefore items={notAsked} before="save" /> : null}
-      {showSave || showUpdate ? (
-        <div className="flex flex-wrap gap-2">
-          {showSave ? (
-            <Button
-              disabled={!flow.canWrite}
-              onClick={() => {
-                flow.setMode('save')
-              }}
-            >
-              {t('class.save.title')}
-            </Button>
-          ) : null}
-          {showUpdate ? (
-            <Button
-              disabled={!flow.canWrite || flow.savedId === null}
-              onClick={() => {
-                flow.setMode(flow.updateOverwrites ? 'overwrite' : 'update')
-              }}
-            >
-              {flow.again === 'update' ? t('class.save.updateAgain') : t('class.save.update')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      <SaveNotices flow={flow} />
+      {step.kind === 'save' || step.kind === 'update' ? list : null}
+      <SaveNotices flow={flow} before={list} said={step.kind === 'none' ? null : step.wait} />
     </section>
   )
 }

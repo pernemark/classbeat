@@ -12,6 +12,7 @@ import { SessionUnread } from '../SessionUnread'
 import { AvatarMenu } from './AvatarMenu'
 import { PhoneSignInNotice } from './PhoneSignInNotice'
 import { BrandLink } from './BrandLink'
+import { useBottomTaken } from './bottomBar'
 import { FocusHeader } from './FocusHeader'
 import { SignedOutHeader } from './SignedOutHeader'
 import { TabBar } from './TabBar'
@@ -61,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { status, session, refresh, ended } = useSession()
   const { path: pathname, navigate } = useRouter()
   const layout = useLayout()
+  const bottomTaken = useBottomTaken()
   const t = useT()
   const action = useAction()
 
@@ -135,9 +137,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             {menu}
           </header>
         }
-        mainClass="px-4 pt-6 pb-28"
+        mainClass={bottomTaken ? 'px-4 pt-6 pb-8' : 'px-4 pt-6 pb-28'}
         alert={alert}
-        bottom={<TabBar pathname={pathname} />}
+        bottom={bottomTaken ? null : <TabBar pathname={pathname} />}
       >
         {children}
       </Frame>

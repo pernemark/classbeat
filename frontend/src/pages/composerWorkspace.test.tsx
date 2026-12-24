@@ -223,7 +223,7 @@ describe('the composer workspace driver (ADR 0038 section 8)', () => {
 })
 
 describe('the composer workspace page', () => {
-  it('shows a waiting list as ready to approve, with the ADR copy, and approves with save: true', async () => {
+  it('shows a waiting list as ready to approve, says what it writes, and approves with save: true', async () => {
     const user = userEvent.setup()
     const { api } = setup({
       cls: {
@@ -244,16 +244,23 @@ describe('the composer workspace page', () => {
     })
     renderAt(PAGE)
     expect(await screen.findByText('Ready to approve')).toBeInTheDocument()
-    expect(
-      await screen.findByText(
-        'Approving saves a private workout to MOWL and creates a playlist in your Spotify in this order (a public playlist, so MOWL can find it).',
-      ),
-    ).toBeInTheDocument()
+    // The waiting job is not a running one: nothing tells the user to wait for it.
+    expect(screen.queryByText('Wait for the running task to finish first.')).toBeNull()
     expect(await screen.findByText('Pinned by you')).toBeInTheDocument()
     expect(screen.getByText('From your playlist')).toBeInTheDocument()
     expect(screen.getByText('Found by classbeat')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Swap Dancing Queen' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve and save' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Approve and save' })
+    expect(sheet).toHaveTextContent('A private workout in your MOWL account.')
+    expect(sheet).toHaveTextContent('A playlist in your Spotify, in this order. It is public, so MOWL can find it.')
+    const approve = within(sheet).getByRole('button', { name: 'Approve and save' })
+    await waitFor(() => {
+      expect(approve).toBeEnabled()
+    })
+    // The bar's button wrote nothing.
+    expect(api.to('POST', `/api/jobs/${JOB_ID}/approve`)).toHaveLength(0)
+    await user.click(approve)
     await waitFor(() => {
       expect(api.to('POST', `/api/jobs/${JOB_ID}/approve`)).toHaveLength(1)
     })
@@ -622,7 +629,7 @@ describe('the composer workspace page', () => {
     view.unmount()
     setup(draft([{ ...off, origin: 'explicit', reason_code: null }]))
     renderAt(PAGE)
-    await within(await screen.findByTestId('save-area')).findByRole('button', { name: 'Save to MOWL' })
+    await screen.findByRole('button', { name: 'Save to MOWL' })
     expect(screen.queryByTestId('not-asked-before')).toBeNull()
   })
 
@@ -753,12 +760,12 @@ describe('which class page renders, and what it waits for', () => {
     renderAt(PAGE)
     const approve = await screen.findByRole('button', { name: 'Approve and save' })
     expect(approve).toBeDisabled()
-    // The approve bar says it, so no notice above the class repeats it (the message box has its own line).
-    const chat = screen.getByTestId('cw-chat')
-    expect(screen.getAllByText(/could not check for messages/).filter((said) => !chat.contains(said))).toHaveLength(1)
+    // The next step says it, so no notice above the class repeats it (the message box has its own line).
+    const box = screen.getByTestId('message-box')
+    expect(screen.getAllByText(/could not check for messages/).filter((said) => !box.contains(said))).toHaveLength(1)
     const reads = api.to('GET', '/api/connections').length
     broken = false
-    fireEvent.click(within(screen.getByTestId('approve-bar')).getByRole('button', { name: 'Try again' }))
+    fireEvent.click(within(screen.getByTestId('class-step')).getByRole('button', { name: 'Try again' }))
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Approve and save' })).toBeEnabled()
     })

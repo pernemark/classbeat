@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { InterpretationItem } from '../../api/interpretationItems'
 import { notAskedOf } from '../../lib/notAsked'
 import { InterpretationNote } from '../classes/InterpretationNote'
-import { ApproveBar } from './ApproveBar'
+import { ApproveSheet } from './ApproveSheet'
 
-// Issue #1494: the approve bar lists the preview's Not as asked items, and the reading shows the shape.
+// Issue #1494: the approval sheet lists the preview's Not as asked items, and the reading shows the shape.
 
 const OFF: InterpretationItem = {
   path: 'shape.2',
@@ -15,21 +15,29 @@ const OFF: InterpretationItem = {
   found: 5,
   quote: null,
 }
-const BAR = { holding: false, checking: false, checkFailed: false, onRetryCheck: () => undefined, busy: false, error: null, onApprove: () => undefined }
+const SHEET = {
+  sheet: { state: 'open' as const, armed: true, open: () => undefined, close: () => undefined, press: () => undefined },
+  step: { kind: 'approve' as const, wait: null },
+  error: null,
+  opener: { current: null },
+}
 
 describe('Not as asked before Approve', () => {
-  it('shows a shape_off item above the Approve button', () => {
-    render(<ApproveBar {...BAR} notAsked={notAskedOf([OFF, { ...OFF, path: 'length_min', origin: 'explicit' }])} />)
+  it('shows a shape_off item in the sheet, before its Approve button', () => {
+    render(<ApproveSheet {...SHEET} notAsked={notAskedOf([OFF, { ...OFF, path: 'length_min', origin: 'explicit' }])} />)
     const box = screen.getByTestId('not-asked-before')
     expect(box.textContent).toContain('Before you approve, note what is not as you asked:')
-    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    expect(within(box).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Section 3: you asked for 7 efforts; this version has 5',
     ])
-    expect(screen.getByRole('button', { name: 'Approve and save' })).toBeEnabled()
+    const button = screen.getByRole('button', { name: 'Approve and save' })
+    expect(button).toBeEnabled()
+    expect(box.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows nothing extra when the version is as asked', () => {
-    render(<ApproveBar {...BAR} />)
+    render(<ApproveSheet {...SHEET} notAsked={[]} />)
+    expect(screen.getByRole('button', { name: 'Approve and save' })).toBeInTheDocument()
     expect(screen.queryByTestId('not-asked-before')).toBeNull()
   })
 

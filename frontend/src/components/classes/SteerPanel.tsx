@@ -98,7 +98,7 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
             maxLength={MAX_MESSAGE_CHARS}
             disabled={busy}
             placeholder={t('steer.placeholder')}
-            className="rounded-xl border border-line bg-surface p-3.5"
+            className="font-sans rounded-xl border border-line bg-surface p-3.5"
             onChange={(e) => {
               setText(e.target.value)
             }}
