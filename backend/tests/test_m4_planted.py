@@ -125,9 +125,10 @@ async def test_no_planted_or_made_value_leaves_its_place_over_the_whole_flow(
     shapes += ["refresh_token", "scdn.co", "classbeat ref"]
     everything = [*secrets, *made, *shapes]
     # A short number would be found by chance in a time or a count (see ``PLANTED_MOWL_BASE``).
+    # The numbers here are MOWL ids and, now and then, a ``ref`` that happens to hold no letter.
     numbers = [v for v in everything if v.isdigit()]
     assert str(final.mowl_playlist_id) in numbers
-    assert all(int(v) > PLANTED_MOWL_BASE for v in numbers)
+    assert all(len(v) >= 12 for v in numbers)
 
     # 1. Model input, both phases.
     sent = "\n".join(everything_sent(p) for p in songenv.providers)
