@@ -333,9 +333,11 @@ def test_no_workflow_hands_docker_a_secret_and_the_release_builds_without_a_cach
 
 
 def test_the_production_compose_check_refuses_the_old_secret() -> None:
-    rules = text("scripts/check-prod-compose-rules.bash")
-    assert 'select(.source == "swedebeat_app")] | length == 0)' in rules
-    assert '(.secrets // {} | has("swedebeat_app") | not)' in rules
+    # The list of rules every render goes through, the owner's real one included (#1639).
+    rules = text("scripts/check-prod-compose-stack.bash")
+    assert "def mounts($n): .secrets // [] | any(.source == $n);" in rules
+    assert 'none(mounts("swedebeat_app");' in rules
+    assert 'holds(.secrets // {} | has("swedebeat_app") | not;' in rules
     selftest = text("scripts/check-prod-compose-selftest-compose.bash")
     assert selftest.count('"$sb_app"') == 1  # only declared
     assert '"$sb_app | .services.web.secrets' in selftest  # declared and mounted on web
