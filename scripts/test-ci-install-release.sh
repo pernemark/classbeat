@@ -87,6 +87,7 @@ start_server 1000
 run "persistent 504 fails" fail "$good" "$work/c5" "$work/d5"
 if [ ! -e "$work/c5/tool.tgz" ]; then report ok "no partial tarball promoted"; else report FAIL "partial tarball promoted"; fi
 if [ ! -e "$work/c5/tool.tgz.part" ] || [ ! -s "$work/c5/tool.tgz.part" ]; then report ok "no downloaded bytes left as a final or partial file"; else report FAIL "partial bytes left behind"; fi
+if grep -q 'download refused: tool' "$work/out"; then report ok "the log says the download was refused"; else report FAIL "no 'download refused' line"; fi
 if [ ! -e "$work/d5/tool" ]; then report ok "nothing unpacked after a failed download"; else report FAIL "unpacked after a failed download"; fi
 stop_server
 
@@ -95,6 +96,15 @@ stop_server
 start_server 2 drop
 run "dropped connection twice, then installed" 0 "$good" "$work/c6" "$work/d6"
 if [ -x "$work/d6/tool" ] && [ "$(hits)" -eq 3 ]; then report ok "dropped connections retried, binary in place"; else report FAIL "drop case: binary missing or hits=$(hits)"; fi
+stop_server
+
+# 7. A tarball that keeps the binary in a folder (shellcheck's does).
+mkdir -p "$work/nested/tool-v1"
+cp "$work/src/tool" "$work/nested/tool-v1/tool"
+tar -czf "$work/www/tool.tgz" -C "$work/nested" tool-v1/tool
+start_server 0
+if CURL_RETRY_DELAY=1 "$install" tool "$(sha256sum "$work/www/tool.tgz" | cut -d' ' -f1)" "$url" "$work/c7" "$work/d7" tool-v1/tool > "$work/out" 2>&1 \
+  && [ -x "$work/d7/tool" ]; then report ok "binary taken out of its folder"; else report FAIL "nested binary"; sed 's/^/    /' "$work/out"; fi
 stop_server
 
 [ "$failures" -eq 0 ] || { echo "$failures failure(s)"; exit 1; }

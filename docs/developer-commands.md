@@ -992,10 +992,10 @@ the count as `e2e_shards` to every shard (`playwright test --shard=$SHARD/$TOTAL
 
 | Job | Runs | What it does |
 |---|---|---|
-| `changes` | always | `scripts/ci-changes.sh`: `git diff` of the PR's base and head (or the merge group's `base_sha` and `head_sha`) gives the outputs `backend` (`backend/`, `docker/postgres/`), `frontend` (`frontend/`), `stack` (`backend/`, `frontend/`, `e2e/`, `docker/`, `Dockerfile`, `compose*.yaml`, `.dockerignore`, `.env.example`, `.trivyignore`, `scripts/worktree.sh`), `playwright` (`frontend/`, `e2e/`, `docker/`, `Dockerfile`, `compose*.yaml`, `.dockerignore`) and `all`. Renames count at both paths; names are read NUL-separated; if the diff cannot be computed (an unknown commit, a missing SHA) everything runs. `all` is true on schedule/dispatch and when `.github/`, `.gitattributes` or `scripts/ci-changes.sh`, `ci-gate.sh`, `ci-shards.sh` or `test-ci-gate.sh` change (CI changes test themselves) and makes the others true |
+| `changes` | always | `scripts/ci-changes.sh`: `git diff` of the PR's base and head (or the merge group's `base_sha` and `head_sha`) gives the outputs `backend` (`backend/`, `docker/postgres/`), `frontend` (`frontend/`), `stack` (`backend/`, `frontend/`, `e2e/`, `docker/`, `Dockerfile`, `compose*.yaml`, `.dockerignore`, `.env.example`, `.trivyignore`, `scripts/worktree.sh`), `playwright` (`frontend/`, `e2e/`, `docker/`, `Dockerfile`, `compose*.yaml`, `.dockerignore`) and `all`. Renames count at both paths; names are read NUL-separated; if the diff cannot be computed (an unknown commit, a missing SHA) everything runs. `all` is true on schedule/dispatch and when `.github/`, `.gitattributes` or `scripts/ci-changes.sh`, `ci-gate.sh`, `ci-shards.sh`, `test-ci-gate.sh`, `ci-pull.sh`, `ci-postgres.sh` or `ci-stack-images.sh` change (CI changes test themselves) and makes the others true |
 | `checks` | always | the cheap checks as steps of one job (below) |
 | `backend` | `backend` | once per run: ruff, format, pyright, the queue functions' md5 regenerated on the pinned image (fails when `queue_digests.py` is stale), and the shard check: `backend/tests/shards.py check N` compares pytest's own collection with the split, so every test file runs in exactly one shard and none is empty |
-| `backend-tests` | `backend` | pytest in a matrix of 3 shards (`fail-fast: false`), each its own runner and Postgres service; a file's shard is `sha256(path) % N + 1` (`tests/shards.py list K N`), so the split needs no list and no dependency. Change the shard count only in the matrix (`shard: [1, 2, 3]`); `changes` reads it from there (`scripts/ci-shards.sh`) and passes it to the check and every shard |
+| `backend-tests` | `backend` | pytest in a matrix of 3 shards (`fail-fast: false`), each its own runner and Postgres (`scripts/ci-postgres.sh`); a file's shard is `sha256(path) % N + 1` (`tests/shards.py list K N`), so the split needs no list and no dependency. Change the shard count only in the matrix (`shard: [1, 2, 3]`); `changes` reads it from there (`scripts/ci-shards.sh`) and passes it to the check and every shard |
 | `frontend` | `frontend` | lint, typecheck, Vitest, build |
 | `e2e` | `stack` | a matrix of 3 shards (`fail-fast: false`, the count above), each its own runner with its own compose stack and fakes, so `workers: 1` in `e2e/playwright.config.ts` stays. Every shard starts the stack and runs the stack checks below (including the secret checks on its own `docker inspect`, mounts and logs); Playwright runs only when `playwright` is true (UI, e2e, compose or Docker files, or `all`) as `playwright test --shard=K/N` (Playwright splits by test count, so shard times can differ), and each shard uploads `playwright-report-K` on failure. **Shard 1 only:** the Trivy image scan, the `classbeat-db` image build and scan, and the backup and restore drill (they check the repository, not the stack a shard ran), so a stack-only change (a one-shard matrix) does them exactly once. A backend-only change skips the job; `main` runs it after every merge |
 | `ci` | always | the required check; see the gate below |
@@ -1018,6 +1018,15 @@ prints the service logs of those minutes from the file the secret scan has alrea
 allow-list: a request's time, service, method, path, status and duration; for any other line its level, logger
 and masked message, on one line. The mask goes by shape and is no guarantee. Never print more of a record there: fields, tracebacks and Postgres lines can carry values.
 A request with no line was not received or not answered. Tests: `node --test scripts/e2e-failure-logs.test.mjs`.
+
+**Image downloads** (#1646). A registry that refuses a pull once does not fail the run: `scripts/ci-pull.sh`
+pulls before the image is used, up to 5 times with waits of 15, 30, 45 and 60 seconds (each attempt at most 3
+minutes), and ends with `download refused: <image>`. Only the pull is repeated, never a build, a container or a
+test. The backend jobs' database is a step (`scripts/ci-postgres.sh start` and `stop`), not a service container,
+whose pull no step can retry (`stop` prints the database's log when the job did not succeed). The `checks` job pulls the nginx image of the
+swag config check first (the name is read from `scripts/check-prod-compose-setup.bash`). The `e2e` job pulls what `scripts/ci-stack-images.sh` lists (compose's images and
+the Dockerfiles' `# syntax=`, `FROM`, `COPY --from=` and `RUN --mount=from=` images) before the stack builds. Tests: `scripts/test-ci-pull.sh` (stub
+`docker`). The release workflow's builders pull their own images and are not covered.
 
 ### Which runners the jobs use
 
@@ -1057,7 +1066,7 @@ The `checks` job runs these as steps; the image scan is a step of `e2e`:
 | Secret scan | gitleaks over the pull request's own commits (a merge group's: `base_sha..head_sha`); the weekly and manual runs scan the whole history |
 | bash -n, shellcheck | every `scripts/*.sh` |
 | CI gate and change-filter tests | `scripts/test-ci-gate.sh` |
-| Postgres image pinned alike | compose's `db` and `db-functions` and the `backend` and `backend-tests` jobs' services use the same exact `postgres` tag, which is also the `FROM` of `docker/postgres/Dockerfile` (the queue functions' md5 depends on it); a further step builds that image and diffs its SQL with the repository's; `scripts/test-install-check.sh` builds the release assets and runs the released `check-prod-compose.sh` from an install folder |
+| Postgres image pinned alike | compose's `db` and `db-functions` use the same exact `postgres` tag, which the `backend` and `backend-tests` jobs run too (`scripts/ci-postgres.sh` reads it from compose); the same tag is the `FROM` of `docker/postgres/Dockerfile` (the queue functions' md5 depends on it); a further step builds that image and diffs its SQL with the repository's; `scripts/test-install-check.sh` builds the release assets and runs the released `check-prod-compose.sh` from an install folder |
 | uv version, actionlint | `setup-uv`'s version equals the Dockerfile's uv tag (`scripts/ci-uv-version.sh`); actionlint (with shellcheck) on every workflow |
 | pip-audit | `uv export --frozen` (production, then all groups) through `pip-audit` (pinned) |
 | npm audit | `node scripts/npm-audit-gate.mjs frontend e2e`: `npm audit --audit-level=high` in each, except the advisories listed in `scripts/npm-audit-gate-policy.mjs` (one today: picomatch GHSA-fc5q-39xc-vjpf until 2026-12-17, ADR 0037; a critical one is never tolerated, an expired one fails again); its decision logic is tested by `node --test scripts/npm-audit-gate.test.mjs` |
@@ -1066,10 +1075,10 @@ The `checks` job runs these as steps; the image scan is a step of `e2e`:
 | `e2e`: stack checks | builds the stack in every shard: `/api/ready` and the SPA answer, `web` and `worker` run as non-root, no secret value appears in `docker inspect` (the empty model key is replaced by a random canary first), only `worker` mounts the three model keys (`anthropic_api_key`, `openai_api_key`, `deepseek_api_key`, a random canary each) and runs `fake`, no container has a model key variable, `postgres_password` is mounted on `db` and `db-functions` only (never web, worker, migrate or maint), and `database_maint_password` on `db-functions` and `web` only |
 | `e2e`: Trivy image scan | Trivy on the image the running stack was built from (never pushed), in shard 1 only; then Playwright runs |
 
-Trivy and gitleaks are checksum-verified release binaries, installed by `scripts/ci-install-release.sh`
+Trivy, gitleaks, shellcheck and actionlint are checksum-verified release binaries, installed by `scripts/ci-install-release.sh`
 (tested by `scripts/test-ci-install-release.sh`, which runs against a loopback server that answers 504 first).
-The download retries (`curl -fSL --retry 5 --retry-all-errors --retry-delay 3`), because GitHub's release CDN
-answered 504 on 2026-11-08. The tarball is cached with `actions/cache` (key: `v1`, tool, OS, arch, version) and
+The download retries (`curl --retry 5 --retry-all-errors`, a doubling wait), because GitHub's release CDN
+answered 504 on 2026-11-08, and ends with `download refused: <name>`. The tarball is cached with `actions/cache` (key: `v1`, tool, OS, arch, version) and
 its SHA-256 is checked again after every restore, so a tampered cache entry fails the job; to evict a bad entry,
 bump the `v1` in the key. `pip-audit` (exact version) lives in
 the `audit` dependency group of `backend/pyproject.toml`, so its own dependencies are hash-locked in

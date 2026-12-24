@@ -195,6 +195,7 @@ changes "other runbook"     pull_request      "docs/runbooks/vps-deploy.md"     
 changes "prod compose notes" pull_request     "scripts/check-prod-compose-notes.md" "false false false false false"
 changes "nested ignore"     pull_request      "docs/.gitignore"                     "false false false false false"
 changes ".github changes"   pull_request      ".github/workflows/ci.yml"            "true true true true true"
+changes "ci database script" pull_request     "scripts/ci-postgres.sh"              "true true true true true"
 # The filters are path prefixes with a trailing slash: a name that only starts like one is not it.
 changes "backend-like name" pull_request      "backend-notes.md"                    "false false false false false"
 changes "backendx dir"      pull_request      "backendx/a.py"                       "false false false false false"
