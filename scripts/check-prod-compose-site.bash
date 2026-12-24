@@ -162,12 +162,17 @@ check_site() {   # check_site FILE [live]
   dirs="$(site_directives "$1")" || rc=$?
   if (( rc == 124 )); then sfail "reading it as nginx directives took more than 30 seconds"; return 1; fi
   if (( rc != 0 )); then
-    msgs="${dirs##*$'\n'}"; sfail "cannot read it as nginx directives: ${msgs#ERR$'\t'}"; return 1
+    msgs="${dirs##*$'\n'}"
+    [[ "$msgs" == ERR$'\t'* ]] || { sfail "cannot read it as nginx directives: awk (or timeout) failed (status $rc)"; return 1; }
+    sfail "cannot read it as nginx directives: ${msgs#ERR$'\t'}"; return 1
   fi
   rc=0
   msgs="$(site_verdict "${2:+1}" <<<"$dirs")" || rc=$?
   if (( rc == 124 )); then sfail "checking its directives took more than 30 seconds"; return 1; fi
   if (( rc != 0 )); then
+    # 1 with the broken rules is the program's answer; anything else is awk's own failure.
+    (( rc == 1 )) && [[ -n "$msgs" ]] \
+      || { sfail "its directives could not be checked: awk (or timeout) failed (status $rc)"; return 1; }
     while IFS= read -r l; do sfail "$l" || true; done <<<"$msgs"
     return 1
   fi

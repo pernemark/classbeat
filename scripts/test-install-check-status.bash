@@ -60,10 +60,9 @@ broken "whether web publishes a port" jq is '.services.web.ports // [] | length 
 PROD_CHECK_SWAG_CONTAINER='not a name' expect "status: a swag container name that is none" 1 'PROD_CHECK_SWAG_CONTAINER is not a container name'
 misnamed='could not be checked for misnamed CLASSBEAT_ keys'
 broken "the compose files' variables" grep is -Eo 0 "$misnamed"
-broken "the env file's CLASSBEAT_ keys" sed has '(CLASSBEAT_' 0 "$misnamed"
-broken "sorting the keys" sort is -u 1 "$misnamed"
-broken "the search for a client secret" grep has 'client_secret[a-z0-9_]*' 0 'could not be searched for a client secret'
-broken "the search for PROXY_IP" grep has 'PROXY_IP[[:space:]]*=' 0 'could not be searched for PROXY_IP'
+broken "the env file's CLASSBEAT_ keys" jq has '^CLASSBEAT_' 0 "$misnamed"
+broken "sorting the compose files' variables" sort is -u 1 "$misnamed"
+broken "the env file's client secrets" jq has 'test("client_secret"; "i")' 0 'could not be read for a client secret'
 # The rules on the renders and on the files' text.
 broken "the trusted proxy of a dummy render" jq is "$trusted | tostring" 0 'the trusted proxy could not be read \(jq failed\)'
 unsearched='its text could not be searched'
@@ -88,7 +87,8 @@ repo_broken() {   # repo_broken NAME TOOL HOW ARG CALL SECRETS_DIR REFUSAL
   if [ "$rc" = 1 ] && grep -q -- "$7" <<<"$out" && ! grep -q -- "$canary" <<<"$out"; then ok "status: $1"
   else bad "status: $1 (rc $rc, want 1 and '$7'): $(tail -3 <<<"$out")"; fi
 }
-repo_broken "the search for COMPOSE_FILE" grep has 'COMPOSE_FILE=' 0 '' 'could not be searched for COMPOSE_FILE'
+repo_broken "reading COMPOSE_FILE" jq has '.COMPOSE_FILE' 0 '' 'could not be read for COMPOSE_FILE'
+repo_broken "asking whether PROXY_IP is named" jq is 'has("PROXY_IP")' 0 '' 'could not be read for PROXY_IP'
 repo_broken "the self-test's secret names" jq is '.secrets | keys[]' 2 "$install/secrets" "$listed"
 
 # Dummy renders never read the folder's .env (Compose 2.27.1 does that unless an env file is named).
@@ -97,7 +97,7 @@ for how in reads fails; do
   mkdir "$work/cwd-$how"
   cat > "$work/cwd-$how/docker" <<STUB
 #!/usr/bin/env bash
-if [ "\${1-}" = compose ] && [[ " \$* " == *" -f "* && " \$* " != *" --env-file "* && " \$* " != *"/probe.yaml "* ]]; then
+if [ "\${1-}" = compose ] && [[ " \$* " == *" -f "* && " \$* " != *" --env-file "* ]]; then
   [ $how = reads ] || exit 1
   shift; exec "$real_docker" compose --env-file "\$PWD/.env" "\$@"
 fi

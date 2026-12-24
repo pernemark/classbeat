@@ -742,7 +742,8 @@ yet; whether `gh` needs the `docker login` of section 4 to resolve the private i
 unconfirmed.
 
 The first check lints the files you downloaded with dummy values (a local edit that publishes a
-port or adds a mount is refused), renders your real `.env` and checks the real `PROXY_IP`, where web is
+port or adds a mount is refused), renders your real `.env` and checks the real `PROXY_IP`, the proxy
+web really trusts and the client secrets' mounts (whichever file of `COMPOSE_FILE` sets them), where web is
 published and the real secret files, with the fix for each failure (the group and the folder's
 setgid bit need `sudo` once, section 5). `--probe` runs, for each service that mounts a secret, the
 pulled image with a shell that asks the kernel whether each file in `/run/secrets` is readable: one
@@ -752,11 +753,13 @@ you fix the group and mode (section 5) before `up`.
 Needs of the check: the `docker compose` plugin (it renders your `.env`); `jq`; and, only for
 `PROD_CHECK_SWAG_CONF`, a running Docker daemon and the image `nginx:1.28.0`, which the check pulls
 from Docker Hub on its first run (`PROD_CHECK_NGINX_IMAGE` names another; the run needs the network
-once, then it is local). The check reads your `.env` and `secrets/` metadata and sends nothing out
+once, then it is local). Without `getent` the check cannot ask whether an account of this host has group
+10010; it says that this was not checked. The check reads your `.env` and `secrets/` metadata and sends nothing out
 but that pull; it prints no value.
 
 When the swag container is running here (named `swag`, or `PROD_CHECK_SWAG_CONTAINER`) and the
-shared network is in use, the check also compares `PROXY_IP` with the address Docker gave swag and
+shared network is in use, the check also compares the proxy web trusts (`PROXY_IP`, unless a file in
+`COMPOSE_FILE` sets `CLASSBEAT_TRUSTED_PROXIES`) with the address Docker gave swag and
 fails on a difference: a typo such as `.130` for `.10` lies inside Docker's allocation range, so the
 form check alone passes it, and web would then trust nobody and see every visitor as swag. When it
 cannot see swag (no daemon, another host, the loopback or LAN overlay, another container name) it
@@ -1024,7 +1027,8 @@ adds around the file, so the post-deploy checklist's client-address test is stil
 secrets are `secrets/` files mounted on web only, that no service has a variable named like a secret,
 that the client ids and visible providers come only from their variables (empty and `google` without
 them), that a canary in the dummy secret files never shows in the rendered files, and that `.env` holds
-no `*CLIENT_SECRET*` variable. For the secret files (#511) the compose checks are a **best-effort lint
+no `*CLIENT_SECRET*` variable, however the line is written (the names are the ones Compose itself reads
+from the file). For the secret files (#511) the compose checks are a **best-effort lint
 against honest mistakes** in the owner's own committed, reviewed compose files. They are **not a security
 boundary** against someone who can edit those files (such a person could run anything). The boundary
 for the secrets is on the server: each file's mode and group (`<deploy user>:10010`, 640, in a 2700
@@ -1057,7 +1061,9 @@ without a variable. Otherwise the message says which step failed and what to run
 
 In section 9 the script also renders **your** configuration (`.env`,
 the files `COMPOSE_FILE` names, every profile) and runs it through the same allow-list and secret-mount
-rules, printing only key names and rule messages; the one addition of your own it accepts is
+rules; there too `CLASSBEAT_TRUSTED_PROXIES` must be one private IPv4 address and each OAuth client
+secret mounted on `web` only, at its own name, whichever file sets them. It prints only key names and
+rule messages; the one addition of your own it accepts is
 `compose.bridge.yaml` exactly as [proton-bridge-smtp.md](proton-bridge-smtp.md) writes it (the read-only
 `./smtp-ca/bridge.pem` at `/run/smtp-ca/bridge.pem` and the external network `bridge-mail`, any `name:`,
 joined by web alone). On the allowed keys it checks the values:

@@ -474,10 +474,12 @@ $canary" ./check-prod-compose.sh --install 2>&1)" || rc=$?
   else bad "nginx -t failure summary (rc $rc): $(grep -c -F -- "$canary" <<<"$out") canary line(s)"; fi
 fi
 
-# 3d. A command that fails is a refusal (#1631).
+# 3d. A command that fails is a refusal (#1631); 3e. the values are the ones Compose uses (#1636).
 if (( can_gid )); then
   # shellcheck source=test-install-check-status.bash
   source "$root/scripts/test-install-check-status.bash"
+  # shellcheck source=test-install-check-values.bash
+  source "$root/scripts/test-install-check-values.bash"
 fi
 
 # 4. --rollback-check OLD: the database's revision must be one OLD's image carries (stub docker).
