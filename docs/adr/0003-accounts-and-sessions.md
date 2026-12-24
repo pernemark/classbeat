@@ -704,6 +704,9 @@ buckets are reserved only after a valid token, so this needs a solved challenge 
 
 ### 10. Logging
 
+> **Amended 2026-12-24 (#1648):** what a line may hold is one rule for every request and every
+> error; see "Amendment 2026-12-24: what a log line may hold" at the end.
+>
 > **Amended by [ADR 0034](0034-classbeat-player-connection.md) §1 (#1056):** no query string and no
 > body on `/oidc/*` is logged, nor the `__Host-cb_oidc` flow cookie; the provider adds the
 > `auth_events` kinds of ADR 0034 §1 ("Audit").
@@ -1365,3 +1368,41 @@ back in.
   signed-in other user, the taken address, a GET, CSRF, the token surviving the changer's password
   change and reset, the IP bucket); `backend/tests/test_auth_email.py`; the mail golden files;
   `frontend/src/pages/mailPages.test.tsx`. Threat model T4.
+
+## Amendment 2026-12-24: what a log line may hold (#1648)
+
+**Context.** Section 10 lists what is never logged. A list of what must go is only as good as its
+last entry: a value can be spelled in many ways, and a library or Python itself can write a line we
+never see. **Decision:** the rule says what may stay.
+
+- **A request** is `method` and `path`, made by one function (`log_path_policy.request_fields`): the
+  method is one of the known words, the path is kept up to the first character outside
+  `A-Z a-z 0-9 / . _ -`, and anything else is `other`. Every address of the app is made of those
+  characters. swag's access log has the same rule (`$classbeat_path` in the shipped site file), and
+  `scripts/check-prod-compose.sh` refuses a site file that logs a request in another way.
+- **The server speaks HTTP only** (`ws="none"`): no route is a WebSocket, so an upgrade request is
+  answered as a plain one.
+- **An error** is `exc` (types, chain of causes, SQLSTATE or errno name) and `trace` (places), from
+  `log_error_policy`. Its text is written only for the classes marked `OperatorWords`
+  (`operator_words.py`), whose texts are fixed words, names and numbers of our own code; the exact list
+  is in `tests/test_operator_words.py`. A refused setting or secret file is named with its rule.
+- **A line** of our own loggers (`classbeat*`) is written. Of a library's lines only the listed ones of
+  the server are (`log_line_policy.SERVER_LINES`: start, stop, address); any other is
+  `line not shown, from file:line in function`, with the types and places of its error.
+- **What Python prints itself** (an error that ends the process or a thread, one that could not be
+  raised, a warning, a failed write of a log line) goes by the same rule (`process_reports`,
+  `log.SafeHandler`). Lines are ASCII, so no character ends one early.
+
+**Alternatives.** *Decode the path and cut at `?` and `#`:* rejected, there is always one more
+spelling. *Mask values by shape in every text* (`redact` stays as a second line of defence): rejected as
+the rule, a password has no shape. *Write library lines at `WARNING` and above:* rejected, their
+arguments are addresses, headers and errors.
+
+**Consequences.** A message of a library is not in the log; its place is, and the source is pinned by
+the lockfile. `python -m classbeat` commands follow the rule for errors too. The `migrate`
+container is Alembic's own output: its settings follow the rule, the text of a failing migration is
+Postgres's. nginx's error log cannot be given a format and still holds the request line. Lines
+written before this release stay as they are until they are rotated away.
+Tests: `backend/tests/test_log_rule.py` (web and worker run as the image runs them, with marked values
+in every kind of request and error), `test_log_policies.py`, `test_operator_words.py`, and the site
+part of `scripts/check-prod-compose.sh`, which also serves requests with the sample in nginx.

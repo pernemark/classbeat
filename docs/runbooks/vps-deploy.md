@@ -692,7 +692,9 @@ the proxy network, resolved per request so swag starts while classbeat is down);
 stream `GET /api/jobs/{id}/events` unbuffered, uncompressed, with a 900 s read timeout (the stream
 lives 600 s and writes every 15 s; the app also sends `X-Accel-Buffering: no`);
 `client_max_body_size 1m` (section 10); the forwarded headers of section 6; an access log of method,
-path, status and size, **without the query string** (OAuth codes) and without cookies; HSTS
+path, status and size, **without the query string** (OAuth codes) and without cookies, the path
+written up to the first character that no address of the app has (the `map` at the top of the file;
+#1648); HSTS
 `max-age=31536000` without `includeSubDomains` or `preload` (adding either later is deliberate: they
 cannot be undone quickly). HTTP to HTTPS redirects are swag's default server. No location sets a
 `proxy_set_header` or `add_header` of its own (that would silently drop the server-level ones);
@@ -834,7 +836,8 @@ docker compose exec web python -m classbeat admin grant you@example.test
       ```
       The logged address must be the hotspot's public IP (`curl -s https://ifconfig.me` from that
       device), never `6.6.6.6`, never swag's `172.29.90.10`, never a Cloudflare address.
-- [ ] swag's `/config/log/nginx/classbeat.access.log` lines show no query string and no cookie.
+- [ ] swag's `/config/log/nginx/classbeat.access.log` lines show no query string and no cookie:
+      `curl -s -o /dev/null 'https://classbeat.pernemark.se/reset%3Fcheck=1'` is logged as `GET /reset`.
 - [ ] The access-log rotation of section 7 step 6 is installed and scheduled (30 days at most), so the privacy notice is true.
 - [ ] Run an external header/TLS check of the domain (for example SSL Labs, securityheaders.com).
 - [ ] Language-prefixed pages (ADR 0027): `curl -s https://<host>/sv/privacy | grep -E 'lang="sv"|canonical|hreflang'`
@@ -858,8 +861,27 @@ head -c 2000000 /dev/zero > /tmp/big.bin
 curl -s -o /dev/null -w '%{http_code}\n' -X POST --data-binary @/tmp/big.bin "https://classbeat.pernemark.se/api/auth/login"
 ```
 
-The app logs each refusal it makes (method, path without the query, status and client address; at most
+The app logs each refusal it makes (method, path as below, status and client address; at most
 one line per address every 10 seconds, with the number it skipped), so a flood that reaches it is visible.
+
+### Reading the app's log
+
+`docker compose logs web` and `worker` are one JSON object per line. What a line may hold is one rule
+(ADR 0003 section 10, amendment of #1648), so it is safe to read on a shared screen:
+
+- A request is its method and its path up to the first character that no address of the app has;
+  `other` stands for anything that is no path.
+- An error is `exc` (its type, what caused it, a database error's SQLSTATE, a system error's name) and
+  `trace` (the places in the code, `at file:line in function`). Its text is not written. Words written for
+  you are the exception: a setting or a secret file that is refused at start is named with its rule,
+  never its value. The last line of a container that does not start says which one
+  (`docker compose logs --tail 50 web`).
+- `line not shown, from file:line in function` is a library's line: only its place is written.
+- `log line not written, from file:line` on standard error means the log itself could not be written
+  (a full disk, a closed pipe).
+
+swag's own **error** log is nginx's, and nginx always writes the whole request line there when
+the app cannot be reached. Treat `/config/log/nginx/error.log` as secret: do not copy it into an issue.
 
 ## 11. Update
 
@@ -931,6 +953,13 @@ docker compose pull                               # then append the new digests 
 ./check-prod-compose.sh --probe
 docker compose up -d --wait
 ```
+
+**From the release that carries #1648** the swag sample cuts the path in its access log, and
+`./check-prod-compose.sh` refuses a site file (`PROD_CHECK_SWAG_CONF`) without it. Copy the new sample
+over the file in swag's volume, put your own `server_name` back in, run the check with
+`PROD_CHECK_SWAG_CONF` (section 7, step 5), then `docker exec swag nginx -t && docker exec swag nginx -s reload`.
+The release alone does not change a running swag. The app's log also has a new shape for errors
+(section 10, "Reading the app's log"): change any alert that searches for an error's text.
 
 Your own `compose.bridge.yaml` (`proton-bridge-smtp.md`) is not a release asset and is never touched.
 With spotdown (section 5d) or the player (section 5f) in `COMPOSE_FILE` the same steps update its compose file;
