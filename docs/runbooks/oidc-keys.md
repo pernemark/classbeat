@@ -175,6 +175,9 @@ live file is unchanged. Delete the empty file.
    fi
    ```
 
+   Then look: `keys list < secrets/oidc_signing_keys` must no longer show the leaked key's id. With a wrong or empty
+   id the block changes nothing and says nothing, and step 4 would put the leaked key back in use.
+
 4. (classbeat) Put the three settings back and run `./check-prod-compose.sh && docker compose up -d --wait`.
    If you are not sure that step 2 was done, wait 24 hours and 5 minutes first. The player fetches the new
    key by itself, within a few minutes.
