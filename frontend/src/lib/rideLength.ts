@@ -1,6 +1,7 @@
 // Which of the durations in the words is the class's length, in minutes (`rideSpan` finds them). Pure.
 
 import type { Clause } from './rideClause'
+import { groupsIn, isRepeated } from './rideGroup'
 import { kindOf } from './rideKnown'
 import { WHEN, WISH } from './rideNeutral'
 import { MAX_LENGTH, spans, type Span } from './rideSpan'
@@ -29,15 +30,16 @@ function isPart(list: string[], { start, end }: Span): boolean {
   const [first = '', second = ''] = before
   if (first === 'x' || first === '×') return true
   if (w.OF.has(first) && kindOf(second) !== null) return true
+  if (isRepeated(list, end)) return true // "20 min x 3"
   const after = near(list, end, 1, 2)
   return isOneOfThem(first, after) || [...before, ...after].some((token) => w.PART_OF_CLASS.has(token))
 }
 
-/** "a 15 minute climb", "three 15 minute climbs": the length of parts. "20 min sprints" is not. */
+/** "a 15 minute climb", "three 20 minute flurbs": the length of parts. "20 min sprints" is not. */
 function isOneOfThem(before: string, [noun = '', next = '']: string[]): boolean {
-  if (kindOf(noun) === null || w.CLASS_WORDS.has(next)) return false
+  if ([noun, next].some((token) => w.CLASS_WORDS.has(token))) return false
   if (w.ARTICLES.has(before)) return w.SINGULAR_PARTS.has(noun)
-  return (numberAt([before], 0) ?? 0) >= 2
+  return (numberAt([before], 0) ?? 0) >= 2 && noun !== ''
 }
 
 const isCompound = (token: string) => Object.values(w.PART_PREFIXES).some((starts) => starts.some((start) => token.startsWith(start)))
@@ -83,13 +85,14 @@ export function readLength(clauses: Clause[]): number | null {
   let lone: number | null = null
   for (const clause of clauses) {
     const parts = hasParts(clause) // once: a clause may hold many lengths
+    const groups = new Set(groupsIn(clause.words)) // "3 blokke af 20 minutter"
     for (const span of spans(clause.words)) {
       count += 1
       // a doubtful clause takes back what came before it; unknown words leave a short length unread
       if (!clause.sound || (!clause.plain && span.minutes < MIN_UNPLAIN)) {
         tied.clear()
         lone = null
-      } else if (span.minutes >= MIN_LENGTH && !isPart(clause.words, span)) {
+      } else if (span.minutes >= MIN_LENGTH && !groups.has(span.start) && !isPart(clause.words, span)) {
         if (isTheClass(clause.words, span)) tied.add(bounded(span.minutes))
         else if (!parts) lone = bounded(span.minutes)
       }

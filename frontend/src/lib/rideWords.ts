@@ -88,6 +88,17 @@ export const BLOCKS = set('block blocks set sets round rounds main omgång omgå
 /** "climbs of 15 minutes": with a part word before it, a part's length. */
 export const OF = set('of på a à')
 
+/** Between a counted group and what is in it: "3 sets of 4 sprints", "3 sæt med 4 spurter". */
+export const GROUP_LINKS = set('of with med af av på a à')
+/** Those of them that English does not have: before one, "to" is Danish two ("to sæt med"). */
+export const DANISH_LINKS = set('med af på à x × :')
+/** "a couple of sets", "et par sæt", "both sets". */
+export const SEVERAL = set('couple few several dozen both par några flera båda nogle begge')
+/** "4 sprints in 3 rounds", "4 spurter i 3 omgange". */
+export const WITHIN = set('in across i på')
+export const PER = set('per pr')
+/** What follows a number that has no noun of its own: "and 3 in the second half", "and one at the end". */
+export const PLACE = set('in at on i på to till til')
 /** "a quarter of the class": a share, not a time. */
 export const OF_WHOLE = set('of av af')
 

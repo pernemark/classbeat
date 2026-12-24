@@ -309,6 +309,7 @@ describe('what the words say', () => {
     'holdet starter om 45 minutter',
     'hellere intervaller end bakker',
     'glem spurterne',
+    'Mit normale hold er 45 minutter, det her skal være lidt længere',
     'mine knæ kan ikke lide bakker',
     'efter hver bakke en spurt',
     'det bliver for hårdt',

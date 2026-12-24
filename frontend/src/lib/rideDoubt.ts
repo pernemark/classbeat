@@ -23,9 +23,9 @@ const DISLIKE = words(
 
 /** Comparisons and bounds. */
 const COMPARISON = words(
-  'than less fewer more longer shorter under below over above beyond between least most max maximum instead rather either or twice double same usual ' +
-    'än mindre mer färre längre kortare över mellan minst högst max istället hellre eller dubbelt samma vanliga gånger ' +
-    'mindre mere færre længere kortere mellem mindst højst stedet hellere dobbelt samme sædvanlige gange',
+  'than less fewer more longer shorter under below over above beyond between least most max maximum instead rather either or twice double same usual normal ' +
+    'än mindre mer färre längre kortare över mellan minst högst max istället hellre eller dubbelt samma vanliga normala normalt gånger ' +
+    'mindre mere færre længere kortere mellem mindst højst stedet hellere dobbelt samme sædvanlige normale gange',
 )
 
 /** Hedges and conditions. */
