@@ -73,7 +73,7 @@ render_real() {
     unset 'real_jsons[1]' 'real_alls[1]' 'real_refs[1]'
   else
     shell_note="your shell's ${shell_reads[*]} change what Compose renders: checked with them and without"
-    echo "check-prod-compose: note: your shell exports ${shell_reads[*]}, which changes what Compose renders here. An \`up\` from a shell without them uses your .env alone, so both were checked. Put the settings in .env and unset them if that is not what you mean" >&2
+    echo "check-prod-compose: note: your shell exports ${shell_reads[*]}; without them Compose renders something else. An \`up\` from a shell without them uses your .env alone, so both were checked. Put the settings in .env and unset them if that is not what you mean" >&2
   fi
 }
 

@@ -97,12 +97,13 @@ COMPOSE_FILE=compose.prod.yaml expect "shell: COMPOSE_FILE hides a file of .env'
 own_overlay 'services:\n  web:\n    environment:\n      CLASSBEAT_ENVIRONMENT: ${OWN_STAGE:-dev}\n'
 OWN_STAGE=prod expect "shell: a variable a file of the owner's reads" 1 'web, migrate and worker must run as prod'
 rm -f "$install/compose.extra.yaml"
-# COMPOSE_ENV_FILES replaces .env: its files get the env file rules, and .env is still judged.
+# COMPOSE_ENV_FILES replaces .env: its files get the env file rules, and .env is still judged. (COMPOSE_FILE
+# too: not every Compose reads it from a listed file.)
 cp "$work/env.good" "$work/env.listed"; cp "$work/env.good" "$install/.env"
 echo "OAUTH_GOOGLE_CLIENT_SECRET=$canary" >> "$work/env.listed"
-COMPOSE_ENV_FILES="$work/env.listed" expect "shell: a client secret in a listed env file" 1 'env\.listed holds a \*CLIENT_SECRET\*'
+COMPOSE_FILE=compose.prod.yaml COMPOSE_ENV_FILES="$work/env.listed" expect "shell: a client secret in a listed env file" 1 'env\.listed holds a \*CLIENT_SECRET\*'
 cp "$work/env.good" "$work/env.listed"; with_proxy_ip PROXY_IP=8.8.8.8
-COMPOSE_ENV_FILES="$work/env.listed" expect "shell: COMPOSE_ENV_FILES hides .env" 1 'PROXY_IP must be one private|must be one private IPv4'
+COMPOSE_FILE=compose.prod.yaml COMPOSE_ENV_FILES="$work/env.listed" expect "shell: COMPOSE_ENV_FILES hides .env" 1 'PROXY_IP must be one private|must be one private IPv4'
 cp "$work/env.good" "$install/.env"
 COMPOSE_PROJECT_NAME=classbeat-restore expect "shell: another project name (restore)" 0 '^install check.*COMPOSE_PROJECT_NAME'
 # Listing the shell's variables fails closed.
