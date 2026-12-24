@@ -66,7 +66,7 @@ OIDC_PLAYER_REDIRECT_URI=https://<the player's host>/api/site/sign-in/classbeat/
 ```
 
 ```bash
-./check-prod-compose.sh && docker compose up -d --wait       # the last line: "the player's sign-in is on, its events are off"
+./check-prod-compose.sh && docker compose up -d --wait       # ends "... on, its events are off"
 curl -s https://<classbeat's host>/.well-known/openid-configuration      # the issuer and the addresses
 ```
 
