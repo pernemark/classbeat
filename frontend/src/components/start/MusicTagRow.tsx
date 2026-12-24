@@ -6,7 +6,7 @@ import { attachedPlaylists, type MusicTags, type PlaylistTag } from './musicTags
 
 /**
  * The row under the text box: `lead` (the sport select), the attached-music tags, each with its name and a remove
- * button, then "Add music". The row is the positioned box the menu panel hangs from. Removing a tag returns focus to "Add music" (the tag is gone).
+ * button, then "Add music". The menu panel takes a line of its own at the end of the row. Removing a tag returns focus to "Add music" (the tag is gone).
  */
 export function MusicTagRow({
   lead,
@@ -30,7 +30,7 @@ export function MusicTagRow({
     addButton.current?.focus()
   }
   return (
-    <div className="relative flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {lead}
       <ul className="m-0 flex min-w-0 list-none flex-wrap gap-2 p-0 empty:hidden" aria-label={t('composer.music.attached')}>
         {tags.kind === 'none' ? (

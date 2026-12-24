@@ -165,7 +165,7 @@ describe('the attached-music tags', () => {
     fireEvent.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(panelOf()).not.toBeNull()
-    fireEvent.pointerDown(await prompt())
+    fireEvent.click(await prompt())
     expect(button).toHaveAttribute('aria-expanded', 'false')
     expect(panelOf()).toBeNull()
     fireEvent.click(button)
@@ -186,22 +186,21 @@ describe('the attached-music tags', () => {
     expect(button).toHaveFocus()
   })
 
-  // jsdom has no layout: this guards the classes that keep the panel inside the screen at phone width (the real
-  // layout was measured in headless Chromium, see the PR). The panel hangs from the whole tag row, not from the
-  // shrink-wrapped button, and has no fixed offset or width of its own.
-  it('anchors the panel to the whole tag row, with no fixed left offset or width', async () => {
+  // jsdom has no layout: this guards the classes that keep the panel in the page's flow, so it pushes the button
+  // down instead of lying over it (#1655), and inside the screen at phone width. The overlap itself is measured in
+  // e2e/tests/start-first-screen.spec.ts.
+  it('takes a line of its own in the tag row, with no position, z-index or fixed width', async () => {
     fakeApi(routes())
     renderAt('/classes/new')
     await openMenu()
     choose('Hill climbs')
     const panel = screen.getByRole('group', { name: 'Add music to your request' })
-    expect(panel).toHaveClass('absolute', 'inset-x-0', 'max-w-[22rem]')
-    expect(panel.className).not.toMatch(/(^|\s)(left-|right-|w-)/)
+    expect(panel).toHaveClass('max-w-[22rem]')
+    expect(panel.className).not.toMatch(/(^|\s)(absolute|fixed|z-|left-|right-|w-)/)
+    expect(panel.parentElement).toHaveClass('w-full', 'basis-full')
     const row = screen.getByRole('list', { name: 'Attached music' }).parentElement
-    expect(row).toHaveClass('relative')
-    const wrapper = panel.parentElement
-    expect(wrapper).not.toHaveClass('relative')
-    expect(row).toContainElement(wrapper)
+    expect(row).toHaveClass('flex', 'flex-wrap')
+    expect(panel.parentElement?.parentElement?.parentElement).toBe(row)
   })
 
   it('always offers "No music", as a tag that clears the playlists, and the other way round', async () => {

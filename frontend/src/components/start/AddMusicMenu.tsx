@@ -7,11 +7,14 @@ import { MAX_MUSIC_TAGS, canAttach, isAttached, searchPlaylists, type MusicTags,
 /**
  * "Add music" (ADR 0038 section 10.1): a closed disclosure with a search box over the user's Spotify playlists
  * and, where it is offered, "No music". Several playlists can be chosen (at most MAX_MUSIC_TAGS); the menu stays
- * open while the instructor chooses, and Escape or a click outside closes it. Choosing an attached playlist
+ * open while the instructor chooses; Escape, its own button or a click outside the row closes it. Choosing an attached playlist
  * again removes it. The panel is not rendered while the menu is closed: the app has no Tailwind preflight, so
- * a `hidden` attribute beside a `flex` class would not hide it. No SwedeBeat mix or playlist is listed (ADR 0038 section 3). The panel is anchored to the
- * nearest positioned ancestor (the tag row) and spans it up to a maximum width, so it never passes the screen's
- * edge at phone width. Escape returns focus to the button.
+ * a `hidden` attribute beside a `flex` class would not hide it. No SwedeBeat mix or playlist is listed (ADR 0038 section 3).
+ *
+ * The panel is in the flow of the page: it takes a line of its own in the row it is used in (a flex-wrap row) and
+ * pushes what follows down, so it never lies over the button under it (#1655). The outside click closes it on
+ * `click`, not on `pointerdown`: closing earlier would move the pressed button away before its click landed.
+ * Escape and the button return focus to the button.
  */
 export function AddMusicMenu({
   offered,
@@ -36,12 +39,15 @@ export function AddMusicMenu({
   const [query, setQuery] = useState('')
   useEffect(() => {
     if (!open) return
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && root.current?.contains(event.target) !== true) setOpen(false)
+    const outside = (event: MouseEvent) => {
+      // The row (the tags and this menu) is one place: removing a tag keeps the menu open. The path is the one the
+      // click took, so it still holds when the pressed button is gone by now.
+      const row = root.current?.parentElement
+      if (row && !event.composedPath().includes(row)) setOpen(false)
     }
-    document.addEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
     return () => {
-      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
     }
   }, [open])
   const shown = searchPlaylists(offered, query)
@@ -49,6 +55,7 @@ export function AddMusicMenu({
   return (
     <div
       ref={root}
+      className="contents"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && open) {
           event.stopPropagation()
@@ -63,6 +70,8 @@ export function AddMusicMenu({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => {
+          // Not every browser focuses a clicked button, and the focus may be in the panel that closes.
+          if (open) buttonRef.current?.focus()
           setOpen((o) => !o)
         }}
         className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-brand bg-surface px-4 text-[0.9375rem] font-semibold text-brand"
@@ -72,42 +81,44 @@ export function AddMusicMenu({
         <ChevronDown aria-hidden="true" size={16} className={cn('transition-transform', open && 'rotate-180')} />
       </button>
       {open ? (
-        <div
-          id={panelId}
-          role="group"
-          aria-label={t('composer.music.panel')}
-          className="absolute inset-x-0 top-full z-20 mt-2 flex max-w-[22rem] flex-col gap-2 rounded-lg border border-line bg-surface p-3 shadow-lg"
-        >
-          <input
-            type="search"
-            aria-label={t('composer.music.search')}
-            placeholder={t('composer.music.search')}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
-            }}
-            className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          />
-          <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
-            {noMusicOffered ? <Option checked={tags.kind === 'none'} label={t('music.none')} onSelect={onToggleNone} /> : null}
-            <span className="px-1 pb-0.5 pt-1.5 text-xs font-bold uppercase tracking-wide text-muted">{t('composer.music.group')}</span>
-            {shown.map((tag) => {
-              const checked = isAttached(tags, tag.id)
-              return (
-                <Option
-                  key={tag.id}
-                  checked={checked}
-                  disabled={full && !checked}
-                  label={tag.name}
-                  onSelect={() => {
-                    onTogglePlaylist(tag)
-                  }}
-                />
-              )
-            })}
-            {shown.length === 0 ? <p className="m-0 px-2 py-2 text-muted">{t(offered.length === 0 ? 'composer.music.none' : 'start.music.noMatch')}</p> : null}
+        <div className="w-full basis-full">
+          <div
+            id={panelId}
+            role="group"
+            aria-label={t('composer.music.panel')}
+            className="flex max-w-[22rem] flex-col gap-2 rounded-lg border border-line bg-surface p-3"
+          >
+            <input
+              type="search"
+              aria-label={t('composer.music.search')}
+              placeholder={t('composer.music.search')}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+              }}
+              className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            />
+            <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+              {noMusicOffered ? <Option checked={tags.kind === 'none'} label={t('music.none')} onSelect={onToggleNone} /> : null}
+              <span className="px-1 pb-0.5 pt-1.5 text-xs font-bold uppercase tracking-wide text-muted">{t('composer.music.group')}</span>
+              {shown.map((tag) => {
+                const checked = isAttached(tags, tag.id)
+                return (
+                  <Option
+                    key={tag.id}
+                    checked={checked}
+                    disabled={full && !checked}
+                    label={tag.name}
+                    onSelect={() => {
+                      onTogglePlaylist(tag)
+                    }}
+                  />
+                )
+              })}
+              {shown.length === 0 ? <p className="m-0 px-2 py-2 text-muted">{t(offered.length === 0 ? 'composer.music.none' : 'start.music.noMatch')}</p> : null}
+            </div>
+            {full ? <p className="m-0 text-[0.8125rem] text-muted">{t('composer.music.limit', { max: MAX_MUSIC_TAGS })}</p> : null}
           </div>
-          {full ? <p className="m-0 text-[0.8125rem] text-muted">{t('composer.music.limit', { max: MAX_MUSIC_TAGS })}</p> : null}
         </div>
       ) : null}
     </div>

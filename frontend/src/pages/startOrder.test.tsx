@@ -63,5 +63,23 @@ describe.each([
     const said = await screen.findByText(message)
     expect(follows(screen.getByRole('button', { name: music }), said)).toBe(true)
     expect(follows(said, button)).toBe(true)
+    // A refusal a bigger plan would lift has its way to the plans there too, not at the top of the form.
+    if (text !== '') {
+      const upgrade = screen.getByTestId('upgrade')
+      expect(follows(screen.getByRole('button', { name: music }), upgrade)).toBe(true)
+      expect(follows(upgrade, button)).toBe(true)
+    }
+  })
+
+  it('says a missing Spotify between the music and the button', async () => {
+    fakeApi(routes(composer, { 'POST /api/jobs': () => json({ detail: { reason: 'needs_spotify' } }, 409) }))
+    renderAt('/classes/new')
+    await screen.findByTestId('plan-length')
+    fireEvent.change(screen.getByLabelText('Describe your class'), { target: { value: 'A hill ride' } })
+    const button = screen.getByRole('button', { name: start })
+    fireEvent.click(button)
+    const prompt = await screen.findByTestId('spotify-prompt')
+    expect(follows(screen.getByRole('button', { name: music }), prompt)).toBe(true)
+    expect(follows(prompt, button)).toBe(true)
   })
 })

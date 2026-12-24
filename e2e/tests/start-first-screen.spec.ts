@@ -1,7 +1,9 @@
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './helpers'
 import { instructorWithMowl } from './ai-first-helpers'
 import { composerStack, storeComposer } from './composer-release-helpers'
 import { CODES } from './lang-url-helpers'
+import { PLAYLISTS } from './design-helpers'
 
 // #1655: on a phone the whole Start button of /classes/new is on the first screen, without scrolling, in both
 // flows and all three languages, with MOWL and Spotify connected and the cookie notice answered (the suite's
@@ -12,8 +14,24 @@ const PHONE = { width: 390, height: 844 }
 
 composerStack()
 
+/** The working-playlist consent: without it the start screen (flag off) keeps its button disabled. */
+async function allowWorkingPlaylist(page: Page): Promise<void> {
+  await page.goto('/account/spotify')
+  await page.getByRole('switch', { name: 'Allow the working playlist' }).click()
+  await expect(page.getByTestId('spotify-consent-state')).toHaveText('You have allowed the working playlist.')
+}
+
+/** How many pixels of `panel` lie over `button`: 0 when the two boxes are apart. */
+async function overlap(panel: Locator, button: Locator): Promise<number> {
+  const [a, b] = [(await panel.boundingBox())!, (await button.boundingBox())!]
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+  return Math.max(0, width) * Math.max(0, height)
+}
+
 test('the Start button is on the first phone screen in both flows, in en, sv and da', async ({ page }) => {
   await instructorWithMowl(page, 'first-screen')
+  await allowWorkingPlaylist(page)
   for (const flow of ['composer', 'classic'] as const) {
     storeComposer(flow === 'composer' ? 'on' : null)
     for (const code of CODES) {
@@ -55,3 +73,34 @@ test('the Start button is on the first phone screen in both flows, in en, sv and
     }
   }
 })
+
+for (const size of [PHONE, { width: 1280, height: 800 }]) {
+  test(`an open music panel never lies over the button, at ${String(size.width)} px`, async ({ page }) => {
+    await instructorWithMowl(page, `panel-${String(size.width)}`)
+    await allowWorkingPlaylist(page)
+    for (const flow of ['composer', 'classic'] as const) {
+      storeComposer(flow === 'composer' ? 'on' : null)
+      await page.setViewportSize(size)
+      await page.goto('/en/classes/new')
+      const button = page.locator('form button[type="submit"]')
+      await expect(button, flow).toBeEnabled()
+      const opener = page.getByRole('button', { name: flow === 'composer' ? /^Add music/ : /^Music/ })
+      await opener.click()
+      const panel =
+        flow === 'composer'
+          ? page.getByRole('group', { name: 'Add music to your request' })
+          : page.getByRole('radiogroup', { name: 'Music for this class' })
+      await expect(panel, flow).toBeVisible()
+      expect(await overlap(panel, button), `${flow}: the open panel is clear of the button`).toBe(0)
+      if (flow === 'composer') {
+        // It stays open after a pick, still clear of the button, and Escape gives the focus back.
+        await panel.getByRole('button', { name: PLAYLISTS.draft.name }).click()
+        await expect(panel).toBeVisible()
+        expect(await overlap(panel, button), `${flow}: still clear after a pick`).toBe(0)
+        await page.keyboard.press('Escape')
+        await expect(panel).toHaveCount(0)
+        await expect(opener).toBeFocused()
+      }
+    }
+  })
+}
