@@ -1,6 +1,11 @@
 // What the instructor's words say about the ride, in en, sv and da (ADR 0043 section 5). Pure: no
 // React, storage, catalogue or API. It is not the reading: `interpret_request` decides. When in
 // doubt it reads nothing, and the sketch assumes.
+//
+// Known limits: a denial after its word ("spurter nej") is read as wanted; an effort word about one
+// part, said far from it, is taken for the class; music is seen by music words and a few genres,
+// never by an artist's name; a bare number ("90") is no length; "rolig" and "låt" are left out, as
+// they mean other things across the three languages.
 
 import { readLength } from './rideLength'
 import { denied, kindOf, readParts } from './rideParts'
@@ -28,7 +33,7 @@ export interface RideReading {
 }
 
 /** The one effort level the words give the class; none, or two that differ, is null. */
-function readEffort(list: string[]): w.Effort | null {
+function readEffort(list: string[], length: number | null): w.Effort | null {
   const found = new Set<w.Effort>()
   list.forEach((token, i) => {
     const next = list[i + 1] ?? ''
@@ -39,6 +44,9 @@ function readEffort(list: string[]): w.Effort | null {
     if (level === undefined || denied(list, i) || ['too', 'för', 'for'].includes(list[i - 1] ?? '')) return
     const beside = [list[i - 1], list[i - 2] === BREAK ? undefined : list[i - 2], next, list[i + 2]]
     if (kindOf(next) !== null || beside.some((other) => other !== undefined && w.NOT_THE_CLASS.has(other))) return
+    // "30 seconds hard", or "20 min hard" where 20 is not the class's length: a stretch of it
+    const before = list[i - 1] ?? ''
+    if (w.SECOND_UNITS.has(before) || (w.MINUTE_UNITS.has(before) && numberAt(list, i - 2) !== length)) return
     found.add(level)
   })
   const [only] = found
@@ -80,7 +88,7 @@ export function readRide(text: string): RideReading {
   const length = readLength(list)
   if (length !== null) out.length = length
   Object.assign(out, readParts(list))
-  const effort = readEffort(list)
+  const effort = readEffort(list, length)
   if (effort !== null) out.effort = effort
   if (list.some((_, i) => isSteady(list, i))) out.steady = true
   if (list.some((_, i) => isBuild(list, i))) out.build = true

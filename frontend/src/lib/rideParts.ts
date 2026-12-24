@@ -1,6 +1,6 @@
 // The climbs, sprints and intervals the words name, and what they deny. Pure.
 
-import { BREAK, numberAt, RANGE } from './rideTokens'
+import { COLON, isBreak, numberAt, RANGE } from './rideTokens'
 import type { Count } from './rideRead'
 import * as w from './rideWords'
 
@@ -27,9 +27,8 @@ export function denied(list: string[], i: number): boolean {
 }
 
 const SETS = /^(x|×|sets?|blocks?|rounds?|omgångar|omgange)$/
-const CLASS_WORDS = /^(class|session|ride|workout|run|pass|hold|klass|tur)$/
 
-const isUnit = (token: string) => w.MINUTE_UNITS.has(token) || w.SECOND_UNITS.has(token) || w.HOUR_UNITS.has(token)
+const isUnit = (token: string) => token === 'm' || w.MINUTE_UNITS.has(token) || w.SECOND_UNITS.has(token) || w.HOUR_UNITS.has(token)
 
 /** The first number of "5-7" at its second. */
 function lowEnd(list: string[], i: number): number | null {
@@ -43,7 +42,7 @@ function countBefore(list: string[], i: number): number | null {
   let skipped = 0
   for (let j = i - 1; j >= 0 && skipped < 3; j -= 1) {
     const token = list[j] ?? ''
-    if (token === BREAK || w.COUNT_STOPS.has(token) || kindOf(token) !== null) return null
+    if (isBreak(token) || w.COUNT_STOPS.has(token) || kindOf(token) !== null) return null
     if (isUnit(token)) {
       // "8 x 30 sec sprints" counts eight; "20 min sprints" counts none
       const before = list[j - 2] === 'x' || list[j - 2] === '×' ? j - 3 : j - 2
@@ -59,17 +58,29 @@ function countBefore(list: string[], i: number): number | null {
     if (w.ARTICLES.has(token)) {
       // "every 10 min a sprint" is many; "a sprinter" is a person
       const many = list.slice(Math.max(j - 5, 0), j).some((word) => w.EACH.has(word))
-      return many || list[i] === 'sprinter' || CLASS_WORDS.test(list[i + 1] ?? '') ? null : 1
+      return many || w.CLASS_WORDS.has(list[i + 1] ?? '') ? null : 1
     }
     if (token !== 'x' && token !== '×') skipped += 1
   }
   return null
 }
 
+/** "sprints: 8", "sprints x 8". */
+function countAfter(list: string[], i: number): number | null {
+  const link = list[i + 1]
+  if (link !== 'x' && link !== '×' && link !== COLON) return null
+  return isUnit(list[i + 3] ?? '') ? null : numberAt(list, i + 2)
+}
+
+/** "a sprinter", "sprinter friendly": a person, not a sprint. */
+function isPerson(list: string[], i: number): boolean {
+  return list[i] === 'sprinter' && (w.ARTICLES.has(list[i - 1] ?? '') || ['friendly', 'type'].includes(list[i + 1] ?? ''))
+}
+
 /** "sprint finish", "spurt på slutet", "sprint at the end". */
 function atTheEnd(list: string[], i: number): boolean {
   const after = list.slice(i + 1, i + 4)
-  const stop = after.indexOf(BREAK)
+  const stop = after.findIndex(isBreak)
   return (stop < 0 ? after : after.slice(0, stop)).some((token) => w.END_WORDS.has(token))
 }
 
@@ -84,8 +95,8 @@ export function readParts(list: string[]): Partial<Record<w.PartKind, Count>> & 
       return
     }
     const kind = kindOf(token)
-    if (kind === null) return
-    const count = countBefore(list, i)
+    if (kind === null || isPerson(list, i)) return
+    const count = countBefore(list, i) ?? countAfter(list, i)
     if ((count === null && denied(list, i)) || count === 0 || (count !== null && w.NEGATORS.has(list[i - 2] ?? ''))) {
       refused.add(kind)
     } else if (kind === 'sprints' && atTheEnd(list, i) && (count === null || count === 1)) {

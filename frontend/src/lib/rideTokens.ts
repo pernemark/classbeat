@@ -7,17 +7,21 @@ export const MAX_CHARS = 2000
 
 /** A clause ends: no number, negation or unit reaches across it. */
 export const BREAK = '|'
+/** "sprints: 8" keeps its colon; a clause ends there for everything else. */
+export const COLON = ':'
+export const isBreak = (token: string) => token === BREAK || token === COLON
 /** "45-50": a range. Other hyphens ("warm-up", "5-min") just separate words. */
 export const RANGE = '-'
 
 export function tokens(text: string): string[] {
-  const cut = text.slice(0, MAX_CHARS).normalize('NFC').toLowerCase()
+  // "45'" is 45 minutes; "80's" is not
+  const cut = text.slice(0, MAX_CHARS).normalize('NFC').toLowerCase().replace(/(\d)['′’](?![\p{L}\d])/gu, '$1 min ')
   const raw = cut.match(/\d+(?:[.,]\d+)?|\p{L}+|×|[-–—]|[.,;:!?()\n]/gu) ?? []
   const out: string[] = []
   raw.forEach((token, i) => {
     if (token === '-' || token === '–' || token === '—') {
       if (numberAt(raw, i - 1) !== null && numberAt(raw, i + 1) !== null) out.push(RANGE)
-    } else out.push(/^[.,;:!?()\n]$/.test(token) ? BREAK : token)
+    } else out.push(/^[.,;!?()\n]$/.test(token) ? BREAK : token)
   })
   return joinTens(out)
 }

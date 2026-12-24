@@ -59,6 +59,18 @@ export const HALF = set('half halv halvt')
 export const QUARTER = set('quarter quarters kvart kvarts')
 export const AND = set('and och og')
 
+/** The class itself: "a 45 minute ride", "ett pass på 45 minuter". */
+export const CLASS_WORDS = set(
+  'class session ride workout run lesson spin spinning pass passet klass klassen hold holdet tur turen träning træning cykelpass spinningpass spinningklass cykelhold cykeltur löppass löprunda løbetur løbehold',
+)
+/** "make it 45 minutes": the words before the class's length. */
+export const MAKE = set('make gör göra lav gør')
+export const IT = set('it det den')
+/** One part: "a 15 minute climb" is its length, not the class's. */
+export const SINGULAR_PARTS = set('climb hill backe bakke stigning klättring klatring sprint spurt interval intervall')
+/** "45m" is minutes, "100m repeats" is metres. */
+export const REPEATS = set('repeats repeat reps rep')
+
 /** A length next to one of these is a part of the class, not the class. */
 export const PART_OF_CLASS = set(
   'warm warmup cool cooldown uppvärmning uppvärmningen opvarmning opvarmningen nedvarvning nedvarvningen nedkøling nedjogging rest vila pause paus',
