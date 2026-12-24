@@ -83,7 +83,7 @@ compose_json() {
 # Every variable the dummies below replace, as the owner had it: --probe runs compose with these.
 dummy_names=(CLASSBEAT_VERSION CLASSBEAT_DOMAIN PROXY_IP SMTP_HOST SMTP_SENDER SMTP_CA_FILE COMPOSE_PROJECT_NAME
   COMPOSE_FILE PROXY_NETWORK WEB_HOST_PORT WEB_LAN_ADDRESS OAUTH_GOOGLE_CLIENT_ID OAUTH_GITHUB_CLIENT_ID OAUTH_MICROSOFT_CLIENT_ID
-  OAUTH_VISIBLE_PROVIDERS SPOTDOWN_URL)
+  OAUTH_VISIBLE_PROVIDERS SPOTDOWN_URL OIDC_PLAYER_CLIENT_ID OIDC_PLAYER_REDIRECT_URI PLAYER_BASE_URL)
 declare -A real_set=() real_val=()
 for n in "${dummy_names[@]}"; do
   if [[ -v "$n" ]]; then real_set[$n]=1; real_val[$n]="${!n}"; fi
@@ -107,7 +107,8 @@ mkdir "$tmp/secrets"
 oauth_providers=(google github microsoft)
 for n in postgres_password database_owner_password database_password database_maint_password \
   app_secret_key connection_kek smtp_password anthropic_api_key openai_api_key deepseek_api_key \
-  swedebeat_gateway_key turnstile_secret_key spotdown_service_key; do
+  swedebeat_gateway_key turnstile_secret_key spotdown_service_key \
+  oidc_client_secret_hash oidc_pairwise_key oidc_signing_keys; do
   # One `NAME=value` line (a dummy, never a real secret): an env_file of it, however spelled, gives
   # the variable DUMMY_SECRET in the render, which check_keys refuses (#610). Not a bare line without
   # `=`: Compose versions differ on it. Up to v5.7.0 it becomes the variable "" with the line as its
@@ -159,6 +160,12 @@ lan="$(render -f "$dir/compose.prod.yaml" -f "$dir/compose.prod.lan.yaml")"
 # plus the link's own rules (check_spotdown in check-prod-compose-spotdown.bash). Compose does not need the
 # external network to exist to render it.
 spotdown="$(render -f "$dir/compose.prod.yaml" -f "$dir/compose.prod.spotdown.yaml")"
+# compose.prod.yaml with the player's sign-in provider (#1640), checked like the shared variant plus its
+# own rules (check_player). The settings are dummies, so its values must come from the variables.
+player_id=check-player player_url=https://player.example.test
+player_uri="$player_url/api/site/sign-in/classbeat/callback"
+player="$(OIDC_PLAYER_CLIENT_ID="$player_id" OIDC_PLAYER_REDIRECT_URI="$player_uri" PLAYER_BASE_URL="$player_url" \
+  render -f "$dir/compose.prod.yaml" -f "$dir/compose.prod.player.yaml")"
 
 
 # The rules of check_real compare with compose.prod.yaml's own render; the self-tests have these dummies'.

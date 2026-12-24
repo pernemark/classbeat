@@ -120,6 +120,7 @@ check_keys() {
   # as its value; v5.8.0 and later drop it, and the check after this one refuses the key itself).
   bad="$(jq -r '
     (.services.worker.environment // {} | has("CLASSBEAT_SPOTDOWN_URL")) as $sd
+    | (if .secrets // {} | has("oidc_signing_keys") then ["CLASSBEAT_OIDC_PLAYER_CLIENT_ID"] else [] end) as $player   # check_player
     | def app: ["CLASSBEAT_ADMIN_EMAILS","CLASSBEAT_CONNECTION_KEK_ID","CLASSBEAT_DATABASE_URL",
       "CLASSBEAT_DEEPSEEK_ENABLED","CLASSBEAT_ENVIRONMENT","CLASSBEAT_LOG_LEVEL","CLASSBEAT_MAIL_SUPPORT_ADDRESS","CLASSBEAT_PUBLIC_BASE_URL",
       "CLASSBEAT_SIGNUP_MODE","CLASSBEAT_SMTP_HOST","CLASSBEAT_SMTP_PORT","CLASSBEAT_SMTP_SENDER",
@@ -131,11 +132,13 @@ check_keys() {
       "db": ["POSTGRES_DB","POSTGRES_PASSWORD_FILE"],
       "db-functions": [],
       "migrate": (app + ["CLASSBEAT_MIGRATIONS_DATABASE_URL"]),
-      "worker": (app + flags + ["CLASSBEAT_MODEL_PROVIDER","CLASSBEAT_WORKER_CONCURRENCY"] + (if $sd then ["CLASSBEAT_SPOTDOWN_URL"] else [] end)),
+      "worker": (app + flags + ["CLASSBEAT_MODEL_PROVIDER","CLASSBEAT_WORKER_CONCURRENCY"] + (if $sd then ["CLASSBEAT_SPOTDOWN_URL"] else [] end)
+        + ($player | if . == [] then . else . + ["CLASSBEAT_PLAYER_BASE_URL"] end)),
       "web": (app + flags + ["CLASSBEAT_MAINT_DATABASE_URL","CLASSBEAT_OAUTH_GITHUB_CLIENT_ID",
         "CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID","CLASSBEAT_OAUTH_MICROSOFT_CLIENT_ID","CLASSBEAT_OAUTH_VISIBLE_PROVIDERS",
         "CLASSBEAT_LOCALES","CLASSBEAT_MOWL_QR_ENABLED","CLASSBEAT_SMTP_CA_FILE","CLASSBEAT_TRUSTED_PROXIES",
-        "CLASSBEAT_TURNSTILE_ENABLED","CLASSBEAT_TURNSTILE_SITE_KEY","CLASSBEAT_PASSKEYS","CLASSBEAT_WEBAUTHN_RP_ID"])
+        "CLASSBEAT_TURNSTILE_ENABLED","CLASSBEAT_TURNSTILE_SITE_KEY","CLASSBEAT_PASSKEYS","CLASSBEAT_WEBAUTHN_RP_ID"]
+        + ($player | if . == [] then . else . + ["CLASSBEAT_OIDC_PLAYER_REDIRECT_URI"] end))
     };
     .services | to_entries[] | .key as $n | (.value.environment // {}) as $e
     | if ($e | type) != "object" then "services.\($n).environment (not a mapping)"

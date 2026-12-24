@@ -136,4 +136,5 @@ check_common() {
   check_oauth_values || return 1
   check_secret_mounts || return 1
   check_spotdown_parts || return 1
+  check_player_parts || return 1
 }

@@ -4,23 +4,24 @@
 # test-install-check-values.bash, whose `own_overlay`, `trusts` and `with_line` it uses.
 cp "$work/env.good" "$install/.env"; mksecrets
 # planted NAME YAML REFUSAL: one file of the owner's after compose.prod.yaml is refused for REFUSAL, and
-# the refusal says that a file in COMPOSE_FILE may set it.
-planted() {
+# the refusal says that a file in COMPOSE_FILE may set it (GIVEN: that one does, and to remove the line).
+planted() {   # planted NAME YAML REFUSAL [GIVEN]
   own_overlay "$2"
-  expect "a file of the owner's: $1" 1 "$3.*COMPOSE_FILE may set it"
+  expect "a file of the owner's: $1" 1 "$3.*COMPOSE_FILE ${4:-may set it}"
 }
+given='sets it: remove the line from that file.*\(on your real render\)$'
 web_env() { printf 'services:\n  web:\n    environment:\n      %s: %s\n' "$1" "$2"; }
 planted "web runs as dev" "$(web_env CLASSBEAT_ENVIRONMENT dev)" 'web: web, migrate and worker must run as prod'
 planted "an http public origin" "$(web_env CLASSBEAT_PUBLIC_BASE_URL http://classbeat.example.org)" \
-  'services\.web\.environment\.CLASSBEAT_PUBLIC_BASE_URL: not what compose\.prod\.yaml gives'
+  'services\.web\.environment\.CLASSBEAT_PUBLIC_BASE_URL: not what compose\.prod\.yaml gives' "$given"
 planted "another SMTP certificate path" "$(web_env CLASSBEAT_SMTP_CA_FILE /tmp/x.pem)" \
-  'services\.web\.environment\.CLASSBEAT_SMTP_CA_FILE: not what compose\.prod\.yaml gives'
+  'services\.web\.environment\.CLASSBEAT_SMTP_CA_FILE: not what compose\.prod\.yaml gives' "$given"
 planted "a client id of its own" "$(web_env CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID other)" \
-  'services\.web\.environment\.CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID: not what compose\.prod\.yaml gives'
+  'services\.web\.environment\.CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID: not what compose\.prod\.yaml gives' "$given"
 planted "an older image on web" 'services:\n  web:\n    image: ghcr.io/pernemark/classbeat:0.4.0\n' \
-  "web: the image is not the release's"
+  "web: the image is not the release's" "$given"
 planted "another database image" 'services:\n  db:\n    image: ghcr.io/pernemark/classbeat-db:0.4.0\n' \
-  "db: the image is not the release's"
+  "db: the image is not the release's" "$given"
 planted "a writable web" 'services:\n  web:\n    read_only: false\n' 'web: web must be read-only'
 planted "capabilities back on web" 'services:\n  web:\n    cap_drop: !reset []\n' 'web: web and worker drop every capability'
 planted "new privileges on the worker" 'services:\n  worker:\n    security_opt: !reset []\n' 'worker: web and worker drop every capability'
