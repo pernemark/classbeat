@@ -153,6 +153,17 @@ describe('what the words say', () => {
     ['45 min hard, not sure about sprints', { length: 45, effort: 'hard' }],
     ['3 climbs, maybe 4 climbs', {}],
     ['maybe 3 climbs, 4 climbs', { climbs: 4 }],
+    // the same part asked for and refused in one text
+    ['3 climbs, no climbs', {}],
+    ['no sprints, 45 min, eight sprints', { length: 45 }],
+    ['spurter, inga spurter', {}],
+    // the reviewer's: an article before a duration is not a number of parts
+    ['Kan du göra ett 30 minuters intervallpass?', { length: 30, intervals: 'some' }],
+    ['Kan du lave et 30 minutters intervalpas?', { length: 30, intervals: 'some' }],
+    ['Jag vill ha ett 45 min intervallpass', { length: 45, intervals: 'some' }],
+    ['ett 45 minuters backpass', { length: 45, climbs: 'some' }],
+    ['et 45 minutters bakkepas', { length: 45, climbs: 'some' }],
+    ['one 30 min hill repeats session', { climbs: 'some' }],
   ])('plain or not: %j', (text, expected) => {
     expect(read(text)).toEqual(expected)
   })

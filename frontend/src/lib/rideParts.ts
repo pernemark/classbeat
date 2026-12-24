@@ -1,6 +1,7 @@
 // The climbs, sprints and intervals the clauses name, and what they refuse. Pure.
 
-import { kindOf, PART_KINDS, type Clause, type Topic } from './rideClause'
+import type { Clause, Topic } from './rideClause'
+import { isClassCompound, kindOf, PART_KINDS } from './rideKnown'
 import { COLON, numberAt, RANGE } from './rideTokens'
 import type { Count } from './rideRead'
 import * as w from './rideWords'
@@ -27,19 +28,42 @@ interface Counted {
 
 const numbered = (n: number | null): Counted | null => (n === null ? null : { n, numbered: true })
 
+/** How far after a part the class it describes may stand: "a hill and sprint repeats session". */
+const PHRASE = 4
+
+/** "a hill session", "an interval and sprint class": what stands before the part at `i` is the class's. */
+function describesClass(list: string[], i: number): boolean {
+  if (isClassCompound(list[i] ?? '')) return true
+  for (const token of list.slice(i + 1, i + 1 + PHRASE)) {
+    if (w.CLASS_WORDS.has(token) || isClassCompound(token)) return true
+    if (w.NEW_PHRASE.has(token) || numberAt([token], 0) !== null) return false
+  }
+  return false
+}
+
+/** Whether a number before the part at `i` counts parts, not classes or the duration it follows. */
+function countsParts(list: string[], i: number, n: number): boolean {
+  // "one" is as often "a": it is a count only of one part, "one long climb", not "one 30 min hill repeats"
+  if (n === 1) return w.SINGULAR_PARTS.has(list[i] ?? '') && !w.REPEATS.has(list[i + 1] ?? '') && !describesClass(list, i)
+  // "a 3 climb class" has three, "two backpass" and "two hill classes" do not say
+  return !isClassCompound(list[i] ?? '') && !w.CLASS_PLURALS.has(list[i + 1] ?? '')
+}
+
 /** The number directly before the part at `i`: "three big climbs", "8 x 30 sec sprints". */
 function countBefore(list: string[], i: number): Counted | null {
   let j = i - 1
   while (w.ADJECTIVES.has(list[j] ?? '') && j > i - 4) j -= 1
   if (isTimes(list[j]) || list[j] === 'st' || list[j] === 'stk') j -= 1
-  const token = list[j] ?? ''
+  const duration = isUnit(list[j] ?? '')
   // "three 5 min climbs" and "8 x 30 sec sprints" count; "20 min sprints" does not
-  if (isUnit(token)) return numberAt(list, j - 1) === null ? null : numbered(countAt(list, isTimes(list[j - 2]) ? j - 3 : j - 2))
-  // sv "ett", da "et" are also "a"
-  if (numberAt(list, j) !== null && !w.ARTICLES.has(token)) return numbered(countAt(list, j))
-  // "a climb" is one; "a hill session" and "a sprinter" are not
-  const one = w.ARTICLES.has(token) && w.SINGULAR_PARTS.has(list[i] ?? '') && !w.CLASS_WORDS.has(list[i + 1] ?? '')
-  return one ? { n: 1, numbered: false } : null
+  if (duration) {
+    if (numberAt(list, j - 1) === null) return null
+    j -= isTimes(list[j - 2]) ? 3 : 2
+  }
+  // sv "ett", da "et" are also "a": before a duration it is the duration's ("ett 30 minuters pass")
+  const article = w.ARTICLES.has(list[j] ?? '')
+  const n = article ? (duration ? null : 1) : countAt(list, j)
+  return n !== null && countsParts(list, i, n) ? { n, numbered: !article } : null
 }
 
 /** "sprints: 8", "sprints x 8". */

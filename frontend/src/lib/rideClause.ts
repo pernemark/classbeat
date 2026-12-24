@@ -5,22 +5,12 @@
 // plain one. Pure.
 
 import { DOUBT_SIGNS } from './rideDoubt'
-import { NEUTRAL } from './rideNeutral'
+import { BUILD, kindOf, known } from './rideKnown'
+import { spanAt } from './rideSpan'
 import { COLON, DOUBT, numberAt } from './rideTokens'
 import * as w from './rideWords'
 
-/** Stands for an understood "each harder". */
-export const BUILD = '+build'
-
 export type Topic = w.PartKind | 'finish' | 'music'
-
-export const PART_KINDS: readonly w.PartKind[] = ['climbs', 'sprints', 'intervals']
-
-export function kindOf(token: string): w.PartKind | null {
-  return (
-    PART_KINDS.find((kind) => w.PART_WORDS[kind].has(token) || w.PART_PREFIXES[kind].some((start) => token.startsWith(start))) ?? null
-  )
-}
 
 export interface Clause {
   words: string[]
@@ -32,66 +22,6 @@ export interface Clause {
   refused: Set<number>
   /** Where a part word follows "and" after a refusal: neither refused nor asked for. */
   unsure: Set<number>
-}
-
-const KNOWN: readonly ReadonlySet<string>[] = [
-  NEUTRAL,
-  w.ARTICLES,
-  w.CLASS_WORDS,
-  w.MAKE,
-  w.ADJECTIVES,
-  w.BLOCKS,
-  w.HOUR_UNITS,
-  w.MINUTE_UNITS,
-  w.SECOND_UNITS,
-  w.HALF,
-  w.QUARTER,
-  w.PART_OF_CLASS,
-  w.REPEATS,
-  w.FINISH_WORDS,
-  w.END_WORDS,
-  w.STEADY_WORDS,
-  w.BUILD_WORDS,
-  w.HARDER,
-  w.MUSIC_WORDS,
-  ...Object.values(w.EFFORT_WORDS),
-]
-const OTHER = new Set(['build', 'building', 'start', 'starts', 'starte', 'börja', 'börjar', 'avsluta', 'halvanden', 'halvannan', 'm', 'h', 'jämnt', 'jämn', 'jævnt', 'jævn', 'tempo', 'fart', BUILD])
-
-/** "half an hour", not "half the sprints". */
-const isHalfHour = (words: string[], i: number) =>
-  w.HOUR_UNITS.has(words[i + 1] ?? '') ||
-  (w.ARTICLES.has(words[i + 1] ?? '') && w.HOUR_UNITS.has(words[i + 2] ?? '')) ||
-  (w.ARTICLES.has(words[i - 1] ?? '') && w.AND.has(words[i - 2] ?? ''))
-
-/** Words that are plain only where they stand in one phrase ("all out", not "climbs are out"). */
-const ONLY_IN: ReadonlyMap<string, (words: string[], i: number) => boolean> = new Map([
-  ['all', (words, i) => words[i + 1] === 'out'],
-  ['out', (words, i) => words[i - 1] === 'all'],
-  ['up', (words, i) => ['build', 'building', 'builds', 'warm'].includes(words[i - 1] ?? '')],
-  ['down', (words, i) => ['cool', 'warm'].includes(words[i - 1] ?? '')],
-  ['let', (words, i) => w.DANISH_EASY_BEFORE.has(words[i + 1] ?? '')],
-  ['end', (words, i) => ['the', 'til', 'till'].includes(words[i - 1] ?? '')],
-  ['slut', (words, i) => ['the', 'til', 'till'].includes(words[i - 1] ?? '')],
-  ...['sist', 'sidst'].map((word): [string, (words: string[], i: number) => boolean] => [word, (words, i) => ['til', 'till', 'på'].includes(words[i - 1] ?? '')]),
-  ['half', isHalfHour],
-  ['halv', isHalfHour],
-  ['halvt', isHalfHour],
-  // "in the morning", not "starts in 45 minutes"
-  ['in', (words, i) => ['my', 'our'].includes(words[i + 1] ?? '') || (words[i + 1] === 'the' && ['morning', 'afternoon', 'evening'].includes(words[i + 2] ?? ''))],
-  // "I want" and sv "i kväll", not the preposition in "i backe"
-  ['i', (words, i) => ['want', 'need', 'would', 'have', 'like', 'am', 'morgon', 'morgen', 'kväll', 'aften', 'eftermiddag', 'dag', 'lave', 'mitt', 'min', 'mit'].includes(words[i + 1] ?? '')],
-  // "give the sprints a rest"
-  ...['rest', 'vila', 'pause', 'paus'].map((word): [string, () => boolean] => [word, () => false]),
-])
-
-function known(words: string[], i: number): boolean {
-  const token = words[i] ?? ''
-  if (/^\d/.test(token) || numberAt(words, i) !== null || kindOf(token) !== null) return true
-  const only = ONLY_IN.get(token)
-  if (only !== undefined) return only(words, i)
-  if (/^(halv|tre)\p{L}*(timme|time|timmes|times|kvart|kvarts|kvarter)$/u.test(token)) return true
-  return token === 'to' || OTHER.has(token) || KNOWN.some((list) => list.has(token))
 }
 
 /** "each one harder than the last", "harder and harder": the understood ways to say it builds. */
@@ -157,11 +87,11 @@ function doubtful(words: string[], i: number, refused: Set<number>): boolean {
   if (token === 'to' && TOO_WHAT.includes(after)) return true
   // a noun in one language that is a verb in another: da "hold" is a class, "hold the music" is not
   if ((token === 'hold' || token === 'pass') && ['the', 'that', 'those', 'these', 'on', 'off', 'back'].includes(after)) return true
-  // "up to 3 climbs" is a bound, "build up to" is not
-  if (['up', 'upp', 'op'].includes(token) && ['to', 'till', 'til'].includes(after) && numberAt(words, i + 2) !== null) return true
-  // "starts in 45 minutes"
-  const unit = words[i + 2] ?? ''
-  if (token === 'in' && numberAt(words, i + 1) !== null && (w.MINUTE_UNITS.has(unit) || w.HOUR_UNITS.has(unit))) return true
+  // "up to 3 climbs" and "up to an hour" are bounds, "build up to a climb" is not
+  const upTo = ['up', 'upp', 'op'].includes(token) && ['to', 'till', 'til'].includes(after)
+  if (upTo && (numberAt(words, i + 2) !== null || spanAt(words, i + 2) !== null)) return true
+  // "my class is in 45 minutes", "in an hour"; "in 30 seconds" is no time of day
+  if (token === 'in' && (spanAt(words, i + 1)?.minutes ?? 0) >= 1) return true
   // "no climbs or sprints": the "or" of a refusal
   if (w.OR.has(token) && refused.has(i - 1)) return false
   return token === DOUBT || token.endsWith("n't") || DOUBT_SIGNS.has(token)

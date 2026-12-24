@@ -1,63 +1,16 @@
-// The class length the words give, in minutes. Pure.
+// Which of the durations in the words is the class's length, in minutes (`rideSpan` finds them). Pure.
 
-import { kindOf, type Clause } from './rideClause'
-import { numberAt, RANGE } from './rideTokens'
+import type { Clause } from './rideClause'
+import { kindOf } from './rideKnown'
 import { WHEN, WISH } from './rideNeutral'
+import { MAX_LENGTH, spans, type Span } from './rideSpan'
+import { numberAt } from './rideTokens'
 import * as w from './rideWords'
 
-/** The backend's class lengths (`Brief.length_min`). */
+/** The backend's shortest class (`Brief.length_min`); the longest is `MAX_LENGTH`. */
 export const MIN_LENGTH = 10
-export const MAX_LENGTH = 180
 /** Beside unknown words a shorter time is more likely something else ("stretch for 10 minutes"). */
 const MIN_UNPLAIN = 20
-
-interface Span {
-  minutes: number
-  start: number
-  end: number
-}
-
-/** A length written from `i`, or null. */
-function spanAt(list: string[], i: number): Span | null {
-  const word = (n: number) => list[i + n] ?? ''
-  const span = (minutes: number, used: number): Span => ({ minutes, start: i, end: i + used })
-  if (/^halv(timme|time|timmes|times)$/.test(word(0))) return span(30, 1)
-  if (/^trekvart/.test(word(0))) return span(45, 1)
-  if (word(0) === 'halvanden' || word(0) === 'halvannan') return w.HOUR_UNITS.has(word(1)) ? span(90, 2) : null
-  if (w.HALF.has(word(0))) {
-    if (w.HOUR_UNITS.has(word(1))) return span(30, 2)
-    return w.ARTICLES.has(word(1)) && w.HOUR_UNITS.has(word(2)) ? span(30, 3) : null
-  }
-  if (w.QUARTER.has(word(0)) && word(1) === 'of' && w.HOUR_UNITS.has(word(3))) return span(15, 4)
-
-  const number = numberAt(list, i)
-  const value = number ?? (w.ARTICLES.has(word(0)) ? 1 : null)
-  if (value === null) return null
-  if (w.QUARTER.has(word(1))) {
-    const hour = word(2) === 'of' && w.HOUR_UNITS.has(word(4))
-    return span(15 * value, hour ? 5 : 2)
-  }
-  // "one and a half hours", "en och en halv timme"
-  if (w.AND.has(word(1)) && w.ARTICLES.has(word(2)) && w.HALF.has(word(3)) && w.HOUR_UNITS.has(word(4))) return span(value * 60 + 30, 5)
-  if (w.HOUR_UNITS.has(word(1)) && !word(2).startsWith('trial')) {
-    if (w.AND.has(word(2)) && w.ARTICLES.has(word(3))) {
-      if (w.HALF.has(word(4))) return span(value * 60 + 30, 5)
-      if (w.QUARTER.has(word(4))) return span(value * 60 + 15, 5)
-    }
-    const skip = w.AND.has(word(2)) ? 3 : 2
-    const rest = numberAt(list, i + skip)
-    const unit = w.MINUTE_UNITS.has(word(skip + 1)) || word(skip + 1) === 'm'
-    if (rest !== null && rest < 60 && (unit || word(1) === 'h')) {
-      return span(value * 60 + rest, skip + (unit ? 2 : 1))
-    }
-    return span(value * 60, 2)
-  }
-  if (number !== null && w.MINUTE_UNITS.has(word(1))) return span(number, 2)
-  // "30 sec" is a duration too; "90s pop" is not
-  if (number !== null && w.SECOND_UNITS.has(word(1)) && !w.MUSIC_WORDS.has(word(2))) return span(number / 60, 2)
-  if (number !== null && word(1) === 'm' && number <= MAX_LENGTH && kindOf(word(2)) === null && !w.REPEATS.has(word(2))) return span(number, 2)
-  return null
-}
 
 /** The token `n` places before or after a span, not reaching across a break. */
 function near(list: string[], from: number, step: 1 | -1, reach: number): string[] {
@@ -102,21 +55,6 @@ function isTheClass(list: string[], { start, end, minutes }: Span): boolean {
   // "45 minutes today with three climbs"
   const next = list.slice(end).find((token) => token !== 'i' && !WHEN.has(token)) ?? ''
   return opens && minutes >= 20 && (next === 'with' || next === 'med' || (kindOf(next) !== null && !w.SINGULAR_PARTS.has(next)))
-}
-
-/** Every length written in the clause, a range counting as its lower end. */
-function spans(list: string[]): Span[] {
-  const out: Span[] = []
-  for (let i = 0; i < list.length; i += 1) {
-    const span = spanAt(list, i)
-    if (span === null) continue
-    const link = list[i - 1] ?? ''
-    const low = numberAt(list, i - 2)
-    const range = low !== null && low < span.minutes && (link === RANGE || link === 'to' || link === 'till' || link === 'til')
-    out.push(range ? { minutes: low, start: i - 2, end: span.end } : span)
-    i = span.end - 1
-  }
-  return out
 }
 
 /** A part word that is not refused, or a block word: a lone length beside it may be a part's. */

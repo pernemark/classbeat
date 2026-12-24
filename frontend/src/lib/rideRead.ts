@@ -2,14 +2,19 @@
 // React, storage, catalogue or API. It is not the reading: `interpret_request` decides.
 //
 // Missing a wish is fine, a wrong reading is not (`rideClause`): a number tied to its field is read
-// unless a known sign of doubt stands by it; a bare word only from a clause of known words. Known
-// limits: a way of leaving out that `rideDoubt` lacks can be read the wrong way round beside a number; a doubt said in a clause of its own
-// that names nothing ("sprints, I hate them") is not carried back; an effort word about one part,
-// said far from it, can be taken for the class; music is seen by music words and a few genres,
-// never by an artist's name; a bare number ("90") is no length.
+// unless a known sign of doubt stands by it; a bare word only from a clause of known words.
+//
+// Known limits, accepted:
+// - a number after a way of leaving out that `rideDoubt` lacks is read as wanted ("nix the 3 climbs");
+// - a habit is read as a wish ("we usually do 8 sprints" reads 8);
+// - a doubt said in a clause of its own that names nothing ("sprints, I hate them") is not carried back;
+// - an effort word about one part, said far from it, can be taken for the class;
+// - music is seen by music words and a few genres, never by an artist's name;
+// - a bare number ("90") is no length.
 
 import { readLength } from './rideLength'
-import { BUILD, judge, kindOf, type Clause } from './rideClause'
+import { judge, type Clause } from './rideClause'
+import { BUILD, kindOf } from './rideKnown'
 import { readParts } from './rideParts'
 import { clauses, MAX_CHARS, numberAt, tokens } from './rideTokens'
 import * as w from './rideWords'

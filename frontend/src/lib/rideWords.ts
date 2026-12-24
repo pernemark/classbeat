@@ -67,6 +67,10 @@ export const AND = set('and och og')
 export const CLASS_WORDS = set(
   'class session ride workout run lesson spin spinning pass passet klass klassen hold holdet tur turen träning træning cykelpass spinningpass spinningklass cykelhold cykeltur löppass löprunda løbetur løbehold',
 )
+/** More than one class: a number before a part and one of these counts classes ("two hill classes"). */
+export const CLASS_PLURALS = set('classes sessions rides workouts runs lessons klasser lektioner ture turer')
+/** After a part, these start something new: "one climb in my class" has a climb, "one climb class" does not say. */
+export const NEW_PHRASE = set('a an en ett et the my our in i on på with med for för to till til at of av af then sedan så')
 /** "make it 45 minutes": the words before the class's length. */
 export const MAKE = set('make gör göra lav gør')
 export const IT = set('it det den')
@@ -83,6 +87,9 @@ export const PART_OF_CLASS = set(
 export const BLOCKS = set('block blocks set sets round rounds main omgång omgångar runde runder varv')
 /** "climbs of 15 minutes": with a part word before it, a part's length. */
 export const OF = set('of på a à')
+
+/** "a quarter of the class": a share, not a time. */
+export const OF_WHOLE = set('of av af')
 
 /** The closed list of plain refusals, read only directly on the word they refuse. */
 export const NEGATORS = set('no without zero inga ingen inget utan uden')
