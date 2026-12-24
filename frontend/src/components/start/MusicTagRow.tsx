@@ -63,14 +63,14 @@ export function MusicTagRow({
 function Tag({ name, source, onRemove }: { name: string; source?: string; onRemove: () => void }) {
   const t = useT()
   return (
-    <li className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-line bg-raised py-1 pl-3.5 pr-1 text-sm text-text">
+    <li className="inline-flex min-w-0 max-w-full items-center gap-2 rounded-full border border-line bg-raised pl-3.5 text-sm text-text">
       <span className="min-w-0 truncate font-semibold">{name}</span>
       {source ? <span className="shrink-0 text-muted">{source}</span> : null}
       <button
         type="button"
         aria-label={t('composer.music.remove', { name })}
         onClick={onRemove}
-        className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted hover:bg-line hover:text-text"
+        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted hover:bg-line hover:text-text"
       >
         <X aria-hidden="true" size={14} strokeWidth={2.2} />
       </button>
