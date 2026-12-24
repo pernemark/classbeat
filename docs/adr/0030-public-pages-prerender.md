@@ -8,6 +8,8 @@ translation (PP7). PP8 (#897) moves the eight draft paths to `published`; it is 
 final visual review, and nothing is public until a release carrying it is deployed.
 The plan and the PR split are in [docs/plans/public-pages.md](../plans/public-pages.md).
 
+> **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** what Landing shows, and a light first visit in the takeover matrix.
+
 Amends: [ADR 0027](0027-language-prefixed-urls.md) §6 (the fixed list of three public pages, and head
 tags without a body), §3 only as far as its remark on server-side rendering, and §8 (`Link` and
 `navigate` do a full page load at public-page boundaries);

@@ -1,5 +1,26 @@
 # classbeat roadmap: a class designer for Intelligent Cycling (MOWL) as a web app
 
+## Amendment 41 (2026-12-24, owner decision: the redesign "The ride is the page", seven steps; milestone RP, issue #1659)
+
+The owner saw a clickable proposal and said: "Drop the violet", "Start with step 1", and "I want you to do all seven steps then, do not
+stop and ask for each, just do them, complete the task". The design is [ADR 0043](adr/0043-the-ride-is-the-page.md).
+
+| Step | What | Issues |
+|---|---|---|
+| 1 | The start button on the first screen; the next step in one bottom bar; a taller ride | #1655, #1656 |
+| 2 | One shared way to show slow, no answer and unknown result | #1657 (after #1649 to #1652) |
+| 3 | The new look: only effort has colour | #1658 |
+| 4 | Rehearse and change in one place | #1660, #1661 |
+| 5 | The ride draws itself while you write | #1662 |
+| 6 | Try before signing up; connections when they are needed | #1663, #1664 |
+| 7 | Songs land one by one | #1665 |
+
+- **Unchanged:** the reading is confirmed before a design and music is never guessed (Amendment 37), every external write needs the
+  user's approval, classbeat has no class-performance mode (ADR 0042), the review gate, and deployment, which stays the owner's.
+- **Changed:** Amendment 25's "MOWL stays required" no longer holds for reading a request, sketching a class and changing that sketch. MOWL
+  is still required from the song search on, for a class with no music, and for every save (ADR 0043 section 6).
+- **Open for the owner:** whether the ride may be used on the bike during class. Nothing waits for the answer.
+
 ## Amendment 40 (2026-11-28, owner decision: a small owner-driven change needs no issue)
 
 The owner, 2026-11-28: "if you'd rather skip issues for small owner-driven changes, I can add that

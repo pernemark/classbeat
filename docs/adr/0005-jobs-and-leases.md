@@ -2,6 +2,8 @@
 
 Status: Proposed
 
+> **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** one more event kind, `song_timed`; what a payload may hold is unchanged.
+
 ## Context
 
 M3a builds the job system of roadmap §4: long agent runs in the worker, progress the browser can
