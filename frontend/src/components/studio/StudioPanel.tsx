@@ -2,7 +2,6 @@ import type { ClassSummary } from '../../api/classes'
 import { useT } from '../../i18n/I18n'
 import { startAgainPath } from '../../lib/startRequest'
 import { Link } from '../../router/Router'
-import { Notice } from '../forms'
 import { Card, CardTitle } from '../ui/card'
 import { StudioStartDesign } from './StudioStartDesign'
 import { StudioOutputs } from './StudioOutputs'
@@ -13,6 +12,7 @@ import { outputLimitReached } from './studioAction'
 import { useStudioOutputs } from './useStudioOutputs'
 import { StudioTimeline } from './StudioTimeline'
 import type { StudioView } from './useStudioTimeline'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * A studio class's draft on the class page: the music timeline and the output choice. Nothing is
@@ -23,7 +23,9 @@ export function StudioPanel({ summary, view, studioList }: { summary: ClassSumma
   const t = useT()
   const outputs = useStudioOutputs(summary.id, view.status === 'done' && view.kind === 'ready', summary.openJob !== null)
   if (view.status === 'loading') return null
-  if (view.status === 'failed') return <Notice kind="error">{t('studio.tl.loadFailed')}</Notice>
+  if (view.status === 'failed') {
+    return <ReadFailed failure={view.failure} reading={view.reading} onRetry={view.retry} message={t('studio.tl.loadFailed')} />
+  }
   if (view.kind === 'none') return null
   if (view.kind === 'no_draft') return studioList ? <StudioStartDesign summary={summary} /> : null
   if (view.kind === 'music_changed') {

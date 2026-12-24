@@ -17,6 +17,7 @@ import { Button } from '../ui/button'
 import { CheckoutStatus } from './CheckoutStatus'
 import { OfferConfirm } from './OfferConfirm'
 import { PlanCard } from './PlanCard'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * The three plans on Account, Plan (M7a-5). Everyone sees what each plan includes. Only a tester or an
@@ -26,8 +27,9 @@ import { PlanCard } from './PlanCard'
  */
 export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => void }) {
   const t = useT()
-  const { catalogue, failed: catalogueFailed } = useCatalogueResult()
-  const { state, reload, replace } = useBilling()
+  const options = useCatalogueResult()
+  const { catalogue, failed: catalogueFailed } = options
+  const { state, reload, retry, replace } = useBilling()
   const action = useAction()
   const [choice, setChoice] = useState<Choice | null>(null)
   // The plan id, not its text: the name is looked up when the note renders, so a payment that lands
@@ -111,10 +113,12 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
     <div className="flex flex-col gap-3" data-testid="plan-options">
       <h3 className="m-0 font-display text-lg font-bold">{t('plan.options.title')}</h3>
       {loading ? <p className="m-0">{t('common.loading')}</p> : null}
-      {catalogueFailed ? <Notice kind="error">{t('plan.billing.loadFailed')}</Notice> : null}
+      {catalogueFailed && options.failure !== null ? (
+        <ReadFailed failure={options.failure} reading={options.reading} onRetry={options.retry} message={t('plan.billing.loadFailed')} />
+      ) : null}
       {!loading && state.status === 'closed' ? <Notice>{t('plan.options.closed')}</Notice> : null}
       {!loading && !catalogueFailed && state.status === 'failed' ? (
-        <Notice kind="error">{t('plan.billing.loadFailed')}</Notice>
+        <ReadFailed failure={state.failure} reading={state.reading} onRetry={retry} message={t('plan.billing.loadFailed')} />
       ) : null}
       {!loading && billing !== null ? <Notice>{t('plan.options.testing')}</Notice> : null}
       {sub !== null && sub.status === 'active' ? (

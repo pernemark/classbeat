@@ -18,7 +18,7 @@ import { Button } from '../components/ui/button'
 export function EmailRevertPage() {
   const t = useT()
   const token = useMailToken()
-  const { refresh } = useSession()
+  const { refresh, ended } = useSession()
   const [done, setDone] = useState(false)
   const action = useAction()
 
@@ -47,7 +47,8 @@ export function EmailRevertPage() {
       async () => {
         await revertEmailChange(token)
         setDone(true)
-        await refresh()
+        ended() // every session of the account was revoked; only the read says whether this one was another's
+        await refresh({ newSession: true })
       },
       (caught) =>
         caught instanceof ApiError && caught.reason === 'email_taken'

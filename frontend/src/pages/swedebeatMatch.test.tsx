@@ -500,7 +500,14 @@ describe('Next, in the Swedebeat app', () => {
       'GET /api/connections': () => reason(503, 'upstream_unavailable'),
     })
     renderAt(PAGE)
-    expect(await screen.findByTestId('preference-unknown')).toHaveTextContent('could not check')
+    const unknown = await screen.findByTestId('preference-unknown')
+    expect(unknown).toHaveTextContent('could not check')
+    // The read is offered again where it is said, not only by reloading the page.
+    const reads = api.to('GET', '/api/connections').length
+    fireEvent.click(within(unknown).getByRole('button', { name: 'Try again' }))
+    await waitFor(() => {
+      expect(api.to('GET', '/api/connections').length).toBeGreaterThan(reads)
+    })
     expect(screen.queryByTestId('needs-preference')).toBeNull()
     expect(screen.queryByText(/Swedebeat is off/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Design the class' })).toBeNull()

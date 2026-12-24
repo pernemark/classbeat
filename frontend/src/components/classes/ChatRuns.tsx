@@ -9,9 +9,11 @@ import {
   musicOnlySoundless,
   stageLabel,
 } from '../../api/jobMessages'
-import { cancelJob, getJob, isTerminal, type Job } from '../../api/jobs'
+import { cancelJob, getJob, isTerminal } from '../../api/jobs'
 import { useT } from '../../i18n/I18n'
 import { useJobProgress } from '../../hooks/useJobProgress'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 import { Link } from '../../router/Router'
 import { Notice, useAction } from '../forms'
 import { BeatBars } from '../ui/beat-bars'
@@ -93,35 +95,25 @@ export function Unanswered({
 }) {
   const t = useT()
   const canChangeSongs = songs === 'change'
-  const [job, setJob] = useState<Job | null>(null)
-  const [failed, setFailed] = useState(false)
   const [resolved, setResolved] = useState(false)
   const jobId = message.jobId
   const reloaded = useRef(false)
+  const read = useRead((signal) => getJob(jobId ?? '', signal), jobId ?? '', latest && jobId !== null)
+  const job = read.data ?? null
+  const completed = job?.state === 'completed'
+  // A completed job has an answer: the list was read before it was written (#1519). Read it once more.
   useEffect(() => {
-    if (!latest || jobId === null) return
-    let current = true
-    getJob(jobId).then(
-      (found) => {
-        if (!current) return
-        setJob(found)
-        // A completed job has an answer: the list was read before it was written (#1519). Read it once more.
-        if (found.state === 'completed' && !reloaded.current) {
-          reloaded.current = true
-          onReload()
-        }
-      },
-      () => {
-        if (current) setFailed(true)
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [latest, jobId, onReload])
+    if (!completed || reloaded.current) return
+    reloaded.current = true
+    onReload()
+  }, [completed, onReload])
 
-  if (!latest || jobId === null || failed) {
+  if (!latest || jobId === null) {
     return <p className="chat__outcome muted">{t('class.chat.unfinished')}</p>
+  }
+  // Not read yet is not "did not finish": nothing is claimed about a job that gave no answer.
+  if (job === null && read.failure !== null) {
+    return <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} />
   }
   if (job === null) return <p className="chat__outcome muted">{t('class.chat.checking')}</p>
   if (job.state === 'failed' && job.errorCategory === 'uncertain_write') {

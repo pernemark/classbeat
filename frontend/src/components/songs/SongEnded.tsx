@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { getClass } from '../../api/classes'
 import { useT } from '../../i18n/I18n'
@@ -22,6 +22,8 @@ import { Card, CardTitle } from '../ui/card'
 import { UncertainAttach } from '../classes/UncertainAttach'
 import { PLAYLIST_OPERATIONS, UncertainPlaylist } from './UncertainPlaylist'
 import { startAgainPath } from '../../lib/startRequest'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 const isPlaylistWrite = (operation: Operation) => PLAYLIST_OPERATIONS.includes(operation.kind)
 const isOtherWrite = (operation: Operation) => !isPlaylistWrite(operation)
@@ -122,8 +124,8 @@ function usePickAgain(job: Job) {
 export function SongEnded({ job }: { job: Job }) {
   const t = useT()
   const uncertain = job.state === 'failed' && job.errorCategory === 'uncertain_write'
-  const [operations, setOperations] = useState<Operation[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const read = useRead(() => listUncertainOperations(job.id), job.id, uncertain)
+  const operations = read.data ?? null
   const [playlistDone, setPlaylistDone] = useState(false)
   const [otherDone, setOtherDone] = useState(false)
   const onPlaylistResolved = useCallback(() => {
@@ -132,21 +134,6 @@ export function SongEnded({ job }: { job: Job }) {
   const onOtherResolved = useCallback(() => {
     setOtherDone(true)
   }, [])
-  useEffect(() => {
-    if (!uncertain) return
-    let current = true
-    listUncertainOperations(job.id).then(
-      (all) => {
-        if (current) setOperations(all)
-      },
-      () => {
-        if (current) setLoadFailed(true)
-      },
-    )
-    return () => {
-      current = false
-    }
-  }, [uncertain, job.id])
   const playlistOps = operations?.filter(isPlaylistWrite) ?? []
   const otherOps = operations?.filter(isOtherWrite) ?? []
   // Every undecided operation of the job is decided (or none is left) before a resume is offered.
@@ -181,8 +168,8 @@ export function SongEnded({ job }: { job: Job }) {
     <Card>
       {uncertain ? (
         <div className="flex flex-col gap-4">
-          {loadFailed ? (
-            <Notice kind="error">{t('songs.ended.loadFailed')}</Notice>
+          {operations === null && read.failure !== null ? (
+            <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('songs.ended.loadFailed')} />
           ) : operations === null ? (
             <p className="m-0">{t('songs.ended.checking')}</p>
           ) : null}

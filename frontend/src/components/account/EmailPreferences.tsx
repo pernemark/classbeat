@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useId } from 'react'
 import { getMailPreferences, setMailPreferences, type MailPreferences } from '../../api/mailPrefs'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { Notice, useAction } from '../forms'
 import { Switch } from '../ui/switch'
+import { ReadFailed } from '../ReadFailed'
+import { useRead } from '../../hooks/useRead'
 
 const KINDS = [
   { id: 'welcome', label: 'mailprefs.kind.welcome' },
@@ -18,29 +20,22 @@ const KINDS = [
  */
 export function EmailPreferences() {
   const t = useT()
-  const [prefs, setPrefs] = useState<MailPreferences | null>(null)
   const action = useAction()
   const baseId = useId()
 
-  const load = action.run
-  useEffect(() => {
-    void load(async () => {
-      setPrefs(await getMailPreferences())
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount
-  }, [])
+  const { data: prefs, failure, reading, retry, replace } = useRead(getMailPreferences)
 
   const save = useCallback(
     (next: MailPreferences) => {
       void action.run(async () => {
-        setPrefs(await setMailPreferences(next))
+        replace(await setMailPreferences(next))
       })
     },
-    [action],
+    [action, replace],
   )
 
-  if (prefs === null) {
-    return action.error ? <Notice kind="error">{action.error}</Notice> : <p>{t('common.loading')}</p>
+  if (prefs === undefined) {
+    return failure === null ? <p>{t('common.loading')}</p> : <ReadFailed failure={failure} reading={reading} onRetry={retry} />
   }
   const current = prefs
   const toggle = (id: string, on: boolean) => {

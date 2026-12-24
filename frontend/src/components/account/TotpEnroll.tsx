@@ -71,7 +71,6 @@ export function TotpEnroll({ onEnrolled }: { onEnrolled?: () => void }) {
           className="button"
           type="button"
           onClick={() => {
-            // Not before: a session read that fails replaces the page, and the codes are shown only here.
             void refresh()
             onEnrolled?.()
           }}

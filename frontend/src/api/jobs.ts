@@ -1,4 +1,5 @@
 import { get, post } from './client'
+import { PROVIDER_READ_TIMEOUT_MS } from './deadline'
 import { decodeSentence, type SentenceRef } from './sentences'
 import { count, flag, list, object, optionalText, text } from './decode'
 import { decodeDraftContent, decodeUnknownBpm, type DraftSummary } from './draftTypes'
@@ -204,7 +205,7 @@ export interface Playlist {
 }
 
 export async function getMowlPlaylists(signal?: AbortSignal): Promise<Playlist[]> {
-  const body = object(await get('/api/music/mowl-playlists', signal), 'playlists')
+  const body = object(await get('/api/music/mowl-playlists', signal, PROVIDER_READ_TIMEOUT_MS), 'playlists')
   return list(body, 'playlists').map((entry) => {
     const item = object(entry, 'playlist')
     return { spotifyPlaylistId: text(item, 'spotify_playlist_id'), name: text(item, 'name') }
@@ -217,7 +218,7 @@ export async function getMowlPlaylists(signal?: AbortSignal): Promise<Playlist[]
  * picker then shows initials); `CoverArt` checks each URL again before it is shown.
  */
 export async function getPlaylistCovers(signal?: AbortSignal): Promise<Map<string, string>> {
-  const body = object(await get('/api/music/playlist-covers', signal), 'covers')
+  const body = object(await get('/api/music/playlist-covers', signal, PROVIDER_READ_TIMEOUT_MS), 'covers')
   const covers = new Map<string, string>()
   for (const entry of list(body, 'covers')) {
     const item = object(entry, 'cover')

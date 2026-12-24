@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MY_PLAYLISTS_INDEX } from '../../api/readingExtras'
-import { useComposerFlag } from '../../hooks/composer/useComposerFlag'
+import { useComposerFlag, type ComposerFlagRead } from '../../hooks/composer/useComposerFlag'
 import type { ReadingQuestion } from '../../api/readingExtras'
 import type { Confirmation } from '../../hooks/useHandoff'
 import { useT } from '../../i18n/I18n'
@@ -19,6 +19,7 @@ import {
 import { optionLabel, questionText } from '../../lib/readingQuestionWords'
 import { rereadErrorText } from '../../lib/rereadError'
 import { Notice } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { TextInput } from '../newclass/inputs'
 import { Button } from '../ui/button'
 import { ReadingPlaylistPicker } from './ReadingPlaylistPicker'
@@ -29,10 +30,10 @@ function QuestionBlock({
   answers,
   onChange,
   disabled,
-  playlists,
+  composer,
 }: {
-  /** Playlists can be shared with a re-read (the composer is available to the user). */
-  playlists: boolean
+  /** Playlists can be shared with a re-read only when the composer is available to the user. */
+  composer: ComposerFlagRead
   question: ReadingQuestion
   index: number
   answers: ConfirmAnswers
@@ -54,7 +55,7 @@ function QuestionBlock({
         {question.options.map((_, option) => {
           // The closed "Use one of my playlists" needs the composer (the server refuses attached playlists
           // without it, `feature_off`): not offered in the classic flow, which keeps its other options.
-          if (question.code === 'which_music' && option === MY_PLAYLISTS_INDEX && !playlists) return null
+          if (question.code === 'which_music' && option === MY_PLAYLISTS_INDEX && composer.flag !== 'on') return null
           const label = optionLabel(question, option, t)
           const id = `${name}-${String(option)}`
           return (
@@ -75,6 +76,9 @@ function QuestionBlock({
           )
         })}
       </div>
+      {question.code === 'which_music' && composer.failure !== null ? (
+        <ReadFailed failure={composer.failure} reading={composer.reading} onRetry={composer.retry} message={t('interp.confirm.optionUnread')} />
+      ) : null}
       {required ? (
         <TextInput
           label={t('interp.confirm.typed')}
@@ -120,8 +124,9 @@ export function ReadingQuestions({
 }) {
   const t = useT()
   const [answers, setAnswers] = useState<ConfirmAnswers>(() => initialAnswers(questions))
-  // The same answer the server's re-read admit uses (`composer_available`): `GET /api/connections`' `composer_flow`; a failed read hides the option.
-  const playlists = useComposerFlag(true, false) === true
+  // The same answer the server's re-read admit uses (`composer_available`): `GET /api/connections`' `composer_flow`. Unread, the
+  // music question says that an option could not be checked and offers another try.
+  const composer = useComposerFlag(true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const dirty = changed(questions, answers)
@@ -166,7 +171,7 @@ export function ReadingQuestions({
           index={index}
           answers={answers}
           disabled={sending}
-          playlists={playlists}
+          composer={composer}
           onChange={setAnswers}
         />
       ))}

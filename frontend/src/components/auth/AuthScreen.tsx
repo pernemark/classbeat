@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { SignInOutcome } from '../../auth/passkeyCeremony'
 import { getOAuthProviders, startOAuth } from '../../api/auth'
 import { providerName } from '../../api/messages'
@@ -12,6 +12,8 @@ import { PasskeySignIn } from './PasskeySignIn'
 import { ProviderButton } from './ProviderButton'
 import { useCaptcha } from './Turnstile'
 import { Button } from '../ui/button'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 export type AuthMode = 'signin' | 'signup'
 
@@ -29,6 +31,8 @@ interface Props {
   onPasskeySignedIn?: (outcome: SignInOutcome) => Promise<void>
   /** Sign-up while sign-up is invite-only (ADR 0033): where the "Request an invite" link goes. */
   inviteRequestTo?: string | null
+  /** Takes that link's place when it is not known whether sign-up is invite-only. */
+  inviteUnread?: ReactNode
   /** The email and password path; throws on failure, which is shown in plain language. */
   onSubmit: (values: {
     email: string
@@ -61,10 +65,11 @@ const COPY = {
  * server lists (`oauth_visible_providers`); none listed means no buttons and no divider.
  * Sign up carries the beta invite code once, for both ways of creating the account.
  */
-export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySignedIn, inviteRequestTo, onSubmit }: Props) {
+export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySignedIn, inviteRequestTo, inviteUnread = null, onSubmit }: Props) {
   const t = useT()
   const copy = COPY[mode]
-  const [providers, setProviders] = useState<string[]>([])
+  const offer = useRead(getOAuthProviders)
+  const providers = offer.data ?? []
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [invite, setInvite] = useState('')
@@ -74,14 +79,6 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
   const action = useAction()
   // ADR 0025 section 1: the email and password form waits for the check; the provider buttons do not.
   const captcha = useCaptcha(mode)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getOAuthProviders(controller.signal).then(setProviders, () => undefined)
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -171,6 +168,13 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
             </p>
           </>
         ) : null}
+        {/* Always here: it takes the focus when what it said goes away (`ReadFailed`). */}
+        <div className="flex flex-col gap-4 [&:not(:empty)]:mb-4">
+          {mode === 'signup' ? inviteUnread : null}
+          {offer.data === undefined && offer.failure !== null ? (
+            <ReadFailed failure={offer.failure} reading={offer.reading} onRetry={offer.retry} message={t('auth.providersFailed')} />
+          ) : null}
+        </div>
         <form onSubmit={submit}>
           <Field
             label={t('common.email')}

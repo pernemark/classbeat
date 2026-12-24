@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getConnectionsView } from '../../api/connections'
 import { getMowlPlaylists } from '../../api/jobs'
 import { getSpotifyStatus, type SpotifyStatus } from '../../api/spotify'
+import { failureOf, type ReadFailure } from '../../lib/readState'
 import { songsAvailability } from '../../components/newclass/source'
 import type { PlaylistTag } from '../../components/start/musicTags'
 import type { SongsAvailability } from '../../components/songs/MusicChoice'
@@ -14,7 +15,10 @@ export interface MusicSetup {
   mowlConnectionId: string | null
   /** The instructor's Spotify playlists the composer's picker offers. */
   offered: readonly PlaylistTag[]
-  /** Reads Spotify again (after the consent was given). */
+  /** Why Spotify's state, or the playlists on offer, could not be read; null when both were. */
+  failure: ReadFailure | null
+  reading: boolean
+  /** Reads Spotify again (after the consent was given, or after a failed read). */
   refresh: () => void
 }
 
@@ -24,15 +28,18 @@ export interface MusicSetup {
  * only while `needed` (a composer class with a decision whose song search has not started), so every
  * other class makes no extra call. A failed first read leaves `songs` as "unreachable": the search waits.
  * The state is read again when the window gets focus or the tab becomes visible, so a Spotify connection
- * or consent made in another tab shows on coming back; a failed re-read keeps what was shown.
+ * or consent made in another tab shows on coming back; a failed re-read keeps what was shown, unless it
+ * found the consent missing and then no status: `failure` says so, for the consent card waits for it.
  */
 export function useMusicSetup(needed: boolean): MusicSetup {
-  const [setup, setSetup] = useState<Omit<MusicSetup, 'refresh'>>({
+  const [setup, setSetup] = useState<Omit<MusicSetup, 'refresh' | 'reading'>>({
     songs: null,
     status: null,
     mowlConnectionId: null,
     offered: [],
+    failure: null,
   })
+  const [reading, setReading] = useState(false)
   const [version, setVersion] = useState(0)
   const loaded = useRef(false)
   useEffect(() => {
@@ -58,15 +65,28 @@ export function useMusicSetup(needed: boolean): MusicSetup {
         if (songs.kind === 'needs_consent' && !abort.signal.aborted) setSetup((was) => ({ ...was, songs }))
         const status = songs.kind === 'needs_consent' ? await getSpotifyStatus(abort.signal) : null
         const mowl = view.connections.find((c) => c.provider === 'mowl' && c.status === 'connected')
+        let failure: ReadFailure | null = null
         const offered = await getMowlPlaylists(abort.signal).then(
           (found) => found.map((p) => ({ id: p.spotifyPlaylistId, name: p.name })),
-          () => [],
+          (error: unknown) => {
+            failure = failureOf(error)
+            return []
+          },
         )
         if (abort.signal.aborted) return
         loaded.current = true
-        setSetup({ songs, status, mowlConnectionId: mowl?.id ?? null, offered })
-      } catch {
-        if (!abort.signal.aborted && !loaded.current) setSetup((was) => ({ ...was, songs: { kind: 'off', unreachable: true } }))
+        // `songsAvailability` reports a status it could not read as `unreachable` rather than throwing.
+        if (songs.kind === 'off' && songs.unreachable === true) failure ??= 'failed'
+        setSetup({ songs, status, mowlConnectionId: mowl?.id ?? null, offered, failure })
+        setReading(false)
+      } catch (error) {
+        if (abort.signal.aborted) return
+        setReading(false)
+        const failure = failureOf(error)
+        setSetup((was) => {
+          if (!loaded.current) return { ...was, songs: { kind: 'off', unreachable: true }, failure }
+          return was.songs?.kind === 'needs_consent' && was.status === null ? { ...was, failure } : was
+        })
       }
     })()
     return () => {
@@ -74,7 +94,8 @@ export function useMusicSetup(needed: boolean): MusicSetup {
     }
   }, [needed, version])
   const refresh = useCallback(() => {
+    setReading(true)
     setVersion((v) => v + 1)
   }, [])
-  return { ...setup, refresh }
+  return { ...setup, reading, refresh }
 }

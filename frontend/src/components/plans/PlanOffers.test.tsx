@@ -70,7 +70,8 @@ describe('a caller who may not buy', () => {
     const options = await openPlan()
     await screen.findByText('The plan options could not be loaded.')
     expect(options.textContent).not.toMatch(/\$/)
-    expect(within(options).queryByRole('button')).toBeNull()
+    // No buy button: the only one reads again.
+    expect(within(options).getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again'])
   })
 
   it('says so when the plan list cannot be loaded, instead of loading forever', async () => {
@@ -78,7 +79,8 @@ describe('a caller who may not buy', () => {
     const options = await openPlan()
     await within(options).findByText('The plan options could not be loaded.')
     expect(within(options).queryByText('Loading')).toBeNull()
-    expect(within(options).queryByRole('button')).toBeNull()
+    // No buy button: the only one reads again.
+    expect(within(options).getAllByRole('button').map((b) => b.textContent)).toEqual(['Try again'])
   })
 
   it('shows the source of an admin account', async () => {

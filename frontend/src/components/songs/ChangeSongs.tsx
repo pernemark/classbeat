@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import { startError } from '../../api/songMessages'
-import { createReviseSongsJob, getSongList, type SongList } from '../../api/songs'
+import { createReviseSongsJob, getSongList } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { currentConnectionIds, digest, isNotConnected } from '../../lib/songs'
 import { actionKey, dropActionKey } from '../../lib/submittedInput'
@@ -10,6 +10,8 @@ import { Notice, useAction } from '../forms'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { SongRows } from './SongRows'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 const MAX_REQUEST = 2000
 /** The id of the panel: "Change songs" in the chat's answer to a songs-only request scrolls here. */
@@ -23,8 +25,6 @@ export const CHANGE_SONGS_ID = 'change-songs'
 export function ChangeSongs({ summary }: { summary: ClassSummary }) {
   const t = useT()
   const revisionId = summary.songs.revisionId
-  const [list, setList] = useState<SongList | null>(null)
-  const [failed, setFailed] = useState(false)
   const [marks, setMarks] = useState<ReadonlySet<number>>(new Set())
   const [request, setRequest] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -34,21 +34,12 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
   // A soundless class has no songs to change (#530).
   const eligible = !summary.soundless && summary.songs.state === 'approved' && revisionId !== null
 
-  useEffect(() => {
-    if (!eligible || revisionId === null) return
-    const abort = new AbortController()
-    getSongList(summary.id, revisionId, abort.signal).then(
-      (found) => {
-        if (!abort.signal.aborted) setList(found)
-      },
-      () => {
-        if (!abort.signal.aborted) setFailed(true)
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-  }, [eligible, summary.id, revisionId])
+  const read = useRead(
+    (signal) => getSongList(summary.id, revisionId ?? '', signal),
+    `${summary.id}/${revisionId ?? ''}`,
+    eligible,
+  )
+  const list = read.data ?? null
 
   if (!eligible) return null
   const base = summary.currentRevisionId
@@ -119,8 +110,10 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
     >
       <CardTitle id="change-songs-title">{t('songs.change.title')}</CardTitle>
       {busy ? <p className="m-0 text-muted">{t('songs.change.wait')}</p> : null}
-      {failed ? <Notice kind="error">{t('songs.change.loadFailed')}</Notice> : null}
-      {list === null && !failed ? <p className="m-0 text-muted">{t('songs.change.loading')}</p> : null}
+      {list === null && read.failure !== null ? (
+        <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('songs.change.loadFailed')} />
+      ) : null}
+      {list === null && read.failure === null ? <p className="m-0 text-muted">{t('songs.change.loading')}</p> : null}
       {list !== null ? (
         <>
           <p className="m-0 text-muted">

@@ -16,7 +16,8 @@ import { SongsForApproval } from '../songs/SongsForApproval'
  *
  * A song job (MA4) is shown the same way, and when it waits for approval the songs are listed here
  * with the existing Approve and change requests (`SongsForApproval`, one column), so the instructor
- * does not leave the class. `onChanged` reads the class again (a new pick was started).
+ * does not leave the class. `onChanged` reads the class again (a new pick was started, or the job is
+ * gone or no longer ours to read: the page stops following it then, so nothing else would).
  */
 export function DesignInPlace({
   jobId,
@@ -42,6 +43,22 @@ export function DesignInPlace({
     }
   }, [working, completed, job?.kind, onCompleted])
 
+  const lost = problem === 'not_found' || problem === 'signed_out'
+  useEffect(() => {
+    if (lost) onChanged()
+    // Once per job, not per `onChanged`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lost])
+
+  if (problem === 'not_found') return <Notice kind="error">{t('job.notFound.text')}</Notice>
+  if (problem === 'signed_out') {
+    return (
+      <Notice kind="error">
+        {t('job.signedOut.text')}{' '}
+        <Link to={`/signin?return_to=${encodeURIComponent(`/jobs/${jobId}`)}`}>{t('job.signedOut.signIn')}</Link>
+      </Notice>
+    )
+  }
   if (job === null) {
     return <Notice>{problem === 'failed' ? t('job.moment.unreachable') : t('job.moment.loading')}</Notice>
   }

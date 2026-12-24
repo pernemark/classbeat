@@ -24,6 +24,8 @@ import { OneStepLeft } from './OneStepLeft'
 import { PlayerRow } from './PlayerRow'
 import { SPOTIFY_PATH, SpotifyRow } from './SpotifyRow'
 import { SwedebeatDialog } from './SwedebeatDialog'
+import { ReadFailed } from '../../ReadFailed'
+import { failureOf, type ReadFailure } from '../../../lib/readState'
 
 type Open = { kind: 'connect' | 'disconnect'; which: Which } | null
 
@@ -32,6 +34,8 @@ interface View {
   swedebeat: Connection | null
   access: SwedebeatAccess
   qrEnabled: boolean
+  /** The providers the user has a connection row for: those they are known to be offered. */
+  held: string[]
 }
 
 /**
@@ -48,14 +52,20 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
   const layout = useLayout()
   const action = useAction()
   const [view, setView] = useState<View | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [failure, setFailure] = useState<ReadFailure | null>(null)
+  const [reading, setReading] = useState(true)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setReading(true)
+    setAttempt((n) => n + 1)
+  }
   const [open, setOpen] = useState<Open>(null)
   const [note, setNote] = useState<string | null>(null)
-  // Spotify's row loads its own status; null while unknown or when song picking is off.
-  const [spotify, setSpotify] = useState<SpotifyStatus['status'] | null>(null)
+  // Spotify's row loads its own status; null when song picking is off, undefined while unknown.
+  const [spotify, setSpotify] = useState<SpotifyStatus['status'] | null | undefined>(undefined)
   const mowlLinked = view === null ? null : view.mowl?.status === 'connected'
   useEffect(() => {
-    if (mowlLinked !== null) onLinked?.((mowlLinked ? 1 : 0) + (spotify === 'connected' ? 1 : 0))
+    if (mowlLinked !== null && spotify !== undefined) onLinked?.((mowlLinked ? 1 : 0) + (spotify === 'connected' ? 1 : 0))
   }, [mowlLinked, spotify, onLinked])
 
   const show = useCallback((all: Awaited<ReturnType<typeof getConnectionsView>>) => {
@@ -64,26 +74,41 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
       swedebeat: all.connections.find((item) => item.provider === 'swedebeat') ?? null,
       access: all.swedebeat,
       qrEnabled: all.mowlQrEnabled,
+      held: all.connections.map((item) => item.provider),
     })
   }, [])
+  // Read after a change: the change went through, so a read that brings nothing is shown as stale.
   const load = useCallback(async () => {
-    show(await getConnectionsView())
+    await getConnectionsView().then(
+      (all) => {
+        show(all)
+        setFailure(null)
+      },
+      (error: unknown) => {
+        setFailure(failureOf(error))
+      },
+    )
   }, [show])
 
   useEffect(() => {
     const controller = new AbortController()
     getConnectionsView().then(
       (all) => {
-        if (!controller.signal.aborted) show(all)
+        if (controller.signal.aborted) return
+        show(all)
+        setFailure(null)
+        setReading(false)
       },
-      () => {
-        if (!controller.signal.aborted) setLoadFailed(true)
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        setFailure(failureOf(error))
+        setReading(false)
       },
     )
     return () => {
       controller.abort()
     }
-  }, [show])
+  }, [show, attempt])
 
   const close = () => {
     setOpen(null)
@@ -115,7 +140,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     })
   }
 
-  if (loadFailed)
+  if (view === null && failure !== null)
     // Spotify's row loads its own status and owns its dialog, so a link to /account/spotify (the
     // return from Spotify) still opens it when the list could not be loaded.
     return (
@@ -123,7 +148,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
         <h2 id="connections-title" className="m-0 font-display text-2xl font-extrabold">
           {t('conn.title')}
         </h2>
-        <Notice kind="error">{t('mowl.loadFailed')}</Notice>
+        <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('mowl.loadFailed')} />
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0 empty:hidden">
           <SpotifyRow />
           <PlayerRow />
@@ -132,7 +157,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     )
   if (view === null) return <p>{t('common.loading')}</p>
 
-  const { mowl, swedebeat, access } = view
+  const { mowl, swedebeat, access, held } = view
   const words = {
     connected: t('mowl.statusConnected'),
     again: t('mowl.statusAgain'),
@@ -171,7 +196,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
           setOpen({ kind: 'connect', which: 'mowl' })
         },
       }
-    : spotify !== null && spotify !== 'connected'
+    : spotify !== null && spotify !== undefined && spotify !== 'connected'
       ? {
           missing: t('spot.title'),
           linked: 1,
@@ -192,6 +217,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
       </h2>
       {note ? <Notice kind="success">{note}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {failure !== null ? <ReadFailed failure={failure} reading={reading} onRetry={retry} stale /> : null}
       <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
         <ConnectionTile
           testId="connection-mowl"
@@ -205,8 +231,8 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
               : askConnect('mowl', mowl ? t('mowl.connectAgainButton') : t('mowl.connectButton'), t('conn.connect'))
           }
         />
-        <SpotifyRow onStatus={setSpotify} />
-        <PlayerRow />
+        <SpotifyRow onStatus={setSpotify} held={held.includes('spotify')} />
+        <PlayerRow held={held.includes('player')} />
         <ConnectionTile
           testId="connection-swedebeat"
           mark="Sb"

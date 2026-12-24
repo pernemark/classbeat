@@ -7,6 +7,7 @@ import { getJob } from '../api/jobs'
 import { NO_EXTRAS, type ReadingExtras } from '../api/readingExtras'
 import { heldNeed, type Need } from '../lib/planUpgrade'
 import { recallRequest } from '../lib/startRequest'
+import { slowPollGate } from '../lib/readState'
 
 export type HandoffPhase = 'idle' | 'reading' | 'confirm' | 'choose' | 'starting' | 'refused' | 'failed' | 'error'
 
@@ -94,10 +95,12 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
     if (!active) return
     const abort = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
+    const slow = slowPollGate()
     const step = async () => {
       try {
         const found = await getInterpretation(classId, abort.signal)
         if (abort.signal.aborted) return
+        slow.answered()
         if (rereadJob.current !== null && found.interpretJobId === rereadJob.current) rereadJob.current = null
         let waiting = stillReading.current // a reopened tab while a re-read runs: the old reading is about to be replaced
         if (rereadJob.current !== null) {
@@ -159,6 +162,7 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
       } catch (error) {
         if (abort.signal.aborted) return
         if (error instanceof ApiError && error.reason === 'not_ready') {
+          slow.answered()
           if (stillReading.current) {
             setPhase('reading')
             timer = setTimeout(() => {
@@ -173,6 +177,8 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
           // The refusal's own code, so a fresh `not_connected` offers Interpret again at once, as a stored one does.
           setRefusal(error.reason)
           setPhase('refused')
+        } else if (slow.tolerate(error)) {
+          timer = setTimeout(() => void step(), POLL_MS) // a slow answer is not a failure: ask again
         } else {
           setPhase('error')
         }

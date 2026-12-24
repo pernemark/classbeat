@@ -1,4 +1,5 @@
 import { ApiError, get } from './client'
+import { PROVIDER_READ_TIMEOUT_MS } from './deadline'
 import { flag, list, object, optionalCount, text } from './decode'
 import { isFeatureOff } from './spotify'
 
@@ -26,7 +27,7 @@ function decodeMix(value: unknown): SwedebeatMix {
 /** The mixes, or `null` when the effective `swedebeat_enabled` flag is off. */
 export async function getSwedebeatMixes(signal?: AbortSignal): Promise<SwedebeatMix[] | null> {
   try {
-    const body = object(await get('/api/music/swedebeat-mixes', signal), 'mixes')
+    const body = object(await get('/api/music/swedebeat-mixes', signal, PROVIDER_READ_TIMEOUT_MS), 'mixes')
     return list(body, 'mixes').map(decodeMix)
   } catch (error) {
     if (isFeatureOff(error)) return null

@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getTimeline, type TimelineResult } from '../../api/studioOutputs'
+import { failureOf, type ReadFailure } from '../../lib/readState'
 
-export type StudioView = { status: 'loading' } | { status: 'failed' } | ({ status: 'done' } & TimelineResult)
+export type StudioView =
+  | { status: 'loading' }
+  | { status: 'failed'; failure: ReadFailure; reading: boolean; retry: () => void }
+  | ({ status: 'done' } & TimelineResult)
 
 /**
  * The class's studio timeline, read again whenever the current version changes. `none` is a class
@@ -23,6 +27,12 @@ export function useStudioTimeline(
   const key = `${classId}/${revisionId ?? ''}`
   const [found, setFound] = useState<{ key: string; view: StudioView } | null>(null)
   const answered = useRef<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => {
+    answered.current = null // read again even while a job of the class is open
+    setFound((was) => (was?.view.status === 'failed' ? { ...was, view: { ...was.view, reading: true } } : was))
+    setAttempt((n) => n + 1)
+  }, [])
   useEffect(() => {
     // While a job of the class is open the last answer stays and is not read again; the version it
     // makes is read after. A page loaded with a job open is read once, so the kind settles.
@@ -34,16 +44,16 @@ export function useStudioTimeline(
         answered.current = key
         setFound({ key, view: { status: 'done', ...result } })
       },
-      () => {
+      (error: unknown) => {
         if (abort.signal.aborted) return
         answered.current = key
-        setFound({ key, view: { status: 'failed' } })
+        setFound({ key, view: { status: 'failed', failure: failureOf(error), reading: false, retry } })
       },
     )
     return () => {
       abort.abort()
     }
-  }, [classId, revisionId, enabled, studio, key])
+  }, [classId, revisionId, enabled, studio, key, attempt, retry])
   if (revisionId === null) return { status: 'done', kind: 'none' }
   if (!studio) return { status: 'done', kind: 'no_draft' }
   return found?.key === key ? found.view : { status: 'loading' }

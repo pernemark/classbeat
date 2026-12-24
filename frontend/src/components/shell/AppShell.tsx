@@ -8,6 +8,7 @@ import { useSpotlight } from '../../hooks/useSpotlight'
 import { forgetExample } from '../../lib/exampleHandoff'
 import { useRouter } from '../../router/Router'
 import { useAction } from '../forms'
+import { SessionUnread } from '../SessionUnread'
 import { AvatarMenu } from './AvatarMenu'
 import { PhoneSignInNotice } from './PhoneSignInNotice'
 import { BrandLink } from './BrandLink'
@@ -57,7 +58,7 @@ function Frame({ top, mainClass, alert, bottom, children }: FrameProps) {
 
 /** The page frame: signed out, a plain header; signed in, the navigation for the width (ADR 0013 section 4). */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { status, session, refresh } = useSession()
+  const { status, session, refresh, ended } = useSession()
   const { path: pathname, navigate } = useRouter()
   const layout = useLayout()
   const t = useT()
@@ -73,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           />
         }
         mainClass="app-main"
-        alert={null}
+        alert={status === 'error' ? <SessionUnread /> : null}
       >
         {children}
       </Frame>
@@ -86,8 +87,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       await logout()
       // A kept example slug belongs to the browser, not the account: the next person must not inherit it.
       forgetExample()
-      await refresh()
+      ended()
       navigate('/signin')
+      void refresh()
     })
   }
   const alert = (

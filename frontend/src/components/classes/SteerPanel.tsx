@@ -6,6 +6,7 @@ import { MAX_MESSAGE_CHARS, useSendMessage } from '../../hooks/composer/useSendM
 import { useT } from '../../i18n/I18n'
 import type { CatalogueKey } from '../../i18n/en'
 import { Notice } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
 
@@ -16,15 +17,19 @@ const QUICK: readonly CatalogueKey[] = ['steer.chip.warmup', 'steer.chip.fewer',
  * prompts"). A change is stored as a pending chat message (ADR 0038 section 8); the class page submits
  * it once the first version is there, so it becomes a revision. The server keeps one pending message
  * per class, so the next change can be added when this one has started. Needs `composer_flow` (the
- * pending-message API refuses `feature_off` without it): a failed or off flag hides the panel, and the
- * pending list is read only once the flag is known to be on (not while it loads).
+ * pending-message API refuses `feature_off` without it): the panel is left out while the flag is off, and
+ * the pending list is read only once the flag is known to be on (not while it loads). A flag or a list
+ * that could not be read says so with "Try again"; the form stays, and the server refuses a second
+ * waiting change by itself.
  */
 export function SteerPanel({ classId, version }: { classId: string; version: unknown }) {
   const t = useT()
-  const on = useComposerFlag(true, false) === true
+  const composer = useComposerFlag(true)
+  const on = composer.flag === 'on'
   const pending = usePendingMessages(classId, version, on)
   const [text, setText] = useState('')
   const { send, busy, error } = useSendMessage(classId, pending.refresh)
+  if (composer.failure !== null) return <ReadFailed failure={composer.failure} reading={composer.reading} onRetry={composer.retry} />
   if (!on) return null
   const messages = pending.messages ?? []
   const waiting = messages.some((m) => m.status === 'pending')
@@ -39,6 +44,9 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
         <h2 className="m-0 font-display text-2xl font-bold">{t('steer.title')}</h2>
         <p className="m-0 text-[0.9375rem] text-muted">{t('steer.intro')}</p>
       </div>
+      {pending.failure !== null ? (
+        <ReadFailed failure={pending.failure} reading={pending.reading} onRetry={pending.refresh} message={t('cw.approve.checkFailed')} />
+      ) : null}
       {messages.length > 0 ? (
         <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
           {messages.map((m) => (

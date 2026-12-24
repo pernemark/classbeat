@@ -410,6 +410,17 @@ describe('admin invite requests', () => {
     expect(api.to('POST', `${BASE}/${A}/approve`)[0]?.body).toEqual({ expires_days: 14, send_email: false })
   })
 
+  it.each([
+    { what: 'fails', answer: () => reason(500, 'internal') },
+    { what: 'has not answered', answer: () => new Promise(() => undefined) },
+  ])('claims nothing about mail when the settings read $what', async ({ answer }) => {
+    adminApi({ 'GET /api/admin/settings': answer })
+    renderAt('/admin/invite-requests')
+    const form = await approveFirst()
+    expect(within(form).queryByTestId('mail-off')).toBeNull()
+    expect(within(form).queryByLabelText('Email the code to the requester')).toBeNull()
+  })
+
   it('closes the form and reloads the queue when the request was decided meanwhile', async () => {
     const api = adminApi({ [`POST ${BASE}/${A}/approve`]: () => reason(409, 'already_decided') })
     renderAt('/admin/invite-requests')

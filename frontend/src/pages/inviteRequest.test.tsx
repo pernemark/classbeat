@@ -44,12 +44,22 @@ describe('request an invite link', () => {
     })
   })
 
-  it('is not shown when the mode cannot be read, and the form url falls back to sign-up', async () => {
-    fakeApi({ 'GET /api/settings/public': json({}, 500) })
-    renderAt('/signup?request=invite')
-    await screen.findByLabelText(en['auth.inviteCode'])
+  it.each(['/signup', '/signup?request=invite'])('says the mode could not be read at %s, and shows the request once it is', async (url) => {
+    let answer = () => json({}, 500)
+    const api = fakeApi({ 'GET /api/settings/public': () => answer(), 'GET /api/auth/oauth/providers': { providers: [] } })
+    renderAt(url)
+    expect(await screen.findByText(en['signup.modeFailed'])).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: en['inviteRequest.link'] })).toBeNull()
     expect(screen.queryByLabelText(en['inviteRequest.heardFrom'])).toBeNull()
+    // Whoever has a code signs up meanwhile: the form is here, or one link away.
+    if (url === '/signup') expect(screen.getByLabelText(en['auth.inviteCode'])).toBeInTheDocument()
+    else expect(screen.getByRole('link', { name: en['inviteRequest.back'] })).toHaveAttribute('href', expect.stringMatching(/signup$/))
+    answer = () => json(PUBLIC_INVITE)
+    fireEvent.click(screen.getByRole('button', { name: en['common.tryAgain'] }))
+    if (url === '/signup') expect(await screen.findByRole('link', { name: en['inviteRequest.link'] })).toBeInTheDocument()
+    else expect(await screen.findByLabelText(en['inviteRequest.heardFrom'])).toBeInTheDocument()
+    expect(screen.queryByText(en['signup.modeFailed'])).toBeNull()
+    expect(api.to('GET', '/api/settings/public').length).toBeGreaterThan(1)
   })
 
   it('is not on the sign-in screen', async () => {

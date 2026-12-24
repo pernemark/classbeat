@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { getSession, type SessionState } from '../api/auth'
+import { failureOf, type ReadFailure } from '../lib/readState'
 import { clearSubmittedInputs } from '../lib/submittedInput'
 import { setPhoneSignIn } from './phoneSignIn'
 
@@ -17,8 +18,16 @@ type Status = 'loading' | 'ready' | 'error'
 interface SessionValue {
   status: Status
   session: SessionState | null
-  /** Fetches the session again (after sign-in, re-authentication, MFA ...). */
-  refresh: () => Promise<SessionState | null>
+  /** Why the newest read brought nothing, while `status` is `error`: nothing is known about a sign-in. */
+  failure?: ReadFailure | null
+  /**
+   * Fetches the session again (after sign-in, re-authentication, MFA ...). With no answer the page
+   * keeps the session it knows; `null` says nothing was learnt. `newSession` is for a sign-in: the
+   * known session no longer holds, so the page says it could not be read.
+   */
+  refresh: (options?: { newSession?: boolean }) => Promise<SessionState | null>
+  /** The server has ended this session (sign-out, delete ...): drop it at once, whatever comes next. */
+  ended: () => void
 }
 
 function signedOut(): void {
@@ -31,13 +40,22 @@ const SessionContext = createContext<SessionValue | null>(null)
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [session, setSession] = useState<SessionState | null>(null)
+  const [failure, setFailure] = useState<ReadFailure | null>(null)
 
   // Reads can overlap (the first read on mount, one after sign-in, one after sign-out) and answer out of
   // order. Only the read that started last may set the state: an older answer that arrives late would
   // bring a signed-out browser back to a signed-in view (the account menu staying after Sign out).
   const started = useRef(0)
 
-  const refresh = useCallback(async () => {
+  const ended = useCallback(() => {
+    started.current += 1 // an open read was asked before the session ended
+    signedOut()
+    setSession((was) =>
+      was === null ? null : { ...was, authenticated: false, user: null, session: null },
+    )
+  }, [])
+
+  const refresh = useCallback(async (options?: { newSession?: boolean }) => {
     const mine = ++started.current
     try {
       const next = await getSession()
@@ -47,8 +65,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setStatus('ready')
       }
       return next
-    } catch {
-      if (mine === started.current) setStatus('error')
+    } catch (error) {
+      if (mine === started.current) {
+        setFailure(failureOf(error))
+        // Only a page that knows nothing yet, or whose answer no longer holds, is taken away.
+        setStatus((was) => (was === 'ready' && options?.newSession !== true ? was : 'error'))
+      }
       return null
     }
   }, [])
@@ -63,8 +85,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSession(next)
         setStatus('ready')
       },
-      () => {
-        if (current && mine === started.current) setStatus('error')
+      (error: unknown) => {
+        if (current && mine === started.current) {
+          setFailure(failureOf(error))
+          setStatus('error')
+        }
       },
     )
     return () => {
@@ -72,7 +97,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ status, session, refresh }), [status, session, refresh])
+  const value = useMemo(
+    () => ({ status, session, failure, refresh, ended }),
+    [status, session, failure, refresh, ended],
+  )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }
 

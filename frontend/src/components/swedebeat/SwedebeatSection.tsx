@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import { getConnections, getConnectionsView, type Connection } from '../../api/connections'
-import { createMatchJob, getSwedebeatMatch, swedebeatError, needsReconnect, type SwedebeatMatch } from '../../api/swedebeatMatch'
+import { createMatchJob, getSwedebeatMatch, swedebeatError, needsReconnect } from '../../api/swedebeatMatch'
 import { isFeatureOff } from '../../api/spotify'
 import { useT } from '../../i18n/I18n'
 import { actionKey, dropActionKey } from '../../lib/submittedInput'
@@ -12,6 +12,8 @@ import { Card, CardTitle } from '../ui/card'
 import { MatchCard } from './MatchCard'
 import { NextStep } from './NextStep'
 import { ReconnectPrompt } from './ReconnectPrompt'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * The Swedebeat part of the class page (ADR 0016, B4). Nothing shows while the
@@ -47,46 +49,27 @@ function useSwedebeatConnection(): Connection | null | undefined {
 }
 
 /**
- * Whether this user said "I use Swedebeat" (#525) and their connection; `undefined` while loading.
- * Starting a match is offered only to such a user; a match that already exists still shows.
+ * Starting a match is offered only to a user who said "I use Swedebeat" (#525); a match that already
+ * exists still shows. When that could not be read, it is not known whether there is an offer: the retry
+ * says no more than that.
  */
-function useStartChoice(): { uses: boolean; connection: Connection | null } | undefined {
-  const [found, setFound] = useState<{ uses: boolean; connection: Connection | null } | undefined>(undefined)
-  useEffect(() => {
-    let live = true
-    getConnectionsView().then(
-      (all) => {
-        if (live) {
-          setFound({
-            uses: all.swedebeat.usesSwedebeat,
-            connection: all.connections.find((c) => c.provider === 'swedebeat') ?? null,
-          })
-        }
-      },
-      () => {
-        if (live) setFound({ uses: false, connection: null })
-      },
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-  return found
-}
-
 function StartMatch({ summary }: { summary: ClassSummary }) {
   const t = useT()
-  const choice = useStartChoice()
-  const connection = choice?.connection
+  const view = useRead(getConnectionsView)
   const action = useAction()
   const { navigate } = useRouter()
   const [reconnect, setReconnect] = useState(false)
   const listId = summary.songs.state === 'approved' ? summary.songs.revisionId : null
-  if (listId === null || choice === undefined || !choice.uses) return null
+  if (listId === null) return null
+  if (view.data === undefined) {
+    return view.failure === null ? null : <ReadFailed failure={view.failure} reading={view.reading} onRetry={view.retry} />
+  }
+  if (!view.data.swedebeat.usesSwedebeat) return null
+  const connection = view.data.connections.find((c) => c.provider === 'swedebeat') ?? null
   const ready = connection?.status === 'connected'
 
   const start = () => {
-    if (connection === null || connection === undefined) return
+    if (connection === null) return
     const scope = `swedebeat-match.${summary.id}.${listId}`
     void action.run(
       async () => {
@@ -124,7 +107,6 @@ function StartMatch({ summary }: { summary: ClassSummary }) {
   )
 }
 
-type Loaded = { id: string; match: SwedebeatMatch } | 'failed' | 'off'
 
 function MatchSection({
   summary,
@@ -136,36 +118,30 @@ function MatchSection({
   onReload: () => void
 }) {
   const t = useT()
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const connection = useSwedebeatConnection()
-  useEffect(() => {
-    const abort = new AbortController()
-    getSwedebeatMatch(summary.id, pointer.revisionId, abort.signal).then(
-      (match) => {
-        if (!abort.signal.aborted) setLoaded({ id: pointer.revisionId, match })
-      },
-      (error: unknown) => {
-        if (abort.signal.aborted) return
-        setLoaded(isFeatureOff(error) ? 'off' : 'failed')
-      },
-    )
-    return () => {
-      abort.abort()
+  const read = useRead(async (signal) => {
+    try {
+      return await getSwedebeatMatch(summary.id, pointer.revisionId, signal)
+    } catch (error) {
+      if (isFeatureOff(error)) return 'off' as const
+      throw error
     }
-  }, [summary.id, pointer.revisionId])
+  }, `${summary.id}/${pointer.revisionId}`)
+  const connection = useSwedebeatConnection()
 
-  if (loaded === 'off') return null
-  if (loaded === 'failed') {
-    return <Notice kind="error">{t('swstart.loadFailed')}</Notice>
-  }
-  if (loaded === null || loaded.id !== pointer.revisionId) {
-    return <p className="m-0 text-muted">{t('swstart.loading')}</p>
+  const match = read.data
+  if (match === 'off') return null
+  if (match === undefined) {
+    return read.failure === null ? (
+      <p className="m-0 text-muted">{t('swstart.loading')}</p>
+    ) : (
+      <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('swstart.loadFailed')} />
+    )
   }
   return (
     <>
       {connection?.status === 'needs_reconnect' ? <ReconnectPrompt /> : null}
-      <MatchCard summary={summary} match={loaded.match} approved={pointer.approved} onReload={onReload} />
-      {pointer.approved ? <NextStep summary={summary} match={loaded.match} onReload={onReload} /> : null}
+      <MatchCard summary={summary} match={match} approved={pointer.approved} onReload={onReload} />
+      {pointer.approved ? <NextStep summary={summary} match={match} onReload={onReload} /> : null}
     </>
   )
 }

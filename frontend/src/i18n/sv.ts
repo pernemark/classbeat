@@ -81,8 +81,10 @@ const sv: Catalogue = {
   'auth.haveAccountSignIn': 'Har du redan ett konto? Logga in',
   'auth.inviteLead': 'Bara för inbjudna just nu. Skriv in din inbjudningskod.',
   'auth.inviteFirst': 'Skriv först in din inbjudningskod.',
+  'signup.modeFailed': 'Vi kunde inte kontrollera om du kan be om en inbjudan.',
   'auth.inviteCode': 'Inbjudningskod',
   'auth.continueWith': 'Fortsätt med {provider}',
+  'auth.providersFailed': 'De andra sätten att logga in kunde inte laddas.',
   'auth.or': 'ELLER',
   'auth.passwordHint': '12 till 128 tecken. Du skriver det igen när du bekräftar.',
   'auth.legal':
@@ -236,6 +238,8 @@ const sv: Catalogue = {
   'error.fields': 'Kontrollera fälten och försök igen.',
   'error.server': 'Något gick fel på servern. Försök igen om en stund.',
   'error.network': 'Det gick inte att nå servern. Kontrollera din anslutning.',
+  'read.failed': 'Det gick inte att läsa in.',
+  'read.stale': 'Din begäran gick igenom, men sidan kunde inte uppdateras.',
   'error.noAnswer': 'Servern svarade inte i tid. Försök igen.',
   'error.generic': 'Det fungerade inte. Försök igen.',
 
@@ -594,7 +598,8 @@ const sv: Catalogue = {
     'Du tittar på version {viewing}. Passet använder version {current}, och ändringar utgår från den.',
   'class.page.back': 'Tillbaka till version {number}',
   'class.page.loadingVersion': 'Laddar versionen',
-  'class.page.versionFailed': 'Den här versionen kunde inte laddas. Ladda om sidan och försök igen.',
+  'class.page.versionFailed': 'Den här versionen kunde inte laddas.',
+  'class.page.newestFailed': 'Den senaste versionen av sidan kunde inte läsas in. Det du ser kan vara gammalt.',
   'class.side.label': 'Ändra och versioner',
   'class.songStrip.label': 'Låtar',
   'class.songStrip.title': '{title}, {bpm} BPM',
@@ -794,6 +799,7 @@ const sv: Catalogue = {
   'class.chat.writeSomething': 'Skriv vad du vill ändra.',
   'class.chat.tooLong': 'En begäran får vara högst {max} tecken; den här har {count}.',
   'class.chat.noVersion': 'Det finns ingen version att ändra ännu.',
+  'class.chat.kindUnread': 'Passets musik kunde inte läsas in, så ändringar kan inte skickas än. Försök igen under ”Pass”.',
   'class.chat.unavailable':
     'Ändra det är inte tillgängligt för det här passet just nu. Du kan fortfarande visa, jämföra, använda och spara versioner.',
   'class.chat.busy':
@@ -1291,7 +1297,7 @@ const sv: Catalogue = {
   'songs.change.notConnected': 'Spotify eller MOWL är inte anslutet. Anslut det först på din kontosida.',
   'songs.change.title': 'Byt låtar',
   'songs.change.wait': 'Vänta först tills den pågående uppgiften är klar.',
-  'songs.change.loadFailed': 'Låtarna kunde inte laddas. Ladda om sidan.',
+  'songs.change.loadFailed': 'Låtarna kunde inte laddas.',
   'songs.change.loading': 'Laddar låtarna',
   'songs.change.intro': 'Markera låtar att byta ut. Inget skrivs till Spotify innan du godkänner.',
   'songs.change.different': 'Vad ska vara annorlunda?',
@@ -1304,7 +1310,7 @@ const sv: Catalogue = {
   'songs.ended.expiredSongs': 'Låtarna gick ut',
   'songs.ended.expiredApprovedDetail': 'Jobbet tog för lång tid och avslutades.',
   'songs.ended.expiredSongsDetail': 'Ingen godkände låtarna i tid. Inget skrevs till ditt Spotify.',
-  'songs.ended.loadFailed': 'Det som återstår att avgöra kunde inte laddas. Ladda om sidan.',
+  'songs.ended.loadFailed': 'Det som återstår att avgöra kunde inte laddas.',
   'songs.ended.checking': 'Kontrollerar vad som hände',
   'songs.ended.nothingLeft': 'Det finns inget kvar att avgöra. Du kan skapa spellistan igen.',
   'songs.ended.reconnect': 'Anslut Spotify igen',
@@ -1543,7 +1549,7 @@ const sv: Catalogue = {
   'delete.confirm': 'Radera för gott',
   'delete.keep': 'Behåll mitt konto',
   'devices.title': 'Inloggade enheter',
-  'devices.loadFailed': 'Enheterna kunde inte laddas. Ladda om sidan och försök igen.',
+  'devices.loadFailed': 'Enheterna kunde inte laddas.',
   'devices.unknownBrowser': 'Okänd webbläsare',
   'devices.lastUsed': 'Senast använd {when}',
   'devices.movedCurrent':
@@ -1555,7 +1561,7 @@ const sv: Catalogue = {
   'devices.signOutAll': 'Logga ut överallt',
   'activity.title': 'Säkerhetshändelser',
   'activity.intro': 'Senaste 30 dagarna. Inte du? Logga ut överallt och byt lösenord.',
-  'activity.loadFailed': 'Säkerhetshändelserna kunde inte laddas. Ladda om sidan och försök igen.',
+  'activity.loadFailed': 'Säkerhetshändelserna kunde inte laddas.',
   'activity.empty': 'Inget de senaste 30 dagarna.',
   'activity.more': 'Visa äldre',
   'activity.from': 'Från {ip}',
@@ -1843,7 +1849,7 @@ const sv: Catalogue = {
     'Se vilka av de här låtarna som finns i Swedebeat. Bara titlar och artister slås upp; inget skrivs till ditt Swedebeat-konto.',
   'swstart.connectFirst': 'Anslut Swedebeat på din kontosida först',
   'swstart.match': 'Matcha med Swedebeat',
-  'swstart.loadFailed': 'Swedebeat-matchningen kunde inte laddas. Ladda om sidan.',
+  'swstart.loadFailed': 'Swedebeat-matchningen kunde inte laddas.',
   'swstart.loading': 'Laddar Swedebeat-matchningen',
   'swreconnect.text':
     'Swedebeat eller MOWL godkänner inte längre den sparade inloggningen, så inget skickades. Anslut igen och kom sedan tillbaka till det här passet.',
@@ -1870,7 +1876,7 @@ const sv: Catalogue = {
   'swnext.checking': 'Kontrollerar dina mixar i MOWL',
   'swnext.prefOff': 'Swedebeat är avstängt. Öppna {link} för att ansluta det och använda steget.',
   'swnext.accountPage': 'din kontosida',
-  'swnext.prefUnknown': 'Vi kunde inte kontrollera din Swedebeat-inställning. Ladda om sidan för att utforma passet på mixen.',
+  'swnext.prefUnknown': 'Vi kunde inte kontrollera din Swedebeat-inställning.',
   'swnext.verified': 'Mixen är verifierad',
   'swnext.design': 'Utforma passet',
   'swnext.checkAgain': 'Kontrollera igen',
@@ -2061,6 +2067,7 @@ const sv: Catalogue = {
   'interp.confirm.intro': 'Inget designas förrän du säger till. Ändra ett svar eller lägg till en rättelse, eller designa passet så som det är tolkat.',
   'interp.confirm.assumed': '(antaget)',
   'interp.confirm.typed': 'Eller skriv ditt eget svar',
+  'interp.confirm.optionUnread': 'Vi kunde inte kontrollera om det finns fler svar att välja mellan.',
   'interp.confirm.correct': 'Något att rätta?',
   'interp.confirm.noMusic': 'Ingen musik',
   'interp.confirm.design': 'Designa det här passet',
@@ -2359,7 +2366,7 @@ const sv: Catalogue = {
   'studio.loading':
     'Hämtar låtarna…',
   'studio.loadFailed':
-    'Låtarna kunde inte hämtas. Ladda om sidan och försök igen.',
+    'Låtarna kunde inte hämtas.',
   'studio.list':
     'Låtar i SwedeBeats versioner',
   'studio.length':
@@ -2535,7 +2542,7 @@ const sv: Catalogue = {
   'studio.tl.hint.downbeats_not_locked':
     'Övertoningen mellan låtarna {songs} går inte i takt. Be om en annan längd på den.',
   'studio.tl.loadFailed':
-    'Tidslinjen kunde inte hämtas. Ladda om sidan.',
+    'Tidslinjen kunde inte hämtas.',
   'studio.musicChanged.title':
     'Musiken behöver analyseras på nytt',
   'studio.changeSongs':

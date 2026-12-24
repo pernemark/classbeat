@@ -1,4 +1,5 @@
 import { ApiError, post } from './client'
+import { ANSWER_TIMEOUT_MS, NoAnswerError, withDeadline } from './deadline'
 import { isObject, text } from './decode'
 
 // The audition's listening sessions and clips (ADR 0042 sections 6.3 to 6.5; backend
@@ -99,9 +100,23 @@ function headerMs(response: Response, name: string): number | null {
  * answer, so the browser first asks with `Range: bytes=0-0`: a ready clip answers its window in
  * `X-Preview-Start-Ms` and `X-Preview-End-Ms` and one byte (the element then reads the same URL, and
  * the server counts a clip once per session however many ranges it is read with); a clip still
- * rendering answers 202 and the caller asks again. A request that was aborted throws the abort.
+ * rendering answers 202 and the caller asks again. A request that was aborted throws the abort, and
+ * one that brings no answer is given up like any other read, else Play would say "loading" for good.
  */
 export async function probeClip(
+  classId: string,
+  sessionId: string,
+  startMs: number,
+  signal: AbortSignal,
+): Promise<ClipAnswer> {
+  try {
+    return await withDeadline((within) => askForClip(classId, sessionId, startMs, within), ANSWER_TIMEOUT_MS, signal)
+  } catch (error) {
+    throw error instanceof NoAnswerError ? new PreviewError('network') : error
+  }
+}
+
+async function askForClip(
   classId: string,
   sessionId: string,
   startMs: number,

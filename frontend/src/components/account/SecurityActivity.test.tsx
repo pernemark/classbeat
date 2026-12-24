@@ -108,7 +108,7 @@ describe('security activity', () => {
     fakeApi({ ...ACCOUNT, 'GET /api/auth/events': () => json({ detail: 'boom' }, 500) })
     renderAt('/account#security')
     expect(
-      await screen.findByText('The security activity could not be loaded. Reload the page to try again.'),
+      await screen.findByText('The security activity could not be loaded.'),
     ).toBeInTheDocument()
   })
 

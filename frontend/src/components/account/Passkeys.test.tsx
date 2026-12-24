@@ -21,7 +21,7 @@ function routes(state: { passkeys: unknown[]; enabled: boolean; max?: number }, 
     'GET /api/auth/session': { ...SIGNED_IN, passkeys: state.enabled },
     'GET /api/auth/identities': { identities: [], has_password: true, available: [] },
     'GET /api/auth/mfa': { totp_enabled: false, recovery_codes_left: 0 },
-    'GET /api/auth/sessions': { sessions: [] },
+    'GET /api/auth/sessions': [],
     'GET /api/auth/passkeys': () => ({ passkeys: state.passkeys, enabled: state.enabled, max: state.max ?? 10 }),
     ...more,
   }

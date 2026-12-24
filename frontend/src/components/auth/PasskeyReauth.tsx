@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { listPasskeys, reauthFinish } from '../../api/passkeys'
 import { passkeyErrorMessage, passkeyForReauth } from '../../auth/passkeyCeremony'
 import { useSession } from '../../auth/SessionContext'
 import { passkeysSupported } from '../../auth/webauthn'
+import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { Button } from '../ui/button'
 import type { useAccountChange } from '../account/useAccountChange'
@@ -10,6 +11,23 @@ import type { useAccountChange } from '../account/useAccountChange'
 interface Props {
   action: ReturnType<typeof useAccountChange>
   onDone: (success: boolean) => void
+  /** The user has a passkey to use (`usePasskeyWay`). */
+  has: boolean
+}
+
+/**
+ * Whether there is a passkey to confirm with: read only where the flag is on and the browser has
+ * WebAuthn. The prompt owns the read, so it can say that a way in could not be listed.
+ */
+export function usePasskeyWay() {
+  const { session } = useSession()
+  const offered = session?.passkeys === true && passkeysSupported()
+  const read = useRead(listPasskeys, '', offered)
+  return {
+    ...read,
+    has: offered && (read.data?.passkeys.length ?? 0) > 0,
+    failure: offered ? read.failure : null,
+  }
 }
 
 /**
@@ -17,27 +35,9 @@ interface Props {
  * where the flag is on, the browser has WebAuthn and the user has a passkey to use: a passkey
  * confirms identity but is never a step-up, so the step-up prompt has no such button.
  */
-export function PasskeyReauth({ action, onDone }: Props): ReactNode {
+export function PasskeyReauth({ action, onDone, has }: Props): ReactNode {
   const t = useT()
-  const { session } = useSession()
-  const [has, setHas] = useState(false)
-  const offered = session?.passkeys === true && passkeysSupported()
-
-  useEffect(() => {
-    if (!offered) return
-    const controller = new AbortController()
-    listPasskeys(controller.signal).then(
-      (loaded) => {
-        setHas(loaded.passkeys.length > 0)
-      },
-      () => undefined,
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [offered])
-
-  if (!offered || !has) return null
+  if (!has) return null
   return (
     <Button
       variant="secondary"

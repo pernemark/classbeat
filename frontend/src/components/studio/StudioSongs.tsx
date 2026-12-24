@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import { cancelJob, type Job } from '../../api/jobs'
 import { approveSongs } from '../../api/songs'
@@ -11,7 +11,6 @@ import {
   studioError,
   type StudioAction,
   type StudioChanges,
-  type StudioList,
 } from '../../api/studioSongs'
 import { useT } from '../../i18n/I18n'
 import { minutes } from '../../lib/songs'
@@ -24,6 +23,8 @@ import { Card, CardTitle } from '../ui/card'
 import { StudioSongRow } from './StudioSongRow'
 import { StudioSpotifySync } from './StudioSpotifySync'
 import { rememberStudioAction, rememberStudioDesign } from './studioAction'
+import { useRead } from '../../hooks/useRead'
+import { ReadFailed } from '../ReadFailed'
 
 // The list can be changed while it waits for approval, or after it ended without one (the server
 // cancels a waiting job in the same step as the action).
@@ -43,8 +44,12 @@ export function StudioSongs({ job }: { job: Job }) {
   const t = useT()
   const { navigate } = useRouter()
   const revisionId = job.approvalRevisionId
-  const [list, setList] = useState<StudioList | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const read = useRead(
+    (signal) => getStudioList(job.classId, revisionId ?? '', signal),
+    `${job.classId}/${revisionId ?? ''}`,
+    revisionId !== null,
+  )
+  const list = read.data ?? null
   const [stopped, setStopped] = useState(false)
   const [refused, setRefused] = useState<StudioChanges | null>(null)
   const act = useAction()
@@ -55,24 +60,14 @@ export function StudioSongs({ job }: { job: Job }) {
   // The approval had gone through before (its answer was lost): no "approved, but" lead-in.
   const [lost, setLost] = useState(false)
 
-  useEffect(() => {
-    if (revisionId === null) return
-    const abort = new AbortController()
-    getStudioList(job.classId, revisionId, abort.signal).then(
-      (found) => {
-        if (!abort.signal.aborted) setList(found)
-      },
-      () => {
-        if (!abort.signal.aborted) setLoadFailed(true)
-      },
+  if (revisionId === null) return <Notice kind="error">{t('studio.loadFailed')}</Notice>
+  if (list === null) {
+    return read.failure === null ? (
+      <p>{t('studio.loading')}</p>
+    ) : (
+      <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('studio.loadFailed')} />
     )
-    return () => {
-      abort.abort()
-    }
-  }, [job.classId, revisionId])
-
-  if (revisionId === null || loadFailed) return <Notice kind="error">{t('studio.loadFailed')}</Notice>
-  if (list === null) return <p>{t('studio.loading')}</p>
+  }
 
   const changeable = CHANGEABLE.includes(job.state) && !stopped && !approved
   const busy = act.busy || stop.busy || approve.busy

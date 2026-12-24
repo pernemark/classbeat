@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
-import { getPlayerConsent, withdrawPlayerConsent, type PlayerConsent as Consent } from '../../api/playerConsent'
+import { useState } from 'react'
+import { getPlayerConsent, withdrawPlayerConsent } from '../../api/playerConsent'
 import { date } from '../../i18n/format'
 import { useT } from '../../i18n/I18n'
 import { Notice, Section, useAction } from '../forms'
 import { Button } from '../ui/button'
+import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
+import { useRead } from '../../hooks/useRead'
 
 /**
  * The player's consent on the account page (ADR 0034 sections 1 and 6): when the user allowed
@@ -12,43 +15,28 @@ import { Button } from '../ui/button'
  */
 export function PlayerConsent() {
   const t = useT()
-  const [consent, setConsent] = useState<Consent | null>(null)
-  const [failed, setFailed] = useState(false)
+  const read = useRead(getPlayerConsent)
+  const { data: consent, failure, reading, retry, reload } = read
   const [done, setDone] = useState(false)
   const action = useAction()
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getPlayerConsent(controller.signal).then(
-      (found) => {
-        if (!controller.signal.aborted) setConsent(found)
-      },
-      () => {
-        if (!controller.signal.aborted) setFailed(true)
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   const withdraw = () => {
     setDone(false)
     void action.run(async () => {
       await withdrawPlayerConsent()
-      setConsent(await getPlayerConsent())
+      await reload()
       setDone(true)
     })
   }
 
-  if (failed) {
+  if (consent === undefined && failure !== null) {
     return (
       <Section title={t('player.consent.title')}>
-        <Notice kind="error">{t('error.generic')}</Notice>
+        <ReadFailed failure={failure} reading={reading} onRetry={retry} />
       </Section>
     )
   }
-  if (consent === null || !consent.enabled) return null
+  if (consent === undefined || !consent.enabled) return null
   return (
     <Section title={t('player.consent.title')}>
       <p data-testid="player-consent">
@@ -56,6 +44,7 @@ export function PlayerConsent() {
           ? t('player.consent.given', { date: date(consent.consentAt) })
           : t('player.consent.none')}
       </p>
+      <ReadStale read={read} />
       {done ? <Notice kind="success">{t('player.consent.withdrawn')}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {consent.consentAt !== null ? (

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import { listDevices, signOutDevice, type DeviceSession } from '../../api/auth'
+import { listDevices, signOutDevice } from '../../api/auth'
 import { Notice, Section, useAction } from '../forms'
 import { Button } from '../ui/button'
 import { Chip } from '../ui/chip'
 import { dateTime } from '../../i18n/format'
+import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
+import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
 
 function when(iso: string): string {
   return dateTime(iso)
@@ -19,42 +21,26 @@ function when(iso: string): string {
  */
 export function Devices({ busy, onSignOutEverywhere }: { busy: boolean; onSignOutEverywhere: () => void }) {
   const t = useT()
-  const [devices, setDevices] = useState<DeviceSession[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const read = useRead(listDevices)
+  const { data: devices, failure, reading, retry, reload } = read
   const action = useAction()
-
-  const load = useCallback(async () => {
-    setDevices(await listDevices())
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listDevices(controller.signal).then(
-      (found) => {
-        if (!controller.signal.aborted) setDevices(found)
-      },
-      () => {
-        if (!controller.signal.aborted) setFailed(true)
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   const signOut = (id: string) => {
     void action.run(async () => {
       await signOutDevice(id)
-      await load()
+      await reload()
     })
   }
 
   return (
     <Section title={t('devices.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      {failed ? <p className="text-muted">{t('devices.loadFailed')}</p> : null}
-      {devices === null && !failed ? <p>{t('common.loading')}</p> : null}
-      {devices !== null ? (
+      <ReadStale read={read} />
+      {devices === undefined && failure !== null ? (
+        <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('devices.loadFailed')} />
+      ) : null}
+      {devices === undefined && failure === null ? <p>{t('common.loading')}</p> : null}
+      {devices !== undefined ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="devices">
           {devices.map((device) => (
             <li key={device.id} className="flex flex-wrap items-center gap-2">

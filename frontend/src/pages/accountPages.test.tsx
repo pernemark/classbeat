@@ -234,6 +234,7 @@ describe('account page', () => {
     'GET /api/auth/session': SIGNED_IN,
     'GET /api/auth/identities': IDENTITIES,
     'GET /api/auth/mfa': MFA_OFF,
+    'GET /api/auth/sessions': [],
   }
 
   it('asks anonymous visitors to sign in', async () => {

@@ -9,6 +9,18 @@ import { submitPending, type PendingMessage } from '../../api/pendingMessages'
 import { nextStep, stepKey, type DriverStep } from '../../lib/composer/driver'
 import type { MusicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
+import { failureOf, type ReadFailure } from '../../lib/readState'
+
+/** A read a step needed before it could ask for anything: nothing was sent, so running the step again is safe. */
+class StepUnread extends Error {}
+
+/** For `ReadFailed`: the page still says "Saving…" and has no Save button, so this is the way on. */
+export interface UnreadStep {
+  failure: ReadFailure
+  reading: boolean
+  onRetry: () => void
+  message: string
+}
 
 /**
  * The web's one driver (ADR 0038 section 8): `nextStep` decides, this runs it, once per state.
@@ -16,7 +28,8 @@ import { SKETCH } from '../../lib/composer/workspaceKind'
  * id, the save by the phase-2 job id), so a closed tab, a second tab or a reload only repeats an
  * answer; the state is read from the class, never remembered here. A step that failed is not run
  * again for the same state: the fill's refusal is stored on the class for Find songs again, and a
- * failed save shows its error with the ordinary Save button.
+ * failed save shows its error with the ordinary Save button. One that stopped at a read (`unread`)
+ * is run again when the user says so.
  */
 export function useComposerDriver({
   summary,
@@ -37,8 +50,10 @@ export function useComposerDriver({
   refreshMessages: () => void
   /** The operator has turned the composer off: no step is started (the server would answer `feature_off`). */
   paused?: boolean
-}): { error: string | null } {
+}): { error: string | null; unread: UnreadStep | null } {
   const [error, setError] = useState<string | null>(null)
+  const [unread, setUnread] = useState<{ at: string; step: Omit<UnreadStep, 'onRetry'> } | null>(null)
+  const [round, setRound] = useState(0)
   const last = useRef<string>('')
   const reloadRef = useRef(reload)
   const refreshRef = useRef(refreshMessages)
@@ -69,19 +84,31 @@ export function useComposerDriver({
           return
         }
         setError(null)
+        setUnread(null)
         refreshRef.current()
         reloadRef.current()
       },
       (failure: unknown) => {
-        setError(classReasonText(failure))
+        if (failure instanceof StepUnread) {
+          setError(null)
+          setUnread({ at: key, step: { failure: failureOf(failure.cause), reading: false, message: classReasonText(failure.cause) } })
+        } else {
+          setError(classReasonText(failure))
+          setUnread(null)
+        }
         refreshRef.current()
         reloadRef.current()
       },
     )
-    // `step` is a function of `key`: the effect runs once per state.
+    // `step` is a function of `key`: the effect runs once per state, and once more per retry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  return { error }
+  }, [key, round])
+  const onRetry = () => {
+    last.current = ''
+    setUnread((was) => (was === null ? null : { ...was, step: { ...was.step, reading: true } }))
+    setRound((n) => n + 1)
+  }
+  return { error, unread: unread !== null && unread.at === key ? { ...unread.step, onRetry } : null }
 }
 
 async function run(classId: string, current: string | null, step: DriverStep): Promise<'done' | 'busy'> {
@@ -110,7 +137,10 @@ async function run(classId: string, current: string | null, step: DriverStep): P
     return 'done'
   }
   if (step.kind === 'save') {
-    const mowl = (await getConnections()).find((c) => c.provider === 'mowl' && c.status === 'connected')
+    const connections = await getConnections().catch((cause: unknown) => {
+      throw new StepUnread('connections', { cause })
+    })
+    const mowl = connections.find((c) => c.provider === 'mowl' && c.status === 'connected')
     if (mowl === undefined) throw new ApiError(409, 'not_connected', null, undefined)
     await saveExactly({
       classId,

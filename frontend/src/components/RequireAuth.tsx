@@ -3,7 +3,7 @@ import { useSession } from '../auth/SessionContext'
 import { useT } from '../i18n/I18n'
 import { returnToWithExample, rememberExample, validExample } from '../lib/exampleHandoff'
 import { Link, useQuery, useRouter } from '../router/Router'
-import { Card, Notice } from './forms'
+import { Card } from './forms'
 
 /** Renders its children only for a signed-in user; others are pointed to sign-in. */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -26,7 +26,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (status === 'error') {
     return (
       <Card title={t('shell.requireAuth.errorTitle')}>
-        <Notice kind="error">{t('shell.requireAuth.errorTryAgain')}</Notice>
+        {/* The frame says why and offers the retry (`SessionUnread`). */}
+        <p>{t('shell.requireAuth.errorTryAgain')}</p>
       </Card>
     )
   }

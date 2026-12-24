@@ -56,13 +56,14 @@ export function useRequests(state: RequestState, offset: number): Requests {
 export interface Facts {
   /** Lowest rank first; null while loading or after an error. */
   plans: Plan[] | null
-  mailConfigured: boolean
+  /** null while loading or after an error: neither "on" nor "not set up". */
+  mailConfigured: boolean | null
   error: string | null
 }
 
 export function useSettingsFacts(): Facts {
   const onMfaRequired = useMfaRequired()
-  const [facts, setFacts] = useState<Facts>({ plans: null, mailConfigured: false, error: null })
+  const [facts, setFacts] = useState<Facts>({ plans: null, mailConfigured: null, error: null })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -74,7 +75,7 @@ export function useSettingsFacts(): Facts {
       (caught: unknown) => {
         if (controller.signal.aborted) return
         if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setFacts({ plans: null, mailConfigured: false, error: adminError(caught) })
+        else setFacts({ plans: null, mailConfigured: null, error: adminError(caught) })
       },
     )
     return () => {

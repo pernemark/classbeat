@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { getConnections, type Connection } from '../api/connections'
 import { getClassPlaylists } from '../api/music'
 import { getSpotifyStatus, type SpotifyStatus } from '../api/spotify'
@@ -10,29 +9,8 @@ import { Button } from '../components/ui/button'
 import { Card, CardContent, CardTitle } from '../components/ui/card'
 import { PageHeading } from '../components/ui/page-heading'
 import { Link } from '../router/Router'
-
-type Load<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; items: T }
-
-function useLoad<T>(read: (signal: AbortSignal) => Promise<T>): Load<T> {
-  const [state, setState] = useState<Load<T>>({ status: 'loading' })
-  useEffect(() => {
-    const abort = new AbortController()
-    read(abort.signal).then(
-      (items) => {
-        if (!abort.signal.aborted) setState({ status: 'ready', items })
-      },
-      () => {
-        if (!abort.signal.aborted) setState({ status: 'failed' })
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-    // `read` is a module-level function: one read per mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  return state
-}
+import { useRead } from '../hooks/useRead'
+import { ReadFailed } from '../components/ReadFailed'
 
 /** Whether to offer "Connect Spotify": only when song picking is on and Spotify is not connected. */
 function needsSpotifyConnect(status: SpotifyStatus | null, connections: readonly Connection[]): boolean {
@@ -52,15 +30,19 @@ export function MusicPage() {
 
 function Music() {
   const t = useT()
-  const connections = useLoad(getConnections)
-  const spotify = useLoad(getSpotifyStatus)
-  const made = useLoad(getClassPlaylists)
+  const connections = useRead(getConnections)
+  const spotify = useRead(getSpotifyStatus)
+  const made = useRead(getClassPlaylists)
   const showConnect =
-    spotify.status === 'ready' &&
-    connections.status === 'ready' &&
-    needsSpotifyConnect(spotify.items, connections.items)
+    spotify.data !== undefined &&
+    connections.data !== undefined &&
+    needsSpotifyConnect(spotify.data, connections.data)
+  // Unread, the page cannot say whether there is something to connect: it says that, not nothing. A status
+  // that was read as "off" needs no second answer.
+  const unread = spotify.data === null ? [] : [spotify, connections].filter((r) => r.data === undefined && r.failure !== null)
+  const unreadFailure = unread[0]?.failure ?? null
   // The logo is shown only when the page lists Spotify content: not while loading, empty or failed.
-  const showsSpotifyContent = made.status === 'ready' && made.items.length > 0
+  const showsSpotifyContent = (made.data?.length ?? 0) > 0
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-10">
       <div className="flex flex-col items-start gap-4">
@@ -80,16 +62,27 @@ function Music() {
           </div>
         </Card>
       ) : null}
+      {unreadFailure !== null ? (
+        <ReadFailed
+          failure={unreadFailure}
+          reading={unread.some((r) => r.reading)}
+          onRetry={() => {
+            for (const r of unread) r.retry()
+          }}
+        />
+      ) : null}
       <section aria-labelledby="made-title" className="flex flex-col gap-4">
         <PageHeading as="h2" size="section" titleId="made-title" title={t('music.page.madeTitle')} />
-        {made.status === 'loading' ? <p className="m-0 text-muted">{t('music.page.madeLoading')}</p> : null}
-        {made.status === 'failed' ? <p className="m-0 text-muted">{t('music.page.madeFailed')}</p> : null}
-        {made.status === 'ready' && made.items.length === 0 ? (
+        {made.data === undefined && made.failure === null ? <p className="m-0 text-muted">{t('music.page.madeLoading')}</p> : null}
+        {made.data === undefined && made.failure !== null ? (
+          <ReadFailed failure={made.failure} reading={made.reading} onRetry={made.retry} message={t('music.page.madeFailed')} />
+        ) : null}
+        {made.data !== undefined && made.data.length === 0 ? (
           <p className="m-0 text-muted">{t('music.page.madeEmpty')}</p>
         ) : null}
-        {made.status === 'ready' && made.items.length > 0 ? (
+        {made.data !== undefined && made.data.length > 0 ? (
           <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {made.items.map((p) => (
+            {made.data.map((p) => (
               <li key={`${p.classId}-${p.name}`}>
                 <MadeCard playlist={p} />
               </li>

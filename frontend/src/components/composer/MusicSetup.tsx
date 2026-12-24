@@ -9,6 +9,7 @@ import { createError } from '../newclass/createError'
 import { MusicConsentCard } from './MusicConsentCard'
 import { MusicQuestion } from './MusicQuestion'
 import { startWithoutMusic } from './startWithoutMusic'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * What the composer workspace shows about the music while the song search waits (ADR 0038 amendment of
@@ -41,34 +42,42 @@ export function MusicSetup({
   const [later, setLater] = useState(false)
   const without = useAction()
   if (decision === null) return null
+  // A read that brought nothing is offered again, whatever else is shown: the search waits for it.
+  const unread =
+    setup.failure !== null ? (
+      <ReadFailed failure={setup.failure} reading={setup.reading} onRetry={setup.refresh} />
+    ) : null
   if (gate === 'undecided') {
     // The question waits for Spotify's state, so "Connect Spotify" and "Continue without music" show right at once.
     if (later || setup.songs === null) return null
     const mowl = setup.mowlConnectionId
     return (
-      <MusicQuestion
-        classId={classId}
-        offered={setup.offered}
-        connected={setup.songs.kind !== 'needs_spotify'}
-        canPick={pinned > 0}
-        canStartWithout={words !== null && mowl !== null}
-        onAnswered={reload}
-        onLater={() => {
-          setLater(true)
-          reload()
-        }}
-        onWithoutMusic={() => {
-          if (words === null || mowl === null) return
-          void without.run(
-            async () => {
-              navigate(`/classes/${await startWithoutMusic(words, mowl)}`)
-            },
-            (error) => createError(t, error, true),
-          )
-        }}
-        withoutError={without.error}
-        withoutBusy={without.busy}
-      />
+      <>
+        {unread}
+        <MusicQuestion
+          classId={classId}
+          offered={setup.offered}
+          connected={setup.songs.kind !== 'needs_spotify'}
+          canPick={pinned > 0}
+          canStartWithout={words !== null && mowl !== null}
+          onAnswered={reload}
+          onLater={() => {
+            setLater(true)
+            reload()
+          }}
+          onWithoutMusic={() => {
+            if (words === null || mowl === null) return
+            void without.run(
+              async () => {
+                navigate(`/classes/${await startWithoutMusic(words, mowl)}`)
+              },
+              (error) => createError(t, error, true),
+            )
+          }}
+          withoutError={without.error}
+          withoutBusy={without.busy}
+        />
+      </>
     )
   }
   if (gate === 'not_connected') {
@@ -83,6 +92,7 @@ export function MusicSetup({
   if (gate === 'consent_missing') {
     // The card's own place is kept while the status loads, so the page does not jump when it arrives.
     if (setup.status === null) {
+      if (unread !== null) return unread
       return (
         <p className="m-0 text-muted" role="status" aria-busy="true" data-testid="music-consent-loading">
           {t('common.loading')}
@@ -99,6 +109,7 @@ export function MusicSetup({
       />
     )
   }
-  if (gate === 'unavailable') return <Notice>{t('start.spotify.unavailable')}</Notice>
-  return null
+  // "Not available" is only said when it was read: an unread status gets the retry instead.
+  if (gate === 'unavailable') return unread ?? <Notice>{t('start.spotify.unavailable')}</Notice>
+  return unread
 }

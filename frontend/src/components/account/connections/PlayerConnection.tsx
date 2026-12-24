@@ -10,6 +10,8 @@ import type { CatalogueKey } from '../../../i18n/en'
 import { useT } from '../../../i18n/I18n'
 import { goToProvider } from '../../../lib/navigation'
 import { useQuery } from '../../../router/Router'
+import { failureOf, type ReadFailure } from '../../../lib/readState'
+import { ReadFailed } from '../../ReadFailed'
 import { Notice, useAction } from '../../forms'
 import { removal } from '../../player/operations'
 import { UncertainPlayer } from '../../player/UncertainPlayer'
@@ -51,6 +53,23 @@ export function PlayerConnection({
   const [version, setVersion] = useState(0)
   const action = useAction()
 
+  // The read after a disconnect: the disconnect went through, so losing this read is not its error.
+  const [unread, setUnread] = useState<ReadFailure | null>(null)
+  const [rereading, setRereading] = useState(false)
+  const reread = async () => {
+    setRereading(true)
+    await getPlayerStatus().then(
+      (next) => {
+        setUnread(null)
+        onStatus(next)
+      },
+      (error: unknown) => {
+        setUnread(failureOf(error))
+      },
+    )
+    setRereading(false)
+  }
+
   const connect = () => {
     setNote(null)
     void action.run(async () => {
@@ -62,7 +81,7 @@ export function PlayerConnection({
     setNote(null)
     void action.run(async () => {
       const done = await guard(() => disconnectPlayer())
-      onStatus(await getPlayerStatus())
+      await reread()
       setNote(t('player.disconnected') + (done.linkMayRemain ? ` ${t('player.linkMayRemain')}` : ''))
     })
   }
@@ -71,6 +90,7 @@ export function PlayerConnection({
   const needsReconnect = status.status === 'needs_reconnect'
   return (
     <div className="flex flex-col gap-3" data-testid="player-connection">
+      {unread !== null ? <ReadFailed failure={unread} reading={rereading} onRetry={() => void reread()} stale /> : null}
       {result !== null ? (
         <Notice kind={result === 'connected' ? 'success' : 'error'}>
           {t(resultKey(result))}

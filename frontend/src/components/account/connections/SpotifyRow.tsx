@@ -6,6 +6,8 @@ import { Button } from '../../ui/button'
 import { ConnectionTile } from './ConnectionTile'
 import { SpotifyDialog } from './SpotifyDialog'
 import { SPOTIFY_ICON } from './spotifyIcon'
+import { ConnectionUnread } from './ConnectionUnread'
+import { useRead } from '../../../hooks/useRead'
 
 /** The address that opens the Spotify dialog, and where Spotify's callback lands (`?result=`). */
 export const SPOTIFY_PATH = '/account/spotify'
@@ -16,11 +18,20 @@ export const SPOTIFY_PATH = '/account/spotify'
  * screens, and the return from Spotify) opens the dialog; closing it goes back to
  * `/account#connections`, so the callback result is not shown twice.
  */
-export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['status'] | null) => void }) {
+export function SpotifyRow({
+  onStatus,
+  held = false,
+}: {
+  /** Called once the status is read, never for one that could not be; null: song picking is switched off. */
+  onStatus?: (status: SpotifyStatus['status'] | null) => void
+  /** The connections list has a Spotify row for this user. */
+  held?: boolean
+}) {
   const t = useT()
   const { path, navigate } = useRouter()
   const fromAddress = path === SPOTIFY_PATH
-  const [status, setStatus] = useState<SpotifyStatus | null>(null)
+  const read = useRead(getSpotifyStatus)
+  const status = read.data ?? null
   const [open, setOpen] = useState(fromAddress)
 
   // A link to /account/spotify while Connections is already shown opens the dialog too.
@@ -31,21 +42,8 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
   }
 
   useEffect(() => {
-    const controller = new AbortController()
-    getSpotifyStatus(controller.signal).then(
-      (found) => {
-        if (!controller.signal.aborted) setStatus(found)
-      },
-      () => undefined, // no Spotify row; the rest of the list still works
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
-
-  useEffect(() => {
-    onStatus?.(status?.status ?? null)
-  }, [status, onStatus])
+    if (read.data !== undefined) onStatus?.(read.data?.status ?? null)
+  }, [read.data, onStatus])
 
   const close = () => {
     setOpen(false)
@@ -55,6 +53,9 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
 
   return (
     <>
+      {read.data === undefined && read.failure !== null ? (
+        <ConnectionUnread name={held || fromAddress ? t('spot.title') : null} failure={read.failure} reading={read.reading} onRetry={read.retry} />
+      ) : null}
       {status !== null ? (
         <ConnectionTile
           testId="connection-spotify"
@@ -85,7 +86,7 @@ export function SpotifyRow({ onStatus }: { onStatus?: (status: SpotifyStatus['st
           }
         />
       ) : null}
-      <SpotifyDialog open={open} onClose={close} onStatus={setStatus} />
+      <SpotifyDialog open={open} onClose={close} onStatus={read.replace} />
     </>
   )
 }

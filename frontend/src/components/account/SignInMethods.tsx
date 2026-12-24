@@ -1,39 +1,25 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getIdentities, startOAuth, unlinkIdentity, type IdentitiesState } from '../../api/auth'
+import { getIdentities, startOAuth, unlinkIdentity } from '../../api/auth'
 import { providerName } from '../../api/messages'
 import { useGuard } from '../../auth/prompts'
+import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { goToProvider } from '../../lib/navigation'
 import { Notice, Section, useAction } from '../forms'
+import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
 
 /** Linked providers and the password: link, unlink (recent auth and step-up as needed). */
 export function SignInMethods() {
   const t = useT()
   const guard = useGuard()
-  const [state, setState] = useState<IdentitiesState | null>(null)
+  const read = useRead(getIdentities)
+  const { data: state, failure, reading, retry, reload } = read
   const action = useAction()
-
-  const load = useCallback(async () => {
-    setState(await getIdentities())
-  }, [])
-
-  useEffect(() => {
-    let current = true
-    getIdentities().then(
-      (loaded) => {
-        if (current) setState(loaded)
-      },
-      () => undefined,
-    )
-    return () => {
-      current = false
-    }
-  }, [])
 
   const unlink = (id: string) => {
     void action.run(async () => {
       await guard(() => unlinkIdentity(id))
-      await load()
+      await reload()
     })
   }
   const link = (provider: string) => {
@@ -43,10 +29,10 @@ export function SignInMethods() {
     })
   }
 
-  if (state === null) {
+  if (state === undefined) {
     return (
       <Section title={t('signin.title')}>
-        <p>{t('common.loading')}</p>
+        {failure === null ? <p>{t('common.loading')}</p> : <ReadFailed failure={failure} reading={reading} onRetry={retry} />}
       </Section>
     )
   }
@@ -55,6 +41,7 @@ export function SignInMethods() {
   return (
     <Section title={t('signin.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <ReadStale read={read} />
       <ul className="rows">
         <li>
           <span>{t('signin.password')}</span>

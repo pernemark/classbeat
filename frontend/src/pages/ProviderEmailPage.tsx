@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { getPendingSignup, submitPendingEmail, type PendingSignup } from '../api/auth'
+import { useState, type FormEvent } from 'react'
+import { getPendingSignup, submitPendingEmail } from '../api/auth'
 import { providerName } from '../api/messages'
 import { useT } from '../i18n/I18n'
 import { Field, Notice, useAction } from '../components/forms'
@@ -7,6 +7,8 @@ import { AuthCard as Card } from '../components/auth/AuthCard'
 import { useCaptcha } from '../components/auth/Turnstile'
 import { Link } from '../router/Router'
 import { Button } from '../components/ui/button'
+import { useRead } from '../hooks/useRead'
+import { ReadFailed } from '../components/ReadFailed'
 
 /**
  * The hand-off for a provider sign-in whose email is missing or unverified (ADR 0003 section
@@ -14,21 +16,12 @@ import { Button } from '../components/ui/button'
  */
 export function ProviderEmailPage() {
   const t = useT()
-  const [pending, setPending] = useState<PendingSignup | null>(null)
+  const read = useRead(getPendingSignup)
+  const pending = read.data
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const action = useAction()
   const captcha = useCaptcha('signup_email')
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getPendingSignup(controller.signal).then(setPending, () => {
-      setPending({ pending: false, provider: null, awaitingEmail: false })
-    })
-    return () => {
-      controller.abort()
-    }
-  }, [])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -46,10 +39,14 @@ export function ProviderEmailPage() {
     })
   }
 
-  if (pending === null) {
+  if (pending === undefined) {
     return (
       <Card title={t('providerEmail.loadingTitle')}>
-        <p>{t('common.loading')}</p>
+        {read.failure === null ? (
+          <p>{t('common.loading')}</p>
+        ) : (
+          <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} />
+        )}
       </Card>
     )
   }

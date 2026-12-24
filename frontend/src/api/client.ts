@@ -1,4 +1,10 @@
-import { keepListening, OutcomeUnknownError, withDeadline, type Listener } from './deadline'
+import {
+  ANSWER_TIMEOUT_MS,
+  keepListening,
+  OutcomeUnknownError,
+  withDeadline,
+  type Listener,
+} from './deadline'
 import { object, type JsonObject } from './decode'
 
 /** An error answer from the API: HTTP status plus the machine-readable `detail.reason`. */
@@ -111,6 +117,11 @@ export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject
   }
 }
 
+/** The session read a page waits for: given up at the deadline, unlike the one before a write. */
+export function readSessionJson(signal?: AbortSignal): Promise<JsonObject> {
+  return withDeadline(fetchSessionJson, undefined, signal)
+}
+
 // Uses the token its own read returned, never the shared one read back afterwards: another
 // request may finish meanwhile and drop it. A token that is stale by the time it is sent gets one
 // CSRF 403 and a fresh read in `request()`.
@@ -217,8 +228,12 @@ async function send(
   }
 }
 
-export function get(path: string, signal?: AbortSignal): Promise<unknown> {
-  return request('GET', path, { signal })
+/**
+ * A read. It always has a deadline (`NoAnswerError`): a page that waits for one would else say
+ * "Loading" for ever (#1649). It changes nothing, so it may be given up and repeated.
+ */
+export function get(path: string, signal?: AbortSignal, timeoutMs: number = ANSWER_TIMEOUT_MS): Promise<unknown> {
+  return request('GET', path, { signal, timeoutMs })
 }
 
 export function post(

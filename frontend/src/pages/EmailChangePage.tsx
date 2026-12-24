@@ -46,6 +46,14 @@ export function EmailChangePage() {
       </Card>
     )
   }
+  if (status === 'error') {
+    // Not known whether anyone is signed in; the frame offers the retry (`SessionUnread`).
+    return (
+      <Card title={t('emailChange.title')}>
+        <p>{t('shell.requireAuth.errorTryAgain')}</p>
+      </Card>
+    )
+  }
   if (!session?.authenticated) {
     return (
       <Card title={t('emailChange.title')}>

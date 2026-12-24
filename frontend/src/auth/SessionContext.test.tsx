@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SessionState } from '../api/auth'
 import { SessionProvider, useSession } from './SessionContext'
@@ -20,17 +20,47 @@ function defer() {
   return { promise, resolve, reject }
 }
 
-const held: { refresh: () => Promise<SessionState | null> } = { refresh: () => Promise.resolve(null) }
+const held: { refresh: () => Promise<SessionState | null>; ended: () => void } = { refresh: () => Promise.resolve(null), ended: () => undefined }
 function Probe() {
   const value = useSession()
   useEffect(() => {
     held.refresh = value.refresh
+    held.ended = value.ended
   })
   return <p data-testid="state">{value.status === 'ready' ? String(value.session?.authenticated) : value.status}</p>
 }
 
 afterEach(() => {
   getSession.mockReset()
+})
+
+describe('a session the server has ended', () => {
+  it.each([
+    { what: 'answers signed in', end: (read: ReturnType<typeof defer>) => { read.resolve(IN) } },
+    { what: 'fails', end: (read: ReturnType<typeof defer>) => { read.reject(new Error('down')) } },
+  ])('stays ended when a read that was open $what', async ({ end }) => {
+    const open = defer()
+    getSession.mockResolvedValueOnce(IN).mockReturnValueOnce(open.promise)
+    render(
+      <SessionProvider>
+        <Probe />
+      </SessionProvider>,
+    )
+    await waitFor(() => { expect(screen.getByTestId('state').textContent).toBe('true') })
+    let read!: Promise<SessionState | null>
+    act(() => {
+      read = held.refresh()
+    })
+    act(() => {
+      held.ended()
+    })
+    expect(screen.getByTestId('state').textContent).toBe('false')
+    await act(async () => {
+      end(open)
+      await read
+    })
+    expect(screen.getByTestId('state').textContent).toBe('false')
+  })
 })
 
 describe('overlapping session reads', () => {

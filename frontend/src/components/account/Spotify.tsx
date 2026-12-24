@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { errorMessage } from '../../api/messages'
 import {
@@ -20,6 +20,9 @@ import { Details } from '../ui/details'
 import { ConsentSwitch } from './ConsentSwitch'
 import { SpotifyPreview } from './SpotifyPreview'
 import { SpotifyWizard } from './SpotifyWizard'
+import { ReadFailed } from '../ReadFailed'
+import { ReadStale } from '../ReadStale'
+import { useRead } from '../../hooks/useRead'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
 // sentences) and 9 (the consent). Nothing here prints a token, a Spotify id or a secret, and no
@@ -46,30 +49,10 @@ function startError(error: unknown): string {
 type Dialog = 'disconnect' | 'change' | null
 
 function useSpotifyStatus() {
-  const [status, setStatus] = useState<SpotifyStatus | null | undefined>(undefined)
-  const [loadFailed, setLoadFailed] = useState(false)
-
-  const reload = useCallback(async () => {
-    setStatus(await getSpotifyStatus())
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getSpotifyStatus(controller.signal).then(
-      (found) => {
-        if (!controller.signal.aborted) setStatus(found)
-      },
-      () => {
-        if (!controller.signal.aborted) setLoadFailed(true)
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [])
-  return { status, loadFailed, reload }
+  const read = useRead(getSpotifyStatus)
+  const { data: status, failure, reading, retry, reload } = read
+  return { read, status, failure, reading, retry, reload }
 }
-
 
 /**
  * The body of the Spotify dialog on Account, Connections: the callback result (`?result=` on
@@ -82,7 +65,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
   const query = useQuery()
   const result = query.get('result')
   const retryAfter = parseRetryAfter(query.get('retry_after'))
-  const { status, loadFailed, reload } = useSpotifyStatus()
+  const { read, status, failure, reading, retry, reload } = useSpotifyStatus()
   const [note, setNote] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [changing, setChanging] = useState(false)
@@ -112,8 +95,13 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
     }, startError)
   }
 
-  if (loadFailed) return <Notice kind="error">{t('spot.loadFailed')}</Notice>
-  if (status === undefined) return <p>{t('spot.loading')}</p>
+  if (status === undefined) {
+    return failure === null ? (
+      <p>{t('spot.loading')}</p>
+    ) : (
+      <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('spot.loadFailed')} />
+    )
+  }
   if (status === null) return <Notice>{t('spot.featureOff')}</Notice>
 
   const connected = status.status === 'connected'
@@ -133,6 +121,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
       ) : null}
       {note ? <Notice kind="success">{note}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <ReadStale read={read} />
       <ul className="rows">
         <li>
           <span>{t('mowl.status')}</span>

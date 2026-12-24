@@ -38,6 +38,7 @@ import { MusicSetup } from './MusicSetup'
 import { MoreMenu, MorePanel, type MoreSection } from './MoreMenu'
 import { ApproveBar } from './ApproveBar'
 import { SaveArea } from './SaveArea'
+import { ReadFailed } from '../ReadFailed'
 
 // The undecided player sends load only for a user who has the player (`player.offered`).
 const UncertainPlayer = lazy(() => import('../player/UncertainPlayer').then((m) => ({ default: m.UncertainPlayer })))
@@ -76,7 +77,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
   const stored = usePendingMessages(classId, summary, flag === 'on')
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
-  const list = useSongsOfClass(classId, summary.songs)
+  const { list, read: songList } = useSongsOfClass(classId, summary.songs)
   const currentOrigin = revisions.find((r) => r.id === summary.currentRevisionId)?.origin ?? null
   // The music question and Spotify gate the song search while it has not started for the current sketch.
   const decision = summary.composer.musicDecision
@@ -139,6 +140,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
     <>
       <HandoffStatus classId={classId} handoff={handoff} />
       {driver.error !== null ? <p className="notice" data-kind="error" role="alert">{driver.error}</p> : null}
+      {driver.unread !== null ? <ReadFailed {...driver.unread} /> : null}
       {viewing !== undefined && !viewing.isCurrent ? (
         <NotCurrent
           viewing={viewing.number}
@@ -154,9 +156,20 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
         />
       ) : null}
       {using.error !== null ? <p className="notice" data-kind="error" role="alert">{using.error}</p> : null}
+      {shown.status === 'failed' ? (
+        <ReadFailed failure={shown.failure} reading={shown.reading} onRetry={shown.retry} message={t('class.page.versionFailed')} />
+      ) : null}
+      {songList.failure !== null && list === null ? (
+        <ReadFailed failure={songList.failure} reading={songList.reading} onRetry={songList.retry} message={t('songs.change.loadFailed')} />
+      ) : null}
+      {stored.failure !== null && !(ready && stored.messages === null) ? (
+        // The approve bar says it itself; anywhere else the driver would wait with nothing said.
+        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.refresh} message={t('cw.approve.checkFailed')} />
+      ) : null}
       {ready ? (
         <ApproveBar holding={pending !== null} checking={stored.messages === null} checkFailed={stored.failed || unchecked} onRetryCheck={unchecked ? onRetryFlag : stored.refresh} busy={approve.busy || running || list?.id === replaced} error={approve.error} onApprove={onApprove} notAsked={notAsked} />
-      ) : (
+      ) : songList.failure !== null && list === null && summary.songs.state === 'waiting' ? null : (
+        // Without the waiting list the page cannot say what there is to save: the retry above is the way on.
         <SaveArea flow={save} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
       )}
       <MorePanel
@@ -256,6 +269,12 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
             numbers={new Map(revisions.map((r) => [r.id, r.number]))}
             items={handoff.phase === 'reading' ? null : (handoff.items ?? reading.items)}
             extras={handoff.phase === 'reading' ? NO_EXTRAS : handoff.items !== null ? handoff.extras : reading.extras}
+            unread={
+              // With no version yet `useHandoff` reads the same and says it itself.
+              reading.failure !== null && reading.items === null && summary.currentRevisionId !== null ? (
+                <ReadFailed failure={reading.failure} reading={reading.reading} onRetry={reading.retry} message={t('cw.readingFailed')} />
+              ) : null
+            }
             confirm={handoff.confirmation}
             music={
               searchOpen ? (

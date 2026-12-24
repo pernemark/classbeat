@@ -46,10 +46,12 @@ export function JobStatusLine({
   onFinished: () => void
 }) {
   const t = useT()
-  const { job: followed } = useJobProgress(job.id)
+  const { job: followed, problem } = useJobProgress(job.id)
   // A job that waits for the approval is over for this line too: the class is read again, which shows
-  // the waiting list (the progress hook stops following at that state, so nothing else would).
-  const over = followed !== null && (isTerminal(followed.state) || followed.state === 'waiting_for_approval')
+  // the waiting list (the progress hook stops following at that state, so nothing else would). So is one that is gone or
+  // no longer ours to read (404, 401): the hook has stopped, and the class's own answer says what is true.
+  const lost = problem === 'not_found' || problem === 'signed_out'
+  const over = lost || (followed !== null && (isTerminal(followed.state) || followed.state === 'waiting_for_approval'))
   const told = useRef(false)
   useEffect(() => {
     if (over && !told.current) {

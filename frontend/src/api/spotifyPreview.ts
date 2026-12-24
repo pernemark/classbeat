@@ -1,4 +1,5 @@
 import { ApiError, del, get, post, request } from './client'
+import { NoAnswerError, PROVIDER_READ_TIMEOUT_MS } from './deadline'
 import { DecodeError, isObject, list, object, optionalCount, optionalText, text, count, type JsonObject } from './decode'
 
 // The Spotify listening preview of a class (ADR 0042 sections 7.2 to 7.4): the owner-scoped player
@@ -82,7 +83,7 @@ export function failureOf(error: unknown): PreviewFailure {
   }
   if (error instanceof DecodeError) return FAILURE('invalid_response', 502)
   // A fetch that could not reach the server throws a TypeError; anything else is not a network fault.
-  return error instanceof TypeError ? FAILURE('network', 0) : FAILURE('unknown', 0)
+  return error instanceof TypeError || error instanceof NoAnswerError ? FAILURE('network', 0) : FAILURE('unknown', 0)
 }
 
 async function run<T>(call: () => Promise<unknown>, decode: (body: unknown) => T): Promise<Result<T>> {
@@ -137,7 +138,7 @@ export function pausePlayer(classId: string): Promise<Result<PlayerState>> {
 }
 
 export function readPlayerState(classId: string, signal?: AbortSignal): Promise<Result<PlayerState>> {
-  return run(() => get(`${base(classId)}/state`, signal), decodeState)
+  return run(() => get(`${base(classId)}/state`, signal, PROVIDER_READ_TIMEOUT_MS), decodeState)
 }
 
 function decodeSong(value: unknown): AlignmentSong {

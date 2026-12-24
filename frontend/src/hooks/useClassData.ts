@@ -10,6 +10,7 @@ import {
   type Revision,
   type RevisionSummary,
 } from '../api/classes'
+import { failureOf, type ReadFailure } from '../lib/readState'
 
 export interface ClassData {
   summary: ClassSummary
@@ -23,12 +24,13 @@ export type ClassState =
   // ADR 0039: the class's first creation failed and the empty class was removed; the ended job says why.
   | { status: 'discarded'; jobId: string }
   | { status: 'failed' }
-  | { status: 'ready'; data: ClassData }
+  // `failure`: the last reload brought nothing, so `data` is what was read before it.
+  | { status: 'ready'; data: ClassData; failure: ReadFailure | null; reading: boolean }
 
 export type RevisionState =
   | { status: 'none' }
   | { status: 'loading' }
-  | { status: 'failed' }
+  | { status: 'failed'; failure: ReadFailure; reading: boolean; retry: () => void }
   | { status: 'ready'; revision: Revision }
 
 /** The ended job of a class its failed first creation discarded (a 404 `class_discarded`), or null. */
@@ -40,7 +42,8 @@ export function discardedJobId(error: unknown): string | null {
 
 /**
  * Loads one class with its revisions and conversation. `reload` reads all three again and keeps
- * showing the old data meanwhile; only the newest read may set the state, so a slow answer never
+ * showing the old data meanwhile and, with `failure`, when it brings nothing: a job may have ended, and
+ * then nothing else would read the class. Only the newest read may set the state, so a slow answer never
  * replaces a newer one. A foreign or unknown id is the same `not_found`; the user's own class that a
  * failed first creation removed is `discarded`, with that job.
  */
@@ -48,6 +51,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
   const [state, setState] = useState<ClassState>({ status: 'loading' })
   const [round, setRound] = useState(0)
   const reload = useCallback(() => {
+    setState((was) => (was.status === 'ready' && was.failure !== null ? { ...was, reading: true } : was))
     setRound((n) => n + 1)
   }, [])
 
@@ -65,7 +69,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
           listRevisions(classId, signal),
           listMessages(classId, signal),
         ])
-        if (!signal.aborted) setState({ status: 'ready', data: { summary, revisions, messages } })
+        if (!signal.aborted) setState({ status: 'ready', data: { summary, revisions, messages }, failure: null, reading: false })
       } catch (error) {
         if (signal.aborted) return
         const jobId = discardedJobId(error)
@@ -75,7 +79,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
             : error instanceof ApiError && error.status === 404
             ? { status: 'not_found' }
             : // Keep what is shown on a failed reload; the first load has nothing to keep.
-              (previous) => (previous.status === 'ready' ? previous : { status: 'failed' }),
+              (previous) => (previous.status === 'ready' ? { ...previous, failure: failureOf(error), reading: false } : { status: 'failed' }),
         )
       }
     })()
@@ -91,6 +95,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
 export function useRevision(classId: string, revisionId: string | null): RevisionState {
   const [results, setResults] = useState<Record<string, RevisionState>>({})
   const requested = useRef(new Set<string>())
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (revisionId === null || requested.current.has(revisionId)) return
@@ -102,12 +107,19 @@ export function useRevision(classId: string, revisionId: string | null): Revisio
       (revision) => {
         finish({ status: 'ready', revision })
       },
-      () => {
+      (error: unknown) => {
         requested.current.delete(revisionId) // a later visit may read it again
-        finish({ status: 'failed' })
+        const retry = () => {
+          setResults((previous) => {
+            const was = previous[revisionId]
+            return was?.status === 'failed' ? { ...previous, [revisionId]: { ...was, reading: true } } : previous
+          })
+          setAttempt((n) => n + 1)
+        }
+        finish({ status: 'failed', failure: failureOf(error), reading: false, retry })
       },
     )
-  }, [classId, revisionId])
+  }, [classId, revisionId, attempt])
 
   if (revisionId === null) return { status: 'none' }
   return results[revisionId] ?? { status: 'loading' }

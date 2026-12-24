@@ -51,6 +51,7 @@ function routes(extra: Record<string, unknown> = {}) {
     'GET /api/connections': { connections: [] },
     [`GET ${CLASS_PATH}/timeline`]: REPEATED,
     [`POST ${PREVIEW_PATH}`]: previewBody(),
+    [`GET ${CLASS_PATH}/spotify-sync/${REV1}`]: { working_copy: null, final: null },
     [`GET ${CLASS_PATH}/outputs`]: {
       enabled_outputs: ['spotify_playlist', 'swedebeat_playlist', 'swedebeat_mix', 'mowl'],
       outputs: [],

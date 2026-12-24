@@ -7,6 +7,8 @@ import { useT } from '../../i18n/I18n'
 import { CheckNeeded } from '../classes/CheckNeeded'
 import { Notice, useAction } from '../forms'
 import { Button } from '../ui/button'
+import { failureOf, type ReadFailure } from '../../lib/readState'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * The backend records `resolved_by = 'user'` for both buttons, so a failed row alone cannot tell
@@ -136,7 +138,8 @@ export function UncertainPlayer({
 }) {
   const t = useT()
   const [operations, setOperations] = useState<Operation[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<ReadFailure | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const [round, setRound] = useState(0)
   const reread = useCallback(() => {
     setRound((n) => n + 1)
@@ -152,11 +155,14 @@ export function UncertainPlayer({
     listUncertainOperations().then(
       (all) => {
         if (!current) return
-        setFailed(false)
+        setFailed(null)
+        setRetrying(false)
         setOperations(all.filter(keepRef.current))
       },
-      () => {
-        if (current) setFailed(true)
+      (error: unknown) => {
+        if (!current) return
+        setFailed(failureOf(error))
+        setRetrying(false)
       },
     )
     return () => {
@@ -164,7 +170,13 @@ export function UncertainPlayer({
     }
   }, [version, round])
 
-  if (failed && operations === null) return <Notice kind="error">{t('class.write.loadFailed')}</Notice>
+  if (failed !== null && operations === null) {
+    const retry = () => {
+      setRetrying(true)
+      setRound((n) => n + 1)
+    }
+    return <ReadFailed failure={failed} reading={retrying} onRetry={retry} message={t('class.write.loadFailed')} />
+  }
   if (operations === null || operations.length === 0) return null
   return (
     <CheckNeeded aria-labelledby="undecided-player-title" data-testid="undecided-player">

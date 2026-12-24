@@ -93,7 +93,7 @@ function ChoosePassword({ token }: { token: string }) {
   const [password, setPassword] = useState('')
   const [done, setDone] = useState(false)
   const action = useAction()
-  const { refresh } = useSession()
+  const { refresh, ended } = useSession()
 
   useEffect(() => {
     let current = true
@@ -127,9 +127,11 @@ function ChoosePassword({ token }: { token: string }) {
       // Every passkey the page showed and the user left unticked; the server deletes the rest.
       const keepPasskeys = shown.passkeys.filter((p) => !removePasskeys.has(p.id)).map((p) => p.id)
       await completeReset(token, password, keep, keepPasskeys)
-      // A reset revokes every session: update the nav without a reload.
-      await refresh()
+      // A reset revokes every session of its account: update the nav without a reload. This browser may be
+      // signed in to another one, so a read that brings nothing is said, never taken for signed out.
       setDone(true)
+      ended()
+      await refresh({ newSession: true })
     })
   }
 

@@ -3,6 +3,7 @@ import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { MusicWarning } from './MusicWarning'
+import { ReadFailed } from '../ReadFailed'
 import { loadSource, type Source } from './source'
 
 export type ReadySource = Extract<Source, { status: 'ready' }>
@@ -35,6 +36,18 @@ export function SourceGate({
   }, [reload])
 
   const ready = source.status === 'ready'
+  // Read again in place: the form under it keeps what was typed until a whole answer replaces the source.
+  const unread =
+    source.status === 'ready' &&
+    ((source.songs.kind === 'off' && source.songs.unreachable === true) || source.swedebeat.kind === 'failed')
+  const [reading, setReading] = useState(false)
+  const reread = () => {
+    setReading(true)
+    void loadSource(new AbortController().signal).then((loaded) => {
+      if (loaded?.status === 'ready') setSource(loaded)
+      setReading(false)
+    })
+  }
   useEffect(() => {
     onReady?.(ready)
   }, [ready, onReady])
@@ -61,6 +74,7 @@ export function SourceGate({
           </p>
         </>
       ) : null}
+      {unread ? <ReadFailed failure="failed" reading={reading} onRetry={reread} /> : null}
       {source.status === 'ready' ? children(source) : null}
     </>
   )

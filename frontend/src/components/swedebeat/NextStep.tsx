@@ -16,7 +16,6 @@ import {
   type Handoff,
   type SwedebeatMatch,
 } from '../../api/swedebeatMatch'
-import { getSwedebeatMixes, type SwedebeatMix } from '../../api/swedebeatMixes'
 import { Trans, useT } from '../../i18n/I18n'
 import type { TFunction } from '../../i18n/t'
 import { minutes } from '../../lib/songs'
@@ -27,6 +26,11 @@ import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { Chip } from '../ui/chip'
 import { ReconnectPrompt } from './ReconnectPrompt'
+import { MixPicker } from './NextStepMixes'
+import { ReadFailed } from '../ReadFailed'
+import { useRead } from '../../hooks/useRead'
+import { NoAnswerError } from '../../api/deadline'
+import { slowPollGate } from '../../lib/readState'
 import { dateTime } from '../../i18n/format'
 
 /** Swedebeat joins songs with about this much overlap (ADR 0016 section 7). */
@@ -83,19 +87,29 @@ export function NextStep({
 }) {
   const t = useT()
   const classId = summary.id
-  const [handoff, setHandoff] = useState<Handoff | null>(null)
-  const [loaded, setLoaded] = useState(false)
   const [expired, setExpired] = useState(false)
+  const read = useRead<Handoff | null>(async (signal) => {
+    try {
+      return await getHandoff(classId, signal)
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 410)) throw error
+      setExpired(true)
+      return null
+    }
+  }, classId)
+  const handoff = read.data ?? null
+  const setHandoff = read.replace
+  const loaded = read.data !== undefined || read.failure !== null
   const [dismissed, setDismissed] = useState(false)
   const [reconnect, setReconnect] = useState(false)
-  const [mixes, setMixes] = useState<SwedebeatMix[] | null>(null)
-  const [mixesFailed, setMixesFailed] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [waiting, setWaiting] = useState(false)
   const [jobProblem, setJobProblem] = useState<string | null>(null)
   // The user's "I use Swedebeat" (#525): starting this step and designing on the mix need it.
   // `unknown` when it could not be read: the page then claims nothing about the switch.
-  const [preference, setPreference] = useState<'on' | 'off' | 'unknown' | null>(null)
+  const setting = useRead(getConnectionsView)
+  const preference =
+    setting.data !== undefined ? (setting.data.swedebeat.usesSwedebeat ? 'on' : 'off') : setting.failure !== null ? 'unknown' : null
   const action = useAction()
   const locked = useRef(false)
   const alive = useRef(true)
@@ -109,58 +123,8 @@ export function NextStep({
     }
   }, [])
 
-  useEffect(() => {
-    let live = true
-    getConnectionsView().then(
-      (view) => {
-        if (live) setPreference(view.swedebeat.usesSwedebeat ? 'on' : 'off')
-      },
-      () => {
-        if (live) setPreference('unknown')
-      },
-    )
-    return () => {
-      live = false
-    }
-  }, [])
-
-  useEffect(() => {
-    const abort = new AbortController()
-    getHandoff(classId, abort.signal).then(
-      (found) => {
-        if (abort.signal.aborted) return
-        setHandoff(found)
-        setLoaded(true)
-      },
-      (error: unknown) => {
-        if (abort.signal.aborted) return
-        if (error instanceof ApiError && error.status === 410) setExpired(true)
-        setLoaded(true)
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-  }, [classId])
-
   const checked = handoff !== null && handoff.checkedAt !== null
   const needsPicker = handoff !== null && handoff.state !== 'verified' && handoff.verdict !== null && handoff.verdict !== 'ok'
-  useEffect(() => {
-    if (!needsPicker || mixes !== null || mixesFailed) return
-    const abort = new AbortController()
-    getSwedebeatMixes(abort.signal).then(
-      (found) => {
-        if (!abort.signal.aborted) setMixes(found ?? [])
-      },
-      () => {
-        if (!abort.signal.aborted) setMixesFailed(true)
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-  }, [needsPicker, mixes, mixesFailed])
-
   const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
   // The verify job is short; read the step again once it ends.
@@ -169,10 +133,19 @@ export function NextStep({
       setWaiting(true)
       setJobProblem(null)
       try {
+        const slow = slowPollGate()
+        slow.answered() // the step is on screen: there is something to keep showing from the first poll
         for (;;) {
           await pause(timing.pollMs)
           if (!alive.current) return
-          const job = await getJob(jobId)
+          let job
+          try {
+            job = await getJob(jobId)
+          } catch (error) {
+            if (slow.tolerate(error)) continue // one slow answer is not a failure: ask again
+            throw error
+          }
+          slow.answered()
           if (!isTerminal(job.state)) continue
           if (job.state === 'failed') {
             if (job.errorCategory === 'needs_reconnect') setReconnect(true)
@@ -184,12 +157,16 @@ export function NextStep({
         }
         const fresh = await getHandoff(classId)
         if (alive.current && fresh !== null) setHandoff(fresh)
+      } catch (error) {
+        // The check was accepted: a read of it that brings nothing is not the check failing.
+        if (!(error instanceof NoAnswerError)) throw error
+        if (alive.current) setJobProblem(t('read.stale'))
       } finally {
         if (alive.current) setWaiting(false)
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` follows the language, not the poll
-    [classId],
+    [classId, setHandoff],
   )
 
   const describe = (error: unknown) => {
@@ -305,6 +282,9 @@ export function NextStep({
         </p>
       ) : null}
       {expired ? <Notice>{t('swnext.expired')}</Notice> : null}
+      {read.data === undefined && read.failure !== null ? (
+        <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} />
+      ) : null}
       {loaded && verdict !== null ? (
         <p
           className="notice"
@@ -328,18 +308,16 @@ export function NextStep({
           />
         </p>
       ) : null}
-      {preference === 'unknown' ? (
-        <p className="m-0 text-muted" data-testid="preference-unknown">
-          {t('swnext.prefUnknown')}
-        </p>
+      {setting.failure !== null && setting.data === undefined ? (
+        <div data-testid="preference-unknown">
+          <ReadFailed failure={setting.failure} reading={setting.reading} onRetry={setting.retry} message={t('swnext.prefUnknown')} />
+        </div>
       ) : null}
       {jobProblem !== null ? <Notice kind="error">{jobProblem}</Notice> : null}
       {reconnect ? <ReconnectPrompt /> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {needsPicker ? (
         <MixPicker
-          mixes={mixes}
-          failed={mixesFailed}
           candidates={handoff.candidates}
           value={picked}
           onChange={setPicked}
@@ -370,56 +348,5 @@ export function NextStep({
         </div>
       )}
     </Card>
-  )
-}
-
-function MixPicker({
-  mixes,
-  failed,
-  candidates,
-  value,
-  onChange,
-}: {
-  mixes: SwedebeatMix[] | null
-  failed: boolean
-  candidates: string[]
-  value: string | null
-  onChange: (id: string) => void
-}) {
-  const t = useT()
-  const name = useId()
-  if (failed) return <Notice kind="error">{t('swnext.mixesFailed')}</Notice>
-  if (mixes === null) return <p className="m-0 text-muted">{t('swnext.mixesLoading')}</p>
-  if (mixes.length === 0) return null
-  const ordered = [...mixes].sort((a, b) => Number(candidates.includes(b.mixId)) - Number(candidates.includes(a.mixId)))
-  return (
-    <fieldset className="m-0 flex flex-col gap-2 rounded-md border border-line p-3">
-      <legend className="px-1 text-[0.9375rem] font-medium text-text">{t('swnext.which')}</legend>
-      {ordered.map((mix) => {
-        const id = `${name}-${mix.mixId}`
-        return (
-          <label
-            key={mix.mixId}
-            htmlFor={id}
-            className="flex min-h-11 cursor-pointer items-center gap-3 text-text"
-          >
-            <input
-              id={id}
-              type="radio"
-              name={name}
-              checked={value === mix.mixId}
-              onChange={() => {
-                onChange(mix.mixId)
-              }}
-            />
-            <span className="break-words">
-              {mix.name}
-              {mix.durationSeconds !== null ? ` (${minutes(mix.durationSeconds)})` : ''}
-            </span>
-            {candidates.includes(mix.mixId) ? <Chip tone="ok">{t('swnext.new')}</Chip> : null}
-          </label>
-        )
-      })}
-    </fieldset>
   )
 }
