@@ -140,6 +140,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
     <>
       <HandoffStatus classId={classId} handoff={handoff} />
       {driver.error !== null ? <p className="notice" data-kind="error" role="alert">{driver.error}</p> : null}
+      {driver.unread !== null ? <ReadFailed {...driver.unread} /> : null}
       {viewing !== undefined && !viewing.isCurrent ? (
         <NotCurrent
           viewing={viewing.number}
@@ -268,6 +269,12 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
             numbers={new Map(revisions.map((r) => [r.id, r.number]))}
             items={handoff.phase === 'reading' ? null : (handoff.items ?? reading.items)}
             extras={handoff.phase === 'reading' ? NO_EXTRAS : handoff.items !== null ? handoff.extras : reading.extras}
+            unread={
+              // With no version yet `useHandoff` reads the same and says it itself.
+              reading.failure !== null && reading.items === null && summary.currentRevisionId !== null ? (
+                <ReadFailed failure={reading.failure} reading={reading.reading} onRetry={reading.retry} message={t('cw.readingFailed')} />
+              ) : null
+            }
             confirm={handoff.confirmation}
             music={
               searchOpen ? (

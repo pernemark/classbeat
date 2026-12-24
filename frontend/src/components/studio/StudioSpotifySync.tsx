@@ -3,7 +3,9 @@ import { ApiError } from '../../api/client'
 import { getSpotifySync, syncAgain, type SyncStatus, type SyncTarget } from '../../api/spotifySync'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
+import { failureOf, type ReadFailure } from '../../lib/readState'
 import { Notice, useAction } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 
 // How often a pending sync is read again (a sync is a few Spotify requests).
@@ -30,13 +32,16 @@ const FINAL_DETAILS: Partial<Record<string, CatalogueKey>> = {
  * One revision's Spotify sync state (ADR 0036 section 9): the working playlist following a studio
  * song list, or the final playlist of an approved draft. `synced`, `pending` (read again until it
  * settles) or `failed` with "Sync again" (the server shows a `pending` row that no job can still
- * write as `failed`, `interrupted`, so it never polls for good). Nothing is shown before the revision has a state. A
- * failure here never stops the SwedeBeat outputs or the approval of the list.
+ * write as `failed`, `interrupted`, so it never polls for good). Nothing is shown for a revision with no state; a
+ * first read that brought nothing says so, since "Sync again" may be behind it. A failure here never stops the SwedeBeat outputs or the approval of the list.
  */
 export function StudioSpotifySync({ classId, revisionId, target }: { classId: string; revisionId: string; target: SyncTarget }) {
   const t = useT()
   const [status, setStatus] = useState<{ key: string; value: SyncStatus | null } | null>(null)
+  const [failure, setFailure] = useState<{ key: string; why: ReadFailure } | null>(null)
   const [round, setRound] = useState(0)
+  /** The round whose read has ended, either way. */
+  const [ended, setEnded] = useState(-1)
   const again = useAction()
   const key = `${classId}/${revisionId}/${target}`
   const shown = status?.key === key ? status.value : null
@@ -45,10 +50,16 @@ export function StudioSpotifySync({ classId, revisionId, target }: { classId: st
     const abort = new AbortController()
     getSpotifySync(classId, revisionId, abort.signal).then(
       (view) => {
-        if (!abort.signal.aborted) setStatus({ key, value: view === null ? null : view[target] })
+        if (abort.signal.aborted) return
+        setStatus({ key, value: view === null ? null : view[target] })
+        setFailure(null)
+        setEnded(round)
       },
-      () => {
+      (error: unknown) => {
         // A failed read keeps what was shown; the next round reads again.
+        if (abort.signal.aborted) return
+        setFailure({ key, why: failureOf(error) })
+        setEnded(round)
       },
     )
     return () => {
@@ -57,14 +68,19 @@ export function StudioSpotifySync({ classId, revisionId, target }: { classId: st
   }, [classId, revisionId, target, key, round])
 
   const pending = shown?.state === 'pending'
+  // The next read waits for this one's end: a new round aborts an open read, so a slow server would never be heard.
+  const settled = ended === round
   useEffect(() => {
-    if (!pending) return
+    if (!pending || !settled) return
     const timer = window.setTimeout(() => { setRound((n) => n + 1) }, POLL_MS)
     return () => {
       window.clearTimeout(timer)
     }
-  }, [pending, round])
+  }, [pending, settled, round])
 
+  if (status?.key !== key && failure?.key === key) {
+    return <ReadFailed failure={failure.why} reading={!settled} onRetry={() => { setRound((n) => n + 1) }} />
+  }
   if (shown === null) return null
 
   const press = () => {

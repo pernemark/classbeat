@@ -55,6 +55,7 @@ export function ChatColumn({
   numbers,
   items,
   extras,
+  unread = null,
   confirm = null,
   music = null,
   stored,
@@ -69,6 +70,8 @@ export function ChatColumn({
   numbers: ReadonlyMap<string, number>
   items: readonly InterpretationItem[] | null
   extras: ReadingExtras
+  /** Takes the reading's place when it could not be read (`ReadFailed`). */
+  unread?: React.ReactNode
   /** The reading waits for the instructor: its questions are answerable and nothing is designed yet (#1538). */
   confirm?: Confirmation | null
   /** The music question or the way on to the song search (`MusicSetup`), shown under the reading. */
@@ -90,6 +93,7 @@ export function ChatColumn({
           </li>
         ) : null}
         <li className="m-0 flex flex-col">
+          {unread}
           <ReadingCard items={items} extras={extras} onAnswer={send.run} disabled={send.busy || blocked !== null} confirm={confirm} />
         </li>
         {music !== null ? <li className="m-0 flex flex-col">{music}</li> : null}

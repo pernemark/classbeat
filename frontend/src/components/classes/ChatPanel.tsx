@@ -123,6 +123,7 @@ export function ChatPanel({
   messages,
   canChange = true,
   studio = false,
+  waiting = null,
   requestJobId = null,
   onReload,
   onView,
@@ -138,6 +139,8 @@ export function ChatPanel({
    * class history's `can_change` (false for these classes) does not apply.
    */
   studio?: boolean
+  /** Why a change cannot be sent yet: it is not known whether this is a studio class. */
+  waiting?: string | null
   /** The reading job of a class started from the start screen: its message is shown by the workspace, not here. */
   requestJobId?: string | null
   onReload: () => void
@@ -226,7 +229,9 @@ export function ChatPanel({
   const blocked =
     noVersion
       ? t('class.chat.noVersion')
-      : !canChange && !studio
+      : waiting !== null && !revising
+        ? waiting
+        : !canChange && !studio
         ? t('class.chat.unavailable')
         : running !== null && !revising
           ? t('class.chat.busy')

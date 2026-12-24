@@ -174,6 +174,26 @@ describe('step-up', () => {
     })
     expect(api.to('POST', `/api/admin/users/${USER_ID}/disable`)).toHaveLength(1)
   })
+
+  it('a 401 from the step-up takes the admin pages away at once, while the session is read again', async () => {
+    let stepped = false
+    adminApi({
+      'GET /api/auth/session': () => (stepped ? new Promise(() => undefined) : ADMIN),
+      [`POST /api/admin/users/${USER_ID}/disable`]: reason(403, 'stepup_required'),
+      'POST /api/auth/mfa/stepup': () => {
+        stepped = true
+        return reason(401, 'not_authenticated')
+      },
+    })
+    renderAt(`/admin/users/${USER_ID}`)
+    fireEvent.click(await screen.findByRole('button', { name: 'Disable account' }))
+    await enterStepUpCode(STEPUP_CODE)
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(screen.queryByText('rider@example.test')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Admin' })).toBeNull()
+  })
 })
 
 describe('who sees the admin area', () => {

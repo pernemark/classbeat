@@ -10,7 +10,8 @@ import { isReason, useAdminWrite } from './StepUp'
 /**
  * Approve one request (ADR 0033 section 3): pick the tier the new account starts with (or none),
  * how long the invite lasts and whether to mail the code. The plan list is the one Settings uses,
- * and so is `mailConfigured` (#989): with mail off the toggle is not offered at all. A 409
+ * and so is `mailConfigured` (#989): with mail off the toggle is not offered at all, and while it is
+ * not known (null) the page claims neither. A 409
  * `already_decided` (another admin decided it meanwhile) hands `STALE` to `onStale`, which
  * closes this form and reloads the list (#994): there is nothing left to approve. The admin
  * area is English only, and the list reloads itself, so the words say so (#999).
@@ -30,7 +31,7 @@ export function ApproveRequest({
   /** Lowest rank first; null while loading. */
   plans: Plan[] | null
   plansError: string | null
-  mailConfigured: boolean
+  mailConfigured: boolean | null
   onIssued: (issued: Issued) => void
   /** The request was decided meanwhile; `words` say so. */
   onStale: (words: string) => void
@@ -58,7 +59,7 @@ export function ApproveRequest({
       planId: planId === '' ? null : planId,
       grantDays: grant,
       expiresDays: expires,
-      sendEmail: mailConfigured && sendEmail,
+      sendEmail: mailConfigured === true && sendEmail,
     }
     const approve = async () => {
       try {
@@ -118,7 +119,7 @@ export function ApproveRequest({
             setExpiresDays(e.target.value)
           }}
         />
-        {mailConfigured ? (
+        {mailConfigured === null ? null : mailConfigured ? (
           <label className="flex items-center gap-2">
             <input
               type="checkbox"

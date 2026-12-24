@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { getIdentities, logout, logoutAll } from '../api/auth'
 import { oauthOutcomeMessage } from '../api/messages'
 import { useSession } from '../auth/SessionContext'
+import { useSessionLost } from '../auth/useSessionLost'
 import type { CatalogueKey } from '../i18n/en'
 import { useT } from '../i18n/I18n'
 import { AccountHeader } from '../components/account/AccountHeader'
@@ -93,6 +94,7 @@ function Account() {
   // undefined while loading, null when it could not be read.
   const [hasPassword, setHasPassword] = useState<boolean | null | undefined>(undefined)
   const action = useAction()
+  const lost = useSessionLost()
   const stats = useAccountStats()
   // The Connections tab reports what it sees after a connect or a disconnect.
   const [linked, setLinked] = useState<number | null>(null)
@@ -100,7 +102,7 @@ function Account() {
 
   const signOut = (everywhere: boolean) => {
     void action.run(async () => {
-      await (everywhere ? logoutAll() : logout())
+      await (everywhere ? logoutAll() : logout()).catch(lost)
       ended()
       navigate('/signin')
       void refresh()

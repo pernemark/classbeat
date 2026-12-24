@@ -6,23 +6,17 @@ import { readJobEvents } from '../api/jobEvents'
 import { readPlayerState } from '../api/spotifyPreview'
 import type { SwedebeatMatch } from '../api/swedebeatMatch'
 import { NextStep, timing } from '../components/swedebeat/NextStep'
+import { StudioSpotifySync } from '../components/studio/StudioSpotifySync'
 import { useStudioOutputs } from '../components/studio/useStudioOutputs'
 import { RouterProvider } from '../router/Router'
-import { fakeApi, reason, type Handler } from '../test/fakeApi'
-import { CLASS_ID, JOB_ID, jobBody, openStream } from '../test/jobFixtures'
+import { fakeApi, json, reason, type Handler } from '../test/fakeApi'
+import { CLASS_ID, JOB_ID, REVISION_ID, jobBody, openStream } from '../test/jobFixtures'
+import { firstThen, never, pass } from '../test/openApp'
 import { useHandoff } from './useHandoff'
 import { useJobProgress } from './useJobProgress'
 
 // Reads that repeat (#1649): one slow answer says nothing, none are stacked, and a stream that goes
 // silent is dropped.
-
-const never: Handler = () => new Promise(() => undefined)
-
-async function pass(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms)
-  })
-}
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -98,6 +92,57 @@ describe('the studio outputs poll', () => {
     expect(result.current.load.status).toBe('failed')
     await pass(5000)
     expect(api.to('GET', path)).toHaveLength(2)
+  })
+})
+
+describe('the poll of a sync to Spotify', () => {
+  const path = `/api/classes/${CLASS_ID}/spotify-sync/${REVISION_ID}`
+  const at = (state: string) => ({ working_copy: { state, detail: null }, final: null })
+  const show = () => render(<StudioSpotifySync classId={CLASS_ID} revisionId={REVISION_ID} target="working_copy" />)
+
+  it('reads every 3 s while the sync runs, and stops when it is done', async () => {
+    let state = 'pending'
+    const api = fakeApi({ [`GET ${path}`]: () => at(state) })
+    show()
+    await pass(0)
+    for (let reads = 1; reads <= 4; reads++) {
+      expect(api.to('GET', path)).toHaveLength(reads)
+      await pass(3000)
+    }
+    state = 'synced'
+    await pass(3000)
+    const settled = api.to('GET', path).length
+    await pass(60_000)
+    expect(api.to('GET', path)).toHaveLength(settled)
+  })
+
+  it('hears an answer that takes longer than the time between reads', async () => {
+    const slow: Handler = () => new Promise((resolve) => { setTimeout(() => { resolve(json(at('synced'))) }, 10_000) })
+    const api = fakeApi({ [`GET ${path}`]: firstThen(at('pending'), slow) })
+    show()
+    await pass(0)
+    await pass(3000)
+    await pass(9000)
+    expect(api.to('GET', path)).toHaveLength(2)
+    expect(screen.getByText('updating')).toBeInTheDocument()
+    await pass(1000)
+    expect(screen.getByText('up to date')).toBeInTheDocument()
+  })
+
+  it.each([
+    { what: 'refused', answer: (() => reason(500, 'internal')), wait: 0 },
+    { what: 'unanswered', answer: never, wait: ANSWER_TIMEOUT_MS },
+  ])('keeps what it shows through a read that is $what, and reads again', async ({ answer, wait }) => {
+    const api = fakeApi({ [`GET ${path}`]: firstThen(at('pending'), firstThen(answer, at('synced'))) })
+    show()
+    await pass(0)
+    await pass(3000)
+    await pass(wait)
+    expect(screen.getByText('updating')).toBeInTheDocument()
+    expect(screen.queryByTestId('read-failed')).toBeNull()
+    await pass(3000)
+    expect(api.to('GET', path)).toHaveLength(3)
+    expect(screen.getByText('up to date')).toBeInTheDocument()
   })
 })
 

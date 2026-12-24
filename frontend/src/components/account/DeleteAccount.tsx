@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { deleteAccount } from '../../api/auth'
 import { useGuard } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
+import { useSessionLost } from '../../auth/useSessionLost'
 import { useT } from '../../i18n/I18n'
 import { useRouter } from '../../router/Router'
 import { Field, Notice, useAction } from '../forms'
@@ -19,6 +20,7 @@ export function DeleteAccount({ email }: { email: string }) {
   const t = useT()
   const guard = useGuard()
   const { refresh, ended } = useSession()
+  const lost = useSessionLost()
   const { navigate } = useRouter()
   const action = useAction()
   const [open, setOpen] = useState(false)
@@ -33,7 +35,7 @@ export function DeleteAccount({ email }: { email: string }) {
     setTyped('')
     void action
       .run(async () => {
-        await guard(() => deleteAccount(confirmEmail))
+        await guard(() => deleteAccount(confirmEmail)).catch(lost)
         return true
       })
       .then((deleted) => {

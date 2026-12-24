@@ -120,7 +120,8 @@ export function MowlQr({
             if (stopped) return
             // The wait is gone (the server restarted, or another tab started a new code).
             if (error instanceof ApiError && error.status === 404) finish(t('mowlqr.gone'))
-            else poll() // a passing network problem; the code still ends at its expiry
+            else if (Date.now() >= new Date(ticket.expiresAt).getTime()) finish(t('mowlqr.expired'))
+            else poll() // a passing network problem; the code ends at its expiry, whoever says so
           },
         )
       }, POLL_MS)

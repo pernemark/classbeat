@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { SignInOutcome } from '../../auth/passkeyCeremony'
 import { getOAuthProviders, startOAuth } from '../../api/auth'
 import { providerName } from '../../api/messages'
@@ -31,6 +31,8 @@ interface Props {
   onPasskeySignedIn?: (outcome: SignInOutcome) => Promise<void>
   /** Sign-up while sign-up is invite-only (ADR 0033): where the "Request an invite" link goes. */
   inviteRequestTo?: string | null
+  /** Takes that link's place when it is not known whether sign-up is invite-only. */
+  inviteUnread?: ReactNode
   /** The email and password path; throws on failure, which is shown in plain language. */
   onSubmit: (values: {
     email: string
@@ -63,7 +65,7 @@ const COPY = {
  * server lists (`oauth_visible_providers`); none listed means no buttons and no divider.
  * Sign up carries the beta invite code once, for both ways of creating the account.
  */
-export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySignedIn, inviteRequestTo, onSubmit }: Props) {
+export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySignedIn, inviteRequestTo, inviteUnread = null, onSubmit }: Props) {
   const t = useT()
   const copy = COPY[mode]
   const offer = useRead(getOAuthProviders)
@@ -144,6 +146,7 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
             <Link to={inviteRequestTo}>{t('inviteRequest.link')}</Link>
           </p>
         ) : null}
+        {mode === 'signup' ? inviteUnread : null}
         {providers.length > 0 || onPasskeySignedIn ? (
           <>
             <div className="auth__social">

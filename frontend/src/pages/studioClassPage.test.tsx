@@ -56,6 +56,7 @@ function studioRoutes(extra: Record<string, unknown> = {}) {
     'GET /api/connections': SWEDEBEAT,
     [`GET ${CLASS_PATH}/timeline`]: TIMELINE,
     [`POST ${PREVIEW_PATH}`]: previewBody(),
+    [`GET ${CLASS_PATH}/spotify-sync/${REV1}`]: { working_copy: null, final: null },
     [`GET ${CLASS_PATH}/outputs`]: {
       enabled_outputs: ['spotify_playlist', 'swedebeat_playlist', 'swedebeat_mix', 'mowl'],
       outputs: [],
@@ -155,6 +156,7 @@ describe('a studio class on the class page', () => {
     fakeApi(
       studioRoutes({
         [`GET ${CLASS_PATH}/timeline`]: { ...TIMELINE, revision_id: OLD_REV },
+        [`GET ${CLASS_PATH}/spotify-sync/${OLD_REV}`]: { working_copy: null, final: null },
         [`GET ${CLASS_PATH}/outputs`]: () => {
           reads += 1
           return reads === 1 ? reason(500, 'boom') : { enabled_outputs: [], outputs: [] }

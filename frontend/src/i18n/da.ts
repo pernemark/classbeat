@@ -81,6 +81,7 @@ const da: Catalogue = {
   'auth.haveAccountSignIn': 'Har du allerede en konto? Log ind',
   'auth.inviteLead': 'Kun for inviterede foreløbig. Skriv din invitationskode.',
   'auth.inviteFirst': 'Skriv først din invitationskode.',
+  'signup.modeFailed': 'Vi kunne ikke kontrollere, om du kan bede om en invitation.',
   'auth.inviteCode': 'Invitationskode',
   'auth.continueWith': 'Fortsæt med {provider}',
   'auth.providersFailed': 'De andre måder at logge ind på kunne ikke indlæses.',
@@ -590,6 +591,7 @@ const da: Catalogue = {
   'class.page.back': 'Tilbage til version {number}',
   'class.page.loadingVersion': 'Indlæser versionen',
   'class.page.versionFailed': 'Denne version kunne ikke indlæses.',
+  'class.page.newestFailed': 'Den nyeste version af siden kunne ikke indlæses. Det, du ser, kan være gammelt.',
   'class.side.label': 'Ændr og versioner',
   'class.songStrip.label': 'Sange',
   'class.songStrip.title': '{title}, {bpm} BPM',
@@ -783,6 +785,7 @@ const da: Catalogue = {
   'class.chat.writeSomething': 'Skriv, hvad du vil have ændret.',
   'class.chat.tooLong': 'En anmodning må højst være på {max} tegn; denne er på {count}.',
   'class.chat.noVersion': 'Der er endnu ingen version at ændre.',
+  'class.chat.kindUnread': 'Holdets musik kunne ikke indlæses, så ændringer kan ikke sendes endnu. Prøv igen under »Hold«.',
   'class.chat.unavailable':
     'Ændr det er ikke tilgængeligt for dette hold lige nu. Du kan stadig se, sammenligne, bruge og gemme dets versioner.',
   'class.chat.busy':
@@ -2054,6 +2057,7 @@ const da: Catalogue = {
   'interp.confirm.intro': 'Intet designes, før du siger til. Ændr et svar eller tilføj en rettelse, eller design holdet, som det er læst.',
   'interp.confirm.assumed': '(antaget)',
   'interp.confirm.typed': 'Eller skriv dit eget svar',
+  'interp.confirm.optionUnread': 'Vi kunne ikke kontrollere, om der er flere svar at vælge imellem.',
   'interp.confirm.correct': 'Er der noget, der skal rettes?',
   'interp.confirm.noMusic': 'Ingen musik',
   'interp.confirm.design': 'Design dette hold',

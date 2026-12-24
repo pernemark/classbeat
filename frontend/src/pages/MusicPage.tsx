@@ -37,6 +37,10 @@ function Music() {
     spotify.data !== undefined &&
     connections.data !== undefined &&
     needsSpotifyConnect(spotify.data, connections.data)
+  // Unread, the page cannot say whether there is something to connect: it says that, not nothing. A status
+  // that was read as "off" needs no second answer.
+  const unread = spotify.data === null ? [] : [spotify, connections].filter((r) => r.data === undefined && r.failure !== null)
+  const unreadFailure = unread[0]?.failure ?? null
   // The logo is shown only when the page lists Spotify content: not while loading, empty or failed.
   const showsSpotifyContent = (made.data?.length ?? 0) > 0
   return (
@@ -57,6 +61,15 @@ function Music() {
             </Button>
           </div>
         </Card>
+      ) : null}
+      {unreadFailure !== null ? (
+        <ReadFailed
+          failure={unreadFailure}
+          reading={unread.some((r) => r.reading)}
+          onRetry={() => {
+            for (const r of unread) r.retry()
+          }}
+        />
       ) : null}
       <section aria-labelledby="made-title" className="flex flex-col gap-4">
         <PageHeading as="h2" size="section" titleId="made-title" title={t('music.page.madeTitle')} />

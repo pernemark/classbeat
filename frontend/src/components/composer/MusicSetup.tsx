@@ -92,6 +92,7 @@ export function MusicSetup({
   if (gate === 'consent_missing') {
     // The card's own place is kept while the status loads, so the page does not jump when it arrives.
     if (setup.status === null) {
+      if (unread !== null) return unread
       return (
         <p className="m-0 text-muted" role="status" aria-busy="true" data-testid="music-consent-loading">
           {t('common.loading')}

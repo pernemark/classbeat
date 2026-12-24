@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { decodeJob } from '../../api/jobs'
-import { fakeApi, json, reason } from '../../test/fakeApi'
+import { fakeApi as fake, json, reason } from '../../test/fakeApi'
 import { CLASS_ID, JOB_ID, jobBody } from '../../test/jobFixtures'
 import { RouterProvider } from '../../router/Router'
 import { StudioSongs } from './StudioSongs'
@@ -11,6 +11,10 @@ import { rememberStudioAction } from './studioAction'
 const LIST = '55555555-5555-4555-8555-555555555555'
 const NEW_JOB = '66666666-6666-4666-8666-666666666666'
 const PATH = `/api/classes/${CLASS_ID}/studio-songs/${LIST}`
+
+/** The list has no Spotify copy unless the test says so. */
+const fakeApi = (routes: Parameters<typeof fake>[0]) =>
+  fake({ [`GET /api/classes/${CLASS_ID}/spotify-sync/${LIST}`]: { working_copy: null, final: null }, ...routes })
 
 function song(position: number, extra: Record<string, unknown> = {}) {
   return {

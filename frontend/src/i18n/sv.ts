@@ -81,6 +81,7 @@ const sv: Catalogue = {
   'auth.haveAccountSignIn': 'Har du redan ett konto? Logga in',
   'auth.inviteLead': 'Bara för inbjudna just nu. Skriv in din inbjudningskod.',
   'auth.inviteFirst': 'Skriv först in din inbjudningskod.',
+  'signup.modeFailed': 'Vi kunde inte kontrollera om du kan be om en inbjudan.',
   'auth.inviteCode': 'Inbjudningskod',
   'auth.continueWith': 'Fortsätt med {provider}',
   'auth.providersFailed': 'De andra sätten att logga in kunde inte laddas.',
@@ -598,6 +599,7 @@ const sv: Catalogue = {
   'class.page.back': 'Tillbaka till version {number}',
   'class.page.loadingVersion': 'Laddar versionen',
   'class.page.versionFailed': 'Den här versionen kunde inte laddas.',
+  'class.page.newestFailed': 'Den senaste versionen av sidan kunde inte läsas in. Det du ser kan vara gammalt.',
   'class.side.label': 'Ändra och versioner',
   'class.songStrip.label': 'Låtar',
   'class.songStrip.title': '{title}, {bpm} BPM',
@@ -797,6 +799,7 @@ const sv: Catalogue = {
   'class.chat.writeSomething': 'Skriv vad du vill ändra.',
   'class.chat.tooLong': 'En begäran får vara högst {max} tecken; den här har {count}.',
   'class.chat.noVersion': 'Det finns ingen version att ändra ännu.',
+  'class.chat.kindUnread': 'Passets musik kunde inte läsas in, så ändringar kan inte skickas än. Försök igen under ”Pass”.',
   'class.chat.unavailable':
     'Ändra det är inte tillgängligt för det här passet just nu. Du kan fortfarande visa, jämföra, använda och spara versioner.',
   'class.chat.busy':
@@ -2067,6 +2070,7 @@ const sv: Catalogue = {
   'interp.confirm.intro': 'Inget designas förrän du säger till. Ändra ett svar eller lägg till en rättelse, eller designa passet så som det är tolkat.',
   'interp.confirm.assumed': '(antaget)',
   'interp.confirm.typed': 'Eller skriv ditt eget svar',
+  'interp.confirm.optionUnread': 'Vi kunde inte kontrollera om det finns fler svar att välja mellan.',
   'interp.confirm.correct': 'Något att rätta?',
   'interp.confirm.noMusic': 'Ingen musik',
   'interp.confirm.design': 'Designa det här passet',

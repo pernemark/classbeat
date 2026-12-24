@@ -47,8 +47,8 @@ export function EmailRevertPage() {
       async () => {
         await revertEmailChange(token)
         setDone(true)
-        ended() // every session of the account was revoked; the read says whether this one was another's
-        await refresh()
+        ended() // every session of the account was revoked; only the read says whether this one was another's
+        await refresh({ newSession: true })
       },
       (caught) =>
         caught instanceof ApiError && caught.reason === 'email_taken'

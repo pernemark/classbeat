@@ -28,7 +28,8 @@ export interface MusicSetup {
  * only while `needed` (a composer class with a decision whose song search has not started), so every
  * other class makes no extra call. A failed first read leaves `songs` as "unreachable": the search waits.
  * The state is read again when the window gets focus or the tab becomes visible, so a Spotify connection
- * or consent made in another tab shows on coming back; a failed re-read keeps what was shown.
+ * or consent made in another tab shows on coming back; a failed re-read keeps what was shown, unless it
+ * found the consent missing and then no status: `failure` says so, for the consent card waits for it.
  */
 export function useMusicSetup(needed: boolean): MusicSetup {
   const [setup, setSetup] = useState<Omit<MusicSetup, 'refresh' | 'reading'>>({
@@ -81,8 +82,11 @@ export function useMusicSetup(needed: boolean): MusicSetup {
       } catch (error) {
         if (abort.signal.aborted) return
         setReading(false)
-        if (loaded.current) return
-        setSetup((was) => ({ ...was, songs: { kind: 'off', unreachable: true }, failure: failureOf(error) }))
+        const failure = failureOf(error)
+        setSetup((was) => {
+          if (!loaded.current) return { ...was, songs: { kind: 'off', unreachable: true }, failure }
+          return was.songs?.kind === 'needs_consent' && was.status === null ? { ...was, failure } : was
+        })
       }
     })()
     return () => {

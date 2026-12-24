@@ -7,7 +7,7 @@ import { isObject } from './decode'
 // The answer to a request is always 202 `received`, whatever the address, so nothing here can tell
 // a caller whether an address is known.
 
-/** The effective sign-up mode from `GET /api/settings/public`; null when it could not be read. */
+/** The effective sign-up mode from `GET /api/settings/public`; null for a mode this page does not know. */
 export async function getSignupMode(signal?: AbortSignal): Promise<'invite' | 'open' | 'closed' | null> {
   const body = await get('/api/settings/public', signal)
   const mode = isObject(body) ? body.signup_mode : undefined

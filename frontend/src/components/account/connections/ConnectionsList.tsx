@@ -61,11 +61,11 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
   }
   const [open, setOpen] = useState<Open>(null)
   const [note, setNote] = useState<string | null>(null)
-  // Spotify's row loads its own status; null while unknown or when song picking is off.
-  const [spotify, setSpotify] = useState<SpotifyStatus['status'] | null>(null)
+  // Spotify's row loads its own status; null when song picking is off, undefined while unknown.
+  const [spotify, setSpotify] = useState<SpotifyStatus['status'] | null | undefined>(undefined)
   const mowlLinked = view === null ? null : view.mowl?.status === 'connected'
   useEffect(() => {
-    if (mowlLinked !== null) onLinked?.((mowlLinked ? 1 : 0) + (spotify === 'connected' ? 1 : 0))
+    if (mowlLinked !== null && spotify !== undefined) onLinked?.((mowlLinked ? 1 : 0) + (spotify === 'connected' ? 1 : 0))
   }, [mowlLinked, spotify, onLinked])
 
   const show = useCallback((all: Awaited<ReturnType<typeof getConnectionsView>>) => {
@@ -196,7 +196,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
           setOpen({ kind: 'connect', which: 'mowl' })
         },
       }
-    : spotify !== null && spotify !== 'connected'
+    : spotify !== null && spotify !== undefined && spotify !== 'connected'
       ? {
           missing: t('spot.title'),
           linked: 1,

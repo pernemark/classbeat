@@ -1,10 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS, PROVIDER_READ_TIMEOUT_MS } from '../api/deadline'
-import { App } from '../App'
 import { CLASS_PATH, MOWL_CONNECTION, REV1, classBody, classRoutes, summaryBody } from '../test/classFixtures'
 import { SIGNED_IN, fakeApi, json, reason, type Handler } from '../test/fakeApi'
 import { CLASS_ID, JOB_ID, jobBody } from '../test/jobFixtures'
+import { firstThen, never, open, pass, press, settle } from '../test/openApp'
 import { HASH, LIST_ID, LIST_PATH, SPOTIFY_ID, SPOTIFY_STATUS_OK, listBody } from '../test/songFixtures'
 
 // What a read that brings nothing must not do (#1649): take a known page away, leave a page stuck
@@ -12,47 +12,6 @@ import { HASH, LIST_ID, LIST_PATH, SPOTIFY_ID, SPOTIFY_STATUS_OK, listBody } fro
 
 const NO_ANSWER = 'The server did not answer in time. Try again.'
 const STALE = 'Your request went through, but the page could not be updated.'
-const never: Handler = () => new Promise(() => undefined)
-
-/** The first answer, then the second for every later call. */
-function then(first: Handler | object, later: Handler | object): Handler {
-  let calls = 0
-  return (body, headers) => {
-    const answer = calls++ === 0 ? first : later
-    return typeof answer === 'function' ? (answer as Handler)(body, headers) : answer
-  }
-}
-
-async function pass(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms)
-  })
-}
-
-async function settle() {
-  await act(async () => {
-    await vi.dynamicImportSettled()
-  })
-  await pass(10)
-  await act(async () => {
-    await vi.dynamicImportSettled()
-  })
-  await pass(10)
-}
-
-async function open(url: string, routes: Record<string, Handler | object>) {
-  const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, ...routes })
-  window.history.replaceState(null, '', url)
-  render(<App />)
-  await settle()
-  return api
-}
-
-async function press(name: string | RegExp) {
-  fireEvent.click(screen.getByRole('button', { name }))
-  await settle()
-}
-
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -73,8 +32,8 @@ describe('a session read with no answer, once a session is known', () => {
     const api = await open('/en/account#security', {
       ...ACCOUNT,
       // Only the read after the prompt hangs.
-      'GET /api/auth/session': then(SIGNED_IN, then(never, SIGNED_IN)),
-      'POST /api/auth/mfa/recovery-codes': then(() => reason(403, 'reauth_required'), { recovery_codes: ['aaaa-1111'] }),
+      'GET /api/auth/session': firstThen(SIGNED_IN, firstThen(never, SIGNED_IN)),
+      'POST /api/auth/mfa/recovery-codes': firstThen(() => reason(403, 'reauth_required'), { recovery_codes: ['aaaa-1111'] }),
       'POST /api/auth/reauth': { status: 'ok' },
     })
     await press('New recovery codes')
@@ -91,7 +50,7 @@ describe('a session read with no answer, once a session is known', () => {
   it('still drops the page at once when the user signed out', async () => {
     await open('/en/account#security', {
       ...ACCOUNT,
-      'GET /api/auth/session': then(SIGNED_IN, never),
+      'GET /api/auth/session': firstThen(SIGNED_IN, never),
       'POST /api/auth/logout-all': new Response(null, { status: 204 }),
     })
     await press('Sign out everywhere')
@@ -101,7 +60,7 @@ describe('a session read with no answer, once a session is known', () => {
 
   it('says the session could not be read after a sign-in, with the retry', async () => {
     await open('/en/signin', {
-      'GET /api/auth/session': then({ authenticated: false, csrf_token: 'anon' }, never),
+      'GET /api/auth/session': firstThen({ authenticated: false, csrf_token: 'anon' }, never),
       'GET /api/auth/oauth/providers': { providers: [] },
       'POST /api/auth/login': { id: 'u1', email: 'ann@example.test', role: 'user' },
     })
@@ -121,13 +80,13 @@ describe('a change that worked, then a read with no answer', () => {
     {
       name: 'unlinking a sign-in method',
       button: 'Unlink GitHub',
-      routes: { 'GET /api/auth/identities': then(ACCOUNT['GET /api/auth/identities'], never), 'DELETE /api/auth/identities/i1': new Response(null, { status: 204 }) },
+      routes: { 'GET /api/auth/identities': firstThen(ACCOUNT['GET /api/auth/identities'], never), 'DELETE /api/auth/identities/i1': new Response(null, { status: 204 }) },
     },
     {
       name: 'signing out a device',
       button: 'Sign out device',
       routes: {
-        'GET /api/auth/sessions': then([{ id: 's2', user_agent: 'Phone', created_at: '2026-10-01T10:00:00Z', last_seen_at: '2026-10-01T10:00:00Z', location_changed_at: null, current: false }], never),
+        'GET /api/auth/sessions': firstThen([{ id: 's2', user_agent: 'Phone', created_at: '2026-10-01T10:00:00Z', last_seen_at: '2026-10-01T10:00:00Z', location_changed_at: null, current: false }], never),
         'DELETE /api/auth/sessions/s2': new Response(null, { status: 204 }),
       },
     },
@@ -136,7 +95,7 @@ describe('a change that worked, then a read with no answer', () => {
       button: 'Withdraw permission',
       tab: 'connections',
       routes: {
-        'GET /api/auth/player-consent': then({ enabled: true, consent_at: '2026-10-01T10:00:00Z' }, never),
+        'GET /api/auth/player-consent': firstThen({ enabled: true, consent_at: '2026-10-01T10:00:00Z' }, never),
         'DELETE /api/auth/player-consent': { withdrawn: true },
       },
     },
@@ -151,7 +110,7 @@ describe('a change that worked, then a read with no answer', () => {
   it('disconnecting MOWL says the change went through', async () => {
     await open('/en/account#connections', {
       ...ACCOUNT,
-      'GET /api/connections': then(
+      'GET /api/connections': firstThen(
         { connections: [{ id: MOWL_CONNECTION, provider: 'mowl', status: 'connected', last_error: null, connected_at: '2026-10-28T10:00:00Z', last_used_at: null }] },
         never,
       ),
@@ -215,7 +174,7 @@ describe('reads the composer waits for', () => {
       ...composer({
         [`GET ${CLASS_PATH}`]: classBody({ sport: 'cycling', composer: true, fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: null }, ...WAITING }),
       }),
-      [`GET ${LIST_PATH}`]: then(never, () => json(listBody())),
+      [`GET ${LIST_PATH}`]: firstThen(never, () => json(listBody())),
     })
     await pass(ANSWER_TIMEOUT_MS)
     expect(screen.getByText(NO_ANSWER)).toBeInTheDocument()
@@ -264,7 +223,7 @@ describe('other reads of a class page', () => {
       ...classRoutes({ cls: { studio: true, songs: { state: 'approved', job_id: JOB_ID, revision_id: LIST_ID, content_hash: HASH, expires_at: null } } }),
       [`GET ${CLASS_PATH}/timeline`]: () => reason(409, 'no_studio_draft'),
       [`GET ${LIST_PATH}`]: listBody({ status: 'approved' }),
-      [`GET /api/jobs/${JOB_ID}`]: then(() => reason(500, 'internal'), jobBody('completed', { kind: 'studio_songs' })),
+      [`GET /api/jobs/${JOB_ID}`]: firstThen(() => reason(500, 'internal'), jobBody('completed', { kind: 'studio_songs' })),
     })
     expect(screen.getByTestId('read-failed')).toBeInTheDocument()
     await press('Try again')
@@ -293,7 +252,7 @@ describe('the sources of the new-class page', () => {
     const api = await open('/en/classes/new', {
       'GET /api/connections': { connections: [{ id: MOWL_CONNECTION, provider: 'mowl', status: 'connected', last_error: null, connected_at: '2026-10-28T10:00:00Z', last_used_at: null }] },
       'GET /api/music/mowl-playlists': { playlists: [] },
-      'GET /api/connections/spotify': then(() => reason(500, 'internal'), SPOTIFY_STATUS_OK),
+      'GET /api/connections/spotify': firstThen(() => reason(500, 'internal'), SPOTIFY_STATUS_OK),
     })
     expect(screen.getByTestId('read-failed')).toBeInTheDocument()
     await press('Try again')
@@ -319,6 +278,38 @@ function signedOutShown() {
   expect(screen.getAllByRole('link', { name: 'Sign in' }).length).toBeGreaterThan(0)
 }
 
+/** The link may be another account's than the one signed in here: only the session read can tell, and it did not answer. */
+async function notKnownWho() {
+  await pass(ANSWER_TIMEOUT_MS)
+  const alert = screen.getByRole('alert')
+  expect(alert).toHaveTextContent(NO_ANSWER)
+  expect(within(alert.closest('[data-testid="read-failed"]') as HTMLElement).getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Sign in' })).toBeNull()
+}
+
+describe('a change the server refuses because the session is over', () => {
+  const over: Handler = () => reason(401, 'not_authenticated')
+
+  it('"Sign out everywhere" leaves nothing of the account on screen, and does not say it worked', async () => {
+    await open('/en/account#security', { ...ACCOUNT, 'POST /api/auth/logout-all': over, 'GET /api/auth/session': firstThen(SIGNED_IN, never) })
+    await press('Sign out everywhere')
+    expect(screen.queryByText('ann@example.test')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sign out everywhere' })).toBeNull()
+    expect(window.location.pathname).toBe('/en/account') // asks for a sign-in, and comes back here
+    signedOutShown()
+  })
+
+  it('deleting the account does the same', async () => {
+    await open('/en/account#data', { ...ACCOUNT, 'POST /api/account/delete': over, 'GET /api/auth/session': firstThen(SIGNED_IN, never) })
+    await press('Delete my account')
+    fireEvent.change(screen.getByLabelText('Your email'), { target: { value: 'ann@example.test' } })
+    await press('Delete for good')
+    expect(screen.queryByText('ann@example.test')).toBeNull()
+    expect(window.location.pathname).toBe('/en/account')
+    signedOutShown()
+  })
+})
+
 describe('a change that ends the session, with the session read hanging', () => {
   it('a password reset shows the signed-out page at once', async () => {
     await open('/en/reset#token=reset-token', {
@@ -328,6 +319,7 @@ describe('a change that ends the session, with the session read hanging', () => 
     fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'correct horse battery' } })
     await press('Change password')
     signedOutShown()
+    await notKnownWho()
   })
 
   it('undoing an email change shows the signed-out page at once', async () => {
@@ -336,6 +328,7 @@ describe('a change that ends the session, with the session read hanging', () => 
     })
     await press('Undo the change')
     signedOutShown()
+    await notKnownWho()
   })
 
   it('deleting the account leaves the account page at once', async () => {
@@ -380,9 +373,9 @@ describe('the player dialog after a disconnect whose read hangs', () => {
   it('says the change went through', async () => {
     await open('/en/account/player', {
       ...ACCOUNT,
-      'GET /api/connections/player': then(
+      'GET /api/connections/player': firstThen(
         { status: 'connected', last_error: null, connected_at: '2026-11-10T10:00:00Z', link_enabled: true },
-        then(never, { status: 'not_connected', last_error: null, connected_at: null, link_enabled: true }),
+        firstThen(never, { status: 'not_connected', last_error: null, connected_at: null, link_enabled: true }),
       ),
       'GET /api/external-operations': { operations: [] },
       'DELETE /api/connections/player': { disconnected: true, link_may_remain: false },

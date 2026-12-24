@@ -100,6 +100,7 @@ export const en = {
 
   // Request an invite (ADR 0033, PB-8 #986). English only until the translation PR.
   'inviteRequest.link': 'No invite code? Request an invite',
+  'signup.modeFailed': 'We could not check whether you can request an invite.',
   'inviteRequest.title': 'Request an invite',
   'inviteRequest.lead': 'classbeat is invite-only for now. Tell us where to send it and we will get back to you if we can invite you.',
   'inviteRequest.heardFrom': 'Where did you hear about classbeat?',
@@ -553,6 +554,7 @@ export const en = {
   'class.page.back': 'Back to version {number}',
   'class.page.loadingVersion': 'Loading the version',
   'class.page.versionFailed': 'This version could not be loaded.',
+  'class.page.newestFailed': 'The newest version of this page could not be loaded. What you see may be old.',
   'class.side.label': 'Change and versions',
   'class.songStrip.label': 'Songs',
   'class.songStrip.title': '{title}, {bpm} BPM',
@@ -759,6 +761,7 @@ export const en = {
   'class.chat.writeSomething': 'Write what you want changed.',
   'class.chat.tooLong': 'A request is up to {max} characters; this one has {count}.',
   'class.chat.noVersion': 'There is no version to change yet.',
+  'class.chat.kindUnread': 'The music of this class could not be loaded, so changes cannot be sent yet. Try again under “Class”.',
   'class.chat.unavailable': 'Change it is not available for this class right now. You can still view, compare, use and save its versions.',
   'class.chat.busy': 'This class is busy with another task. You can ask for a change when it is done.',
   'class.chat.form': 'Ask for a change',
@@ -1005,6 +1008,7 @@ export const en = {
   'interp.confirm.intro': 'Nothing is designed until you say so. Change an answer or add a correction, or design the class as it is read.',
   'interp.confirm.assumed': '(assumed)',
   'interp.confirm.typed': 'Or type your own answer',
+  'interp.confirm.optionUnread': 'We could not check whether there are more answers to choose from.',
   'interp.confirm.correct': 'Anything to correct?',
   'interp.confirm.noMusic': 'No music',
   'interp.confirm.design': 'Design this class',

@@ -5,14 +5,15 @@ import { STUDIO_KIND } from '../../api/studioSongs'
 import { useRead, type Read } from '../../hooks/useRead'
 import { isStudio, type StudioView } from './useStudioTimeline'
 
-/** `detecting`: not known yet, so the legacy song panels wait (they would ask for a list a studio class lacks). */
+/** `detecting`: not known (loading, or not readable), so the legacy song panels wait (they would ask for a list a studio class lacks). */
 export type ClassKind = 'detecting' | 'studio' | 'other'
 
 /**
  * Whether the class is a studio class: it has a studio draft (ready, or its music changed), or
  * its approved song list was made by a `studio_songs` job and the design never started. The
  * legacy song panels do not apply to it; the studio panel covers its songs. A failed timeline read
- * is not a studio class. A job read that brings nothing comes with `unread` for the retry. This is the one read of the approved list's job.
+ * says neither: the studio panel, which made it, has the retry. A job read that brings nothing
+ * comes with `unread` for the retry. This is the one read of the approved list's job.
  */
 export function useClassKind(summary: ClassSummary, view: StudioView): { kind: ClassKind; unread: Read<boolean> | null } {
   const { state, jobId } = summary.songs
@@ -31,7 +32,7 @@ export function useClassKind(summary: ClassSummary, view: StudioView): { kind: C
     probe !== null,
   )
   const kind = (): ClassKind => {
-    if (view.status === 'loading') return 'detecting'
+    if (view.status === 'loading' || view.status === 'failed') return 'detecting'
     if (isStudio(view)) return 'studio'
     if (probe === null) return 'other'
     // With nothing read it counts as not a studio class, as most are; `unread` offers the read again.

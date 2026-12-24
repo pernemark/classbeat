@@ -89,6 +89,26 @@ describe('Scan with the MOWL app', () => {
     expect(mowl.getByRole('button', { name: 'New code' })).toBeInTheDocument()
   })
 
+  it.each([
+    { what: 'keeps failing', answer: () => reason(500, 'internal'), polls: (n: number) => n > 5 },
+    { what: 'gets no answer', answer: () => new Promise(() => undefined), polls: (n: number) => n <= 4 },
+  ])('ends the code at its expiry when the server $what', async ({ answer, polls }) => {
+    const ends = '2030-01-01T00:01:00Z'
+    const api = fakeApi({ ...ACCOUNT_ROUTES, ...ON, [`POST ${QR}`]: { ...TICKET, expires_at: ends }, [`GET ${QR}/${ID}`]: answer })
+    renderAt('/account')
+    const mowl = await openMowl()
+    await mowl.findByRole('img', { name: /QR code/ })
+    await act(async () => { await vi.advanceTimersByTimeAsync(50_000) })
+    expect(mowl.queryByText(/The code expired/)).toBeNull()
+    await act(async () => { await vi.advanceTimersByTimeAsync(40_000) })
+    expect(mowl.getByText(/The code expired/)).toBeInTheDocument()
+    expect(mowl.getByRole('button', { name: 'New code' })).toBeInTheDocument()
+    const count = api.to('GET', `${QR}/${ID}`).length
+    expect(polls(count)).toBe(true)
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    expect(api.to('GET', `${QR}/${ID}`)).toHaveLength(count)
+  })
+
   it('says so when the scan worked but the connection is gone', async () => {
     fakeApi({ ...ACCOUNT_ROUTES, ...ON, [`POST ${QR}`]: TICKET, [`GET ${QR}/${ID}`]: status('connected') })
     renderAt('/account')

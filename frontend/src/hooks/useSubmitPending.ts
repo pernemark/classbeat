@@ -12,8 +12,9 @@ import { useComposerFlag } from './composer/useComposerFlag'
  * returned, so the page can offer it again: nothing else would read it while the page stays open.
  *
  * The pending-message API needs `composer_flow` (409 `feature_off` without it), so nothing is read
- * until the flag is known to be on: loading, off and a failed flag read all count as off. The flag is
- * read only when there is something to submit to (a version and no job).
+ * until the flag is known to be on. A flag that could not be read is not off: a change may be waiting,
+ * so it is returned as the failure and `retry` reads the flag, then the queue. The flag is read only
+ * when there is something to submit to (a version and no job).
  */
 export function useSubmitPending(classId: string, hasVersion: boolean, idle: boolean, onSubmitted: () => void): { failure: ReadFailure | null; reading: boolean; retry: () => void } {
   const tried = useRef(new Set<string>())
@@ -23,12 +24,13 @@ export function useSubmitPending(classId: string, hasVersion: boolean, idle: boo
   }, [onSubmitted])
   const [read, setRead] = useState<{ failure: ReadFailure | null; reading: boolean }>({ failure: null, reading: false })
   const [round, setRound] = useState(0)
-  const retry = useCallback(() => {
+  const retryQueue = useCallback(() => {
     setRead((was) => ({ ...was, reading: true }))
     setRound((n) => n + 1)
   }, [])
   const ready = hasVersion && idle
-  const on = useComposerFlag(ready, false) === true
+  const { flag, failure: flagFailure, reading: flagReading, retry: retryFlag } = useComposerFlag(ready)
+  const on = flag === 'on'
   useEffect(() => {
     if (!ready || !on) return
     const abort = new AbortController()
@@ -56,5 +58,7 @@ export function useSubmitPending(classId: string, hasVersion: boolean, idle: boo
       abort.abort()
     }
   }, [classId, ready, on, round])
-  return { ...read, retry }
+  // While there is nothing to submit to, the next version or the job's end reads both again.
+  if (ready && flagFailure !== null) return { failure: flagFailure, reading: flagReading, retry: retryFlag }
+  return { ...read, retry: retryQueue }
 }

@@ -195,6 +195,7 @@ export function ClassBody({
                 messages={messages}
                 canChange={canChange}
                 studio={studio}
+                waiting={kind !== 'detecting' ? null : studioView.status === 'failed' ? t('class.chat.kindUnread') : t('common.loading')}
                 requestJobId={request?.jobId ?? null}
                 onReload={reload}
                 onView={setChosen}

@@ -22,6 +22,7 @@ export function SpotifyRow({
   onStatus,
   held = false,
 }: {
+  /** Called once the status is read, never for one that could not be; null: song picking is switched off. */
   onStatus?: (status: SpotifyStatus['status'] | null) => void
   /** The connections list has a Spotify row for this user. */
   held?: boolean
@@ -41,8 +42,8 @@ export function SpotifyRow({
   }
 
   useEffect(() => {
-    onStatus?.(status?.status ?? null)
-  }, [status, onStatus])
+    if (read.data !== undefined) onStatus?.(read.data?.status ?? null)
+  }, [read.data, onStatus])
 
   const close = () => {
     setOpen(false)
