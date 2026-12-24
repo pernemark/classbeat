@@ -189,7 +189,9 @@ async def run_phase_one(
         # SD-P6 (#1303): spotdown's analysis of the chosen songs only, and the refinement; a slot
         # with no spare gets a replacement search (#1577), which may grow the pool and its step.
         analysis_map = step.data.analysis["map"]
-        chosen, analysis = await analyse_list(run, matched, analysis_map, chosen, search=search)
+        chosen, analysis = await analyse_list(
+            run, matched, analysis_map, chosen, search=search, seeded=seeded
+        )
         matched, step = search.matched, search.step  # the ones current at the end
         analysis = kept_timing(analysis, seeded, chosen)  # stage E: a kept song keeps its timing
         made = provenance(

@@ -14,7 +14,8 @@ stage. It always runs: there is no switch, no MOWL-sections timing and no fallba
    Spotify's audio: **at best ``approximate``**; MOWL's sections are anchors,
    ``song_anchors_calc``);
    an ``approximate`` one must map and is checked against its slot (``track_fit_policy``). Any
-   other end makes the song **missing**.
+   other end makes the song **missing**. Decided as each song ends, so that a timed one is marked
+   for the page at once (``song_marks``, ADR 0043 section 7).
 4. **Missing songs** are replaced alone by a spare (``pick_refine``; a ``timing`` one first, then a
    ``spare`` one), analysed in the next round. A slot with no spare (the #1577 amendment, item 4)
    first gets a **replacement search** when the caller gives one (``Search``: a pick from a brief,
@@ -52,7 +53,7 @@ from classbeat.agent.songs import PoolTrack, analysed_pool, total_sec
 from classbeat.jobs import JobFailure, JobRun
 from classbeat.songs import pick_match_budget as budget
 from classbeat.songs import pick_unavailable
-from classbeat.songs.pick_analyse_batch import Want, analyse_tracks
+from classbeat.songs.pick_analyse_batch import Got, Want, analyse_tracks
 from classbeat.songs.pick_analyse_log import AnalysisLog, log_done, log_ended
 from classbeat.songs.pick_match import MatchedPool
 from classbeat.songs.pick_match_batch import Session
@@ -60,11 +61,16 @@ from classbeat.songs.pick_outcome import Missing, outcome_of
 from classbeat.songs.pick_refine import Refine, want_of
 from classbeat.songs.pick_search_port import Search
 from classbeat.songs.seed import Seeded
+from classbeat.songs.song_marks import SongMarks
 from classbeat.spotdown import analysis_clock_policy as clock_policy
 from classbeat.spotdown import outage_policy, song_untimed_policy, track_fit_policy
 from classbeat.spotdown import song_match_policy as match_policy
 from classbeat.spotdown.client import SpotdownClient
-from classbeat.spotdown.song_analysis_record_model import analysis_record, untimed_positions
+from classbeat.spotdown.song_analysis_record_model import (
+    SongOutcome,
+    analysis_record,
+    untimed_positions,
+)
 from classbeat.spotdown.song_carry_calc import with_kept
 
 
@@ -135,6 +141,7 @@ async def _analyse(
     fixed: frozenset[int],
     search: Search | None,
     log: AnalysisLog,
+    seeded: Seeded | None,
 ) -> tuple[ChosenList, dict[str, Any], int]:
     spent, unavailable, elapsed = await budget.open_analysis(run)
     if unavailable:
@@ -153,17 +160,26 @@ async def _analyse(
         log.reasons[reason] += 1
         state.untime(position, reason)
     _bounded(state)
+    marks = SongMarks(run, len(state.songs))
+    await marks.kept(seeded, chosen)
+    outcomes: dict[int, SongOutcome | Missing] = {}  # of the songs that ended, this round's last
+
+    async def ended(position: int, got: Got) -> None:
+        song = state.songs[position]
+        sections = state.pool[song.spotify_id].sections if song.spotify_id in state.pool else ()
+        made = outcomes[position] = outcome_of(song, got, sections)
+        if not isinstance(made, Missing):
+            await marks.timed(position)
+
     rounds = fit_rounds = 0  # ``rounds``: all (missing, refinement, searches), keys and record
     while True:
-        got = await analyse_tracks(session, todo, rounds) if todo else {}
+        got = await analyse_tracks(session, todo, rounds, ended) if todo else {}
         errors = sum(g.reason == "provider_error" for g in got.values())
         if match_policy.provider_outage(errors, len(todo)):
             raise await pick_unavailable.unavailable(run)
         gone: dict[int, str] = {}
-        for position, g in got.items():
-            song = state.songs[position]
-            sections = state.pool[song.spotify_id].sections if song.spotify_id in state.pool else ()
-            made = outcome_of(song, g, sections)
+        for position in got:
+            made = outcomes[position]
             if not isinstance(made, Missing):
                 state.settle(position, made)
                 continue
@@ -217,14 +233,16 @@ async def analyse_list(
     chosen: ChosenList,
     fixed: frozenset[int] = frozenset(),
     search: Search | None = None,
+    seeded: Seeded | None = None,
 ) -> tuple[ChosenList, dict[str, Any]]:
     """The list to store and its record; ``JobFailure`` for every ending but a usable list.
     ``fixed``: positions analysed although not new and never replaced (``pick_refine.Refine``);
-    ``search``: the replacement search of a pick from a brief (``None``: there is none)."""
+    ``search``: the replacement search of a pick from a brief (``None``: there is none);
+    ``seeded``: the list a replace starts from, only for the marks of its kept songs."""
     log = AnalysisLog()
     try:
         refined, record, swaps = await _analyse(
-            run, matched, analysis_map, chosen, fixed, search, log
+            run, matched, analysis_map, chosen, fixed, search, log, seeded
         )
     except JobFailure as failure:
         if failure.category in ENDINGS:
