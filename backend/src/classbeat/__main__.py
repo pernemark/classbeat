@@ -13,7 +13,7 @@ from classbeat.cli import add_subcommands, run_command
 from classbeat.egress import install_web_allowlist
 from classbeat.egress_gateway import install_swedebeat_gateway_origin
 from classbeat.log import configure_logging
-from classbeat.process_reports import reported_lifespan, take_process_reports
+from classbeat.process_reports import take_process_reports
 from classbeat.settings_start import load_settings
 from classbeat.web import create_app
 
@@ -78,7 +78,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     # the login; unset, the gateway client refuses.
     install_swedebeat_gateway_origin(settings.swedebeat_gateway_url)
     app = create_app(settings)
-    app.router.lifespan_context = reported_lifespan(app.router.lifespan_context)
     Server(server_config(app, args.host, args.port), app).run()
     return 0
 

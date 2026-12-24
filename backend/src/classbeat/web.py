@@ -72,6 +72,7 @@ from classbeat.player_link.routes import api as player_router
 from classbeat.player_link.routes import callback as player_callback_router
 from classbeat.player_send import SEND_TO_PLAYER
 from classbeat.playlists.runtime import playlists_runtime
+from classbeat.process_reports import reported_lifespan
 from classbeat.quota import PlanRevisionPolicy
 from classbeat.spa_routes import add_single_page_app
 from classbeat.spotdown.scope_key import scope_key
@@ -205,7 +206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="classbeat",
         version=__version__,
-        lifespan=lifespan,
+        lifespan=reported_lifespan(lifespan),
         docs_url="/api/docs" if docs_enabled else None,
         redoc_url=None,
         openapi_url="/api/openapi.json" if docs_enabled else None,

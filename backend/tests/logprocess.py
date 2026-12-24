@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXED_WORDS = re.compile(r"log line not written, from [\w./-]+:\d+")
 
 FAULTS = '''
-import asyncio, contextlib, gc, logging, os, threading, warnings
+import asyncio, gc, logging, os, threading, warnings
 
 MARK = os.environ["FAULT_MARK"]
 FAULT = os.environ.get("FAULT", "")
@@ -149,21 +149,20 @@ def web():
             fail()
         app = create(settings)
         add_routes(app)
-        inner = app.router.lifespan_context
-
-        @contextlib.asynccontextmanager
-        async def lifespan(app):
-            if FAULT == "start":
-                fail()
-            async with inner(app) as state:
-                yield state
-            if FAULT == "end":
-                fail()
-
-        app.router.lifespan_context = lifespan
         return app
 
     module.create_app = create_app
+
+    async def refused(_engine):  # what the app's own start calls
+        fail()
+
+    def not_ended(_app):  # what its own end calls
+        fail()
+
+    if FAULT == "start":
+        module.verify_database_role = refused
+    if FAULT == "end":
+        module.auth.detach_state = not_ended
 
 
 def worker():
