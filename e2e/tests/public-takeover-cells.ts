@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { GATE_LANGUAGES, PAGES, SIZES, VISITS, pageName, type GateLanguage } from './public-takeover-matrix'
 import { boxes, observe, seen, zoneColours } from './public-takeover-observe'
-import { DIFF_LIMIT, compare, englishHeading, englishLeaks, noteDifference, shoot } from './public-takeover-visual'
+import { DIFF_LIMIT, compare, englishHeading, englishLeaks, noteDifference, restEntrances, shoot } from './public-takeover-visual'
 
 // The takeover gate (docs/plans/public-pages.md, ADR 0030 section 7): a public page arrives
 // prerendered, the scripts load late, and the client then takes it over. The person must not see a
@@ -103,6 +103,7 @@ export function defineTakeoverCells(lang: GateLanguage): void {
           }
 
           const shot = `${lang}-${pageName(path)}-${theme}-${stored ? 'stored' : 'first'}-${size.name}`
+          const entrancesBefore = await restEntrances(page)
           const shotBefore = await shoot(page, `${shot}-before`)
 
           // Mark the prerendered heading: `createRoot` replaces the tree, so the marker must be gone
@@ -120,6 +121,7 @@ export function defineTakeoverCells(lang: GateLanguage): void {
           const after = await boxes(page)
           const coloursAfter = await zoneColours(page)
           const record = await seen(page)
+          const entrancesAfter = await restEntrances(page)
           const shotAfter = await shoot(page, `${shot}-after`)
 
           expect.soft(record.emptyRoot, '#root was empty after the first paint').toBe(0)
@@ -149,6 +151,8 @@ export function defineTakeoverCells(lang: GateLanguage): void {
             }
           }
           expect(coloursAfter).toEqual(coloursBefore)
+          // The pictures show the page at rest, so what enters on scroll is compared by name.
+          expect.soft(entrancesAfter, 'the scroll-driven animations differ after takeover').toEqual(entrancesBefore)
 
           // No request for the other theme's imagery, and the images shown match the theme.
           const other = theme === 'dark' ? 'light' : 'dark'
