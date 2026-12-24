@@ -14,7 +14,8 @@ export type StepWait =
   | 'checking' // they have not been read yet
   | 'message' // one is pending: the user never approves something older than their last instruction
   | 'replaced' // a swap replaced this list and the new one is not on the page yet
-  | 'approving' // this list's approval is on its way, or was accepted and the page has not seen it yet
+  | 'approving' // this list's approval is on its way
+  | 'accepted' // it was accepted, and the page has not seen the class after it yet
   | 'running' // another job of the class is open
   | 'noProgram' // the saved workout has no program to update
 
@@ -40,6 +41,7 @@ export interface StepInput {
   approvable: boolean
   replaced: boolean
   approving: boolean
+  accepted: boolean
   running: boolean
   flow: Pick<SaveFlow, 'mode' | 'hasSaved' | 'showUpdate' | 'canWrite' | 'savedId'>
 }
@@ -55,7 +57,27 @@ function approveWait(p: StepInput): StepWait | null {
   if (p.messagePending) return 'message'
   if (p.replaced) return 'replaced'
   if (p.approving) return 'approving'
+  if (p.accepted) return 'accepted'
   return p.running || !p.approvable ? 'running' : null
+}
+
+export type Reread = 'failed' | 'offer' | null
+
+/**
+ * The step waits for the page to read the class again after a change: when that read `failed` the step
+ * says so with a retry, and when it brought nothing new (or the change's own answer is late, seen once
+ * its sheet is closed) it offers another. So the button never waits with no way on.
+ */
+export function rereadOf(step: ClassStep, readFailed: boolean, readSince: boolean): Reread {
+  if (step.kind !== 'approve') return null
+  if (step.wait === 'approving') return 'offer'
+  if (step.wait !== 'accepted' && step.wait !== 'replaced') return null
+  return readFailed ? 'failed' : readSince ? 'offer' : null
+}
+
+/** The step says already why no message can be sent, so the message box does not say it as well. */
+export function saysBlocked(step: ClassStep): boolean {
+  return step.kind === 'approve' && (step.wait === 'message' || step.wait === 'paused' || step.wait === 'checkFailed')
 }
 
 export function classStep(p: StepInput): ClassStep {

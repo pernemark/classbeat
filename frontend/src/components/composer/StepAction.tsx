@@ -1,8 +1,10 @@
 import { useId, type Ref } from 'react'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
-import type { ClassStep, StepWait } from '../../lib/composer/classStep_policy'
+import type { ClassStep, Reread, StepWait } from '../../lib/composer/classStep_policy'
+import type { ReadFailure } from '../../lib/readState'
 import { Notice } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 
 const WAITS: Record<StepWait, CatalogueKey> = {
@@ -12,6 +14,7 @@ const WAITS: Record<StepWait, CatalogueKey> = {
   message: 'cw.approve.hold',
   replaced: 'cw.step.replaced',
   approving: 'cw.step.approving',
+  accepted: 'cw.step.accepted',
   running: 'class.waitRunning',
   noProgram: 'class.save.updateUnavailable',
 }
@@ -36,6 +39,8 @@ export function StepAction({
   again,
   onPress,
   onRetryCheck,
+  reread,
+  read,
   error,
   buttonRef,
 }: {
@@ -44,6 +49,9 @@ export function StepAction({
   again: boolean
   onPress: () => void
   onRetryCheck: () => void
+  /** The step waits for the class to be read again, and that brought nothing (`rereadOf`). */
+  reread: Reread
+  read: { failure: ReadFailure | null; reading: boolean; retry: () => void }
   /** An approval that failed after its sheet was closed. */
   error: string | null
   buttonRef: Ref<HTMLButtonElement>
@@ -64,12 +72,21 @@ export function StepAction({
       className="flex min-w-0 flex-col gap-2 sm:max-lg:max-w-[45%] sm:max-lg:shrink-0 lg:max-w-72"
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {step.wait !== null ? (
+      {step.wait !== null && reread === 'failed' && read.failure !== null ? (
+        <div id={why}>
+          <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} stale />
+        </div>
+      ) : step.wait !== null ? (
         <div className="flex flex-wrap items-center gap-2">
           <StepWaitText id={why} wait={step.wait} />
           {step.wait === 'checkFailed' ? (
             <Button variant="secondary" className="px-3 text-[0.8125rem]" onClick={onRetryCheck}>
               {t('cw.approve.checkRetry')}
+            </Button>
+          ) : null}
+          {reread === 'offer' ? (
+            <Button variant="secondary" className="px-3 text-[0.8125rem]" onClick={read.retry}>
+              {t('cw.step.reread')}
             </Button>
           ) : null}
         </div>

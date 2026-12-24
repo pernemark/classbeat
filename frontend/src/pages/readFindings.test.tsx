@@ -185,6 +185,33 @@ describe('reads the composer waits for', () => {
 
   })
 
+  it.each([
+    { after: 'an approval', go: async () => { await press('Approve and save'); await pass(600); fireEvent.click(screen.getByTestId('approve-now')); await settle() } },
+    { after: 'a swap', go: () => press(/^Swap Hills/) },
+  ])('the class with no answer after $after is said beside the button it holds, with a retry that brings the new state', async ({ go }) => {
+    const cls = (extra: object) => classBody({ sport: 'cycling', composer: true, fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: null }, ...extra })
+    const next = cls({ ...WAITING, songs: { ...WAITING.songs, state: 'approved' }, open_job: { ...RUNNING, state: 'running' } })
+    let reads = 0
+    const api = await open(`/en/classes/${CLASS_ID}`, {
+      ...composer({ [`GET ${CLASS_PATH}`]: (body: unknown, headers: Headers) => (++reads === 1 ? cls(WAITING) : reads === 2 ? never(body, headers) : next) }),
+      [`GET ${LIST_PATH}`]: listBody(),
+      [`POST /api/jobs/${JOB_ID}/approve`]: jobBody('running', { kind: 'design_with_songs' }),
+      [`POST ${CLASS_PATH}/swap-songs`]: { job_id: JOB_ID },
+      [`GET /api/jobs/${JOB_ID}`]: jobBody('running', { kind: 'design_with_songs' }),
+      [`GET /api/jobs/${JOB_ID}/events`]: () => reason(500, 'internal'),
+    })
+    await go()
+    expect(screen.getByRole('button', { name: 'Approve and save' })).toBeDisabled()
+    await pass(ANSWER_TIMEOUT_MS)
+    const step = screen.getByTestId('class-step')
+    expect(within(step).getByRole('alert')).toHaveTextContent(STALE)
+    expect(screen.getAllByTestId('read-failed')).toHaveLength(1)
+    await press('Try again')
+    expect(screen.queryByTestId('class-step')).toBeNull()
+    expect(screen.queryByTestId('read-failed')).toBeNull()
+    expect(api.to('GET', CLASS_PATH)).toHaveLength(3)
+  })
+
   it('stored messages that could not be read are said before anything waits for approval', async () => {
     const api = await open(`/en/classes/${CLASS_ID}`, composer({ [`GET ${CLASS_PATH}/pending-messages`]: () => reason(500, 'internal') }))
     const before = api.to('GET', `${CLASS_PATH}/pending-messages`).length

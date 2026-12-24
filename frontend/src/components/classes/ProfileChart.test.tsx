@@ -4,10 +4,10 @@ import type { DraftSegment } from '../../api/jobs'
 import type { Song } from '../../api/songs'
 import { heightShare } from '../../lib/profile'
 import { setWidth } from '../../test/layout'
-import { PHONE_PLOT_PX, PLOT_H, plotHeight } from './plotHeight_calc'
+import { PLOT_H, classShape, plainShape } from './plotHeight_calc'
 import { ProfileChart } from './ProfileChart'
 import { ZoneTime } from './ZoneTime'
-import { flatten } from '../../lib/profile'
+import { flatten, type Bar } from '../../lib/profile'
 
 const SEGMENTS: DraftSegment[] = [
   {
@@ -145,8 +145,9 @@ describe('the class profile', () => {
   })
 })
 
-// Issue #1656: on a phone the class pages draw a taller plot by more units of height, never by scaling one axis.
-describe('the plot on a phone', () => {
+// Issue #1656: the class pages draw a taller plot on a phone by more units of height, never by scaling one
+// axis, and leave no empty room over the hardest zone's line.
+describe('the plot of a class page', () => {
   const box = (px: number) => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
   afterEach(() => {
     vi.restoreAllMocks()
@@ -155,39 +156,49 @@ describe('the plot on a phone', () => {
   const draw = (tall: boolean) => {
     const { container, unmount } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} tall={tall} />)
     const svg = container.querySelector('svg.profile-plot')!
-    const [, , w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]
-    const marker = screen.getByTestId('marker-flame')
+    const lines = [...svg.querySelectorAll('line')].filter((l) => l.getAttribute('x2') === '600').map((l) => Number(l.getAttribute('y1')))
+    const markers = [...svg.querySelectorAll('svg')]
     const shape = {
-      width: w,
+      width: Number(svg.getAttribute('viewBox')!.split(' ')[2]),
       fonts: [...svg.querySelectorAll('text')].map((text) => text.getAttribute('font-size')),
-      marker: [marker.getAttribute('width'), marker.getAttribute('height')],
+      markers: markers.map((m) => [m.getAttribute('width'), m.getAttribute('height')]),
       ratio: svg.getAttribute('preserveAspectRatio'),
     }
+    const highest = Math.min(...markers.map((m) => Number(m.getAttribute('y'))))
     unmount()
-    return { plot: h - 32, shape }
+    return { ride: Math.max(...lines) - Math.min(...lines), highest, shape }
   }
 
-  it.each([[256], [308], [334], [576]])('is %i px wide and at least 200 px tall on a class page', (px) => {
+  it.each([[256], [308], [334], [576]])('has its Z7 line at least 200 px over the time axis in a %i px wide box on a phone', (px) => {
     setWidth(390)
     box(px)
-    const { plot, shape } = draw(true)
-    expect((plot * px) / 600).toBeGreaterThanOrEqual(200)
+    const { ride, highest, shape } = draw(true)
+    expect((ride * px) / 600).toBeGreaterThanOrEqual(200)
+    expect(highest).toBeGreaterThanOrEqual(0)
     // The same width, text and markers in the drawing's own units as every other chart, and no stretching.
     expect(shape).toEqual(draw(false).shape)
     expect(shape.ratio).toBeNull()
   })
 
-  it('leaves every other chart, and a class page on a wide screen, as they were', () => {
+  it('is as before in every other chart', () => {
     setWidth(390)
     box(334)
-    expect(draw(false).plot).toBe(PLOT_H)
-    setWidth(1280)
-    expect(draw(true).plot).toBe(PLOT_H)
+    expect(draw(false).ride).toBeCloseTo(PLOT_H * heightShare(7), 5)
+    expect(plainShape([])).toEqual({ plotH: PLOT_H, axisY: 156 })
   })
 
-  it('keeps the shape it had while the width is not known, and never gets lower', () => {
-    expect(plotHeight(0, 600, true)).toBe(PLOT_H)
-    expect(plotHeight(5000, 600, true)).toBe(PLOT_H)
-    expect(plotHeight(600, 600, true)).toBe(PHONE_PLOT_PX)
+  const bar = (zone: number, game?: string) => ({ zone, game }) as unknown as Bar
+  it.each<[string, Bar[], number, number]>([
+    ['no marker', [bar(4)], 7, 0],
+    ['a flame, partly over the Z7 line', [bar(6)], 7, 20 - 0.105 * (PLOT_H / heightShare(7))],
+    ['a bolt', [bar(7)], 7, 20],
+    ['a game marker on a bolt', [bar(7, 'race')], 7, 40],
+    ['a game marker far below the line', [bar(2, 'race')], 7, 0],
+    ['a running class at its hardest zone', [bar(5)], 5, 0],
+  ])('has room over the hardest line only for %s', (_, bars, top, room) => {
+    const { axisY, plotH } = classShape(bars, top, 600, 0, true)
+    // The width is not known yet: the height it has on a wide screen.
+    expect(plotH * heightShare(top)).toBeCloseTo(PLOT_H, 5)
+    expect(axisY - PLOT_H - 6).toBeCloseTo(room, 5)
   })
 })

@@ -12,6 +12,7 @@ export function MessageBox({
   onSend,
   busy,
   blocked,
+  blockedSaid = false,
   error,
   restore,
 }: {
@@ -19,6 +20,8 @@ export function MessageBox({
   busy: boolean
   /** A sentence that says why nothing can be sent now, or null. */
   blocked: string | null
+  /** The next step beside it says why: it is not said twice. */
+  blockedSaid?: boolean
   error: string | null
   /** The text of a message that was refused and has not been put back yet. */
   restore: { id: string; text: string } | null
@@ -55,7 +58,7 @@ export function MessageBox({
       className="flex min-w-0 flex-1 flex-col gap-2 border-line bg-surface lg:border-t lg:pt-4"
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {blocked !== null ? <p className="m-0 text-sm text-muted">{blocked}</p> : null}
+      {blocked !== null && !blockedSaid ? <p className="m-0 text-sm text-muted">{blocked}</p> : null}
       <div className="flex flex-wrap items-end justify-end gap-2">
         <label htmlFor="cw-message" className="sr-only">
           {t('cw.chat.label')}

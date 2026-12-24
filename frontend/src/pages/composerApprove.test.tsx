@@ -27,7 +27,7 @@ const waiting = (list = LIST_ID, hash = HASH, job = JOB_ID) => ({
 })
 
 function setup(routes: Record<string, unknown> = {}) {
-  const now = { cls: waiting() as Record<string, unknown> }
+  const now = { cls: waiting() as Record<string, unknown>, broken: false }
   const messages: unknown[] = []
   const api = fakeApi({
     ...SESSION_ROUTES,
@@ -35,7 +35,7 @@ function setup(routes: Record<string, unknown> = {}) {
       connections: [{ id: MOWL_CONNECTION, provider: 'mowl', ...OK }, { id: SPOTIFY_ID, provider: 'spotify', ...OK }],
       composer_flow: true,
     },
-    [`GET ${CLASS_PATH}`]: () => classBody({ sport: 'cycling', composer: true, fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: null }, ...now.cls }),
+    [`GET ${CLASS_PATH}`]: () => now.broken ? reason(500, 'internal') : classBody({ sport: 'cycling', composer: true, fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: null }, ...now.cls }),
     [`GET ${CLASS_PATH}/revisions`]: { revisions: [summaryBody(REV1, 1, { origin: 'sketch' })] },
     [`GET ${CLASS_PATH}/messages`]: { messages: [message(1, 'user', 'Three climbs', { job_id: JOB_ID, base_revision_id: null })] },
     [`GET ${CLASS_PATH}/revisions/${REV1}`]: revisionBody(REV1, 1, CONTENT, { origin: 'sketch', provenance: { origin: 'sketch' } }),
@@ -108,7 +108,7 @@ describe('the approval sheet', () => {
     expect(approvals(api).map((c) => c.body)).toEqual([{ revision_id: LIST_ID, content_hash: HASH, save: true }])
     // The reads still answer with the waiting list: it cannot be approved a second time.
     expect(bar()).toBeDisabled()
-    expect(screen.getByTestId('step-wait')).toHaveAttribute('data-wait', 'approving')
+    expect(screen.getByTestId('step-wait')).toHaveAttribute('data-wait', 'accepted')
     expect(approvals(api)).toHaveLength(1)
   })
 
@@ -123,6 +123,9 @@ describe('the approval sheet', () => {
     })
     expect(messages).toHaveLength(1)
     expect(sheet()).toHaveTextContent('Approve waits until your message has been sent.')
+    // The page says it in one line, not once for the button and once for the message box.
+    expect(within(screen.getByTestId('class-step')).getByTestId('step-wait')).toBeInTheDocument()
+    expect(screen.queryByText('Your last message is still waiting to be sent.')).toBeNull()
     fireEvent.click(inSheet())
     expect(approvals(api)).toHaveLength(0)
   })
@@ -219,6 +222,44 @@ describe('the approval sheet', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
     expect(document.getElementById('main-content')).toHaveFocus()
+  })
+})
+
+describe('an accepted approval whose new state the page cannot read', () => {
+  const RUNNING = { open_job_id: JOB_ID, open_job: { id: JOB_ID, kind: 'design_with_songs', state: 'running' }, songs: { ...waiting().songs, state: 'approved' } }
+
+  it('says so in the bar, once, with a retry that brings the new state', async () => {
+    const { api, now } = setup({ [`GET /api/jobs/${JOB_ID}`]: jobBody('running', { kind: 'design_with_songs' }), [`GET /api/jobs/${JOB_ID}/events`]: () => reason(500, 'internal') })
+    renderAt(PAGE)
+    await opened()
+    now.broken = true
+    fireEvent.click(inSheet())
+    const said = await screen.findByText('Your request went through, but the page could not be updated.')
+    expect(screen.getByTestId('class-step')).toContainElement(said)
+    expect(screen.getAllByTestId('read-failed')).toHaveLength(1)
+    expect(bar()).toBeDisabled()
+    now.broken = false
+    now.cls = RUNNING
+    fireEvent.click(within(screen.getByTestId('class-step')).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Creating your playlist and saving…')).toBeInTheDocument()
+    expect(screen.queryByTestId('class-step')).toBeNull()
+    expect(screen.queryByTestId('read-failed')).toBeNull()
+    expect(approvals(api)).toHaveLength(1)
+  })
+
+  it('offers another read when the answer still shows the old list', async () => {
+    const { api, now } = setup({ [`GET /api/jobs/${JOB_ID}`]: jobBody('running', { kind: 'design_with_songs' }), [`GET /api/jobs/${JOB_ID}/events`]: () => reason(500, 'internal') })
+    renderAt(PAGE)
+    await opened()
+    fireEvent.click(inSheet())
+    const again = await within(await screen.findByTestId('class-step')).findByRole('button', { name: 'Read the class again' })
+    expect(bar()).toBeDisabled()
+    now.cls = RUNNING
+    fireEvent.click(again)
+    await waitFor(() => {
+      expect(screen.queryByTestId('class-step')).toBeNull()
+    })
+    expect(approvals(api)).toHaveLength(1)
   })
 })
 

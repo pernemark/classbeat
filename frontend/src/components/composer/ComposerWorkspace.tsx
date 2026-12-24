@@ -23,6 +23,8 @@ import { deriveChip } from '../../lib/composer/chip'
 import { musicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
 import { recallRequest } from '../../lib/startRequest'
+import { saysBlocked } from '../../lib/composer/classStep_policy'
+import type { ReadFailure } from '../../lib/readState'
 import { requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
 import { Link } from '../../router/Router'
@@ -44,6 +46,8 @@ type Props = {
   classId: string
   data: ClassData
   reload: () => void
+  /** The newest read of the class: with a `failure`, `data` is from before it. */
+  read: { failure: ReadFailure | null; reading: boolean }
   onDeleted: (deleted: Deleted) => void
   /**
    * `composer_flow` for this user. `off`: a notice, no editing. `unknown` (the read failed): the
@@ -59,7 +63,7 @@ type Props = {
  * box and the class's next step (ADR 0043 section 3); from 1024 px the chat is on the left and the step
  * is in the title line.
  */
-export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRetryFlag }: Props) {
+export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag, onRetryFlag }: Props) {
   const t = useT()
   const paused = flag === 'off'
   const unchecked = flag === 'unknown'
@@ -97,9 +101,10 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
   const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
   const shown = useRevision(classId, viewingId)
   const viewing = revisions.find((r) => r.id === viewingId)
-  const using = useUseRevision(classId, reload, () => {
+  const toCurrent = () => {
     setChosen(null)
-  })
+  }
+  const using = useUseRevision(classId, reload, toCurrent)
   const chip = deriveChip({ ...summary, currentOrigin })
 
   const sender = useSendMessage(classId, stored.refresh)
@@ -124,9 +129,8 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
   const { act, run } = actions
   const sketchId = summary.currentRevisionId
   const unreadList = songList.failure !== null && list === null ? songList : null
-  // The page cannot say what there is to save: the retry under the class is the way on.
   const listUnread = unreadList !== null && summary.songs.state === 'waiting'
-  const { step, sheet, press } = useClassStep({
+  const { step, sheet, press, reread } = useClassStep({
     summary,
     chip: chip.state,
     currentOrigin,
@@ -136,6 +140,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
     messages: stored.messages,
     checkFailed: stored.failed,
     running,
+    readFailed: read.failure !== null,
     actions,
     save,
   })
@@ -148,6 +153,8 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
       again={save.again === 'update'}
       onPress={press}
       onRetryCheck={unchecked ? onRetryFlag : stored.refresh}
+      reread={reread}
+      read={{ ...read, retry: reload }}
       error={sheet.state === 'closed' ? actions.approveError : null}
       buttonRef={stepButton}
     />
@@ -164,9 +171,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
         busy={summary.openJob !== null}
         using={using}
         onUse={using.use}
-        onBack={() => {
-          setChosen(null)
-        }}
+        onBack={toCurrent}
         shown={shown}
         unreadList={unreadList}
         stored={stored}
@@ -197,7 +202,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
       <p className="m-0">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
-      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} save={save} player={player} onChanged={reload} />
+      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} read={read.failure === null || reread === 'failed' ? null : { failure: read.failure, reading: read.reading }} save={save} player={player} onChanged={reload} />
       <DeleteClass
         summary={summary}
         open={deleting}
@@ -233,7 +238,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
             }
             step={wide ? action : null}
             save={
-              step.kind === 'approve' || listUnread ? null : (
+              chip.state === 'ready' || listUnread ? null : (
                 <SaveArea flow={save} step={step} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
               )
             }
@@ -285,6 +290,7 @@ export function ComposerWorkspace({ classId, data, reload, onDeleted, flag, onRe
             stored={{ pending, failed }}
             send={{ run: sender.send, busy: sender.busy, error: sender.error }}
             blocked={blocked === null ? null : t(blocked)}
+            blockedSaid={saysBlocked(step)}
             step={wide ? null : action}
             restore={failed === null ? null : { id: failed.messageId, text: failed.body }}
           />

@@ -46,14 +46,14 @@ function ClassView({ classId }: { classId: string }) {
   if (isComposer && flag === 'loading') return <p className="m-0">{t('common.loading')}</p>
   return (
     <>
-      {state.failure !== null ? (
+      {state.failure !== null && !isComposer ? (
         // What is shown under it is from before: a version may be ready that nothing else would bring in.
         <div className="mx-auto mb-5 w-full max-w-6xl">
           <ReadFailed failure={state.failure} reading={state.reading} onRetry={reload} message={t('class.page.newestFailed')} />
         </div>
       ) : null}
       {isComposer && flag !== 'loading' ? (
-        <ComposerWorkspace classId={classId} data={state.data} reload={reload} onDeleted={setDeleted} flag={flag} onRetryFlag={retry} />
+        <ComposerWorkspace classId={classId} data={state.data} reload={reload} onDeleted={setDeleted} read={{ failure: state.failure, reading: state.reading }} flag={flag} onRetryFlag={retry} />
       ) : (
         <ClassBody classId={classId} data={state.data} reload={reload} onDeleted={setDeleted} />
       )}

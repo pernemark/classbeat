@@ -65,6 +65,8 @@ export const workspaceSv: Catalogue = {
   'cw.step.paused': 'Pausat här just nu.',
   'cw.step.replaced': 'Låtarna byts. Vänta på den nya listan.',
   'cw.step.approving': 'Ditt godkännande är på väg…',
+  'cw.step.accepted': 'Godkänt. Väntar på att passet uppdateras…',
+  'cw.step.reread': 'Läs in passet igen',
   'cw.sheet.intro': 'När du godkänner skapar classbeat:',
   'cw.sheet.workout': 'Ett privat träningspass i ditt MOWL-konto.',
   'cw.sheet.playlist': 'En spellista i ditt Spotify, i den här ordningen. Den är offentlig, så att MOWL hittar den.',

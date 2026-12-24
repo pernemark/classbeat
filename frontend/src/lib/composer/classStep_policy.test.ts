@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceState } from './chip'
-import { classStep, type ClassStep, type StepInput } from './classStep_policy'
+import { classStep, rereadOf, saysBlocked, type ClassStep, type StepInput } from './classStep_policy'
 
 // Every state that offers, disables or hides approval or saving on the composer page (issue #1656, AC3).
 
@@ -17,6 +17,7 @@ const READY: StepInput = {
   approvable: true,
   replaced: false,
   approving: false,
+  accepted: false,
   running: false,
   // The waiting job is the class's open job, so the save flow cannot write; approval does not ask it.
   flow: { ...FLOW, canWrite: false },
@@ -37,7 +38,8 @@ describe('the class’s next step', () => {
     ['a later read failed: the earlier answer holds', { ...READY, checkFailed: true }, approve(null)],
     ['a message is pending', { ...READY, messagePending: true }, approve('message')],
     ['a swap replaced the list', { ...READY, replaced: true }, approve('replaced')],
-    ['the approval is on its way or accepted', { ...READY, approving: true }, approve('approving')],
+    ['the approval is on its way', { ...READY, approving: true }, approve('approving')],
+    ['the approval was accepted and the page still shows the list', { ...READY, accepted: true }, approve('accepted')],
     ['a job runs', { ...READY, running: true }, approve('running')],
     ['nothing names the job to approve', { ...READY, approvable: false }, approve('running')],
     ['the waiting list is not on the page yet', { ...READY, listWaits: false }, NONE],
@@ -63,4 +65,27 @@ describe('the class’s next step', () => {
   it.each<WorkspaceState>(['rough', 'expired', 'playlistNotCreated', 'creating', 'reading', 'saving'])('offers nothing for a sketch that is "%s"', (chip) => {
     expect(classStep({ ...READY, chip, flow: FLOW })).toEqual(NONE)
   })
+})
+
+describe('a step that waits for the page to read the class again', () => {
+  it.each(['accepted', 'replaced'] as const)('%s: a failed read is said with a retry, and one that brought nothing new offers another', (wait) => {
+    expect(rereadOf(approve(wait), false, false)).toBeNull()
+    expect(rereadOf(approve(wait), true, false)).toBe('failed')
+    expect(rereadOf(approve(wait), true, true)).toBe('failed')
+    expect(rereadOf(approve(wait), false, true)).toBe('offer')
+  })
+
+  it('offers a read while the approval\u2019s own answer is out', () => {
+    expect(rereadOf(approve('approving'), false, false)).toBe('offer')
+  })
+
+  it.each<ClassStep>([approve(null), approve('message'), approve('checkFailed'), NONE, { kind: 'save', wait: 'running' }])('leaves it to the top of the page otherwise', (step) => {
+    expect(rereadOf(step, true, true)).toBeNull()
+  })
+})
+
+it('says why no message can be sent only where the step has the same reason', () => {
+  const said = (['message', 'paused', 'checkFailed', 'checking', 'replaced', 'approving', 'accepted', 'running', null] as const).filter((wait) => saysBlocked(approve(wait)))
+  expect(said).toEqual(['message', 'paused', 'checkFailed'])
+  expect(saysBlocked(NONE)).toBe(false)
 })

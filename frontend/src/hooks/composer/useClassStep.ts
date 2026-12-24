@@ -4,7 +4,7 @@ import type { SongList } from '../../api/songs'
 import type { SaveFlow } from '../../components/classes/useSaveFlow'
 import { approvalOf } from '../../lib/composer/approval_model'
 import type { WorkspaceState } from '../../lib/composer/chip'
-import { classStep } from '../../lib/composer/classStep_policy'
+import { classStep, rereadOf } from '../../lib/composer/classStep_policy'
 import { pendingOf } from '../../lib/composer/driver'
 import type { ComposerFlag } from './useComposerFlag'
 import { useApproveSheet } from './useApproveSheet'
@@ -25,6 +25,8 @@ export function useClassStep(p: {
   messages: readonly PendingMessage[] | null
   checkFailed: boolean
   running: boolean
+  /** The newest read of the class brought nothing. */
+  readFailed: boolean
   actions: ReturnType<typeof useListActions>
   save: SaveFlow
 }) {
@@ -41,6 +43,7 @@ export function useClassStep(p: {
     approvable: now !== null,
     replaced: p.actions.replaced,
     approving: p.actions.approving,
+    accepted: p.actions.accepted,
     running: p.running,
     flow: p.save,
   })
@@ -51,5 +54,5 @@ export function useClassStep(p: {
     else if (step.kind === 'save') p.save.setMode('save')
     else p.save.setMode(p.save.updateOverwrites ? 'overwrite' : 'update')
   }
-  return { step, sheet, press }
+  return { step, sheet, press, reread: rereadOf(step, p.readFailed, p.actions.readSince) }
 }

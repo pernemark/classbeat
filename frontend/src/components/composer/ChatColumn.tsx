@@ -62,6 +62,7 @@ export function ChatColumn({
   stored,
   send,
   blocked,
+  blockedSaid = false,
   restore,
   step = null,
 }: {
@@ -82,6 +83,8 @@ export function ChatColumn({
   stored: { pending: PendingMessage | null; failed: PendingMessage | null }
   send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null }
   blocked: string | null
+  /** The next step says it already: the message box does not say it again. */
+  blockedSaid?: boolean
   restore: { id: string; text: string } | null
   /** The class's next step, over the message box in the bottom bar (`StepAction`); null on a wide screen. */
   step?: React.ReactNode
@@ -146,7 +149,7 @@ export function ChatColumn({
       </ol>
       <ClassBar>
         {step}
-        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} error={send.error} restore={restore} />
+        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} blockedSaid={blockedSaid} error={send.error} restore={restore} />
       </ClassBar>
     </div>
   )

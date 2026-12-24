@@ -395,7 +395,8 @@ class credit.
   column. One button is the class's next step, in the bottom bar with the message box (below 1024 px) or in the
   title line. **Approve and save** opens a sheet that lists the private MOWL workout and the public Spotify playlist
   and what is not as asked; only the sheet's button approves, and only the list, hash and class revision it was
-  opened for. The rules of §7 and §8 are unchanged.*
+  opened for. Once an approval is accepted the button waits until the class has been read again, and offers that read
+  when it fails. The rules of §7 and §8 are unchanged.*
 - *As built (2026-11-18, #1206): the reading window.* The workspace shows from the first second after
   Start, not when the reading lands. Until the class has a stored interpretation, `composer` in the class
   answer (`classes/composer_view.py`) is true only while the class's `interpret_request` job is **queued or

@@ -65,6 +65,8 @@ export const workspaceDa: Catalogue = {
   'cw.step.paused': 'Sat på pause her lige nu.',
   'cw.step.replaced': 'Sangene skiftes. Vent på den nye liste.',
   'cw.step.approving': 'Din godkendelse er på vej…',
+  'cw.step.accepted': 'Godkendt. Venter på, at holdet opdateres…',
+  'cw.step.reread': 'Indlæs holdet igen',
   'cw.sheet.intro': 'Når du godkender, laver classbeat:',
   'cw.sheet.workout': 'Et privat træningspas i din MOWL-konto.',
   'cw.sheet.playlist': 'En afspilningsliste i din Spotify i denne rækkefølge. Den er offentlig, så MOWL kan finde den.',

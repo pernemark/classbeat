@@ -119,6 +119,32 @@ test('the bar never hides what has the focus', async ({ page }) => {
   expect(seen).toBeGreaterThan(10)
 })
 
+test('the open Add music panel is scrolled clear of the bar', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await cannedClass(page, { asksMusic: true })
+  await open(page)
+  await page.getByRole('button', { name: 'Share playlists' }).click()
+  const add = page.getByRole('button', { name: /^Add music/ }).and(page.locator('[aria-expanded]'))
+  // The button right above the bar, so its panel opens below the screen's free part.
+  await add.evaluate((button) => {
+    const bar = document.querySelector('[data-class-bar]')!.getBoundingClientRect()
+    window.scrollBy(0, button.getBoundingClientRect().bottom - bar.top + 8)
+  })
+  await add.click()
+  const panel = page.getByRole('group', { name: 'Add music to your request' })
+  await expect(panel).toBeVisible()
+  await expect
+    .poll(async () => {
+      const [shown, bar] = [await box(panel), await box(page.getByTestId('class-bar'))]
+      return bar.y - shown.y - shown.height
+    })
+    .toBeGreaterThanOrEqual(0)
+  expect((await box(panel)).y, 'its top is on screen too').toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(add).toBeFocused()
+})
+
 test('the sheet opens over the page, approves nothing by itself and gives the focus back', async ({ page }) => {
   await page.setViewportSize(PHONE)
   const canned = await cannedClass(page)
@@ -158,11 +184,11 @@ for (const composer of [true, false]) {
     const drawn = () =>
       page.locator('svg.profile-plot').evaluate((svg: SVGSVGElement) => {
         const matrix = svg.getScreenCTM()!
-        // The time axis is the lowest line that is as wide as the plot.
+        // The zone lines and, lowest, the time axis: the lines as wide as the plot.
         const wide = [...svg.querySelectorAll('line')].filter((l) => l.getBoundingClientRect().width > 100)
         return {
           scale: [matrix.a, matrix.d],
-          plot: Math.max(...wide.map((l) => l.getBoundingClientRect().bottom)) - svg.getBoundingClientRect().top,
+          plot: Math.max(...wide.map((l) => l.getBoundingClientRect().bottom)) - Math.min(...wide.map((l) => l.getBoundingClientRect().top)),
         }
       })
     await expect.poll(async () => (await drawn()).plot).toBeGreaterThanOrEqual(200)

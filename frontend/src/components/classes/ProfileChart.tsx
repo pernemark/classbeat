@@ -8,7 +8,7 @@ import { clock, totalSeconds } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import { useBoxWidth } from '../../hooks/useBoxWidth'
 import { useLayout } from '../../hooks/useLayout'
-import { plotHeight } from './plotHeight_calc'
+import { MARKER, classShape, plainShape } from './plotHeight_calc'
 import { SongStrip } from './SongStrip'
 import { zoneStopBottom, zoneStopTop } from './zoneClasses'
 
@@ -20,10 +20,6 @@ import { zoneStopBottom, zoneStopTop } from './zoneClasses'
 const W = 600
 const LEFT = 34
 const PLOT_W = W - LEFT
-const TOP = 6
-const MARKER = 18
-/** Extra room on top when a game marker is stacked over a flame or a bolt. */
-const GAME_ROOM = MARKER + 2
 const TICK = 300
 
 export function ProfileChart({
@@ -38,7 +34,7 @@ export function ProfileChart({
   songs: Song[] | null
   /** A picture laid over the plot, and only the plot (the arriving placeholder of `ChartCard`). */
   overlay?: ReactNode
-  /** The class pages: on a phone the plot is as tall as `plotHeight` says. Every other chart keeps its shape. */
+  /** The class pages: no empty room over the hardest zone, and taller on a phone (`classShape`). Every other chart keeps its shape. */
   tall?: boolean
 }) {
   const t = useT()
@@ -52,10 +48,10 @@ export function ProfileChart({
   const [selected, setSelected] = useState<number | null>(null)
   const plot = useRef<HTMLDivElement>(null)
   const phone = useLayout() === 'phone' && tall
-  const PLOT_H = plotHeight(useBoxWidth(plot, phone), W, phone)
+  const boxPx = useBoxWidth(plot, phone)
   if (total <= 0) return null
   const scale = PLOT_W / total
-  const AXIS_Y = TOP + (bars.some((b) => b.game !== undefined && b.zone >= 6) ? GAME_ROOM : 0) + PLOT_H
+  const { plotH: PLOT_H, axisY: AXIS_Y } = tall ? classShape(bars, zones.length, W, boxPx, phone) : plainShape(bars)
   const H = AXIS_Y + 26
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {

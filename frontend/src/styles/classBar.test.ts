@@ -35,7 +35,7 @@ describe('raw text boxes', () => {
     })
     expect(raw.length).toBeGreaterThanOrEqual(6)
     const bare = raw.filter(({ tag, before }) => !/className="[^"]*\bfont-sans\b/.test(tag) && !before.includes('"field"')).map((r) => r.file)
-    // `newclass/inputs.tsx` is the start page's own box and has its own test (#1667).
+    // `newclass/inputs.tsx` names its classes through `cn`; inputs.test.tsx checks it.
     expect(bare.filter((f) => !f.endsWith(join('newclass', 'inputs.tsx')))).toEqual([])
   })
 })

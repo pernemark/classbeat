@@ -65,6 +65,8 @@ export const workspaceEn = {
   'cw.step.paused': 'Paused here for now.',
   'cw.step.replaced': 'The songs are changing. Wait for the new list.',
   'cw.step.approving': 'Your approval is on its way…',
+  'cw.step.accepted': 'Approved. Waiting for the class to update…',
+  'cw.step.reread': 'Read the class again',
   'cw.sheet.intro': 'When you approve, classbeat makes:',
   'cw.sheet.workout': 'A private workout in your MOWL account.',
   'cw.sheet.playlist': 'A playlist in your Spotify, in this order. It is public, so MOWL can find it.',

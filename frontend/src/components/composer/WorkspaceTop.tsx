@@ -4,7 +4,9 @@ import { useT } from '../../i18n/I18n'
 import { UncertainWrite } from '../classes/UncertainWrite'
 import type { SaveFlow } from '../classes/useSaveFlow'
 import type { PlayerFlow } from '../classes/useSendToPlayer'
+import type { ReadFailure } from '../../lib/readState'
 import { Notice } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { sendOf } from '../player/operations'
 import { Button } from '../ui/button'
 
@@ -17,6 +19,7 @@ export function WorkspaceTop({
   flag,
   onRetryFlag,
   stepSaysCheck,
+  read,
   save,
   player,
   onChanged,
@@ -26,6 +29,8 @@ export function WorkspaceTop({
   onRetryFlag: () => void
   /** The next step says already that the check failed. */
   stepSaysCheck: boolean
+  /** The class could not be read again, so what is shown is from before; null when there is nothing to say or the step says it. */
+  read: { failure: ReadFailure; reading: boolean } | null
   save: SaveFlow
   player: PlayerFlow
   onChanged: () => void
@@ -33,6 +38,7 @@ export function WorkspaceTop({
   const t = useT()
   return (
     <>
+      {read !== null ? <ReadFailed failure={read.failure} reading={read.reading} onRetry={onChanged} message={t('class.page.newestFailed')} /> : null}
       {flag === 'off' ? <Notice>{t('cw.paused')}</Notice> : null}
       {flag === 'unknown' && !stepSaysCheck ? (
         <div className="flex flex-wrap items-center gap-3">

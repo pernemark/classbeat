@@ -28,10 +28,12 @@ export interface Canned {
   /** A stored message that waits. */
   pending: boolean
   approvals: unknown[]
+  /** The music question is open: a sketch with no songs yet, and Spotify playlists to choose from. */
+  asksMusic: boolean
 }
 
 export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promise<Canned> {
-  const state: Canned = { composer: true, pending: false, approvals: [], ...over }
+  const state: Canned = { composer: true, pending: false, approvals: [], asksMusic: false, ...over }
   const base = `/api/classes/${CLASS_ID}`
   const revision = {
     id: SKETCH, number: 1, parent_id: null, parent_number: null, origin: state.composer ? 'sketch' : 'design_draft', created_at: T, is_current: true,
@@ -46,13 +48,22 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       connections: [connection('c0000000-0000-4000-8000-000000000001', 'mowl'), connection('c0000000-0000-4000-8000-000000000002', 'spotify')],
       composer_flow: true,
     }),
+    '/api/connections/spotify': () => ({
+      status: 'connected', last_error: null, last_error_message: null, callback_url: 'http://127.0.0.1/oauth/spotify/callback',
+      pool_consent: true, consent_version: 3, consent_text: 'x',
+    }),
+    '/api/music/mowl-playlists': () => ({
+      playlists: ['Hill climbs', 'Sprint set', 'Club classics', 'Cool down'].map((name, i) => ({ spotify_playlist_id: `AbCdEfGhIjKlMnOpQrStU${String(i)}`, name })),
+    }),
     '/api/external-operations': () => ({ operations: [] }),
     '/api/settings/public': () => ({ banner: null, signup_mode: 'invite', support_address: 'support@example.test' }),
     [base]: () => ({
       id: CLASS_ID, title: CONTENT.name, created_at: T, updated_at: T, current_revision_id: SKETCH, current_revision_number: 1, revision_count: 1,
       saved: { count: 0, latest_revision_number: null, latest_saved_at: null, latest_up_to_date: null },
       profile: SEGMENTS.flatMap((s) => s.intervals.map((i) => [i.zone, i.sec])), sport: 'cycling', spotify: false, composer: state.composer,
-      ...(state.composer
+      ...(state.asksMusic
+        ? { open_job_id: null, open_job: null, fill_songs: null, music_decision: { state: 'undecided', choice: null, playlists: 0 } }
+        : state.composer
         ? {
             fill_songs: { sketch_revision_id: SKETCH, attempt: 1, failure: null },
             songs: { state: 'waiting', job_id: JOB, revision_id: LIST, content_hash: HASH, expires_at: null },

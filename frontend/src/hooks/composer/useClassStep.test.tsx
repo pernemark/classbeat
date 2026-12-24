@@ -20,7 +20,8 @@ function draft(save: object) {
     messages: [],
     checkFailed: false,
     running: false,
-    actions: { replaced: false, approving: false, onApprove: vi.fn(), clearApprove: vi.fn() },
+    readFailed: false,
+    actions: { replaced: false, approving: false, accepted: false, readSince: false, onApprove: vi.fn(), clearApprove: vi.fn() },
     save: { mode: null, canWrite: true, hasSaved: false, showUpdate: false, savedId: 'w1', updateOverwrites: false, setMode, start, ...save },
   } as unknown as Input
   const { result } = renderHook(() => useClassStep(input))
@@ -48,7 +49,7 @@ describe('pressing the next step of a draft', () => {
 
 it('says "Update again" after an update that was undecided', () => {
   const press = vi.fn()
-  render(<StepAction step={{ kind: 'update', wait: null }} again onPress={press} onRetryCheck={vi.fn()} error={null} buttonRef={null} />)
+  render(<StepAction step={{ kind: 'update', wait: null }} again onPress={press} onRetryCheck={vi.fn()} reread={null} read={{ failure: null, reading: false, retry: vi.fn() }} error={null} buttonRef={null} />)
   fireEvent.click(screen.getByRole('button', { name: 'Update again' }))
   expect(press).toHaveBeenCalledTimes(1)
 })
