@@ -12,8 +12,9 @@
 # cannot set the group or the setgid bit on the folder, which is why the first install needs sudo
 # once, runbook section 5).
 check_secret_files() {   # check_secret_files DIR GID NAME...
-  local d="$1" gid="$2" n st g a m ds
+  local d="$1" gid="$2" n st g a m ds s=secrets   # s: how a refusal names a file of the folder
   shift 2
+  [[ "$d" -ef "$root/secrets" ]] || s="$d"
   [[ -d "$d" && ! -L "$d" ]] || fail "$d is not a folder (runbook section 5: mkdir secrets, then the one-time sudo step)" || return 1
   ds="$(stat -c '%g %a' "$d")" || fail "$d: stat failed" || return 1
   g="${ds% *}"; a="${ds#* }"
@@ -23,14 +24,14 @@ check_secret_files() {   # check_secret_files DIR GID NAME...
   (( (8#$a & 8#2000) != 0 )) \
     || fail "$d: mode $a has no setgid bit, so new files would not get group $gid. One-time, needs sudo: sudo chmod 2700 $d" || return 1
   for n in "$@"; do
-    [[ ! -L "$d/$n" ]] || fail "secrets/$n is a symbolic link: replace it with a regular file" || return 1
-    [[ -f "$d/$n" ]] || fail "secrets/$n is missing: ( umask 027; install -m 640 /dev/null secrets/$n ) for an empty one (runbook section 5)" || return 1
-    st="$(stat -c '%g %a' "$d/$n")" || fail "secrets/$n: stat failed" || return 1
+    [[ ! -L "$d/$n" ]] || fail "$s/$n is a symbolic link: replace it with a regular file" || return 1
+    [[ -f "$d/$n" ]] || fail "$s/$n is missing: ( umask 027; install -m 640 /dev/null $s/$n ) for an empty one (runbook section 5)" || return 1
+    st="$(stat -c '%g %a' "$d/$n")" || fail "$s/$n: stat failed" || return 1
     g="${st% *}"; a="${st#* }"; m=$(( 8#$a ))
-    [[ "$g" == "$gid" ]] || fail "secrets/$n: group $g, must be $gid: sudo chgrp $gid secrets/$n (a file made in the folder gets it by itself)" || return 1
-    (( (m & 8#007) == 0 )) || fail "secrets/$n: mode $a is readable or writable by others: chmod 640 secrets/$n" || return 1
-    (( (m & 8#040) != 0 )) || fail "secrets/$n: mode $a, the group must read it: chmod 640 secrets/$n" || return 1
-    (( (m & 8#030) == 0 )) || fail "secrets/$n: mode $a, the group may only read it: chmod 640 secrets/$n" || return 1
+    [[ "$g" == "$gid" ]] || fail "$s/$n: group $g, must be $gid: sudo chgrp $gid $s/$n (a file made in the folder gets it by itself)" || return 1
+    (( (m & 8#007) == 0 )) || fail "$s/$n: mode $a is readable or writable by others: chmod 640 $s/$n" || return 1
+    (( (m & 8#040) != 0 )) || fail "$s/$n: mode $a, the group must read it: chmod 640 $s/$n" || return 1
+    (( (m & 8#030) == 0 )) || fail "$s/$n: mode $a, the group may only read it: chmod 640 $s/$n" || return 1
   done
 }
 # No account on the host has the secrets group (by number): it is for the containers only.
@@ -61,23 +62,35 @@ lines_of secret_names jq -r '.secrets | keys[]' <<<"$shared" || { unlisted; exit
 # On the server, also every secret the owner's real render names (an overlay in COMPOSE_FILE, such as
 # compose.prod.spotdown.yaml with spotdown_service_key, #1481); without that overlay nothing new is
 # required. Names only: compose renders a file secret as its path.
-if [[ -n "${real_json:-}" ]]; then
-  lines_of own_names jq -r '.secrets // {} | keys[]' <<<"$real_json" || { unlisted; exit 1; }
+# real_dirs: the folder each real render takes the secret files from, which is where `up` mounts them
+# from (check_secret_mounts: every secret is <that folder>/<its name>). PROD_CHECK_SECRETS_DIR is
+# checked too.
+real_dirs=() check_dirs=()
+for i in "${!real_jsons[@]}"; do
+  lines_of own_names jq -r '.secrets // {} | keys[]' <<<"${real_jsons[i]}" || { unlisted; exit 1; }
   lines_of secret_names sorted_names "${secret_names[@]}" "${own_names[@]}" || { unlisted; exit 1; }
-fi
+  d="$(jq -r '.secrets.app_secret_key.file // "" | rtrimstr("/app_secret_key")' <<<"${real_jsons[i]}")" && [[ -n "$d" ]] \
+    || { fail "the folder of the secret files could not be read from the real render (jq failed)"; exit 1; }
+  real_dirs[i]="$d"
+  (( i > 0 )) && [[ "$d" == "${real_dirs[0]}" ]] || check_dirs+=("$d")
+done
 server_secrets=""
-if [[ -n "${PROD_CHECK_SECRETS_DIR:-}" ]]; then
-  server_secrets="$PROD_CHECK_SECRETS_DIR"
-elif [[ "$mode" == install ]]; then
-  server_secrets="$root/secrets"
+if [[ "$mode" == install ]]; then
+  server_secrets="${real_dirs[0]}"
+  [[ -z "${PROD_CHECK_SECRETS_DIR:-}" ]] || check_dirs+=("$PROD_CHECK_SECRETS_DIR")
+elif [[ -n "${PROD_CHECK_SECRETS_DIR:-}" ]]; then
+  server_secrets="$PROD_CHECK_SECRETS_DIR"; check_dirs=("$server_secrets")
 elif [[ -f "$env_file" ]]; then
   n="$(env_vars "$env_file" | jq '.COMPOSE_FILE // "" | contains("compose.prod.yaml")')" \
     || { fail "$env_file could not be read for COMPOSE_FILE (docker compose or jq failed)"; exit 1; }
-  [[ "$n" == false ]] || server_secrets="$root/secrets"
+  [[ "$n" == false ]] || { server_secrets="$root/secrets"; check_dirs=("$server_secrets"); }
 fi
 if [[ -n "$server_secrets" ]]; then
-  check_secret_files "$server_secrets" "$secrets_gid" "${secret_names[@]}" || exit 1
+  for d in "${check_dirs[@]}"; do
+    check_secret_files "$d" "$secrets_gid" "${secret_names[@]}" || exit 1
+  done
   owner_note="$owner_note; secrets/ files are group $secrets_gid, mode 640 or stricter"
+  [[ "$server_secrets" -ef "$root/secrets" ]] || owner_note="$owner_note (in $server_secrets, where Compose takes them from)"
   if command -v getent >/dev/null; then
     check_host_group "$secrets_gid" || exit 1
   else

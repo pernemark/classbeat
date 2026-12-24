@@ -1,9 +1,10 @@
 # shellcheck shell=bash
-# The compose rules shared by the variants: allow-list of keys, networks, ports, variables.
+# The rules' helpers and the allow-list of compose keys, variables and networks.
 # Sourced by check-prod-compose.sh, never run on its own; it shares that script's shell, variables and functions. Part of the check-prod-compose split (#763): no check lives here that is not in the original.
 J=""
 jq_failed=""
-fail() { local why="$jq_failed"; jq_failed=""; echo "check-prod-compose: $why$*" >&2; return 1; }
+rule_where=""   # added to a refusal on the owner's real render: where the cause may be
+fail() { local why="$jq_failed"; jq_failed=""; echo "check-prod-compose: $why$*$rule_where" >&2; return 1; }
 # A rule on $J: jq -e's status 1 is "the rule is broken". Any other failure is jq's own, which the next
 # refusal says before the rule's words; jq's message is not printed (it can quote a value).
 q() {
@@ -12,6 +13,19 @@ q() {
   jq -e "$@" <<<"$J" >/dev/null 2>&1 || rc=$?
   (( rc <= 1 )) || jq_failed="jq failed (status $rc), so this rule was not judged (run the check again): "
   return "$rc"
+}
+# rule FILTER MESSAGE [jq options]: FILTER gives what breaks the rule on $J, one name each (none: it
+# holds), and the refusal starts with the names. A jq failure is a refusal too: the answer starts with
+# "=" only when jq judged the rule.
+rule() {
+  local filter="$1" msg="$2" bad rc=0
+  shift 2
+  bad="$(jq -r "$@" "\"=\" + ([$filter] | unique | join(\", \"))" <<<"$J" 2>/dev/null)" || rc=$?
+  if (( rc != 0 )) || [[ "$bad" != =* ]]; then
+    jq_failed="jq failed (status $rc), so this rule was not judged (run the check again): "
+    fail "$msg"; return 1
+  fi
+  [[ "$bad" == "=" ]] || fail "${bad#=}: $msg"
 }
 
 # A command's status is checked before its output is used (#1631): `< <(...)` and a pipe under `if`
@@ -38,127 +52,6 @@ proxy_ip_ok() {
   for o in "${BASH_REMATCH[@]:1}"; do (( o <= 255 )) || return 1; done
   local a="${BASH_REMATCH[1]}" b="${BASH_REMATCH[2]}"
   (( a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) ))
-}
-
-# The peer whose X-Forwarded-For web believes, on the dummy renders and on the owner's real one
-# (check_real), whatever file set it; only web may have the variable (check_keys).
-check_trusted_proxy() {
-  local trusted
-  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // "" | tostring' <<<"$J")" \
-    || fail "the trusted proxy could not be read (jq failed)" || return 1
-  proxy_ip_ok "$trusted" \
-    || fail "CLASSBEAT_TRUSTED_PROXIES must be one private IPv4 address (PROXY_IP in .env, unless a file in COMPOSE_FILE sets the variable)" \
-    || return 1
-}
-
-# Both variants. Each check returns 1 with its reason on the first violation.
-check_common() {
-  q '.services | has("caddy") | not' || fail "no caddy: swag terminates TLS (#492)" || return 1
-  # classbeat never runs spotdown (#1526): refused first, with its own message, before the generic rules.
-  check_no_spotdown_hosted || return 1
-  q '(.volumes // {} | keys) == ["db-data"]' \
-    || fail "the only named volume is db-data" || return 1
-  q '.services | has("mailpit") | not' || fail "no mailpit in production" || return 1
-  q '[.services | to_entries[] | select(.value.ports // [] | length > 0) | .key] | . == [] or . == ["web"]' \
-    || fail "only web may publish a port (and only with the loopback overlay)" || return 1
-  q '.services.db | (.ports // []) | length == 0' || fail "db must not publish ports" || return 1
-  q '.networks.backend.internal == true' || fail "the backend network must be internal" || return 1
-  q '[.services.db, .services.migrate, .services["db-functions"] | .networks | keys] | all(. == ["backend"])' \
-    || fail "db, migrate and db-functions live on backend only" || return 1
-  q '(.services.worker.networks | keys) - ["spotdown"] == ["backend","egress"]' \
-    || fail "worker joins backend and egress only (and the external spotdown network with compose.prod.spotdown.yaml)" || return 1
-  q '[.services.db.image, .services["db-functions"].image] | all(. == "ghcr.io/pernemark/classbeat-db:0.0.0")' \
-    || fail "db and db-functions run the release's classbeat-db image (ADR 0020)" || return 1
-  q '.services.web.read_only == true' || fail "web must be read-only" || return 1
-  q '[.services.web, .services.worker] | all((.cap_drop // []) == ["ALL"] and ((.security_opt // []) | index("no-new-privileges:true")))' \
-    || fail "web and worker drop every capability and set no-new-privileges" || return 1
-  q '[.services.web, .services.db] | all(.healthcheck.test != null)' \
-    || fail "web and db need their healthchecks" || return 1
-  q '[.services.web.secrets[].source] | (index("anthropic_api_key") // -1) < 0' \
-    || fail "web must not mount a model key" || return 1
-  # ADR 0035 section 8: classbeat holds no SwedeBeat key. An old server copy must not mount the
-  # retired swedebeat_app secret, nor declare it.
-  q '(.secrets // {} | has("swedebeat_app") | not) and ([.services[] | .secrets // [] | .[] | select(.source == "swedebeat_app")] | length == 0)' \
-    || fail "no service mounts swedebeat_app and no secret is named so (the SwedeBeat app key is retired, ADR 0035)" || return 1
-  # ADR 0035 section 2: the SwedeBeat gateway's client key is a file on web and the worker only,
-  # and its origin (CLASSBEAT_SWEDEBEAT_GATEWAY_URL) is theirs only, unset by default.
-  q '[.services | to_entries[] | select(.value.secrets // [] | map(.source) | index("swedebeat_gateway_key")) | .key] | sort == ["web","worker"]' \
-    || fail "swedebeat_gateway_key belongs to web and worker only" || return 1
-  q '[.services | to_entries[] | select(.value.environment // {} | has("CLASSBEAT_SWEDEBEAT_GATEWAY_URL")) | .key] | sort == ["web","worker"]' \
-    || fail "the SwedeBeat gateway URL belongs to web and worker only" || return 1
-  q '[.services.web, .services.worker | .environment.CLASSBEAT_SWEDEBEAT_GATEWAY_URL] | all(. == "")' \
-    || fail "the SwedeBeat gateway URL is unset by default (the owner sets SWEDEBEAT_GATEWAY_URL in .env)" || return 1
-  q '[.services.web, .services.worker | .environment.CLASSBEAT_SWEDEBEAT_STUDIO] | all(. == "")' \
-    || fail "the SwedeBeat studio is off by default on web and worker (ADR 0036; the owner sets SWEDEBEAT_STUDIO in .env)" || return 1
-  q '.services.web.environment.CLASSBEAT_SWEDEBEAT_ENABLED == "false"' \
-    || fail "Swedebeat must be off by default" || return 1
-  q '.services.worker.environment.CLASSBEAT_SWEDEBEAT_ENABLED == "false"' \
-    || fail "Swedebeat must be off by default on the worker too" || return 1
-  # Pre-production switches (roadmap Amendment 36, ADR 0038 section 2, #1498): the default render is
-  # off on web and the worker (the owner turns them on in .env, never the shipped default), the lags
-  # are unset and the worker's concurrency is 2 (worker only).
-  q '[.services.web, .services.worker | .environment.CLASSBEAT_SONG_PICKING] | all(. == "false")' \
-    || fail "song picking must be off by default on web and worker (the owner sets SONG_PICKING in .env)" || return 1
-  q '[.services.web, .services.worker | .environment.CLASSBEAT_COMPOSER_FLOW] | all(. == "false")' \
-    || fail "the composer flow must be off by default on web and worker (the owner sets COMPOSER_FLOW in .env)" || return 1
-  q '[.services.web, .services.worker | .environment.CLASSBEAT_MOWL_LISTING_LAG_SECONDS, .environment.CLASSBEAT_SPOTIFY_LISTING_LAG_SECONDS] | all(. == "")' \
-    || fail "the listing lags are unset by default on web and worker (the owner measures them)" || return 1
-  q '.services.worker.environment.CLASSBEAT_WORKER_CONCURRENCY == "2"' \
-    || fail "the worker's concurrency is 2 by default" || return 1
-  q '[.services | to_entries[] | select(.key != "worker") | .value.environment // {} | has("CLASSBEAT_WORKER_CONCURRENCY")] | any | not' \
-    || fail "CLASSBEAT_WORKER_CONCURRENCY belongs to the worker only" || return 1
-  q '[.services | to_entries[] | select(.key | IN("web","worker") | not) | .value.environment // {}
-      | has("CLASSBEAT_SONG_PICKING") or has("CLASSBEAT_COMPOSER_FLOW") or has("CLASSBEAT_MOWL_LISTING_LAG_SECONDS")
-        or has("CLASSBEAT_SPOTIFY_LISTING_LAG_SECONDS")] | any | not' \
-    || fail "the pre-production switches and lags belong to web and worker only" || return 1
-  q '.services.web.environment.CLASSBEAT_MOWL_QR_ENABLED == "true"' \
-    || fail "the MOWL QR sign-in must be on by default (ADR 0028)" || return 1
-  q '.services.worker.environment | has("CLASSBEAT_MOWL_QR_ENABLED") | not' \
-    || fail "the MOWL QR sign-in belongs to web only" || return 1
-  # ADR 0025 (#724, Amendment 2): Turnstile's secret on web only, its switch and site key web's
-  # only, on by default (the dummy render sets no TURNSTILE_ENABLED, so the default must render
-  # "true"; "false" is the owner's own emergency setting in .env, never the shipped default), and
-  # the fake never in a production file, whatever service.
-  q '[.services | to_entries[] | select(.value.secrets // [] | map(.source) | index("turnstile_secret_key")) | .key] == ["web"]' \
-    || fail "turnstile_secret_key belongs to web only" || return 1
-  q '.services.web.environment.CLASSBEAT_TURNSTILE_ENABLED == "true"' \
-    || fail "Turnstile must be on by default (ADR 0025 Amendment 2)" || return 1
-  q '[.services | to_entries[] | select(.value.environment // {} | keys | map(select(startswith("CLASSBEAT_TURNSTILE_"))) | length > 0) | .key] == ["web"]' \
-    || fail "the Turnstile settings belong to web only" || return 1
-  q '[.services[] | .environment // {} | has("CLASSBEAT_TURNSTILE_FAKE")] | any | not' \
-    || fail "CLASSBEAT_TURNSTILE_FAKE is never set in a production file" || return 1
-  # ADR 0019 (#790): passkeys are off by default (the owner switches them on in .env after
-  # choosing the RP ID) and their two settings belong to web only.
-  q '.services.web.environment.CLASSBEAT_PASSKEYS == "false"' \
-    || fail "passkeys must be off by default" || return 1
-  q '[.services | to_entries[] | select(.value.environment // {} | keys | map(select(. == "CLASSBEAT_PASSKEYS" or . == "CLASSBEAT_WEBAUTHN_RP_ID")) | length > 0) | .key] == ["web"]' \
-    || fail "the passkey settings belong to web only" || return 1
-  q '.services.web.environment.CLASSBEAT_LOCALES | tostring | length > 0' \
-    || fail "the offered languages are set on web" || return 1
-  q '.services.worker.environment | has("CLASSBEAT_LOCALES") | not' \
-    || fail "the offered languages belong to web only" || return 1
-  q '[.services.worker.secrets[].source] | index("database_maint_password") == null' \
-    || fail "worker must not mount the maint password" || return 1
-  q '[.services | to_entries[] | select(.value.secrets // [] | map(.source) | index("postgres_password")) | .key] | sort == ["db","db-functions"]' \
-    || fail "postgres_password belongs to db and db-functions only" || return 1
-  q '[.services | to_entries[] | select(.value.environment // {} | has("CLASSBEAT_SMTP_CA_FILE")) | .key] == ["web"]' \
-    || fail "CLASSBEAT_SMTP_CA_FILE belongs to web only (migrate would fail on an unmounted file)" || return 1
-  q '.services.web.environment.CLASSBEAT_SMTP_CA_FILE == "/run/smtp-ca/bridge.pem"' \
-    || fail "web must get SMTP_CA_FILE" || return 1
-  q '.services.web.environment.CLASSBEAT_ENVIRONMENT == "prod"' || fail "web must run as prod" || return 1
-  q '.services.web.environment.CLASSBEAT_PUBLIC_BASE_URL == "https://classbeat.example.test"' \
-    || fail "the public origin is https:// plus CLASSBEAT_DOMAIN" || return 1
-  check_trusted_proxy || return 1
-  q '.networks["web-out"].ipam.config == [{"subnet":"172.29.80.0/24","gateway":"172.29.80.1"}] and (.networks["web-out"].external // false | not)' \
-    || fail "web-out keeps its fixed subnet and gateway" || return 1
-  q '[.services | to_entries[] | select(.value.networks // {} | has("web-out")) | .key] == ["web"]' \
-    || fail "only web joins web-out" || return 1
-  q '[.services[] | select((.logging.options["max-size"] // null) == null)] | length == 0' \
-    || fail "every service needs log rotation" || return 1
-  check_keys || return 1
-  check_oauth || return 1
-  check_secret_mounts || return 1
-  check_spotdown_parts || return 1
 }
 
 # Default deny (#517, after the #512 reviews B1 to B5 found one channel after another). Every key of

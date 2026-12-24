@@ -15,20 +15,23 @@
 secrets_gid=10010
 # shellcheck disable=SC2016  # jq variables, not shell ones
 check_secret_mounts() {
-  q --arg g "$secrets_gid" '[.services[] | select((.secrets // []) | length > 0)
-      | (.group_add // []) | map(tostring) | index($g)] | all(. != null)' \
-    || fail "every service that mounts a secret has group_add [\"$secrets_gid\"]" || return 1
+  rule '.services | to_entries[] | select(.value.secrets // [] | length > 0)
+      | select((.value.group_add // []) | map(tostring) | index($g) == null) | .key' \
+    "every service that mounts a secret has group_add [\"$secrets_gid\"]" --arg g "$secrets_gid" || return 1
   # Numerically: "00", "+0", "0000:0" and "postgres:0" are uid or gid 0 too (#512 review). Every
   # service, not only those with a secret: none runs as root.
-  q '[.services[] | .user // "" | tostring | split(":")[] | select(test("^[+-]?0+$") or . == "root")] | length == 0' \
-    || fail "no service runs as root (uid or gid 0 or root, however written)" || return 1
-  q '[.services[] | select((.secrets // []) | length > 0) | select(.image // "" | test("(^|/)(postgres|classbeat-db)([:@]|$)"))
-      | .user // "" | tostring] | all(. == "postgres" or . == "999" or . == "999:999")' \
-    || fail "a postgres service that mounts a secret runs as postgres (a root start needs gosu, which drops the group and is not in classbeat-db)" || return 1
+  rule '.services | to_entries[]
+      | select([.value.user // "" | tostring | split(":")[] | select(test("^[+-]?0+$") or . == "root")] | length > 0) | .key' \
+    "no service runs as root (uid or gid 0 or root, however written)" || return 1
+  rule '.services | to_entries[] | select(.value.secrets // [] | length > 0)
+      | select(.value.image // "" | test("(^|/)(postgres|classbeat-db)([:@]|$)"))
+      | select(.value.user // "" | tostring | IN("postgres","999","999:999") | not) | .key' \
+    "a postgres service that mounts a secret runs as postgres (a root start needs gosu, which drops the group and is not in classbeat-db)" || return 1
   # Only the app image has a non-root USER of its own; any other image must name one.
-  q '[.services[] | select((.secrets // []) | length > 0) | select(.image // "" | startswith("ghcr.io/pernemark/classbeat:") | not)
-      | .user // "" | tostring | select(. == "")] | length == 0' \
-    || fail "a service that mounts a secret and is not the app image names its non-root user" || return 1
+  rule '.services | to_entries[] | select(.value.secrets // [] | length > 0)
+      | select(.value.image // "" | startswith("ghcr.io/pernemark/classbeat:") | not)
+      | select(.value.user // "" | tostring == "") | .key' \
+    "a service that mounts a secret and is not the app image names its non-root user" || return 1
   # With one shared group, any secret file that reaches a container is readable there. volumes_from,
   # a shared pid or ipc namespace, configs, hooks, privileged, devices, added capabilities and a named
   # volume's driver options are refused by check_keys (none is on the allow-list); what follows checks
@@ -37,23 +40,23 @@ check_secret_mounts() {
      and (.secrets | to_entries | all(.value | type == "object" and ((keys - ["name","file"]) == [])) )
      and (.secrets | to_entries | all(.value.file == $sd + "/" + .key))' \
     || fail "each secret is the file secrets/<its own name> and nothing else" || return 1
-  q '[.services[] | .secrets // [] | .[] | (.target // .source) as $t | $t == .source or $t == "/run/secrets/" + .source]
-     | all' \
-    || fail "each secret is mounted at its own name in /run/secrets" || return 1
-  q '(.secrets.app_secret_key.file | rtrimstr("/app_secret_key")) as $sd
-     | [.services[] | .volumes // [] | .[] | select(.type == "bind") | .source // "" | rtrimstr("/")
-        | select(. as $s | $s == $sd or ($sd | startswith($s + "/")) or ($s | startswith($sd + "/")))] | length == 0' \
-    || fail "no service bind-mounts secrets/, a folder above it or a file in it" || return 1
+  rule '.services | to_entries[] | .key as $n | .value.secrets // [] | .[] | (.target // .source) as $t
+      | select($t != .source and $t != "/run/secrets/" + .source) | $n' \
+    "each secret is mounted at its own name in /run/secrets" || return 1
+  rule '(.secrets.app_secret_key.file | rtrimstr("/app_secret_key")) as $sd
+     | .services | to_entries[] | .key as $n | .value.volumes // [] | .[] | select(.type == "bind")
+     | .source // "" | rtrimstr("/") | select(. as $s | $s == $sd or ($sd | startswith($s + "/")) or ($s | startswith($sd + "/")))
+     | $n' "no service bind-mounts secrets/, a folder above it or a file in it" || return 1
   # An allow-list, not a text match against secrets/ (#512 review B2): /proc, /proc/1/root, the
   # Docker socket, /sys, /dev or a link to secrets/ would all reach another container's secrets
   # through the shared group. Production mounts nothing but the named volume and tmpfs: the SQL the
   # database services run is in the classbeat-db image (ADR 0020), so no host path is bound at all.
   # (The owner's uncommitted compose.bridge.yaml, proton-bridge-smtp.md, is not rendered here.)
-  q '[.services[] | .volumes // [] | .[] | select(.type != "volume" and .type != "tmpfs")] | length == 0' \
-    || fail "no bind mounts: only the named volume and tmpfs (the SQL is in the classbeat-db image; no /proc, socket or other host path)" \
+  rule '.services | to_entries[] | select([.value.volumes // [] | .[] | select(.type != "volume" and .type != "tmpfs")] | length > 0) | .key' \
+    "no bind mounts: only the named volume and tmpfs (the SQL is in the classbeat-db image; no /proc, socket or other host path)" \
     || return 1
-  q '[.services[] | [.command, .entrypoint, .healthcheck.test] | tostring | select(test("run/secrets|secrets/"))] | length == 0' \
-    || fail "no command, entrypoint or healthcheck names /run/secrets or secrets/ (the app reads its files itself)" \
+  rule '.services | to_entries[] | select([.value.command, .value.entrypoint, .value.healthcheck.test] | map(tostring | test("run/secrets|secrets/")) | any) | .key' \
+    "no command, entrypoint or healthcheck names /run/secrets or secrets/ (the app reads its files itself)" \
     || return 1
 }
 
@@ -61,28 +64,35 @@ check_secret_mounts() {
 # mounted on web only at /run/secrets/<name> (where the app reads it); no service has a variable
 # whose name says client secret; the OAuth settings are web's only; the canary in the dummy secret
 # files appears nowhere in the rendered files (no `content:` or `environment:` secret, no literal).
-check_oauth_mounts() {   # also on the owner's real render (check_real)
+# shellcheck disable=SC2016  # jq variables, not shell ones
+check_oauth_mounts() {
   local p n
   for p in "${oauth_providers[@]}"; do
     n="oauth_${p}_client_secret"
-    q --arg n "$n" '[.services | to_entries[] | select(.value.secrets // [] | map(.source) | index($n)) | .key] == ["web"]' \
-      || fail "$n is mounted on web only" || return 1
+    rule '.services | to_entries[] | select(.key != "web") | select(.value.secrets // [] | map(.source) | index($n)) | .key' \
+      "$n is mounted on web only" --arg n "$n" || return 1
+    q --arg n "$n" '.services.web.secrets // [] | map(.source) | index($n) != null' \
+      || fail "web must mount $n (each provider's file, empty while the provider is off)" || return 1
     q --arg n "$n" '[.services.web.secrets[] | select(.source == $n)] | length == 1 and all((.target // $n) | . == $n or . == "/run/secrets/" + $n)' \
-      || fail "$n is mounted once, at /run/secrets/$n" || return 1
+      || fail "web: $n is mounted once, at /run/secrets/$n" || return 1
     q --arg n "$n" '.secrets[$n] | type == "object" and ((keys - ["name","file"]) == []) and (.file // "" | endswith("/secrets/" + $n))' \
       || fail "$n is the file secrets/$n and nothing else" || return 1
   done
 }
+# The OAuth rules that hold whatever the client ids are (every render).
 check_oauth() {
-  local n
   check_oauth_mounts || return 1
-  q '[.services[] | .environment // {} | keys[] | select(test("SECRET"; "i"))] | length == 0' \
-    || fail "no service has a secret in a variable (OAuth client secrets are files)" || return 1
+  rule '.services | to_entries[] | select(.value.environment // {} | keys | any(test("SECRET"; "i"))) | .key' \
+    "no service has a secret in a variable (OAuth client secrets are files)" || return 1
   q '[.services | to_entries[] | select(.value.environment // {} | keys | any(startswith("CLASSBEAT_OAUTH_"))) | .key] == ["web"]' \
     || fail "the OAuth settings belong to web only" || return 1
   q '(.services.web.environment | with_entries(select(.key | startswith("CLASSBEAT_OAUTH_"))) | keys)
      == ["CLASSBEAT_OAUTH_GITHUB_CLIENT_ID","CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID","CLASSBEAT_OAUTH_MICROSOFT_CLIENT_ID","CLASSBEAT_OAUTH_VISIBLE_PROVIDERS"]' \
     || fail "web gets the three OAuth client ids and the visible providers, nothing else" || return 1
+}
+# The dummy renders: the ids are the dummies', and no client secret's file is inlined.
+check_oauth_values() {
+  local n
   q '.services.web.environment | .CLASSBEAT_OAUTH_GOOGLE_CLIENT_ID == "check-google-client-id"
      and .CLASSBEAT_OAUTH_GITHUB_CLIENT_ID == "check-github-client-id"
      and .CLASSBEAT_OAUTH_MICROSOFT_CLIENT_ID == "check-microsoft-client-id"
@@ -176,43 +186,6 @@ check_lan() {
   q '.services.web.networks | has("proxy") | not' || fail "web leaves the proxy network" || return 1
   q --arg ip "$swag_ip" --arg lan "$lan_ip" '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES == $ip and $ip != $lan' \
     || fail "the trusted proxy is PROXY_IP (swag's LAN address), and not this server" || return 1
-}
-
-# The owner's real render (#610, #598 review finding 2): compose.prod.yaml with the overlays COMPOSE_FILE
-# names, the real .env and every profile, run through the same allow-list (check_keys) and secret-mount
-# rules, the trusted proxy's and the client secrets' own rules (a file of the owner's can set them,
-# #1636), and spotdown's rules when COMPOSE_FILE names its overlay (they compare with no dummy, #1481).
-# The other value checks of check_common are left out: they compare with the dummies. One addition of
-# the owner's own is allowed, exactly as proton-bridge-smtp.md writes it: compose.bridge.yaml's
-# read-only bind of ./smtp-ca/bridge.pem into web at /run/smtp-ca/bridge.pem, and the external network
-# `bridge-mail` (any name) that web alone joins. Anything else is refused like in the dummy files.
-# (Older Compose writes the short bind syntax with `bind: {create_host_path: true}`, newer with `{}`.)
-# Nothing here reads a secret file: compose renders a file secret as its path. Only key names and rule
-# messages are printed, never a value or a variable name (check_keys).
-# shellcheck disable=SC2016  # jq variables, not shell ones
-strip_bridge='
-  (.secrets.app_secret_key.file // "" | rtrimstr("/secrets/app_secret_key")) as $root
-  | (.networks["bridge-mail"] // null) as $nw
-  | (.services.web.volumes // []) as $vs
-  | if $nw != null and ($nw | type) == "object" and (($nw | keys) - ["name","external","ipam"]) == []
-        and $nw.external == true and ($nw.ipam // {}) == {} and ($nw.name | type) == "string" and $nw.name != ""
-        and [.services | to_entries[] | select(.value.networks // {} | has("bridge-mail")) | .key] == ["web"]
-        and .services.web.networks["bridge-mail"] == null
-        and ($vs | length) == 1 and ($vs[0] | type) == "object"
-        and (($vs[0] | keys) - ["type","source","target","read_only","bind"]) == []
-        and $vs[0].type == "bind" and $root != "" and $vs[0].source == $root + "/smtp-ca/bridge.pem"
-        and $vs[0].target == "/run/smtp-ca/bridge.pem" and $vs[0].read_only == true
-        and (($vs[0].bind // {}) | . == {} or . == {"create_host_path": true})
-    then del(.networks["bridge-mail"], .services.web.networks["bridge-mail"], .services.web.volumes)
-    else . end'
-check_real() {
-  J="$(jq "$strip_bridge" <<<"$J")" || fail "the real render could not be read" || return 1
-  check_no_spotdown_hosted || return 1   # first: its message is clearer than the allow-list's
-  check_keys || return 1
-  check_secret_mounts || return 1
-  check_oauth_mounts || return 1
-  check_trusted_proxy || return 1
-  check_spotdown_parts real || return 1   # the link to spotdown in COMPOSE_FILE: all of it (#1526)
 }
 
 J="$shared"; check_shared || exit 1

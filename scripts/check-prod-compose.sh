@@ -20,18 +20,27 @@
 #    and compose.prod.yaml's defaults leave every OAuth client id empty;
 # (the SQL the database services run is in the release's classbeat-db image: no bind mounts, ADR 0020)
 # 3. a self-test: each unsafe mutation of the rendered files must fail step 2 (fails closed);
-# 4. the owner's real PROXY_IP, when one is set (their shell, else PROD_CHECK_ENV_FILE, default the
-#    checkout's .env): compose.prod.yaml rendered with it must trust one private IPv4 address (#495);
-# 4b. that env file (and, in a checkout, .env.example) holds no *CLIENT_SECRET* variable; and in the compose
+# 4. the owner's real PROXY_IP (their shell, else PROD_CHECK_ENV_FILE, default the folder's .env;
+#    an install needs it, a checkout may have none): compose.prod.yaml rendered with it must trust one
+#    private IPv4 address (#495);
+# 4a. in an install folder, the real render (COMPOSE_FILE, every profile): every rule of the dummy
+#    renders that compares with no dummy value or default (check_stack, #1639), so what a file of the
+#    owner's own sets is judged too; the release's images, the public origin, the SMTP certificate path
+#    and the OAuth client ids as compose.prod.yaml gives them from .env (check_real_values); where web
+#    is published. A variable of the shell that changes the render is named in a note, and the render
+#    without it is judged as well;
+# 4b. that env file, the folder's .env and the files of COMPOSE_ENV_FILES (and, in a checkout,
+#    .env.example) hold no *CLIENT_SECRET* variable; and in the compose
 #    files (the three production ones, in a checkout also the dev compose.yaml) `client_secret` appears
 #    only as the three secret names and their ./secrets/ files, in check_oauth_files (step 2): a client
 #    secret is a file under secrets/ only;
-# 4c. on the server (that env file's COMPOSE_FILE names compose.prod.yaml, or PROD_CHECK_SECRETS_DIR
-#    is set): each real secret file is a regular file of group 10010, mode 640 or stricter, in a
+# 4c. on the server (an install folder, or a checkout whose env file's COMPOSE_FILE names
+#    compose.prod.yaml, or PROD_CHECK_SECRETS_DIR): each real secret file, in an install folder in the
+#    folder the real render takes them from is a regular file of group 10010, mode 640 or stricter, in a
 #    folder that gives the group and others nothing (mode 2700), and no host account has that group
 #    (#511, #517; metadata only, no content);
 # 4d. in an install folder, when the swag container is running (PROD_CHECK_SWAG_CONTAINER, default
-#    `swag`) and web trusts PROXY_IP itself: PROXY_IP is one of that container's addresses (#500;
+#    `swag`) and web publishes no port: the address web trusts is one of that container's (#500;
 #    a typo inside Docker's range passes 4); not visible (no Docker daemon, no such container) is
 #    a note, not a failure;
 # 5. the runbook's `docker network create` keeps swag's fixed address outside Docker's --ip-range;
@@ -62,9 +71,8 @@
 #   an install folder (the released script next to compose.prod.yaml, no docs/): the pre-deploy
 #     check on the server, `./check-prod-compose.sh [--probe]` from /opt/classbeat. It checks the
 #     files there with dummy values (so a local edit of a compose file is caught), renders the real
-#     .env, runs that real render (COMPOSE_FILE, every profile) through the same allow-list and
-#     secret-mount rules (#610; the documented compose.bridge.yaml shape is allowed), checks the real
-#     PROXY_IP, the env file and the real secret files and their folder, and
+#     .env, runs that real render (COMPOSE_FILE, every profile) through the rules of every render
+#     (4a; the documented compose.bridge.yaml shape is allowed), checks the real PROXY_IP, the env file and the real secret files and their folder, and
 #     with --probe runs, per service that mounts secrets, a readability test of every secret file
 #     from the pulled image (prints "<service>: <file> OK|FAIL", never a value; needs
 #     `docker compose pull` first). `--install` forces that mode in a checkout.
@@ -113,7 +121,7 @@ cd "$root"
 # sourced into this shell, in the order the checks always ran, and holds one responsibility (its first
 # lines say which). They sit beside this script: a checkout's scripts/ and the install folder alike
 # (release-assets.sh ships them as assets), so the script alone, without them, is refused here.
-parts=(rollback setup rules spotdown secrets selftest-compose selftest-spotdown selftest-yaml owner secretfiles turnstile runbook
+parts=(rollback setup rules stack real spotdown secrets selftest-compose selftest-spotdown selftest-yaml owner secretfiles turnstile runbook
   site site-selftest probe)
 for p in "${parts[@]}"; do
   [[ -f "$here/check-prod-compose-$p.bash" ]] \
@@ -123,10 +131,14 @@ for p in "${parts[@]}"; do
 done
 # shellcheck source=check-prod-compose-rollback.bash
 source "$here/check-prod-compose-rollback.bash"
-# shellcheck source=check-prod-compose-setup.bash
-source "$here/check-prod-compose-setup.bash"
 # shellcheck source=check-prod-compose-rules.bash
 source "$here/check-prod-compose-rules.bash"
+# shellcheck source=check-prod-compose-stack.bash
+source "$here/check-prod-compose-stack.bash"
+# shellcheck source=check-prod-compose-real.bash
+source "$here/check-prod-compose-real.bash"
+# shellcheck source=check-prod-compose-setup.bash
+source "$here/check-prod-compose-setup.bash"
 # shellcheck source=check-prod-compose-spotdown.bash
 source "$here/check-prod-compose-spotdown.bash"
 # shellcheck source=check-prod-compose-secrets.bash
@@ -148,7 +160,7 @@ source "$here/check-prod-compose-secretfiles.bash"
 # shellcheck source=check-prod-compose-turnstile.bash
 source "$here/check-prod-compose-turnstile.bash"
 if [[ $mode == install ]]; then   # spotdown's key file, wherever it is, when COMPOSE_FILE names its overlay (#1526)
-  check_spotdown_key "$real_json" "$server_secrets" || exit 1
+  for i in "${!real_jsons[@]}"; do check_spotdown_key "${real_jsons[i]}" "${real_dirs[i]}" || exit 1; done
 fi
 # shellcheck source=check-prod-compose-runbook.bash
 source "$here/check-prod-compose-runbook.bash"

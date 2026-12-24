@@ -59,7 +59,7 @@ env_vars() {
     "$path" > "$tmp/env-read.yaml" || return 1
   raw="$(docker compose --env-file "$no_env" -f "$native/${tmp##*/}/env-read.yaml" config --format json 2>/dev/null)" \
     || return 1
-  one_render 'if .p.environment.CHECK_ENV_READ == "1" then .p.environment | del(.CHECK_ENV_READ) else error("") end' <<<"$raw"
+  printf '%s' "$raw" | one_render 'if .p.environment.CHECK_ENV_READ == "1" then .p.environment | del(.CHECK_ENV_READ) else error("") end'
 }
 # compose_json [-f FILE...]: status 1 when the plain render fails (the caller says so), 2 when the files
 # could not be checked for env_file (said here).
@@ -97,15 +97,8 @@ restore_real_env() {
 if [[ "$mode" == install ]]; then
   # The real settings render with the real .env before the dummies below replace anything.
   [[ -f "$env_file" ]] || { echo "check-prod-compose: no $env_file: cp prod.env.example .env and fill it in (runbook section 5)" >&2; exit 1; }
-  # Compose's own error output is never printed, on this or any render (#616 review): it quotes the
-  # offending line of an env_file, so a secret file that does not parse as one (a `~` in a client
-  # secret, a JSON key, base64) would be printed. A fixed sentence instead; the owner can run
-  # `docker compose config -q` by hand to see Compose's message on their own terminal.
-  real_json="$(docker compose config --format json 2>/dev/null)" \
-    || { echo "check-prod-compose: docker compose config fails with your .env: a required variable is unset (CLASSBEAT_VERSION, CLASSBEAT_DOMAIN, PROXY_IP, SMTP_HOST, SMTP_SENDER) or a file in COMPOSE_FILE, or an env_file it names, does not parse (no env_file is allowed: remove it). Compose's message is not printed (it can quote a line of a secret file): run \`docker compose config -q\` yourself to read it" >&2; exit 1; }
-  # The same with every profile, for the allow-list (check_real, #610).
-  real_all_json="$(compose_json)" \
-    || { [[ $? == 2 ]] || echo "check-prod-compose: docker compose --profile '*' config fails with your .env although the plain render passes: a service behind a profile needs a variable or file the others do not (run \`docker compose --profile '*' config -q\` yourself to read Compose's message; it is not printed here)" >&2; exit 1; }
+  render_real || exit 1
+  real_json="${real_jsons[0]}"
 fi
 
 # Copies next to dummy secret files, so the checkout's own secrets/ is never read.
@@ -167,3 +160,6 @@ lan="$(render -f "$dir/compose.prod.yaml" -f "$dir/compose.prod.lan.yaml")"
 # external network to exist to render it.
 spotdown="$(render -f "$dir/compose.prod.yaml" -f "$dir/compose.prod.spotdown.yaml")"
 
+
+# The rules of check_real compare with compose.prod.yaml's own render; the self-tests have these dummies'.
+[[ $mode != repo ]] || real_ref="$shared"
