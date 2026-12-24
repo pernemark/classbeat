@@ -2,6 +2,9 @@
 
 Status: Accepted (2026-10-30, owner; milestone MU, before M6)
 
+> **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** only effort has colour, so the violet, the heat line and the charcoal stage go,
+> titles are narrow, and the device decides the theme. It says what stays.
+
 ## Context
 
 The roadmap lists the pages (§8) but never said how they should look. The frontend grew page by page

@@ -4,6 +4,8 @@ Status: Accepted (owner decisions 2026-11-09, roadmap Amendment 17). It refines
 [ADR 0013](0013-ui-design-night-studio.md) (Night Studio) and does not replace it: the tokens, the
 zone colours, the stage, the component stack, the CSP and the accessibility rules all stay.
 
+> **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** owner decision 1 (violet accent, the stage, wide titles).
+
 Amends: [ADR 0024](0024-mowl-qr-connect.md) (default on) and the 2026-11-03 amendment of
 [ADR 0015](0015-swedebeat-connection.md) (the switch is no longer shown).
 

@@ -2,6 +2,8 @@
 
 Status: Accepted (#152, 2026-10-29)
 
+> **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** three kinds of work before the song search may lack a MOWL connection.
+
 *(2026-11-15, [ADR 0036](0036-swedebeat-studio.md) §1: a SwedeBeat studio draft's `content_hash` is the SHA-256 of the canonical JSON `{"content", "mix_spec"}`, so cuts, order and crossfades are covered by approvals and the no-op rule. Every other draft is unchanged.)*
 
 ## Context
