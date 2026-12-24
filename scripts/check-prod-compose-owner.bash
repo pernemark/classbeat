@@ -26,7 +26,6 @@ check_owner_proxy_ip() {
   fi
   value="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$out")" \
     || fail "the render with PROXY_IP could not be read (jq failed)" || return 1
-  owner_trusted="$value"
   proxy_ip_ok "$value" || fail "the real PROXY_IP must be one private IPv4 address (swag's), not a range, list or name" \
     || return 1
 }
@@ -42,10 +41,11 @@ esac
 # swag_address_verdict PROXY_IP "ADDRESS..." (swag's addresses on its networks, empty when the
 # container is not visible): 0 the address is one of them, 1 it is not, 2 nothing to compare.
 swag_address_verdict() {
-  local want="$1" have="$2" what="${3:-PROXY_IP is}" a
+  local want="$1" have="$2" what="${3:-PROXY_IP is}" advice="${4:-}" a
   [[ -n "${have//[[:space:]]/}" ]] || return 2
+  [[ -n "$advice" ]] || advice="set PROXY_IP to swag's address"
   for a in $have; do [[ "$a" == "$want" ]] && return 0; done
-  fail "$what $want but the running swag container has ${have% }: set PROXY_IP to swag's address (runbook section 6a)" || return 1
+  fail "$what $want but the running swag container has ${have% }: $advice (runbook section 6a)" || return 1
 }
 # The running swag container's addresses (no output when it is not running or Docker cannot be asked).
 swag_addresses() {
@@ -61,8 +61,8 @@ swag_addresses() {
 check_real_ports() {   # check_real_ports RENDERED_JSON
   local j="$1" host hosts trusted
   local J="$j"   # q judges $J
-  q '[.services | to_entries[] | select(.key != "web") | select(.value.ports // [] | length > 0)] | length == 0' \
-    || fail "only web may publish a port" || return 1
+  rule '.services | to_entries[] | select(.key != "web") | select(.value.ports // [] | length > 0) | .key' \
+    "only web may publish a port" || return 1
   # As tight as the shipped overlays (check_loopback, check_lan): at most one port, tcp, to web's 8000.
   # Both overlays together, or a second port from an overlay of the owner's own, would publish web twice
   # (#470, review of #576). The host port may differ from 8080 (WEB_HOST_PORT).
@@ -80,29 +80,44 @@ check_real_ports() {   # check_real_ports RENDERED_JSON
       || fail "PROXY_IP ($trusted) is this server's own published address: it must be swag's address on the other host" || return 1
   done
 }
-if [[ "$mode" == install ]]; then
-  check_real_ports "$real_json" || exit 1
-  ( J="$real_all_json"; check_real ) \
-    || { echo "check-prod-compose: the real render (your .env, COMPOSE_FILE and every profile) is refused (above)" >&2; exit 1; }
-  # What web really trusts, against swag: only where web publishes no port (with the loopback overlay it
-  # trusts the web-out gateway, with the LAN one swag is on another host).
-  real_trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$real_json")" \
-    && unpublished="$(jq '.services.web.ports // [] | length == 0' <<<"$real_json")" \
-    || { fail "the real render could not be read (jq failed)"; exit 1; }
-  if [[ "$unpublished" == true ]]; then
-    what="PROXY_IP is" who="PROXY_IP"
-    [[ "$real_trusted" == "$owner_trusted" ]] \
-      || { what="a file in COMPOSE_FILE sets CLASSBEAT_TRUSTED_PROXIES, so web trusts"; who="web's trusted proxy"; }
-    addresses="$(swag_addresses)" || exit 1
-    rc=0; swag_address_verdict "$real_trusted" "$addresses" "$what" || rc=$?
-    case "$rc" in
-      0) owner_note="$owner_note; $who is the running swag container's address" ;;
-      2) owner_note="$owner_note; the swag container is not visible here: compare PROXY_IP with \`docker inspect\` by hand (runbook section 9)" ;;
-      *) exit 1 ;;
-    esac
-  else
+# What web really trusts, against swag: only where web publishes no port (with the loopback overlay it
+# trusts the web-out gateway, with the LAN one swag is on another host). Adds to owner_note.
+check_real_swag() {   # check_real_swag RENDERED_JSON REFERENCE_JSON
+  local trusted given unpublished addresses rc=0 what="PROXY_IP is" who="PROXY_IP" advice=""
+  trusted="$(jq -r '.services.web.environment.CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$1")" \
+    && unpublished="$(jq '.services.web.ports // [] | length == 0' <<<"$1")" \
+    && given="$(jq -r '.services.web.environment | .CLASSBEAT_TRUSTED_PROXIES // ""' <<<"$2")" \
+    || fail "the real render could not be read (jq failed)" || return 1
+  if [[ "$unpublished" != true ]]; then
     owner_note="$owner_note; swag is not on the shared network of this host: PROXY_IP not compared with its address"
+    return 0
   fi
+  # compose.prod.yaml alone gives PROXY_IP: any other value comes from another file of COMPOSE_FILE.
+  if [[ "$trusted" != "$given" ]]; then
+    what="a file in COMPOSE_FILE sets CLASSBEAT_TRUSTED_PROXIES, so web trusts"; who="web's trusted proxy"
+    advice="change the line in that file, or remove it so that PROXY_IP applies"
+  fi
+  addresses="$(swag_addresses)" || return 1
+  swag_address_verdict "$trusted" "$addresses" "$what" "$advice" || rc=$?
+  case "$rc" in
+    0) owner_note="$owner_note; $who is the running swag container's address" ;;
+    2) owner_note="$owner_note; the swag container is not visible here: compare $who with \`docker inspect\` by hand (runbook section 9)" ;;
+    *) return 1 ;;
+  esac
+}
+# Every real render (render_real): this shell's, and the one without its variables where that differs.
+if [[ "$mode" == install ]]; then
+  for i in "${!real_jsons[@]}"; do
+    other=""
+    (( i == 0 )) || other="check-prod-compose: that is the render without ${shell_reads[*]} of your shell, as an \`up\` from another shell takes it"
+    where=" (on your real render: .env, your shell or a file in COMPOSE_FILE may set it)"
+    ( rule_where="$where"; check_real_ports "${real_jsons[i]}" ) || { [[ -z "$other" ]] || echo "$other" >&2; exit 1; }
+    ( rule_where="$where"; real_ref="${real_refs[i]}"; J="${real_alls[i]}"; check_real ) \
+      || { echo "check-prod-compose: the real render (your .env, COMPOSE_FILE and every profile) is refused (above)" >&2
+           [[ -z "$other" ]] || echo "$other" >&2; exit 1; }
+    check_real_swag "${real_jsons[i]}" "${real_refs[i]}" || { [[ -z "$other" ]] || echo "$other" >&2; exit 1; }
+  done
+  [[ -z "$shell_note" ]] || owner_note="$owner_note; $shell_note"
 fi
 
 # --- A CLASSBEAT_ key the compose files never read (#827) -------------------------------------------
@@ -169,6 +184,14 @@ check_env_no_client_secret "$env_file" || exit 1
 if [[ $mode == install && ! "$env_file" -ef "$root/.env" ]]; then
   check_env_no_client_secret "$root/.env" || exit 1
   warn_misnamed_env_keys "$root/.env" || exit 1
+fi
+# COMPOSE_ENV_FILES in the shell names the env files Compose reads instead of .env: the same rule.
+if [[ $mode == install && -n "${COMPOSE_ENV_FILES-}" ]]; then
+  IFS=, read -r -a listed_env <<<"$COMPOSE_ENV_FILES"
+  for f in "${listed_env[@]}"; do
+    check_env_no_client_secret "$f" || exit 1
+    warn_misnamed_env_keys "$f" || exit 1
+  done
 fi
 if [[ $mode == repo ]]; then   # the self-tests and the checkout-only checks (ADR 0020)
 check_env_no_client_secret .env.example || exit 1

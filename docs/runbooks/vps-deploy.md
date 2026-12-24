@@ -83,7 +83,7 @@ cd /opt/classbeat
 V=X.Y.Z                                           # the release, without the v
 for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml check-prod-compose.sh \
   check-prod-compose-rollback.bash check-prod-compose-setup.bash check-prod-compose-rules.bash check-prod-compose-spotdown.bash check-prod-compose-secrets.bash \
-  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
+  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-stack.bash check-prod-compose-real.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
   check-prod-compose-turnstile.bash check-prod-compose-runbook.bash check-prod-compose-site.bash check-prod-compose-site-selftest.bash check-prod-compose-probe.bash \
   swag-classbeat.subdomain.conf swag-classbeat-logrotate.conf install-swag-logrotate.sh prod.env.example backup.sh restore.sh validate-backup.sh SHA256SUMS; do
   curl --proto '=https' --tlsv1.2 -fsSLO "https://github.com/pernemark/classbeat/releases/download/v$V/$f"
@@ -742,10 +742,14 @@ yet; whether `gh` needs the `docker login` of section 4 to resolve the private i
 unconfirmed.
 
 The first check lints the files you downloaded with dummy values (a local edit that publishes a
-port or adds a mount is refused), renders your real `.env` and checks the real `PROXY_IP`, the proxy
-web really trusts and the client secrets' mounts (whichever file of `COMPOSE_FILE` sets them), where web is
-published and the real secret files, with the fix for each failure (the group and the folder's
-setgid bit need `sudo` once, section 5). `--probe` runs, for each service that mounts a secret, the
+port or adds a mount is refused), renders your real `.env` and checks the real `PROXY_IP`, the rules of
+the stack on what you will run (whichever file of `COMPOSE_FILE` sets a value), where web is
+published and the real secret files, in the folder Compose takes them from, with the fix for each
+failure (the group and the folder's setgid bit need `sudo` once, section 5). If your shell exports a
+variable that changes what Compose renders (`PROXY_IP`, `COMPOSE_FILE`, `COMPOSE_ENV_FILES` and the
+like), the check says so and judges the render with it and without it: an `up` from another shell uses
+your `.env` alone. So keep settings in `.env`; a required one that is only in the shell is refused.
+`--probe` runs, for each service that mounts a secret, the
 pulled image with a shell that asks the kernel whether each file in `/run/secrets` is readable: one
 line `<service>: <file> OK` or `... FAIL` per file, never a value; any `FAIL` fails the check, and
 you fix the group and mode (section 5) before `up`.
@@ -884,7 +888,7 @@ echo "$OLD"                                       # write it down: a new shell h
 rm -rf "staging-$NEW" && mkdir "staging-$NEW"
 for f in compose.prod.yaml compose.prod.loopback.yaml compose.prod.lan.yaml compose.prod.spotdown.yaml check-prod-compose.sh \
   check-prod-compose-rollback.bash check-prod-compose-setup.bash check-prod-compose-rules.bash check-prod-compose-spotdown.bash check-prod-compose-secrets.bash \
-  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
+  check-prod-compose-selftest-compose.bash check-prod-compose-selftest-spotdown.bash check-prod-compose-selftest-yaml.bash check-prod-compose-stack.bash check-prod-compose-real.bash check-prod-compose-owner.bash check-prod-compose-secretfiles.bash \
   check-prod-compose-turnstile.bash check-prod-compose-runbook.bash check-prod-compose-site.bash check-prod-compose-site-selftest.bash check-prod-compose-probe.bash \
   swag-classbeat.subdomain.conf swag-classbeat-logrotate.conf install-swag-logrotate.sh prod.env.example backup.sh restore.sh validate-backup.sh SHA256SUMS; do
   curl --proto '=https' --tlsv1.2 -fsSLo "staging-$NEW/$f" "https://github.com/pernemark/classbeat/releases/download/v$NEW/$f"
@@ -1060,10 +1064,13 @@ where it says it is too old, and write the path of every `include` and `extends`
 without a variable. Otherwise the message says which step failed and what to run.
 
 In section 9 the script also renders **your** configuration (`.env`,
-the files `COMPOSE_FILE` names, every profile) and runs it through the same allow-list and secret-mount
-rules; there too `CLASSBEAT_TRUSTED_PROXIES` must be one private IPv4 address and each OAuth client
-secret mounted on `web` only, at its own name, whichever file sets them. It prints only key names and
-rule messages; the one addition of your own it accepts is
+the files `COMPOSE_FILE` names, every profile) and runs it through the same allow-list, secret-mount
+and stack rules (networks, ports, hardening, which service gets which secret and setting,
+`CLASSBEAT_TRUSTED_PROXIES` one private IPv4 address). The release's images, the public origin,
+`SMTP_CA_FILE` and the OAuth client ids must be what `compose.prod.yaml` gives from your `.env`: set
+them there, not in a file of your own. The settings of section 5 that are only defaults in
+`compose.prod.yaml` (the switches, `LOCALES`, ceilings and so on) are yours to change. It prints only key
+names, service names and rule messages; the one addition of your own it accepts is
 `compose.bridge.yaml` exactly as [proton-bridge-smtp.md](proton-bridge-smtp.md) writes it (the read-only
 `./smtp-ca/bridge.pem` at `/run/smtp-ca/bridge.pem` and the external network `bridge-mail`, any `name:`,
 joined by web alone). On the allowed keys it checks the values:

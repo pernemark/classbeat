@@ -23,6 +23,8 @@ assets=(
   "scripts/check-prod-compose-rollback.bash check-prod-compose-rollback.bash"
   "scripts/check-prod-compose-setup.bash check-prod-compose-setup.bash"
   "scripts/check-prod-compose-rules.bash check-prod-compose-rules.bash"
+  "scripts/check-prod-compose-stack.bash check-prod-compose-stack.bash"
+  "scripts/check-prod-compose-real.bash check-prod-compose-real.bash"
   "scripts/check-prod-compose-spotdown.bash check-prod-compose-spotdown.bash"
   "scripts/check-prod-compose-secrets.bash check-prod-compose-secrets.bash"
   "scripts/check-prod-compose-selftest-compose.bash check-prod-compose-selftest-compose.bash"

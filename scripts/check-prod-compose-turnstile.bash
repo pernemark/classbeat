@@ -31,7 +31,7 @@ check_turnstile_keys() {
     || return 1
 }
 if [[ $mode == install ]]; then
-  check_turnstile_keys "$real_json" "$server_secrets" || exit 1
+  for i in "${!real_jsons[@]}"; do check_turnstile_keys "${real_jsons[i]}" "${real_dirs[i]}" || exit 1; done
   owner_note="$owner_note; Turnstile is off, or its site key and secret file are set"
 fi
 
