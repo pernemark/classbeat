@@ -25,6 +25,7 @@ check_secret_files() {   # check_secret_files DIR GID NAME...
     || fail "$d: mode $a has no setgid bit, so new files would not get group $gid. One-time, needs sudo: sudo chmod 2700 $d" || return 1
   for n in "$@"; do
     [[ ! -L "$d/$n" ]] || fail "$s/$n is a symbolic link: replace it with a regular file" || return 1
+    [[ -f "$d/$n" || "$n" != oidc_* ]] || fail "$s/$n $player_file_hint" || return 1
     [[ -f "$d/$n" ]] || fail "$s/$n is missing: ( umask 027; install -m 640 /dev/null $s/$n ) for an empty one (runbook section 5)" || return 1
     st="$(stat -c '%g %a' "$d/$n")" || fail "$s/$n: stat failed" || return 1
     g="${st% *}"; a="${st#* }"; m=$(( 8#$a ))

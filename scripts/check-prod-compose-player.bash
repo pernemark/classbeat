@@ -45,6 +45,9 @@ check_withplayer() {
   check_player || return 1
 }
 
+# After the name of a key file that is not there or empty (check_secret_files says it too): never "make an
+# empty one", and the backup first.
+player_file_hint="is missing or empty, and compose.prod.player.yaml is in COMPOSE_FILE: if this server ever had it, restore it from the backup of the secret files (a new oidc_pairwise_key orphans every player account, a new client secret must be handed over again); if not, make it as docs/runbooks/oidc-keys.md section 1 says; or, if nobody ever signed in to the player, take the file out of COMPOSE_FILE (runbook section 5f)"
 # The settings are all there or all empty, and every file that they need holds something. "Empty" is what
 # web and the worker take as not set. Prints one line, what is on, for the last line of the check.
 check_player_settings() {   # check_player_settings RENDERED_JSON SECRETS_DIR ENV_FILE
@@ -71,10 +74,12 @@ check_player_settings() {   # check_player_settings RENDERED_JSON SECRETS_DIR EN
     "empty empty set") fail "PLAYER_BASE_URL is set in .env but OIDC_PLAYER_CLIENT_ID and OIDC_PLAYER_REDIRECT_URI are empty, so the worker would refuse to start: set them too, or $off (runbook section 5f)" || return 1 ;;
     "set set "*) files+=(oidc_client_secret_hash oidc_signing_keys) ;;
   esac
+  # web takes http only to a loopback host, which no player on another server has.
+  [[ "$state" != "set set "* ]] || jq -e '.services.web.environment.CLASSBEAT_OIDC_PLAYER_REDIRECT_URI | startswith("https://")' <<<"$1" >/dev/null 2>&1 \
+    || fail "OIDC_PLAYER_REDIRECT_URI in .env does not start with https://: write the player's address in full (runbook section 5f)" || return 1
   for n in "${files[@]}"; do
     [[ -s "$2/$n" ]] \
-      || fail "compose.prod.player.yaml is in COMPOSE_FILE but secrets/$n is missing or empty: make it as docs/runbooks/oidc-keys.md section 1 says, or, if nobody ever signed in to the player, take the file out of COMPOSE_FILE (runbook section 5f)" \
-      || return 1
+      || fail "secrets/$n $player_file_hint" || return 1
   done
   case "$state" in
     "set set set") echo "the player's sign-in and its events are on" ;;

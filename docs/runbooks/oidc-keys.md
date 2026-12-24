@@ -21,8 +21,17 @@ settings are in `.env` (section 1). The settings, and the variable each becomes 
 | `oidc_signing_keys` | web (signs the ID tokens) and the worker (signs the events) |
 
 With neither of the first two settings every `/oidc` route answers 404. With one of them, or with a file
-missing or malformed, web refuses to start (the error names the file, never its content).
-`./check-prod-compose.sh` says all of that before `up`.
+missing or malformed, web refuses to start.
+
+**What `./check-prod-compose.sh` finds before `up`:** a half set of settings, a redirect address that is not
+`https`, and a key file that is missing, empty, or of the wrong mode or group. **What it does not find:** a
+key file with the wrong content (it never opens one), or a client id or address that is malformed in
+another way. It then says that the sign-in is on, but `docker compose up -d --wait` ends with
+`web ... is unhealthy` and the site is down. `docker compose logs --tail 50 web` names the file or the
+setting, never a file's content (`docker compose logs worker` for `PLAYER_BASE_URL` and, with the events on,
+for the signing keys). Then restore that file from the backup, or correct the setting, and run
+`docker compose up -d --force-recreate --wait web worker`. To bring the site back first, empty the three
+settings (section 1, "Switch it off again").
 
 ## 1. Switch it on
 
@@ -35,11 +44,16 @@ none of this.
 They have the group and mode of the others (group 10010, mode 640; [vps-deploy.md](vps-deploy.md)
 section 5), which the folder and the `umask` give them.
 
+**Did this server ever have these files?** Then do not make them here: restore them from the backup of the
+secret files. A new pairwise key orphans every player account, and a new client secret stops signing in
+until it is handed over again. The block makes only what is missing, so it can be run again after an
+interruption; a file that is there is never replaced.
+
 ```bash
 cd /opt/classbeat
 keys() { docker run --rm -i --network none "$(docker compose config --format json | jq -r .services.web.image)" \
   python -m classbeat oidc keys "$@"; }                      # no network, no secret mounted, no database
-( umask 077
+[ -s secrets/oidc_client_secret_hash ] || ( umask 077
   S=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')      # 43 base64url characters
   printf '%s' "$S" > /dev/shm/player_client_secret                       # in memory: hand over in step 3, then delete
   umask 027; printf '%s' "$S" | sha256sum | cut -d' ' -f1 > secrets/oidc_client_secret_hash )
@@ -89,8 +103,9 @@ docker compose logs --since 5m worker | grep -i refused      # nothing
 Signing in works without step 5, but an account deleted here, or signed out everywhere, then stays as it
 was in the player.
 
-**Replace the client secret:** do the first block of step 1 for the secret and its hash alone, then
-`docker compose up -d --wait --no-deps --force-recreate web` (the old secret stops working at once), and
+**Replace the client secret** (also when it was lost before step 3): delete
+`secrets/oidc_client_secret_hash`, check that the other two files are there, and run the block of step 1
+again, which makes that one alone. Then `docker compose up -d --wait --no-deps --force-recreate web` (the old secret stops working at once), and
 steps 3 and 4. A secret file is read once, at the start of a service, and a running container can keep the
 old file: always recreate the service, as here.
 
@@ -143,12 +158,29 @@ If a step is refused, `secrets/oidc_signing_keys.new` is empty and the `mv` does
 live file is unchanged. Delete the empty file.
 
 **A leaked signing key:** do not rotate as above, which would publish the leaked key for another day.
-Switch all of it off (section 1, "Switch it off again") and tell the player's operator, whose server trusts
-the old key until its cache of 24 hours ends. Make a new set:
-`( umask 027; keys add-next < /dev/null > secrets/oidc_signing_keys.new ) && mv secrets/oidc_signing_keys.new secrets/oidc_signing_keys`.
-After 24 hours and 5 minutes put the three settings back and run
-`./check-prod-compose.sh && docker compose up -d --wait`. Events written less than 7
-days before are delivered then.
+
+1. (classbeat) Switch all of it off (section 1, "Switch it off again"), and see that
+   `https://<classbeat's host>/oidc/jwks` answers 404.
+2. (player) **Restart the player's backend now** (`docker compose restart backend` there). It holds
+   classbeat's keys in memory, for up to 24 hours when it cannot fetch them, and until then it accepts what
+   the leaked key signs. A restart while classbeat answers 404 drops them at once.
+3. (classbeat) Make a new set, with `keys` from above and the leaked key's id from `keys list`. Run again, it
+   changes nothing: it replaces only a set that still holds that id.
+
+   ```bash
+   LEAKED=<its id>
+   if grep -qF "\"$LEAKED\"" secrets/oidc_signing_keys; then
+     ( umask 027; keys add-next < /dev/null > secrets/oidc_signing_keys.new ) &&
+       mv secrets/oidc_signing_keys.new secrets/oidc_signing_keys
+   fi
+   ```
+
+4. (classbeat) Put the three settings back and run `./check-prod-compose.sh && docker compose up -d --wait`.
+   If you are not sure that step 2 was done, wait 24 hours and 5 minutes first. The player fetches the new
+   key by itself, within a few minutes.
+
+**Nobody is signed out by this:** sessions that exist on classbeat or on the player go on. Events written less
+than 7 days before are delivered after step 4.
 
 ## 3. A user's subject for the player's operator
 

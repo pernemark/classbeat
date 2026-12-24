@@ -22,7 +22,7 @@ for n in "${oidc_files[@]}"; do [ ! -e "$install/secrets/$n" ] || bad "the insta
 expect "player: none of it, the check passes and says off" 0 "^install check.*the player's sign-in is off \(compose\.prod\.player\.yaml is not in COMPOSE_FILE\)"
 # The overlay without its files, then with them.
 with_player "$p_id" "$p_uri" "$p_url"
-expect "player: the overlay without the key files" 1 'secrets/oidc_client_secret_hash is missing'
+expect "player: the overlay without the key files" 1 'secrets/oidc_client_secret_hash is missing or empty, .*: if this server ever had it, restore it from the backup'
 mkplayer
 expect "player: the whole of it" 0 "^install check.*the player's sign-in and its events are on"
 PATH="$stub:$PATH" PROBE_REAL="$install/secrets" expect "player: --probe asks for the key files" 0 '^web: oidc_signing_keys OK' --probe
@@ -37,6 +37,8 @@ with_player "$p_uri" "$p_url"
 expect "player: no client id" 1 'OIDC_PLAYER_CLIENT_ID is empty, so web would refuse to start.*section 5f'
 with_player "$p_url"
 expect "player: the player's address alone" 1 'so the worker would refuse to start.*section 5f'
+with_player "$p_id" "${p_uri/https:/http:}"
+expect "player: a redirect address without https" 1 'OIDC_PLAYER_REDIRECT_URI in \.env does not start with https://'
 with_line "$p_id" "$p_uri"
 expect "player: the settings without the overlay" 1 'OIDC_PLAYER_CLIENT_ID and OIDC_PLAYER_REDIRECT_URI in \.env, but compose\.prod\.player\.yaml is not in COMPOSE_FILE'
 with_player "$p_id" "$p_uri" "CLASSBEAT_PLAYER_BASE_URL=$canary"
@@ -45,7 +47,7 @@ expect "player: a CLASSBEAT_ name in .env warns" 0 'warning: .*sets CLASSBEAT_PL
 with_player "$p_id" "$p_uri" "$p_url"
 for n in "${oidc_files[@]}"; do
   : > "$install/secrets/$n"
-  expect "player: an empty $n" 1 "secrets/$n is missing or empty: .*oidc-keys\.md section 1"
+  expect "player: an empty $n" 1 "secrets/$n is missing or empty, .*restore it from the backup.*oidc-keys\.md section 1"
   mkplayer; chmod 644 "$install/secrets/$n"
   expect "player: $n readable by others" 1 "chmod 640 secrets/$n"
   mkplayer; as_root chgrp 0 "$install/secrets/$n"

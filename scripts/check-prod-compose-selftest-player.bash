@@ -77,8 +77,9 @@ ps_expect refused 'OIDC_PLAYER_REDIRECT_URI is empty, so web would refuse to sta
 ps_expect refused 'OIDC_PLAYER_REDIRECT_URI is empty, so web would refuse to start' check-id ' ' "$ps_url"
 ps_expect refused 'OIDC_PLAYER_CLIENT_ID is empty, so web would refuse to start' '' "$ps_uri" "$ps_url"
 ps_expect refused 'so the worker would refuse to start' '' '' "$ps_url"
+ps_expect refused 'OIDC_PLAYER_REDIRECT_URI in .env does not start with https://' check-id "http://player.example.test/cb" "$ps_url"
 for n in oidc_client_secret_hash oidc_pairwise_key oidc_signing_keys; do
-  ps_expect refused "secrets/$n is missing or empty" check-id "$ps_uri" "$ps_url" "$n"
+  ps_expect refused "secrets/$n is missing or empty, and compose.prod.player.yaml is in COMPOSE_FILE: if this server ever had it, restore it from the backup" check-id "$ps_uri" "$ps_url" "$n"
 done
 ps_expect refused 'secrets/oidc_pairwise_key is missing or empty' '' '' '' oidc_pairwise_key
 if (check_player_settings 'not json' "$ps_dir" "$tmp/player.env") >"$tmp/ps-bad" 2>&1 || ! grep -q "could not be read (the player's sign-in)" "$tmp/ps-bad"; then

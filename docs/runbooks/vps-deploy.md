@@ -504,7 +504,8 @@ put `compose.prod.player.yaml` in `COMPOSE_FILE` (after any overlay above, bridg
 `worker`, and nothing into another service. With it, the files must exist, or `up` fails.
 
 `./check-prod-compose.sh` refuses a half set (one setting without the other, `PLAYER_BASE_URL` without
-them, the settings without the file in `COMPOSE_FILE`, an empty key file), and its last line says what is
+them, the settings without the file in `COMPOSE_FILE`), a redirect address without `https` and a missing or
+empty key file, but not one with the wrong content (oidc-keys.md, intro), and its last line says what is
 on. **To switch it off**, empty the settings and leave the file in `COMPOSE_FILE` (oidc-keys.md, "Switch it
 off again"): once anybody has signed in to the player, web needs `oidc_pairwise_key` to delete such an
 account or end its sessions.
@@ -1131,7 +1132,7 @@ overlay's address, `--probe` and `--rollback-check` against a stub `docker`) fro
 For the player (section 5f, `check-prod-compose-player.bash`) a render holds all of it or none of it: the
 client secret's hash and the pairwise key on web only, the signing keys on web and the worker, the client
 id on both, the redirect address on web only, the player's address on the worker only. In an install folder
-it also refuses a half set of settings and an empty key file (size only; no file is opened).
+it also refuses a half set of settings, a redirect address without `https` and an empty key file (size only; no file is opened).
 `backend/tests/test_player_compose_settings.py` compares the overlay with what the code reads.
 
 For spotdown (section 5d, `check-prod-compose-spotdown.bash`) it refuses any production render with a
