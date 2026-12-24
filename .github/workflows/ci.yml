@@ -97,8 +97,9 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   # Everything cheap that must run on every change, as steps of one runner (one billed
-  # minute-rounding instead of seven). Trivy and gitleaks are checksum-verified release binaries
-  # (scripts/ci-install-release.sh: retried, cached, re-verified after a cache restore).
+  # minute-rounding instead of seven). Trivy, gitleaks, shellcheck and actionlint are
+  # checksum-verified release binaries (scripts/ci-install-release.sh: retried, cached, re-verified
+  # after a cache restore).
   checks:
     name: Checks
     if: github.event.pull_request.draft != true
@@ -111,6 +112,11 @@ jobs:
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
       TRIVY_VERSION: 0.76.1
       TRIVY_SHA256: c7cbe3137fb8a48a17574bede3dd6beb16742d1e9772929940fc90082c39d9c0
+      # Release files, not Docker Hub images (#1646). Dependabot tracks neither: bump by hand.
+      SHELLCHECK_VERSION: 0.11.0
+      SHELLCHECK_SHA256: b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -176,15 +182,23 @@ jobs:
       - name: bash -n
         run: for f in scripts/*.sh scripts/*.bash; do bash -n "$f"; done
 
-      # koalaman/shellcheck v0.11.0, pinned by its index digest. Dependabot does not track an
-      # image used in a `run:` step: bump the tag and digest here by hand. -x follows `source`: the
-      # scripts/check-prod-compose-*.bash parts are checked as part of check-prod-compose.sh (alone
-      # they lack its variables), so a part that is not sourced there is not checked.
-      - name: shellcheck
+      - name: Cache shellcheck download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/release-cache/shellcheck
+          key: v1-shellcheck-${{ runner.os }}-${{ runner.arch }}-${{ env.SHELLCHECK_VERSION }}
+
+      - name: Install shellcheck
         run: |
-          docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
-            -x -P SCRIPTDIR scripts/*.sh
+          "$GITHUB_WORKSPACE/scripts/ci-install-release.sh" shellcheck "$SHELLCHECK_SHA256" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz" \
+            "$RUNNER_TEMP/release-cache/shellcheck" "$RUNNER_TEMP" "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+
+      # -x follows `source`: the scripts/check-prod-compose-*.bash parts are checked as part of
+      # check-prod-compose.sh (alone they lack its variables), so a part that is not sourced there is
+      # not checked.
+      - name: shellcheck
+        run: '"$RUNNER_TEMP/shellcheck" -x -P SCRIPTDIR scripts/*.sh'
 
       - name: CI gate and change-filter tests
         run: scripts/test-ci-gate.sh
@@ -195,20 +209,27 @@ jobs:
       - name: Release-install script tests
         run: scripts/test-ci-install-release.sh
 
+      - name: Image download tests
+        run: scripts/test-ci-pull.sh
+
       # The queue functions' expected md5 (backend/src/classbeat/db/queue_digests.py) is computed
-      # on one Postgres image: compose's db and db-functions and the backend job's service must
+      # on one Postgres image: compose's db and db-functions and the backend jobs' database must
       # all run that same exact tag.
       - name: Postgres image pinned alike
         run: |
           set -euo pipefail
           db="$(yq -r '.services.db.image' compose.yaml)"
           fn="$(yq -r '.services["db-functions"].image' compose.yaml)"
-          ci="$(yq -r '.jobs.backend.services.postgres.image' .github/workflows/ci.yml)"
-          shards="$(yq -r '.jobs["backend-tests"].services.postgres.image' .github/workflows/ci.yml)"
-          echo "db=$db db-functions=$fn backend=$ci backend-tests=$shards"
+          echo "db=$db db-functions=$fn"
+          # The backend jobs' database is scripts/ci-postgres.sh, which runs compose's db image.
+          for job in backend backend-tests; do
+            JOB="$job" yq -e '.jobs[strenv(JOB)].steps[] | select(.run == "scripts/ci-postgres.sh start")' \
+              .github/workflows/ci.yml > /dev/null \
+              || { echo "::error::job $job must start its database with scripts/ci-postgres.sh"; exit 1; }
+          done
           [[ "$db" =~ ^postgres:[0-9]+\.[0-9]+$ ]] || { echo "::error::compose db image must be an exact postgres tag"; exit 1; }
-          [ "$fn" = "$db" ] && [ "$ci" = "$db" ] && [ "$shards" = "$db" ] \
-            || { echo "::error::db, db-functions and the backend jobs must use the same postgres image"; exit 1; }
+          [ "$fn" = "$db" ] \
+            || { echo "::error::db and db-functions must use the same postgres image"; exit 1; }
           # The release's database image (docker/postgres/Dockerfile, ADR 0020) is built FROM it too.
           from="$(sed -n 's/^FROM //p' docker/postgres/Dockerfile)"
           [ "$from" = "$db" ] \
@@ -236,13 +257,28 @@ jobs:
       - name: uv version matches the Dockerfile
         run: scripts/ci-uv-version.sh
 
-      # rhysd/actionlint v1.7.12 (includes shellcheck), pinned by its index digest. Dependabot
-      # does not track an image used in a `run:` step: bump the tag and digest here by hand.
+      - name: Cache actionlint download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/release-cache/actionlint
+          key: v1-actionlint-${{ runner.os }}-${{ runner.arch }}-${{ env.ACTIONLINT_VERSION }}
+
+      - name: Install actionlint
+        run: |
+          "$GITHUB_WORKSPACE/scripts/ci-install-release.sh" actionlint "$ACTIONLINT_SHA256" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            "$RUNNER_TEMP/release-cache/actionlint" "$RUNNER_TEMP"
+
+      # With the pinned shellcheck above. Its pyflakes check of Python steps is off (the runner has
+      # no pyflakes); there are no such steps, and one added later fails here instead of going unchecked.
       - name: actionlint
         run: |
-          docker run --rm -v "$PWD:/repo:ro" -w /repo \
-            rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
-            -color
+          set -euo pipefail
+          if grep -rnE "shell:[[:space:]]*['\"]?python" .github; then
+            echo "::error::a Python step needs pyflakes for actionlint (#1646)"
+            exit 1
+          fi
+          "$RUNNER_TEMP/actionlint" -color -shellcheck="$RUNNER_TEMP/shellcheck" -pyflakes=
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -355,20 +391,6 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    services:
-      postgres:
-        # The same exact tag as compose's db (checked in `checks`): the queue md5 depends on it.
-        image: postgres:17.12
-        env:
-          # Throwaway database of this job only; not a secret.
-          POSTGRES_PASSWORD: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       CLASSBEAT_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@127.0.0.1:5432/classbeat
     steps:
@@ -382,8 +404,13 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
+      # A step, not a service container: a refused image pull is then tried again (#1646).
+      - name: Start Postgres
+        working-directory: .
+        run: scripts/ci-postgres.sh start
+
       - name: Create the application database and its roles
-        # The script the compose db container runs (docker/postgres/init), against the service
+        # The script the compose db container runs (docker/postgres/init), against that
         # container. The test fixtures replace the role passwords with random ones.
         working-directory: .
         env:
@@ -455,6 +482,11 @@ jobs:
           [[ $TOTAL =~ ^[1-9][0-9]*$ ]] || { echo "::error::no shard count from changes"; exit 1; }
           uv run python tests/shards.py check "$TOTAL"
 
+      - name: Stop Postgres
+        if: always()
+        working-directory: .
+        run: scripts/ci-postgres.sh stop
+
   # pytest in parallel shards, each with its own Postgres (tests/shards.py: a stable hash of the
   # file path). The `ci` gate sees one result for the matrix: failure or cancelled if any shard is.
   backend-tests:
@@ -471,20 +503,6 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    services:
-      postgres:
-        # The same exact tag as compose's db (checked in `checks`): the queue md5 depends on it.
-        image: postgres:17.12
-        env:
-          # Throwaway database of this job only; not a secret.
-          POSTGRES_PASSWORD: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       CLASSBEAT_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@127.0.0.1:5432/classbeat
     steps:
@@ -498,8 +516,13 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
 
+      # A step, not a service container: a refused image pull is then tried again (#1646).
+      - name: Start Postgres
+        working-directory: .
+        run: scripts/ci-postgres.sh start
+
       - name: Create the application database and its roles
-        # The script the compose db container runs (docker/postgres/init), against the service
+        # The script the compose db container runs (docker/postgres/init), against that
         # container. The test fixtures replace the role passwords with random ones.
         working-directory: .
         env:
@@ -540,6 +563,11 @@ jobs:
           [ "${#files[@]}" -gt 0 ] || { echo "::error::shard $SHARD of $TOTAL is empty"; exit 1; }
           echo "shard $SHARD of $TOTAL: ${#files[@]} test files"
           uv run pytest "${files[@]}"
+
+      - name: Stop Postgres
+        if: always()
+        working-directory: .
+        run: scripts/ci-postgres.sh stop
 
   # The stack, its checks and Playwright, in shards. `workers: 1` stays (the fakes are one shared
   # state), so the parallelism is runners: each shard has its own compose stack and fakes, and runs
@@ -643,6 +671,16 @@ jobs:
           # ADR 0040 section 10: spotdown's service key (empty: no key, spotdown off; worker only).
           [ -f secrets/spotdown_service_key ] && [ ! -s secrets/spotdown_service_key ] \
             || { echo "::error::init must create an empty secrets/spotdown_service_key"; exit 1; }
+
+      # Everything the stack and its builds download, before anything runs; only the pulls are
+      # tried again (#1646). The builds then use these local images.
+      - name: Pull the images
+        working-directory: .
+        run: |
+          set -euo pipefail
+          images="$(scripts/ci-stack-images.sh)"
+          mapfile -t list <<< "$images"
+          scripts/ci-pull.sh "${list[@]}"
 
       - name: Start the stack
         working-directory: .
