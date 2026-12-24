@@ -1,20 +1,22 @@
 import { X } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { useT } from '../../i18n/I18n'
 import { AddMusicMenu } from './AddMusicMenu'
 import { attachedPlaylists, type MusicTags, type PlaylistTag } from './musicTags'
 
 /**
- * The attached-music tags under the text box, each with its name and a remove button, then "Add music". The row is
- * the positioned box the menu panel hangs from. Removing a tag returns focus to "Add music" (the tag is gone).
+ * The row under the text box: `lead` (the sport select), the attached-music tags, each with its name and a remove
+ * button, then "Add music". The row is the positioned box the menu panel hangs from. Removing a tag returns focus to "Add music" (the tag is gone).
  */
 export function MusicTagRow({
+  lead,
   offered,
   tags,
   noMusicOffered,
   onTogglePlaylist,
   onToggleNone,
 }: {
+  lead?: ReactNode
   offered: readonly PlaylistTag[]
   tags: MusicTags
   noMusicOffered: boolean
@@ -29,7 +31,8 @@ export function MusicTagRow({
   }
   return (
     <div className="relative flex flex-wrap items-center gap-2">
-      <ul className="m-0 flex min-w-0 list-none flex-wrap gap-2 p-0" aria-label={t('composer.music.attached')}>
+      {lead}
+      <ul className="m-0 flex min-w-0 list-none flex-wrap gap-2 p-0 empty:hidden" aria-label={t('composer.music.attached')}>
         {tags.kind === 'none' ? (
           <Tag name={t('music.none')} onRemove={removed(onToggleNone)} />
         ) : (

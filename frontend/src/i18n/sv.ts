@@ -1346,9 +1346,9 @@ const sv: Catalogue = {
   'songs.approval.openClass': 'Öppna passet',
 
   // Home, setup checklist, theme, dialog, unsubscribe page (ML5d).
-  'home.welcome': 'Välkommen tillbaka',
+  'home.welcome': 'Välkommen',
   'home.eyebrow': 'Hem',
-  'home.intro': 'Utforma ett pass på en minut, eller fortsätt där du slutade.',
+  'home.intro': 'Utforma ett pass på en minut.',
   'home.design.button': 'Utforma ett pass',
   'home.recent': 'Senaste pass',
   'home.loading': 'Laddar dina pass',
@@ -1959,7 +1959,6 @@ const sv: Catalogue = {
   'start.formLabel': 'Starta ett pass',
   'start.backToStart': 'Tillbaka till start',
   'start.prompt.label': 'Beskriv ditt pass',
-  'start.prompt.hint': 'Berätta med egna ord. Det du utelämnar väljer classbeat.',
   'start.prompt.placeholder':
     'Till exempel: 45 minuter, tre klättringar, ett hårt avslut, för torsdagskvällens grupp',
   'start.starters': 'Idéer att börja med',
@@ -1992,7 +1991,6 @@ const sv: Catalogue = {
   'start.error.empty': 'Beskriv ditt pass först.',
   'start.advanced': 'Avancerat: ställ in varje detalj själv',
   'start.hero.intro': 'Säg det som du skulle säga till en kollega. classbeat formar passet och väljer låtar som sitter i varje backe.',
-  'start.length.title': 'Längd',
   'start.music.from': 'Musik från',
   'start.next.title': 'Det här händer sedan',
   'start.next.1.title': 'Vi läser tillbaka det',
@@ -2004,7 +2002,6 @@ const sv: Catalogue = {
   'start.sketch.title': 'Ditt pass i skiss',
   'start.sketch.aria': 'Exempel på ett pass: uppvärmning, tre växande backar och ett spurtavslut',
   'start.sketch.note': 'Ett exempel på formen. Ditt eget pass kommer härnäst, med låtar.',
-  'composer.intro': 'Beskriv passet som du skulle berätta det för en kollega. Var så konkret eller vag du vill: nämn låtar, säg var de ska ligga eller låt classbeat sköta allt.',
   'composer.music.add': 'Lägg till musik',
   'composer.music.panel': 'Lägg till musik till din förfrågan',
   'composer.music.search': 'Sök bland dina spellistor',

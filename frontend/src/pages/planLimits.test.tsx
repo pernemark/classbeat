@@ -160,7 +160,7 @@ describe('the new class screen', () => {
     expect(await screen.findByTestId('plan-length')).toHaveTextContent('Your plan allows classes of up to 30 minutes.')
   })
 
-  it('does not leave the Length card empty while the plan loads, and says so if it cannot be read', async () => {
+  it("does not leave the plan's length note empty while the plan loads, and says so if it cannot be read", async () => {
     fakeApi(startRoutes(FREE_PLAN, { 'GET /api/account/plan': () => new Promise(() => undefined) }))
     const { unmount } = renderAt('/classes/new')
     expect(await screen.findByTestId('plan-length-loading')).toBeInTheDocument()

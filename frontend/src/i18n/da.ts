@@ -1335,9 +1335,9 @@ const da: Catalogue = {
   'songs.approval.openClass': 'Åbn holdet',
 
   // Home, setup checklist, theme, dialog, unsubscribe page (ML5d).
-  'home.welcome': 'Velkommen tilbage',
+  'home.welcome': 'Velkommen',
   'home.eyebrow': 'Hjem',
-  'home.intro': 'Design et hold på et minut, eller fortsæt der, hvor du slap.',
+  'home.intro': 'Design et hold på et minut.',
   'home.design.button': 'Design et hold',
   'home.recent': 'Seneste hold',
   'home.loading': 'Indlæser dine hold',
@@ -1946,7 +1946,6 @@ const da: Catalogue = {
   'start.formLabel': 'Start et hold',
   'start.backToStart': 'Tilbage til start',
   'start.prompt.label': 'Beskriv dit hold',
-  'start.prompt.hint': 'Sig det med dine egne ord. Det, du udelader, vælger classbeat.',
   'start.prompt.placeholder':
     'For eksempel: 45 minutter, tre stigninger, en hård afslutning, til torsdagsaftenens hold',
   'start.starters': 'Idéer at starte med',
@@ -1979,7 +1978,6 @@ const da: Catalogue = {
   'start.error.empty': 'Beskriv dit hold først.',
   'start.advanced': 'Avanceret: indstil hver detalje selv',
   'start.hero.intro': 'Sig det, som du ville sige det til en kollega. classbeat former holdet og vælger sange, der sidder i hver bakke.',
-  'start.length.title': 'Længde',
   'start.music.from': 'Musik fra',
   'start.next.title': 'Det sker bagefter',
   'start.next.1.title': 'Vi læser det tilbage',
@@ -1991,7 +1989,6 @@ const da: Catalogue = {
   'start.sketch.title': 'Dit hold som skitse',
   'start.sketch.aria': 'Eksempel på et hold: opvarmning, tre voksende bakker og en sprintafslutning',
   'start.sketch.note': 'Et eksempel på formen. Dit eget hold kommer herefter, med sange.',
-  'composer.intro': 'Beskriv holdet, som du ville fortælle det til en kollega. Vær så konkret eller vag, som du vil: nævn sange, sig hvor de skal ligge, eller lad classbeat klare det hele.',
   'composer.music.add': 'Tilføj musik',
   'composer.music.panel': 'Tilføj musik til din anmodning',
   'composer.music.search': 'Søg i dine playlister',

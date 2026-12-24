@@ -18,11 +18,9 @@ import { PlanNudge } from '../plans/PlanNudge'
 import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { BriefFrame, BRIEF_AREA } from './BriefFrame'
-import { ClassesLeft } from './ClassesLeft'
-import { PlanLength } from './PlanLength'
-import { FieldCard } from './FieldCard'
 import { composerInput, initialDraft, keptFromRequest, type ComposerRequest, type Sport } from './composerModel'
 import { MusicTagRow } from './MusicTagRow'
+import { PlanNotes } from './PlanNotes'
 import { forSport, toggleNone, togglePlaylist, type PlaylistTag } from './musicTags'
 import { SpotifyPrompt } from './SpotifyPrompt'
 import { composerSpotifyGate } from './composerSpotifyGate'
@@ -30,8 +28,8 @@ import { spotifyConnectionId, type SpotifyGate } from './spotifyGate'
 import { pickSurprise } from './surprise'
 
 /**
- * `/classes/new` with the `composer_flow` flag on (ADR 0038 section 10.1): one card with the words and the
- * attached-music tags, the sport select (always: running is always available, #1544; it follows the words
+ * `/classes/new` with the `composer_flow` flag on (ADR 0038 section 10.1): the words in one card, then one row
+ * with the sport select and the attached-music tags, then Start (#1655: it fits the first phone screen). The sport select (always: running is always available, #1544; it follows the words
  * until the instructor picks a sport, `lib/sportHint`), Surprise me and Start. Start sends an
  * `interpret_request` job and goes to the class. Nothing here is required but the words. The flag off keeps
  * `StartScreen`.
@@ -135,7 +133,7 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
   const busy = action.busy || gate?.blocking === true
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         start(request)
@@ -143,14 +141,10 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
       noValidate
       aria-label={t('start.formLabel')}
     >
-      {shown ? <Notice kind="error">{shown}</Notice> : null}
-      {problem === null && action.upgrade ? <UpgradeLink /> : null}
-      <PlanNudge trigger="low" plan={plan} />
       <BriefFrame>
         <TextArea
           ref={promptRef}
           label={t('start.prompt.label')}
-          hint={t('composer.intro')}
           placeholder={t('start.prompt.placeholder')}
           rows={4}
           maxLength={MAX_REQUEST}
@@ -161,43 +155,42 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
           }}
         />
       </BriefFrame>
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <FieldCard title={t('start.length.title')}>
-          <PlanLength allowed={allowed} settled={settled} />
-          <select
-            aria-label={t('newclass.sport')}
-            value={sport}
-            onChange={(e) => {
-              const next: Sport = e.target.value === 'running' ? 'running' : 'cycling'
-              setToggle(chooseSport(next))
-            }}
-            className="min-h-11 cursor-pointer self-start rounded-full border border-line bg-raised px-4 text-[0.9375rem] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            <option value="cycling">{t('newclass.sport.cycling')}</option>
-            <option value="running">{t('newclass.sport.running')}</option>
-          </select>
-        </FieldCard>
-        <FieldCard title={t('start.music.from')} className="overflow-visible">
-          <MusicTagRow
-            offered={offered}
-            tags={tags}
-            noMusicOffered={noMusicOffered}
-            onTogglePlaylist={(tag) => {
-              setPicked(togglePlaylist(tags, tag))
-            }}
-            onToggleNone={() => {
-              setPicked(toggleNone(tags))
-            }}
-          />
-          {gate !== null ? (
-            <SpotifyPrompt need={gate.need} soundless={noMusicOffered} />
-          ) : refusedForSpotify !== null ? (
-            <SpotifyPrompt need={refusedForSpotify} soundless={noMusicOffered} />
-          ) : songsLater ? (
-            <Notice>{t('composer.spotify.later')}</Notice>
-          ) : null}
-        </FieldCard>
+      <div className="flex min-w-0 flex-col gap-2">
+        <MusicTagRow
+          lead={
+            <select
+              aria-label={t('newclass.sport')}
+              value={sport}
+              onChange={(e) => {
+                const next: Sport = e.target.value === 'running' ? 'running' : 'cycling'
+                setToggle(chooseSport(next))
+              }}
+              className="min-h-11 cursor-pointer rounded-full border border-line bg-raised px-4 text-[0.9375rem] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              <option value="cycling">{t('newclass.sport.cycling')}</option>
+              <option value="running">{t('newclass.sport.running')}</option>
+            </select>
+          }
+          offered={offered}
+          tags={tags}
+          noMusicOffered={noMusicOffered}
+          onTogglePlaylist={(tag) => {
+            setPicked(togglePlaylist(tags, tag))
+          }}
+          onToggleNone={() => {
+            setPicked(toggleNone(tags))
+          }}
+        />
+        {gate !== null ? (
+          <SpotifyPrompt need={gate.need} soundless={noMusicOffered} />
+        ) : refusedForSpotify !== null ? (
+          <SpotifyPrompt need={refusedForSpotify} soundless={noMusicOffered} />
+        ) : songsLater ? (
+          <Notice>{t('composer.spotify.later')}</Notice>
+        ) : null}
       </div>
+      {shown ? <Notice kind="error">{shown}</Notice> : null}
+      {problem === null && action.upgrade ? <UpgradeLink /> : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
           {t('composer.start')}
@@ -207,8 +200,9 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
           <Shuffle aria-hidden="true" size={16} />
           {t('composer.surprise')}
         </Button>
-        <ClassesLeft count={classesLeft} />
       </div>
+      <PlanNotes classesLeft={classesLeft} allowed={allowed} settled={settled} />
+      <PlanNudge trigger="low" plan={plan} />
       <p className="m-0 text-[0.875rem] text-muted">
         {t('composer.note')} <Link to="/classes/new/advanced">{t('composer.advanced')}</Link>
       </p>

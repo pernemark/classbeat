@@ -368,6 +368,10 @@ class credit.
 - Removed: the starter chips, the ideas box, the service chips, the destination sentence and the long
   playlist list.
 - No scrolling at 1280×800, and no horizontal scroll at phone width.
+- *Amended 2026-12-24 (#1655, owner): the card holds the words only; under it, one row with the sport
+  select and the attached-music tags, then **Surprise me** and **Start**, then the classes-left line with the
+  plan's class length (no "Length" card) and the other notes. The page's intro is the only text explaining
+  the box. With MOWL and Spotify connected, Start is on the first screen at 390×844.*
 
 **10.2 The workspace** (the class page of a composer class, flag on):
 - **The chat, left:** the request with its tags, the reading with its questions and quick answers, the

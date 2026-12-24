@@ -17,7 +17,7 @@ export const STEPS: readonly Step[] = [
     id: 'describe',
     title: 'how.step.describe.title',
     text: 'how.step.describe.text',
-    evidence: 'Start screen (start.prompt.hint: anything left out, classbeat chooses); request panel shows what was assumed',
+    evidence: 'Start screen (only the words are required to start); request panel shows what was assumed',
   },
   {
     id: 'generate',

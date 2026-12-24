@@ -18,13 +18,11 @@ import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { Chip, ChipButton } from '../ui/chip'
 import { BriefFrame, BRIEF_AREA } from './BriefFrame'
-import { ClassesLeft } from './ClassesLeft'
-import { PlanLength } from './PlanLength'
-import { FieldCard } from './FieldCard'
 import { STARTERS } from './ideas'
 import { IdeasRow } from './IdeasRow'
 import { MusicSourcePicker } from './MusicSourcePicker'
 import { musicRows } from './musicSources'
+import { PlanNotes } from './PlanNotes'
 import { SpotifyPrompt } from './SpotifyPrompt'
 import { spotifyConnectionId, spotifyGate, type SpotifyGate } from './spotifyGate'
 import { useBlockedToast } from './useBlockedToast'
@@ -127,17 +125,13 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
     ...(source.swedebeat.kind === 'ready' ? [t('start.chip.swedebeat')] : []),
   ]
   return (
-    <form className="flex flex-col gap-5" onSubmit={submit} noValidate aria-label={t('start.formLabel')}>
-      {shown ? <Notice kind="error">{shown}</Notice> : null}
-      {problem === null && action.upgrade ? <UpgradeLink /> : null}
-      <PlanNudge trigger="low" plan={plan} />
+    <form className="flex flex-col gap-4" onSubmit={submit} noValidate aria-label={t('start.formLabel')}>
       <BriefFrame>
         <TextArea
           ref={promptRef}
           label={t('start.prompt.label')}
-          hint={t('start.prompt.hint')}
           placeholder={t('start.prompt.placeholder')}
-          rows={5}
+          rows={4}
           maxLength={MAX_REQUEST}
           value={request}
           className={BRIEF_AREA}
@@ -145,66 +139,64 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
             changeRequest(e.target.value)
           }}
         />
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('start.starters')}>
-          {STARTERS.map((key) => (
-            <ChipButton
-              key={key}
-              pressed={false}
-              onClick={() => {
-                changeRequest(addPhrase(request, t(key)))
-              }}
-            >
-              {t(key)}
-            </ChipButton>
-          ))}
-        </div>
       </BriefFrame>
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <FieldCard title={t('start.length.title')}>
-          <PlanLength allowed={allowed} settled={settled} />
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>
-            <ChipButton
-              pressed={!running}
-              onClick={() => {
-                setToggle(chooseSport('cycling'))
-              }}
-            >
-              {t('newclass.sport.cycling')}
-            </ChipButton>
-            <ChipButton
-              pressed={running}
-              onClick={() => {
-                setToggle(chooseSport('running'))
-              }}
-            >
-              {t('newclass.sport.running')}
-            </ChipButton>
-          </div>
-        </FieldCard>
-        <FieldCard title={t('start.music.from')}>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={t('start.services')}>
-            {services.map((name) => (
-              <li key={name}>
-                <Chip tone="ok" dot>
-                  {name}
-                </Chip>
-              </li>
-            ))}
-          </ul>
-          <MusicSourcePicker rows={rows} value={chosen?.key ?? null} onChange={setMusicKey} />
-          {gate !== null ? (
-            <SpotifyPrompt need={gate.need} soundless={!running} />
-          ) : refusedForSpotify !== null ? (
-            <SpotifyPrompt need={refusedForSpotify} soundless={!running} />
-          ) : null}
-        </FieldCard>
+      <div className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>
+          <ChipButton
+            pressed={!running}
+            onClick={() => {
+              setToggle(chooseSport('cycling'))
+            }}
+          >
+            {t('newclass.sport.cycling')}
+          </ChipButton>
+          <ChipButton
+            pressed={running}
+            onClick={() => {
+              setToggle(chooseSport('running'))
+            }}
+          >
+            {t('newclass.sport.running')}
+          </ChipButton>
+        </div>
+        <MusicSourcePicker rows={rows} value={chosen?.key ?? null} onChange={setMusicKey} />
+        {gate !== null ? (
+          <SpotifyPrompt need={gate.need} soundless={!running} />
+        ) : refusedForSpotify !== null ? (
+          <SpotifyPrompt need={refusedForSpotify} soundless={!running} />
+        ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-4">
+      {shown ? <Notice kind="error">{shown}</Notice> : null}
+      {problem === null && action.upgrade ? <UpgradeLink /> : null}
+      <div>
         <Button type="submit" disabled={action.busy || gate?.blocking === true} className="min-h-14 px-8 text-[1.0625rem] font-bold">
           {t('start.design')}
         </Button>
-        <ClassesLeft count={classesLeft} />
       </div>
+      <PlanNotes classesLeft={classesLeft} allowed={allowed} settled={settled} />
+      <PlanNudge trigger="low" plan={plan} />
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('start.starters')}>
+        {STARTERS.map((key) => (
+          <ChipButton
+            key={key}
+            pressed={false}
+            onClick={() => {
+              changeRequest(addPhrase(request, t(key)))
+            }}
+          >
+            {t(key)}
+          </ChipButton>
+        ))}
+      </div>
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={t('start.services')}>
+        {services.map((name) => (
+          <li key={name}>
+            <Chip tone="ok" dot>
+              {name}
+            </Chip>
+          </li>
+        ))}
+      </ul>
       <p className="m-0 text-[0.875rem] text-muted" data-testid="destination">
         {t('start.destination')}
       </p>
