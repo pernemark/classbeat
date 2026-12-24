@@ -92,7 +92,7 @@ export const ANY = set('any några nogen nogle')
 export const OR = set('or nor eller')
 /** What may follow a refusal's word; anything else ("no sprint finish") leaves it in doubt. */
 export const AFTER_REFUSAL = set('and och og or nor eller with med please thanks tack tak')
-/** A clause of only these takes back the one before it ("sprints, no thanks"). */
+/** A clause of only these, with a "no" among them, takes back the one before it ("sprints, no thanks"). */
 export const TAKE_BACK = set('no none nej nope not thanks tack tak inte ikke')
 
 /** What may stand between a count and its part ("three big climbs"). */
@@ -122,12 +122,7 @@ export const EACH_OF = set('one time gång gang')
 export const THAN_BEFORE = ['than the last', 'than the one before', 'than the previous', 'than the last one']
 
 export const MUSIC_WORDS = set(
-  'music song songs playlist playlists spotify tracks soundtrack musik musiken musikken spellista spellistan låtar låtarna playliste spilleliste sange sangene rock pop techno edm disco metal schlager hiphop house',
+  'music song songs playlist playlists spotify tracks soundtrack musik musiken musikken spellista spellistan låtar låtarna playliste spilleliste sange sangene rock pop techno edm disco metal schlager hiphop house rockmusik popmusik technomusik discomusik',
 )
 /** What "no" before them means: no music at all. A denied genre ("no metal") does not. */
 export const MUSIC_ITSELF = set('music song songs musik musiken musikken låtar sange')
-
-/** Words that carry no doubt and say nothing by themselves. */
-export const FILLERS = set(
-  'a an the i jag jeg we vi me us my our vår vores oss want wants need would like give make have has ha har vill vil gerne gärna please thanks tack tak with med and och og then sedan for för of på to till til at it det den som that der gets get blir bliver be only just bara kun some few couple dozen lot lots bunch par lite zone zon x × st stk - : class ride session length längd længde modstand motstånd resistance köra låt fun rolig indoor cycling cycle bike cykel running run jog i\'d',
-)

@@ -3,6 +3,7 @@
 // music. Everything else (a negation, a hedge, a comparison, another time, an unknown word) is
 // doubt, and nothing in such a clause is read. Pure.
 
+import { NEUTRAL } from './rideNeutral'
 import { COLON, DOUBT, numberAt } from './rideTokens'
 import * as w from './rideWords'
 
@@ -29,7 +30,7 @@ export interface Clause {
 }
 
 const KNOWN: readonly ReadonlySet<string>[] = [
-  w.FILLERS,
+  NEUTRAL,
   w.ARTICLES,
   w.CLASS_WORDS,
   w.MAKE,
@@ -71,6 +72,10 @@ const ONLY_IN: ReadonlyMap<string, (words: string[], i: number) => boolean> = ne
   ['half', isHalfHour],
   ['halv', isHalfHour],
   ['halvt', isHalfHour],
+  // "in the morning", not "starts in 45 minutes"
+  ['in', (words, i) => ['my', 'our'].includes(words[i + 1] ?? '') || (words[i + 1] === 'the' && ['morning', 'afternoon', 'evening'].includes(words[i + 2] ?? ''))],
+  // "I want" and sv "i kväll", not the preposition in "i backe"
+  ['i', (words, i) => ['want', 'need', 'would', 'have', 'like', 'am', 'morgon', 'morgen', 'kväll', 'aften', 'eftermiddag', 'dag', 'lave', 'mitt', 'min', 'mit'].includes(words[i + 1] ?? '')],
   // "give the sprints a rest"
   ...['rest', 'vila', 'pause', 'paus'].map((word): [string, () => boolean] => [word, () => false]),
 ])
@@ -80,8 +85,6 @@ function known(words: string[], i: number): boolean {
   if (/^\d/.test(token) || numberAt(words, i) !== null || kindOf(token) !== null) return true
   const only = ONLY_IN.get(token)
   if (only !== undefined) return only(words, i)
-  // "I want", not the Swedish and Danish "i"
-  if (token === 'i') return ['want', 'need', 'would', 'have', 'like'].includes(words[i + 1] ?? '')
   if (/^(halv|tre)\p{L}*(timme|time|timmes|times|kvart|kvarts|kvarter)$/u.test(token)) return true
   return token === 'to' || OTHER.has(token) || KNOWN.some((list) => list.has(token))
 }
@@ -148,8 +151,12 @@ export function judge(clause: string[]): Clause {
       found?.unsure.forEach((n) => out.unsure.add(n))
       return
     }
-    // sv "för hårt", da "for hårdt": too hard
-    const tooMuch = (token === 'för' || token === 'for') && Object.values(w.EFFORT_WORDS).some((list) => list.has(words[i + 1] ?? ''))
+    // sv "för hårt", da "for mange": too hard, too many
+    const after = words[i + 1] ?? ''
+    const tooMuch =
+      (token === 'för' || token === 'for' || (token === 'to' && ['many', 'much'].includes(after))) && // "to many" is "too many"
+     
+      (['many', 'much', 'många', 'mycket', 'mange', 'meget'].includes(after) || Object.values(w.EFFORT_WORDS).some((list) => list.has(after)))
     const between = w.OR.has(token) && out.refused.has(i - 1)
     if (tooMuch || token === DOUBT || (!between && token !== COLON && !known(words, i))) out.plain = false
   })

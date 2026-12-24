@@ -27,10 +27,20 @@ export function tokens(text: string): string[] {
     } else if (/^[\p{L}\d]/u.test(token)) out.push(token === 'but' || token === 'men' ? BREAK : token.replace(/[′’]/g, "'"))
     else if (/^[.,;!\n]$/.test(token)) out.push(BREAK)
     else if (token === ':' || token === '×') out.push(token)
-    else if (token === '?') out.push(DOUBT, BREAK)
+    // "can you make a 45 min class?" asks for it; any other question is doubt
+    else if (token === '?') out.push(...(isRequest(words, i) ? [BREAK] : [DOUBT, BREAK]))
     else if (!/^["'“”‘’«»()&]$/.test(token)) out.push(DOUBT)
   })
   return joinTens(out)
+}
+
+const REQUEST = /(^| )(can you|could you|can i have|can we have|can we get|kan du|kan ni|kan i|kan vi få|kan jag få|kan jeg få)( |$)/
+
+/** Whether the sentence that ends at `i` is a request put as a question. */
+function isRequest(words: string[], i: number): boolean {
+  let from = i - 1
+  while (from >= 0 && !/^[.!?\n]$/.test(words[from] ?? '')) from -= 1
+  return REQUEST.test(words.slice(from + 1, i).join(' '))
 }
 
 export function clauses(list: string[]): string[][] {

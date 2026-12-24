@@ -2,6 +2,7 @@
 
 import { kindOf, type Clause } from './rideClause'
 import { numberAt, RANGE } from './rideTokens'
+import { WHEN, WISH } from './rideNeutral'
 import * as w from './rideWords'
 
 /** The backend's class lengths (`Brief.length_min`). */
@@ -88,15 +89,16 @@ const isCompound = (token: string) => Object.values(w.PART_PREFIXES).some((start
 
 /**
  * The clause ties the length to the class: "a 45 minute ride", "make it 45 minutes", "ett pass på
- * 45 minuter", "20 min sprintpass"; or, from 20 minutes on, it opens the clause and goes on "with"
+ * 45 minuter", "20 min sprintpass"; or, from 20 minutes on, it opens the clause (wish words aside) and goes on "with"
  * or names the parts ("30 minute intervals", "20 min sprints").
  */
 function isTheClass(list: string[], { start, end, minutes }: Span): boolean {
   const [first = '', second = ''] = near(list, start - 1, -1, 2)
   if ((w.IT.has(first) && w.MAKE.has(second)) || (w.OF.has(first) && w.CLASS_WORDS.has(second))) return true
   if (near(list, end, 1, 2).some((token) => w.CLASS_WORDS.has(token) || isCompound(token))) return true
-  const opens = start === 0 || (start === 1 && w.ARTICLES.has(first))
-  const next = list[end] ?? ''
+  const opens = list.slice(0, start).every((token) => WISH.has(token)) // "we want 45 min with 3 climbs"
+  // "45 minutes today with three climbs"
+  const next = list.slice(end).find((token) => token !== 'i' && !WHEN.has(token)) ?? ''
   return opens && minutes >= 20 && (next === 'with' || next === 'med' || (kindOf(next) !== null && !w.SINGULAR_PARTS.has(next)))
 }
 

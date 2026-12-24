@@ -106,7 +106,8 @@ function judged(text: string): Clause[] {
   const out: Clause[] = []
   for (const words of clauses(tokens(text))) {
     const before = out.at(-1)
-    if (before && words.every((token) => w.TAKE_BACK.has(token))) before.plain = false
+    const takesBack = words.every((token) => w.TAKE_BACK.has(token)) && !words.every((token) => ['thanks', 'tack', 'tak'].includes(token))
+    if (before && takesBack) before.plain = false
     else out.push(judge(words))
   }
   return out

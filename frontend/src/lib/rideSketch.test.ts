@@ -201,6 +201,15 @@ describe('what the words say', () => {
     'up to 3 climbs',
     'give the sprints a rest',
     'slut med spurter',
+    // the words plain requests are made of must not carry these
+    'to many sprints',
+    'put the sprints away',
+    'give me a break from the climbs',
+    'we have had enough sprints',
+    'do away with the hills',
+    'can we do sprints another day?',
+    'vi har haft nok spurter',
+    'backar en annan dag',
     'last class had 5 climbs',
     // sv
     'det ska inte vara tufft',
