@@ -287,7 +287,7 @@ describe('account page', () => {
 
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(await within(dialog).findByLabelText('Password'), { target: { value: 'old password here' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm with password' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save your new password' }))
 
     expect(await screen.findByText(/Password saved/)).toBeInTheDocument()
     expect(api.to('POST', '/api/auth/reauth')[0]?.body).toEqual({ password: 'old password here' })
@@ -392,7 +392,7 @@ describe('account page', () => {
 
   it('with a password, the re-authentication prompt offers no Google (#687)', async () => {
     const dialog = await openReauthPrompt(true)
-    expect(within(dialog).getByRole('button', { name: 'Confirm with password' })).toBeInTheDocument()
+    expect(within(dialog).getByRole('form', { name: 'Confirm with password' })).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Confirm with Google' })).toBeNull()
     expect(dialog).toHaveTextContent(
       'To confirm with Microsoft, sign in there in the last 5 minutes. Your password always works.',
@@ -403,7 +403,7 @@ describe('account page', () => {
   it('without a password, the prompt offers Google with no 5-minute caveat (#687)', async () => {
     const dialog = await openReauthPrompt(false)
     expect(within(dialog).getByRole('button', { name: 'Confirm with Google' })).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: 'Confirm with password' })).toBeNull()
+    expect(within(dialog).queryByRole('form', { name: 'Confirm with password' })).toBeNull()
     expect(dialog).toHaveTextContent('To confirm with Microsoft, sign in there in the last 5 minutes.')
     expect(dialog).not.toHaveTextContent(/To confirm with Google/)
   })
@@ -449,7 +449,7 @@ describe('account page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change email' }))
     const dialog = await screen.findByRole('dialog')
     type('Authenticator or recovery code', '123456')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Continue' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change your email to new@example.test' }))
     expect(await screen.findByText(/we sent a confirmation link there/)).toBeInTheDocument()
     expect(api.to('POST', '/api/auth/mfa/stepup')[0]?.body).toEqual({ code: '123456' })
     expect(api.to('POST', '/api/auth/email/change')).toHaveLength(2)

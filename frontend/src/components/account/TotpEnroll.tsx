@@ -42,7 +42,7 @@ export function TotpEnroll({ onEnrolled }: { onEnrolled?: () => void }) {
   const begin = () => {
     change.clear()
     void start.run(async () => {
-      setEnrollment(await guard(startTotp))
+      setEnrollment(await guard({ text: 'mfa.setUp' }, ({ still }) => startTotp(still)))
     })
   }
   const confirm = (event: FormEvent) => {
@@ -50,7 +50,9 @@ export function TotpEnroll({ onEnrolled }: { onEnrolled?: () => void }) {
     if (enrollment === null) return
     void change.send(async (listener) => {
       try {
-        setCodes(await guard(() => confirmTotp(enrollment.pending, code.trim(), listener)))
+        setCodes(
+          await guard({ text: 'mfa.turnOn' }, (mine) => confirmTotp(enrollment.pending, code.trim(), mine), listener),
+        )
       } catch (error) {
         // Two-factor was turned on from another device meanwhile (this session stays valid). This set-up
         // can never be confirmed now: back to the first button, with the message.

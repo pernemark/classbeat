@@ -154,7 +154,7 @@ const sv: Catalogue = {
 
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Bekräfta att det är du',
-  'guard.reauthIntro': 'Ändringen kräver en ny inloggning. Bekräfta att det är du.',
+  'guard.reauthIntro': 'Du har valt det här: {action}. Det kräver en ny inloggning, så bekräfta att det är du.',
   'guard.code': 'Kod från autentiseringsappen eller återställningskod',
   'guard.confirmPassword': 'Bekräfta med lösenord',
   'guard.confirmCode': 'Bekräfta med kod',
@@ -162,7 +162,18 @@ const sv: Catalogue = {
   'guard.oidc': 'För att bekräfta med {providers}, logga in där de senaste 5 minuterna.',
   'guard.oidcPassword': 'För att bekräfta med {providers}, logga in där de senaste 5 minuterna. Ditt lösenord fungerar alltid.',
   'guard.stepUpTitle': 'Skriv en tvåfaktorskod',
-  'guard.stepUpIntro': 'Ändringen kräver en kod från din autentiseringsapp eller en återställningskod.',
+  'guard.stepUpIntro': 'Du har valt det här: {action}. Det kräver en kod från din autentiseringsapp eller en återställningskod.',
+  'guard.notDone': 'Inte gjort: {action}. Sidan eller dialogen stängdes innan, och inget ändrades.',
+  'guard.do.email': 'Ändra din e-post till {email}',
+  'guard.do.password': 'Spara ditt nya lösenord',
+  'guard.do.delete': 'Radera kontot {email}',
+  'guard.do.passkeyRename': 'Byt namn på passkeyn {name}',
+  'guard.do.passkeyRemove': 'Ta bort passkeyn {name}',
+  'guard.do.newCodes': 'Skapa nya återställningskoder',
+  'guard.do.mowlQr': 'Visa koden för MOWL-appen',
+  'guard.do.spotSwitch': 'Byt till ett annat Spotify-konto',
+  'guard.do.consentRevoke': 'Återkalla samtycket till arbetsspellistan',
+  'guard.do.playerDeny': 'Avbryt inloggningen i classbeat-player',
 
   // The frame around every page.
   'shell.nav.main': 'Huvudmeny',
@@ -1956,7 +1967,7 @@ const sv: Catalogue = {
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'De kan också logga in. Ta bort dem du inte känner igen.',
   'reset.removePasskey': 'Ta bort {name}',
-  'guard.confirmPasskey': 'Använd din passkey',
+  'guard.confirmPasskey': '{action} med din passkey',
   'error.reason.passkey_busy': 'Passkey-inloggning är upptagen. Använd lösenord eller en leverantör, eller försök igen om några minuter.',
   'error.reason.passkey_failed': 'Den passkeyn gick inte att kontrollera. Försök igen.',
   'error.reason.passkey_unknown': 'Den passkeyn är inte registrerad här längre. Logga in på ett annat sätt.',

@@ -28,7 +28,8 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
     setNote(null)
     setConfirming(false)
     const task = wanted ? giveSpotifyConsent : revokeSpotifyConsent
-    void action.send((listener) => guard(() => task(listener)), {
+    const text = wanted ? 'consent.label' : 'guard.do.consentRevoke'
+    void action.send((listener) => guard({ text }, task, listener), {
       went: (seen) => seen?.poolConsent === wanted,
       done: async () => {
         await onChanged()

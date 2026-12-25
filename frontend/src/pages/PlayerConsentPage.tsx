@@ -32,7 +32,8 @@ function Consent({ requestId }: { requestId: string }) {
   const answer = (allow: boolean) => {
     const ask = async (listener: Listener): Promise<string | null> => {
       try {
-        return await guard(() => answerPlayerConsent(requestId, allow, listener))
+        const text = allow ? 'playerConsent.title' : 'guard.do.playerDeny'
+        return await guard({ text }, (mine) => answerPlayerConsent(requestId, allow, mine), listener)
       } catch (caught) {
         if (caught instanceof ApiError && caught.reason === REQUEST_EXPIRED) return null
         throw caught

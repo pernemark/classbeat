@@ -6,6 +6,7 @@ import {
   type PlayerStatus,
 } from '../../../api/player'
 import { useCheckedWrite } from '../../../hooks/useCheckedWrite'
+import { useMounted } from '../../../hooks/useMounted'
 import { useGuard } from '../../../auth/prompts'
 import type { CatalogueKey } from '../../../i18n/en'
 import { useT } from '../../../i18n/I18n'
@@ -48,6 +49,7 @@ export function PlayerConnection({
 }) {
   const t = useT()
   const guard = useGuard()
+  const mounted = useMounted()
   const query = useQuery()
   const result = query.get('result')
   const [note, setNote] = useState<string | null>(null)
@@ -79,14 +81,16 @@ export function PlayerConnection({
     setNote(null)
     off.clear()
     void action.run(async () => {
-      goToProvider(await guard(() => startPlayerLink()))
+      const text = status.status === 'not_connected' ? 'player.connect' : 'player.reconnect'
+      const url = await guard({ text }, ({ still }) => startPlayerLink(still))
+      if (mounted()) goToProvider(url)
     })
   }
   const disconnect = () => {
     setConfirming(false)
     setNote(null)
     action.clear()
-    void off.send((listener) => guard(() => disconnectPlayer(listener)), {
+    void off.send((listener) => guard({ text: 'player.disconnect' }, disconnectPlayer, listener), {
       went: (seen) => seen?.status === 'not_connected',
       done: async (answer, seen) => {
         if (seen === null) await reread()

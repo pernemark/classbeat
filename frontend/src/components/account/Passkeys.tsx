@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { listPasskeys, removePasskey, renamePasskey, type PasskeyList } from '../../api/passkeys'
 import { passkeyErrorMessage, registerPasskey } from '../../auth/passkeyCeremony'
-import { useGuard } from '../../auth/prompts'
+import { useGuard, type Asked } from '../../auth/prompts'
 import { passkeysSupported } from '../../auth/webauthn'
 import { isGone, useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useRead } from '../../hooks/useRead'
@@ -54,7 +54,7 @@ function PasskeysCard() {
     setAdding(true)
     setNote(null)
     // One guard around the whole ceremony: after a re-authentication it starts afresh.
-    void action.send((listener) => guard(() => registerPasskey(label, listener)), {
+    void action.send((listener) => guard({ text: 'passkey.add' }, (mine) => registerPasskey(label, mine), listener), {
       went: (seen) => seen.passkeys.some((passkey) => !before.has(passkey.id)),
       done: async (_answer, seen) => {
         setName('')
@@ -69,11 +69,13 @@ function PasskeysCard() {
       describe: passkeyErrorMessage,
     })
   }
+  const nameOf = (id: string) => state.passkeys.find((passkey) => passkey.id === id)?.label ?? ''
   const rename = (id: string, label: string) => {
     setAdding(false)
     setNote(null)
     const now = (seen: PasskeyList) => seen.passkeys.find((passkey) => passkey.id === id)
-    void action.send((listener) => guard(() => renamePasskey(id, label, listener)), {
+    const what: Asked = { text: 'guard.do.passkeyRename', params: { name: nameOf(id) } }
+    void action.send((listener) => guard(what, (mine) => renamePasskey(id, label, mine), listener), {
       // Over as well when the passkey was removed meanwhile: there is nothing left to rename.
       went: (seen) => now(seen) === undefined || now(seen)?.label === label.trim(),
       already: isGone,
@@ -88,7 +90,8 @@ function PasskeysCard() {
   const remove = (id: string) => {
     setAdding(false)
     setNote(null)
-    void action.send((listener) => guard(() => removePasskey(id, listener)), {
+    const what: Asked = { text: 'guard.do.passkeyRemove', params: { name: nameOf(id) } }
+    void action.send((listener) => guard(what, (mine) => removePasskey(id, mine), listener), {
       about: id,
       went: (seen) => !seen.passkeys.some((passkey) => passkey.id === id),
       already: isGone,

@@ -172,7 +172,7 @@ export const en = {
 
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Confirm it is you',
-  'guard.reauthIntro': 'This change needs a recent sign-in. Confirm your identity to continue.',
+  'guard.reauthIntro': 'You asked for this: {action}. It needs a recent sign-in, so confirm that it is you.',
   'guard.code': 'Authenticator or recovery code',
   'guard.confirmPassword': 'Confirm with password',
   'guard.confirmCode': 'Confirm with code',
@@ -180,7 +180,19 @@ export const en = {
   'guard.oidc': 'To confirm with {providers}, sign in there in the last 5 minutes.',
   'guard.oidcPassword': 'To confirm with {providers}, sign in there in the last 5 minutes. Your password always works.',
   'guard.stepUpTitle': 'Enter a two-factor code',
-  'guard.stepUpIntro': 'This change needs a code from your authenticator app or a recovery code.',
+  'guard.stepUpIntro': 'You asked for this: {action}. It needs a code from your authenticator app or a recovery code.',
+  'guard.notDone': 'Not done: {action}. The page or dialog closed first, and nothing was changed.',
+  // What a prompt confirms where the button that asks says too little on its own.
+  'guard.do.email': 'Change your email to {email}',
+  'guard.do.password': 'Save your new password',
+  'guard.do.delete': 'Delete the account {email}',
+  'guard.do.passkeyRename': 'Rename the passkey {name}',
+  'guard.do.passkeyRemove': 'Remove the passkey {name}',
+  'guard.do.newCodes': 'Make new recovery codes',
+  'guard.do.mowlQr': 'Show the code for the MOWL app',
+  'guard.do.spotSwitch': 'Switch to another Spotify account',
+  'guard.do.consentRevoke': 'Revoke the consent for the working playlist',
+  'guard.do.playerDeny': 'Cancel the sign-in to classbeat-player',
 
   // The frame around every page.
   'shell.nav.main': 'Main',
@@ -2175,7 +2187,7 @@ export const en = {
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'These can also sign in. Remove any you do not recognise.',
   'reset.removePasskey': 'Remove {name}',
-  'guard.confirmPasskey': 'Use your passkey',
+  'guard.confirmPasskey': '{action} with your passkey',
   'error.reason.passkey_busy': 'Passkey sign-in is busy. Use your password or a provider, or try the passkey again in a few minutes.',
   'error.reason.passkey_failed': 'That passkey could not be checked. Try again.',
   'error.reason.passkey_unknown': 'That passkey is not registered here any more. Sign in another way.',

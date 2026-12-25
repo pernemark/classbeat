@@ -156,7 +156,7 @@ const da: Catalogue = {
 
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Bekræft, at det er dig',
-  'guard.reauthIntro': 'Denne ændring kræver et nyligt login. Bekræft din identitet for at fortsætte.',
+  'guard.reauthIntro': 'Du har valgt dette: {action}. Det kræver et nyligt login, så bekræft, at det er dig.',
   'guard.code': 'Kode fra godkendelsesappen eller gendannelseskode',
   'guard.confirmPassword': 'Bekræft med adgangskode',
   'guard.confirmCode': 'Bekræft med kode',
@@ -164,7 +164,18 @@ const da: Catalogue = {
   'guard.oidc': 'Bekræft med {providers}: log ind dér inden for de seneste 5 minutter.',
   'guard.oidcPassword': 'Bekræft med {providers}: log ind dér inden for de seneste 5 minutter. Din adgangskode virker altid.',
   'guard.stepUpTitle': 'Skriv en tofaktorkode',
-  'guard.stepUpIntro': 'Ændringen kræver en kode fra din godkendelsesapp eller en gendannelseskode.',
+  'guard.stepUpIntro': 'Du har valgt dette: {action}. Det kræver en kode fra din godkendelsesapp eller en gendannelseskode.',
+  'guard.notDone': 'Ikke gjort: {action}. Siden eller dialogen blev lukket inden, og intet blev ændret.',
+  'guard.do.email': 'Skift din mail til {email}',
+  'guard.do.password': 'Gem din nye adgangskode',
+  'guard.do.delete': 'Slet kontoen {email}',
+  'guard.do.passkeyRename': 'Omdøb passkeyen {name}',
+  'guard.do.passkeyRemove': 'Fjern passkeyen {name}',
+  'guard.do.newCodes': 'Lav nye gendannelseskoder',
+  'guard.do.mowlQr': 'Vis koden til MOWL-appen',
+  'guard.do.spotSwitch': 'Skift til en anden Spotify-konto',
+  'guard.do.consentRevoke': 'Træk samtykket til arbejdsplaylisten tilbage',
+  'guard.do.playerDeny': 'Annuller login i classbeat-player',
 
   // The frame around every page.
   'shell.nav.main': 'Hovedmenu',
@@ -1943,7 +1954,7 @@ const da: Catalogue = {
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'De kan også logge ind. Fjern dem, du ikke genkender.',
   'reset.removePasskey': 'Fjern {name}',
-  'guard.confirmPasskey': 'Brug din passkey',
+  'guard.confirmPasskey': '{action} med din passkey',
   'error.reason.passkey_busy': 'Login med passkey er optaget. Brug adgangskode eller en udbyder, eller prøv igen om nogle minutter.',
   'error.reason.passkey_failed': 'Den passkey kunne ikke kontrolleres. Prøv igen.',
   'error.reason.passkey_unknown': 'Den passkey er ikke registreret her længere. Log ind på en anden måde.',

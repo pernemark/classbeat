@@ -1,6 +1,6 @@
 import { get, listening, postGivingUp, postListening, request } from './client'
 import { count, flag, list, object, optionalText, strings, text } from './decode'
-import type { Listener } from './deadline'
+import type { Listener, Still } from './deadline'
 import { sessionWrite } from './sessionWrites'
 import { signedInOf, type SignedIn } from './signedIn'
 
@@ -62,8 +62,8 @@ function optionsOf(answer: unknown): CredentialJson {
 }
 
 // These three only store a challenge that ends by itself: a start with no answer is given up.
-export const registerStart = async (): Promise<CredentialJson> =>
-  optionsOf(await postGivingUp('/api/auth/passkeys/register/start'))
+export const registerStart = async (still?: Still): Promise<CredentialJson> =>
+  optionsOf(await postGivingUp('/api/auth/passkeys/register/start', {}, undefined, undefined, still))
 export const signinStart = async (): Promise<CredentialJson> =>
   optionsOf(await postGivingUp('/api/auth/passkeys/signin/start'))
 export const reauthStart = async (): Promise<CredentialJson> =>

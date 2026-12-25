@@ -1,6 +1,6 @@
 import { clearSubmittedInputs } from '../lib/submittedInput'
 import { postGivingUp, postListening } from './client'
-import { PROVIDER_READ_TIMEOUT_MS, type Listener } from './deadline'
+import { PROVIDER_READ_TIMEOUT_MS, type Listener, type Still } from './deadline'
 import { sessionWrite } from './sessionWrites'
 
 // The user's own data: all of it as a file, and all of it gone (ADR 0014, backend account/routes.py).
@@ -23,6 +23,6 @@ export async function deleteAccount(confirmEmail: string, listener: Listener): P
  * caller runs it through the guard. 5 an hour (429). It only reads, and a large account takes its time:
  * given up when the reverse proxy would have ended it.
  */
-export async function exportMyData(): Promise<unknown> {
-  return postGivingUp('/api/account/export', {}, undefined, PROVIDER_READ_TIMEOUT_MS)
+export async function exportMyData(still?: Still): Promise<unknown> {
+  return postGivingUp('/api/account/export', {}, undefined, PROVIDER_READ_TIMEOUT_MS, still)
 }

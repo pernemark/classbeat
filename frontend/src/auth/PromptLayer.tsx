@@ -9,7 +9,15 @@ import { keepTabInside, lockPageBehind } from '../lib/modalLock'
  * that dialog made `inert`: visible, but nothing in it could be typed in or clicked. Focus moves
  * into the prompt, Tab stays inside it, and focus goes back where it was when the prompt goes.
  */
-export function PromptLayer({ labelledBy, children }: { labelledBy: string; children: ReactNode }) {
+export function PromptLayer({
+  labelledBy,
+  describedBy,
+  children,
+}: {
+  labelledBy: string
+  describedBy?: string
+  children: ReactNode
+}) {
   const [node, setNode] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -36,6 +44,7 @@ export function PromptLayer({ labelledBy, children }: { labelledBy: string; chil
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
         tabIndex={-1}
         onKeyDown={(event) => {
           keepTabInside(event, event.currentTarget)

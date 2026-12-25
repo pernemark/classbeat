@@ -95,7 +95,7 @@ export function TwoFactor() {
   }
   const regenerate = () => {
     send('codes', async (listener) => {
-      const fresh = await guard(() => regenerateRecoveryCodes(listener))
+      const fresh = await guard({ text: 'guard.do.newCodes' }, regenerateRecoveryCodes, listener)
       setCodes(fresh)
       setStatus({ totpEnabled: true, recoveryCodesLeft: fresh.length })
     })
@@ -103,7 +103,7 @@ export function TwoFactor() {
   const remove = () => {
     setConfirmingRemove(false)
     send('off', async (listener) => {
-      await guard(() => removeTotp(listener))
+      await guard({ text: 'mfa.remove' }, removeTotp, listener)
       setCodes(null)
       setStatus(OFF)
       await refresh()
