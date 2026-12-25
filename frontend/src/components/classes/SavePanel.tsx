@@ -17,6 +17,7 @@ export function SaveActions({ flow }: { flow: SaveFlow }) {
   if (flow.mode !== null) return null
   return (
     <div
+      data-action-bar=""
       role="group"
       aria-label={t('ws.saveBar')}
       // On a phone the same buttons are a bar at the foot of the screen, so Save is in reach on both tabs.

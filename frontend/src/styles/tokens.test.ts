@@ -180,6 +180,11 @@ describe('contrast', () => {
     expect([light['action-hover'], dark['action-hover']]).toEqual(['#3a3a38', '#d9d9d5'])
   })
 
+  it('paper has the light values, whatever the theme (print)', () => {
+    const paper = { ...dark, ...tokens(block(tokensCss, '  :root[data-theme]')) }
+    for (const key of Object.keys(light)) expect(paper[key], key).toBe(light[key])
+  })
+
   it('the system theme (light device) has the same values as light, for every token key', () => {
     const keys = [...new Set([...Object.keys(light), ...Object.keys(system)])]
     expect(keys.length).toBeGreaterThan(20)

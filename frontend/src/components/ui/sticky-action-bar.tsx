@@ -19,8 +19,9 @@ export function StickyActionBar({
 }) {
   return (
     <>
-      <div aria-hidden="true" className="h-bar lg:hidden" />
+      <div aria-hidden="true" data-action-bar="" className="h-bar lg:hidden" />
       <section
+        data-action-bar=""
         aria-label={label}
         className={cn(
           'z-20 flex flex-col gap-3 border-line bg-surface p-4',
