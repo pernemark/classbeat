@@ -166,3 +166,7 @@ Section 2 named colours, type and theme. These were settled when it was built.
   card's delete is a quiet icon in its top right corner.
 - **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
   mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.
+- **The sweep (the same day).** Signed out on a phone the header is one row and the language picker is at the foot of the page, with a
+  globe. The Landing's example keeps its songs and not a second drawing; the hero's ride has a text alternative. Below 360 px the
+  account tabs are two columns. In forced colours the chosen, current and filled things take the system's highlight. Paper gets the
+  light colours and no site chrome.
