@@ -39,6 +39,7 @@ export function shownClass({
     segments: preview?.segments ?? revision?.segments ?? null,
     title: preview?.name ?? revision?.name ?? classTitle,
     version: waiting?.id ?? viewingId ?? '',
-    rideSongs: viewingId === currentId ? (list?.songs ?? null) : null,
+    // A list's designed class goes with its own songs, whatever version is being viewed.
+    rideSongs: preview !== null || viewingId === currentId ? (list?.songs ?? null) : null,
   }
 }
