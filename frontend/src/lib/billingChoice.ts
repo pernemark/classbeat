@@ -59,3 +59,20 @@ export function doneKey(kind: ChoiceKind): CatalogueKey {
   if (kind === 'buy' || kind === 'upgrade') return 'plan.done.now'
   return kind === 'resume' ? 'plan.done.resume' : 'plan.done.scheduled'
 }
+
+/** Whether the plan is already what the choice asked for: what a lost answer would have said. */
+export function carriedOut(billing: Billing, choice: Choice): boolean {
+  const sub = billing.subscription
+  if (sub === null || sub.status !== 'active') return false
+  if (choice.kind === 'cancel') return sub.cancelAtEnd
+  if (choice.kind === 'downgrade') return sub.nextPlan === choice.plan
+  return sub.plan === choice.plan && (choice.kind !== 'resume' || !scheduled(sub))
+}
+
+/**
+ * Whether confirming charges at once, with the plan changing only later: an upgrade of a Paddle subscription.
+ * The plan then looks unchanged although it may be paid for, so one with no answer is never offered again.
+ */
+export function chargedBeforeShown(choice: Choice, sub: Subscription | null): boolean {
+  return choice.kind === 'upgrade' && sub !== null && sub.provider !== 'dummy'
+}

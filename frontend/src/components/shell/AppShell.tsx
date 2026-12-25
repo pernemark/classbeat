@@ -1,6 +1,7 @@
 import { LegalFooter } from '../../pages/legal/LegalFooter'
 import { useRef, type ReactNode } from 'react'
 import { useSession } from '../../auth/SessionContext'
+import { DeletionContext, useDeletionFlow } from '../../auth/useDeletion'
 import { SignOutContext, useSignOut, useSignOutFlow } from '../../auth/useSignOut'
 import { useT } from '../../i18n/I18n'
 import { useLayout } from '../../hooks/useLayout'
@@ -10,6 +11,7 @@ import { SessionUnread } from '../SessionUnread'
 import { AvatarMenu } from './AvatarMenu'
 import { PhoneSignInNotice } from './PhoneSignInNotice'
 import { BrandLink } from './BrandLink'
+import { DeletionNotice } from './DeletionNotice'
 import { FocusHeader } from './FocusHeader'
 import { SignedOutHeader } from './SignedOutHeader'
 import { SignOutNotice } from './SignOutNotice'
@@ -59,7 +61,9 @@ function Frame({ top, mainClass, alert, bottom, children }: FrameProps) {
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SignOutContext value={useSignOutFlow()}>
-      <Shell>{children}</Shell>
+      <DeletionContext value={useDeletionFlow()}>
+        <Shell>{children}</Shell>
+      </DeletionContext>
     </SignOutContext>
   )
 }
@@ -84,6 +88,7 @@ function Shell({ children }: { children: ReactNode }) {
         alert={
           <>
             <SignOutNotice />
+            <DeletionNotice />
             {status === 'error' ? <SessionUnread /> : null}
           </>
         }
@@ -101,6 +106,7 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <PhoneSignInNotice busy={busy} onSignOut={signOutHere} />
       <SignOutNotice />
+      <DeletionNotice />
     </>
   )
 

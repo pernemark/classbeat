@@ -1,13 +1,15 @@
 import { useState } from 'react'
-import { listPasskeys, removePasskey, renamePasskey } from '../../api/passkeys'
+import { listPasskeys, removePasskey, renamePasskey, type PasskeyList } from '../../api/passkeys'
 import { passkeyErrorMessage, registerPasskey } from '../../auth/passkeyCeremony'
 import { useGuard } from '../../auth/prompts'
 import { passkeysSupported } from '../../auth/webauthn'
+import { isGone, useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
-import { Field, Notice, Section, useAction } from '../forms'
+import { Field, Notice, Section } from '../forms'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
+import { WriteUnknown } from '../WriteUnknown'
 import { useSession } from '../../auth/SessionContext'
 import { PasskeyRow } from './PasskeyRow'
 
@@ -24,9 +26,10 @@ export function Passkeys() {
 function PasskeysCard() {
   const t = useT()
   const guard = useGuard()
-  const action = useAction()
   const read = useRead(listPasskeys)
-  const { data: state, failure, reading, retry, reload } = read
+  const { data: state, failure, reading, retry, reload, replace } = read
+  const action = useCheckedWrite({ read: listPasskeys, show: replace })
+  const [adding, setAdding] = useState(false)
   // Without the list, only a user who is offered passkeys is told it could not be read.
   const offered = useSession().session?.passkeys === true
   const [name, setName] = useState('')
@@ -41,30 +44,44 @@ function PasskeysCard() {
   }
   if (!state.enabled && state.passkeys.length === 0) return null
 
+  const listed = async (seen: PasskeyList | null) => {
+    if (seen === null) await reload()
+  }
   const add = () => {
-    void action.run(async () => {
-      // One guard around the whole ceremony: after a re-authentication it starts afresh.
-      await guard(() => registerPasskey(name.trim() === '' ? undefined : name.trim()))
-      setName('')
-      await reload()
-    }, passkeyErrorMessage)
+    const before = new Set(state.passkeys.map((passkey) => passkey.id))
+    const label = name.trim() === '' ? undefined : name.trim()
+    setAdding(true)
+    // One guard around the whole ceremony: after a re-authentication it starts afresh.
+    void action.send((listener) => guard(() => registerPasskey(label, listener)), {
+      went: (seen) => seen.passkeys.some((passkey) => !before.has(passkey.id)),
+      done: async (_answer, seen) => {
+        setName('')
+        await listed(seen)
+      },
+      describe: passkeyErrorMessage,
+    })
   }
   const rename = (id: string, label: string) => {
-    void action.run(async () => {
-      await guard(() => renamePasskey(id, label))
-      await reload()
+    setAdding(false)
+    void action.send((listener) => guard(() => renamePasskey(id, label, listener)), {
+      went: (seen) => seen.passkeys.some((passkey) => passkey.id === id && passkey.label === label.trim()),
+      done: (_answer, seen) => listed(seen),
     })
   }
   const remove = (id: string) => {
-    void action.run(async () => {
-      await guard(() => removePasskey(id))
-      await reload()
+    setAdding(false)
+    void action.send((listener) => guard(() => removePasskey(id, listener)), {
+      about: id,
+      went: (seen) => !seen.passkeys.some((passkey) => passkey.id === id),
+      already: isGone,
+      done: (_answer, seen) => listed(seen),
     })
   }
   const full = state.passkeys.length >= state.max
   return (
     <Section title={t('passkey.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} texts={adding ? { lost: 'unknown.passkey.lost' } : undefined} />
       <ReadStale read={read} />
       {state.enabled ? <p>{t('passkey.intro')}</p> : <Notice>{t('passkey.off')}</Notice>}
       {state.passkeys.length === 0 ? (
