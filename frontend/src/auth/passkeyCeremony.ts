@@ -6,8 +6,11 @@ import {
   registerStart,
   signinFinish,
   signinStart,
+  type CredentialJson,
   type Passkey,
 } from '../api/passkeys'
+import type { Listener } from '../api/deadline'
+import type { SignedIn } from '../api/signedIn'
 import { t } from '../i18n/t'
 import {
   createCredential,
@@ -40,27 +43,38 @@ export async function registerPasskey(label: string | undefined): Promise<Passke
   return passkey
 }
 
-export interface SignInOutcome {
-  role: string
+export interface SignInOutcome extends SignedIn {
   crossPlatform: boolean
 }
 
+/** A passkey the user chose for signing in, not sent yet. */
+export interface PickedPasskey {
+  options: CredentialJson
+  got: CeremonyResult
+}
+
 /**
- * Signs in with a passkey. `conditional` offers it through the email field's autofill and waits
- * for the user; `signal` stops that wait. A credential the server does not know (`passkey_unknown`)
- * is reported to the passkey manager so it can drop the entry, then the error goes on.
+ * The browser's part of a passkey sign-in. `conditional` offers it through the email field's autofill
+ * and waits for the user, who may take any time; `signal` stops that wait.
  */
-export async function signInWithPasskey(
+export async function pickPasskey(
   mode: { conditional: boolean; signal?: AbortSignal } = { conditional: false },
-): Promise<SignInOutcome> {
+): Promise<PickedPasskey> {
   const options = await signinStart()
   const got = await getCredential(options, {
     ...(mode.conditional ? { mediation: 'conditional' as const } : {}),
     ...(mode.signal ? { signal: mode.signal } : {}),
   })
+  return { options, got }
+}
+
+/**
+ * Sends the chosen passkey. A credential the server does not know (`passkey_unknown`) is reported to
+ * the passkey manager so it can drop the entry, then the error goes on.
+ */
+export async function finishPasskey({ options, got }: PickedPasskey, listener: Listener): Promise<SignInOutcome> {
   try {
-    const { role } = await signinFinish(got.json)
-    return { role, crossPlatform: got.crossPlatform }
+    return { ...(await signinFinish(got.json, listener)), crossPlatform: got.crossPlatform }
   } catch (error) {
     await reportUnknown(error, options, got)
     throw error

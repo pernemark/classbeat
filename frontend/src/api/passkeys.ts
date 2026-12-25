@@ -1,6 +1,8 @@
-import { del, get, post, request } from './client'
+import { del, get, post, postGivingUp, postListening, request } from './client'
 import { count, flag, list, object, optionalText, strings, text } from './decode'
 import type { Listener } from './deadline'
+import { sessionWrite } from './sessionWrites'
+import { signedInOf, type SignedIn } from './signedIn'
 
 // Endpoints of ADR 0019 (backend/src/classbeat/auth/passkey_*_routes.py). The credentials the
 // browser makes travel as the `toJSON()` form of a PublicKeyCredential; the server verifies
@@ -56,14 +58,17 @@ export async function removePasskey(id: string): Promise<void> {
 }
 
 /** The `publicKey` options of a ceremony, in the JSON form the browser parses. */
-async function options(path: string): Promise<CredentialJson> {
-  const body = object(await post(path), 'passkey options')
-  return object(body.publicKey, 'publicKey')
+function optionsOf(answer: unknown): CredentialJson {
+  return object(object(answer, 'passkey options').publicKey, 'publicKey')
 }
 
-export const registerStart = (): Promise<CredentialJson> => options('/api/auth/passkeys/register/start')
-export const signinStart = (): Promise<CredentialJson> => options('/api/auth/passkeys/signin/start')
-export const reauthStart = (): Promise<CredentialJson> => options('/api/auth/passkeys/reauth/start')
+export const registerStart = async (): Promise<CredentialJson> => optionsOf(await post('/api/auth/passkeys/register/start'))
+
+// These two only store a challenge that ends by itself: a start with no answer is given up.
+export const signinStart = async (): Promise<CredentialJson> =>
+  optionsOf(await postGivingUp('/api/auth/passkeys/signin/start'))
+export const reauthStart = async (): Promise<CredentialJson> =>
+  optionsOf(await postGivingUp('/api/auth/passkeys/reauth/start'))
 
 export async function registerFinish(credential: CredentialJson, label?: string): Promise<Passkey> {
   const body = await post('/api/auth/passkeys/register/finish', {
@@ -73,9 +78,11 @@ export async function registerFinish(credential: CredentialJson, label?: string)
   return decodePasskey(body)
 }
 
-export async function signinFinish(credential: CredentialJson): Promise<{ role: string }> {
-  const body = object(await post('/api/auth/passkeys/signin/finish', { credential }), 'sign-in')
-  return { role: text(body, 'role') }
+export async function signinFinish(credential: CredentialJson, listener: Listener): Promise<SignedIn> {
+  const answer = await sessionWrite('in', (signal) =>
+    postListening('/api/auth/passkeys/signin/finish', { credential }, listener, signal),
+  )
+  return signedInOf(answer)
 }
 
 /** Replaces the session, so it is never given up once sent (`deadline.ts`). */

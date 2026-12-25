@@ -43,8 +43,10 @@ from classbeat.config_roles import (  # noqa: F401 (re-exported from classbeat.c
 )
 from classbeat.config_secrets import (  # noqa: F401 (re-exported from classbeat.config)
     DEFAULT_SECRETS_DIR,
+    MIN_APP_SECRET_BYTES,
     SecretFilesSettingsSource,
     WithoutSecretsSource,
+    check_app_secret,
     logger,
     read_files,
     secrets_dir,
@@ -58,6 +60,7 @@ from classbeat.config_turnstile import (  # noqa: F401 (re-exported from classbe
 )
 from classbeat.config_turnstile import check_secret_key as check_turnstile_secret_key
 from classbeat.config_turnstile import check_settings as check_turnstile_settings
+from classbeat.operator_words import SettingRefused
 from classbeat.spotdown.key_policy import check_key as check_spotdown_service_key
 from classbeat.swedebeat_gateway.key_policy import check_key as check_swedebeat_gateway_key
 
@@ -99,7 +102,6 @@ SECRET_FILE_VARIABLES = {"swedebeat_gateway_key": "CLASSBEAT_SWEDEBEAT_GATEWAY_K
 BYTE_EXACT_SECRET_FIELDS = frozenset(
     {"database_password", "database_owner_password", "database_maint_password"}
 )
-MIN_APP_SECRET_BYTES = 32
 
 
 def read_secret_files(
@@ -229,9 +231,7 @@ class Settings(
     @field_validator("app_secret_key")
     @classmethod
     def _check_app_secret_key(cls, value: SecretStr | None) -> SecretStr | None:
-        if value is not None and len(value.get_secret_value().encode()) < MIN_APP_SECRET_BYTES:
-            raise ValueError(f"app_secret_key must be at least {MIN_APP_SECRET_BYTES} bytes long")
-        return value
+        return check_app_secret(value)
 
     @field_validator("anthropic_api_key", "openai_api_key", "deepseek_api_key")
     @classmethod
@@ -308,7 +308,7 @@ class Settings(
     @model_validator(mode="after")
     def _prod_needs_https(self) -> "Settings":
         if self.environment == "prod" and not self.public_base_url.startswith("https://"):
-            raise ValueError("public_base_url must be https:// when environment is prod")
+            raise SettingRefused("public_base_url must be https:// when environment is prod")
         return self
 
     @model_validator(mode="after")

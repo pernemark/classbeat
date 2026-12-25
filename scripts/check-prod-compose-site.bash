@@ -15,7 +15,7 @@ sfail() { echo "check-prod-compose: $site_label: $*" >&2; return 1; }
 
 # site_directives FILE: one tab-separated record per token run, in file order:
 #   D<TAB>ctx<TAB>name<TAB>arg...   a directive (ctx: empty, server, server/location)
-#   B<TAB>ctx<TAB>name<TAB>arg...   a block opens (only `server`, then `location` inside it)
+#   B<TAB>ctx<TAB>name<TAB>arg...   a block opens (`map`, or `server` and then `location` inside it)
 #   E<TAB>ctx                       a block closed (ctx: where we are now)
 #   ERR<TAB>message                 not readable (exit 1)
 # Tokens as nginx reads them: whitespace separates; `#` starts a comment only at the start of a token;
@@ -43,10 +43,12 @@ site_directives() {
         if (c == ";") { if (nt == 0) err("unexpected ;"); emit("D"); i++; continue }
         if (c == "{") {
           if (nt == 0) err("unexpected {")
-          if (depth == 0 && !(tk[1] == "server" && nt == 1)) err("only a server block is read at the top of this file")
+          if (depth == 0 && !(tk[1] == "server" && nt == 1) && !(tk[1] == "map" && nt == 3)) err("only a server block and a map are read at the top of this file")
+          if (ctx == "map") err("no block inside a map")
           if (depth == 1 && tk[1] != "location") err("only location blocks are read inside the server")
           if (depth >= 2) err("no block inside a location")
-          emit("B"); depth++; ctx = (depth == 1 ? "server" : "server/location"); i++; continue
+          if (depth == 0) top = tk[1]
+          emit("B"); depth++; ctx = (depth == 1 ? top : "server/location"); i++; continue
         }
         if (c == "}") {
           if (nt > 0) err("missing ; before }")
@@ -90,18 +92,45 @@ site_directives() {
 # shellcheck disable=SC2016  # literal nginx variables, not shell ones
 site_verdict() {
   timeout 30 awk -F'\t' -v live="$1" '
-    BEGIN { rih = 0; cfinc = 0 }
+    # The access log names a request only by its path (#1648). These are the variables that hold
+    # nothing else a visitor chose; $request, $uri, $request_uri, $args, $host and $http_* do.
+    BEGIN { rih = 0; cfinc = 0
+      n = split("remote_addr time_local time_iso8601 msec request_method classbeat_path status body_bytes_sent bytes_sent request_length request_time upstream_status upstream_connect_time upstream_header_time upstream_response_time ssl_protocol ssl_cipher server_name server_port connection connection_requests", names, " ")
+      for (k = 1; k <= n; k++) logged[names[k]] = 1
+      logrule = "the access log names a request only by $classbeat_path, the path the map of the sample cuts (#1648)"
+    }
     function bad(m) { print m; nbad++ }
     function fin() { if (inloc) { if (sse && !buf) bad("the SSE location needs proxy_buffering off"); if (sse && !rt) bad("the SSE location needs proxy_read_timeout of at least 900s") } inloc = 0 }
     { kind = $1; ctx = $2; name = $3; a1 = tolower($4); args = ""
       for (k = 4; k <= NF; k++) args = args (k > 4 ? " " : "") $k }
     kind == "B" {
       if (name == "server") nserver++
+      else if (name == "map") { nmap++; if (NF != 5 || $4 != "$request_uri" || $5 != "$classbeat_path") bad("one map only, of $request_uri to $classbeat_path: " logrule) }
       else { fin(); inloc = 1; buf = 0; rt = 0; sse = (index(args, "events") > 0) }
       next
     }
     kind == "E" { fin(); next }
     kind != "D" { next }
+    ctx == "map" {
+      if (name == "default" && NF == 4 && $4 == "other") mapdefault++
+      else if (name == "~^(?<classbeat_plain>/[A-Za-z0-9/._-]*)" && NF == 4 && $4 == "$classbeat_plain") mapcut++
+      else bad("another entry in the map of $classbeat_path: " logrule)
+      next
+    }
+    name == "set" && a1 == "$classbeat_path" { bad("$classbeat_path is set again: " logrule) }
+    name == "log_format" {
+      if (ctx != "") bad("log_format belongs at the top of the file")
+      formats[$4] = 1; rest = args
+      while (match(rest, /\$[A-Za-z0-9_]+/)) {
+        if (!(substr(rest, RSTART + 1, RLENGTH - 1) in logged)) badlog = 1
+        rest = substr(rest, RSTART + RLENGTH)
+      }
+    }
+    name == "access_log" && a1 != "off" {
+      if (ctx == "server") nlog++
+      if (!($5 in formats)) bad("access_log uses a log_format of this file, defined above it (any other holds the whole request line): " logrule)
+    }
+    name == "access_log" && a1 == "off" && ctx == "server" { nlog++ }
     index(args, "proxy_add_x_forwarded_for") { bad("never append to a visitor X-Forwarded-For (no proxy_add_x_forwarded_for)") }
     name == "proxy_set_header" {
       if (ctx == "server/location") bad("a location sets proxy_set_header (it replaces every inherited one, X-Forwarded-For included): set none there")
@@ -144,6 +173,9 @@ site_verdict() {
     ctx == "server/location" && name == "proxy_buffering" && a1 == "off" { buf = 1 }
     ctx == "server/location" && name == "proxy_read_timeout" && $4 ~ /^(9[0-9][0-9]|[1-9][0-9][0-9][0-9]+)s$/ { rt = 1 }
     END {
+      if (nmap != 1 || mapdefault != 1 || mapcut != 1) bad("exactly the map of the sample: " logrule)
+      if (badlog) bad("log_format holds a variable that can carry a query, a header or a cookie: " logrule)
+      if (!nlog) bad("access_log in the server (the inherited one holds the whole request line): " logrule)
       if (nserver != 1) bad("exactly one server block (found " nserver + 0 ")")
       if (nxff != 1) bad("exactly one proxy_set_header X-Forwarded-For (found " nxff + 0 ")")
       else if (badxff) bad("X-Forwarded-For must be overwritten with $remote_addr, once, in the server and in no location")
@@ -205,23 +237,24 @@ nginx_log_summary() {   # nginx_log_summary LOG
 # nginx -t on FILE with stand-ins for swag's ssl.conf and the Cloudflare list. Needs the Docker daemon
 # and the nginx image (pulled from Docker Hub on first use, runbook section 9). On a failure only
 # nginx_log_summary is printed, never the log.
+nginx_site_run() {   # nginx_site_run COMMAND: in the image, with the files nginx_site_t wrote and a certificate
+  docker run --rm --network none \
+    -v "$dir/nginx/site.conf:/config/nginx/proxy-confs/classbeat.subdomain.conf:ro" \
+    -v "$dir/nginx/ssl.conf:/config/nginx/ssl.conf:ro" \
+    -v "$dir/nginx/cf_real-ip.conf:/config/nginx/cf_real-ip.conf:ro" \
+    -v "$dir/nginx/nginx.conf:/check/nginx.conf:ro" \
+    "$nginx_image" sh -c 'set -e; mkdir -p /config/log/nginx
+      openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=classbeat.example.test -days 1 \
+        -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
+      '"$1"
+}
 nginx_site_t() {   # nginx_site_t FILE
   mkdir -p "$tmp/nginx"
   printf 'ssl_certificate /tmp/cert.pem;\nssl_certificate_key /tmp/key.pem;\n' > "$tmp/nginx/ssl.conf"
   printf 'set_real_ip_from 173.245.48.0/20;\n' > "$tmp/nginx/cf_real-ip.conf"
-  printf 'events {}\nhttp {\n  resolver 127.0.0.11;\n  include /config/nginx/proxy-confs/classbeat.subdomain.conf;\n}\n' > "$tmp/nginx/nginx.conf"
+  printf 'events {}\nhttp {\n  resolver 127.0.0.11;\n  resolver_timeout 1s;\n  include /config/nginx/proxy-confs/classbeat.subdomain.conf;\n}\n' > "$tmp/nginx/nginx.conf"
   cp "$1" "$tmp/nginx/site.conf" || { sfail "cannot copy it (readable by this user?)"; return 1; }
-  nginx_t() {
-    docker run --rm --network none \
-      -v "$dir/nginx/site.conf:/config/nginx/proxy-confs/classbeat.subdomain.conf:ro" \
-      -v "$dir/nginx/ssl.conf:/config/nginx/ssl.conf:ro" \
-      -v "$dir/nginx/cf_real-ip.conf:/config/nginx/cf_real-ip.conf:ro" \
-      -v "$dir/nginx/nginx.conf:/check/nginx.conf:ro" \
-      "$nginx_image" sh -c 'set -e; mkdir -p /config/log/nginx
-        openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=classbeat.example.test -days 1 \
-          -keyout /tmp/key.pem -out /tmp/cert.pem 2>/dev/null
-        nginx -t -q -c /check/nginx.conf' >"$tmp/nginx.log" 2>&1
-  }
+  nginx_t() { nginx_site_run 'nginx -t -q -c /check/nginx.conf' >"$tmp/nginx.log" 2>&1; }
   if ! nginx_t; then
     # nginx -t opens its listening sockets; a kernel without IPv6 (some VMs) cannot open [::]:443.
     # Only then, check the rest without that one line and say so.

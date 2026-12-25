@@ -5,7 +5,8 @@ Pure: no I/O.
 ``409 stale_revision``) and **one** operation, by ``op``:
 
 - the workout: ``drag {block, delta_sec}``, ``move {block, direction}``, ``split {block,
-  offset_sec}``, ``merge {block}``, ``set {block, field, value}``, ``duration {total_sec}``;
+  offset_sec}``, ``merge {block}``, ``set {block, field, value}``, ``duration {total_sec}``, and ``steps
+  {steps}``: 2 to 64 of ``drag`` and ``set`` as one edit, all or none (#1661);
 - the overlay: ``lock {block, scope}``, ``unlock {block}``, ``anchor {block, edge, event: {piece,
   source_ms, kind}}``, ``remove_anchor {block, edge}``, ``use_ai_value {block, field}``,
   ``clear_all``;
@@ -69,6 +70,17 @@ class Duration(BaseModel):
     model_config = _STRICT
     op: Literal["duration"]
     total_sec: Annotated[StrictInt, Field(ge=60, le=4 * 3600)]
+
+
+class Steps(BaseModel):
+    """One change of a part of the class, which is several blocks (#1661)."""
+
+    model_config = ConfigDict(extra="forbid")
+    op: Literal["steps"]
+    steps: Annotated[
+        list[Annotated[Drag | SetAttribute, Field(discriminator="op")]],
+        Field(min_length=2, max_length=64),
+    ]
 
 
 class LockBlock(BaseModel):
@@ -148,6 +160,7 @@ Edit = Annotated[
     | Merge
     | SetAttribute
     | Duration
+    | Steps
     | LockBlock
     | Unlock
     | AnchorBlock
@@ -159,7 +172,7 @@ Edit = Annotated[
     | PinClear,
     Field(discriminator="op"),
 ]
-WORKOUT_OPS = frozenset({"drag", "move", "split", "merge", "set", "duration"})
+WORKOUT_OPS = frozenset({"drag", "move", "split", "merge", "set", "duration", "steps"})
 PIN_OPS = frozenset({"pin_set", "pin_confirm", "pin_clear"})
 
 

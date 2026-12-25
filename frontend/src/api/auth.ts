@@ -1,7 +1,8 @@
 import { resolveBrowserLocale } from '../i18n/locales'
 import { clearSubmittedInputs } from '../lib/submittedInput'
 import { captchaField, decodeCaptcha, type CaptchaConfig } from './captcha'
-import { del, get, post, readSessionJson } from './client'
+import { del, get, post, postGivingUp, postListening, readSessionJson } from './client'
+import type { Listener } from './deadline'
 import {
   flag,
   list,
@@ -10,11 +11,14 @@ import {
   strings,
   text,
 } from './decode'
+import { sessionWrite } from './sessionWrites'
+import { signedInOf, type SignedIn } from './signedIn'
 
 export type { CaptchaAction, CaptchaConfig } from './captcha'
 
 // Endpoints of ADR 0003 (backend/src/classbeat/auth/*_routes.py); two-factor and "confirm it is you"
-// are in `mfa.ts`. Every answer is decoded and checked here, so pages only see typed values.
+// are in `mfa.ts`. Every answer is decoded and checked here, so pages only see typed values. A write that
+// takes a `Listener` is never given up once sent (`deadline.ts`); its page says what may have happened.
 
 export interface SessionUser {
   id: string
@@ -26,6 +30,8 @@ export interface SessionUser {
 }
 
 export interface SessionDetails {
+  /** Another one after a new sign-in, so a page can tell whether its sign-in went through. */
+  id: string
   expiresAt: string
   recentAuth: boolean
   mfa: boolean
@@ -64,6 +70,7 @@ export async function getSession(signal?: AbortSignal): Promise<SessionState> {
       locale: optionalText(user, 'locale'),
     },
     session: {
+      id: text(session, 'id'),
       expiresAt: text(session, 'expires_at'),
       recentAuth: flag(session, 'recent_auth'),
       mfa: flag(session, 'mfa'),
@@ -81,92 +88,43 @@ export async function signUp(input: {
   password: string
   inviteCode: string
   captchaToken?: string | null
-}): Promise<void> {
-  await post('/api/auth/signup', {
+}, listener: Listener): Promise<void> {
+  await postListening('/api/auth/signup', {
     email: input.email,
     password: input.password,
     invite_code: input.inviteCode === '' ? null : input.inviteCode,
     locale: resolveBrowserLocale(),
     ...captchaField(input.captchaToken),
-  })
+  }, listener)
 }
 
-export async function confirmSignUp(token: string, password: string | null): Promise<void> {
-  await post('/api/auth/signup/confirm', { token, password })
+export async function confirmSignUp(token: string, password: string | null, listener: Listener): Promise<void> {
+  await postListening('/api/auth/signup/confirm', { token, password }, listener)
 }
 
 export async function login(
   email: string,
   password: string,
-  captchaToken?: string | null,
-): Promise<{ role: string }> {
-  const body = object(
-    await post('/api/auth/login', { email, password, ...captchaField(captchaToken) }),
-    'login',
+  captchaToken: string | null,
+  listener: Listener,
+): Promise<SignedIn> {
+  const answer = await sessionWrite('in', (signal) =>
+    postListening('/api/auth/login', { email, password, ...captchaField(captchaToken) }, listener, signal),
   )
-  return { role: text(body, 'role') }
+  return signedInOf(answer)
 }
 
-export async function logout(): Promise<void> {
-  await post('/api/auth/logout')
+export async function logout(listener: Listener): Promise<void> {
+  await sessionWrite('out', (signal) => postListening('/api/auth/logout', {}, listener, signal))
   clearSubmittedInputs()
 }
 
-export async function logoutAll(): Promise<void> {
-  await post('/api/auth/logout-all')
+export async function logoutAll(listener: Listener): Promise<void> {
+  await sessionWrite('out', (signal) => postListening('/api/auth/logout-all', {}, listener, signal))
   clearSubmittedInputs()
 }
 
-// --- password reset and change ---------------------------------------------------------
-
-export async function requestPasswordReset(email: string, captchaToken?: string | null): Promise<void> {
-  await post('/api/auth/password/reset/request', { email, ...captchaField(captchaToken) })
-}
-
-export interface LinkedMethod {
-  id: string
-  provider: string
-}
-
-export interface ResetPasskey {
-  id: string
-  label: string
-}
-
-export interface ResetInfo {
-  methods: LinkedMethod[]
-  /** Listed whatever the passkeys flag says: a reset must show a planted passkey (ADR 0019 section 9). */
-  passkeys: ResetPasskey[]
-}
-
-export async function resetInfo(token: string): Promise<ResetInfo> {
-  const body = object(await post('/api/auth/password/reset/info', { token }), 'reset info')
-  const methods = list(body, 'methods').map((row) => {
-    const item = object(row, 'method')
-    return { id: text(item, 'id'), provider: text(item, 'provider') }
-  })
-  const passkeys = list(body, 'passkeys').map((row) => {
-    const item = object(row, 'passkey')
-    return { id: text(item, 'id'), label: text(item, 'label') }
-  })
-  return { methods, passkeys }
-}
-
-/** `keepMethods`: the listed methods the user left unticked. The server deletes every other
- * linked method, so one linked after the page loaded never survives the reset (#639). `keepPasskeys` is the same for the passkeys the page listed. */
-export async function completeReset(
-  token: string,
-  password: string,
-  keepMethods: string[],
-  keepPasskeys: string[],
-): Promise<void> {
-  await post('/api/auth/password/reset/complete', {
-    token,
-    password,
-    keep_methods: keepMethods,
-    keep_passkeys: keepPasskeys,
-  })
-}
+// --- password change (the reset is in `passwordReset.ts`) ---------------------------------
 
 export async function changePassword(newPassword: string): Promise<void> {
   await post('/api/auth/password/change', { new_password: newPassword })
@@ -178,14 +136,14 @@ export async function requestEmailChange(newEmail: string): Promise<void> {
   await post('/api/auth/email/change', { new_email: newEmail })
 }
 
-export async function confirmEmailChange(token: string): Promise<string> {
-  const body = object(await post('/api/auth/email/confirm', { token }), 'email change')
+export async function confirmEmailChange(token: string, listener: Listener): Promise<string> {
+  const body = object(await postListening('/api/auth/email/confirm', { token }, listener), 'email change')
   return text(body, 'email')
 }
 
 /** The "this wasn't me" link of the notice to the old address (#1265): public, POST only. */
-export async function revertEmailChange(token: string): Promise<void> {
-  await post('/api/auth/email/revert', { token })
+export async function revertEmailChange(token: string, listener: Listener): Promise<void> {
+  await postListening('/api/auth/email/revert', { token }, listener)
 }
 
 // --- linked sign-in methods ------------------------------------------------------------
@@ -233,14 +191,17 @@ export async function getOAuthProviders(signal?: AbortSignal): Promise<string[]>
 /** `sign_in` never creates an account; only `sign_up` does, and only it carries an invite (#617). */
 export type OAuthPurpose = 'sign_in' | 'sign_up' | 'link' | 'reauth'
 
-/** The provider's authorization URL; the caller sends the browser there. */
+/**
+ * The provider's authorization URL; the caller sends the browser there. The server only prepares the round
+ * trip (`auth/oauth_routes.py`), whatever the purpose, so a start with no answer is given up.
+ */
 export async function startOAuth(
   provider: string,
   purpose: OAuthPurpose,
   extra: { inviteCode?: string; returnTo?: string } = {},
 ): Promise<string> {
   const body = object(
-    await post(`/api/auth/oauth/${encodeURIComponent(provider)}/start`, {
+    await postGivingUp(`/api/auth/oauth/${encodeURIComponent(provider)}/start`, {
       purpose,
       invite_code: extra.inviteCode ? extra.inviteCode : null,
       return_to: extra.returnTo ?? null,
@@ -266,12 +227,16 @@ export async function getPendingSignup(signal?: AbortSignal): Promise<PendingSig
   }
 }
 
-export async function submitPendingEmail(email: string, captchaToken?: string | null): Promise<void> {
-  await post('/api/auth/oauth/pending/email', {
-    email,
-    locale: resolveBrowserLocale(),
-    ...captchaField(captchaToken),
-  })
+export async function submitPendingEmail(
+  email: string,
+  captchaToken: string | null,
+  listener: Listener,
+): Promise<void> {
+  await postListening(
+    '/api/auth/oauth/pending/email',
+    { email, locale: resolveBrowserLocale(), ...captchaField(captchaToken) },
+    listener,
+  )
 }
 
 // --- devices, deletion and export ---------------------------------------------------------

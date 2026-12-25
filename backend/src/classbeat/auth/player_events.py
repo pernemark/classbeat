@@ -24,6 +24,7 @@ from classbeat.auth.oidc.event_subjects import event_subjects
 from classbeat.auth.oidc.provider import OidcConfigError, load_signer
 from classbeat.auth.oidc.signing import Signer
 from classbeat.config import Settings, secrets_dir
+from classbeat.operator_words import OperatorWords
 from classbeat.player import outbox
 from classbeat.player.event_policy import LOGOUT_TYPE, EventKind, logout_claims
 
@@ -59,7 +60,7 @@ class EventSigner:
         return self.signer.sign(claims, typ=LOGOUT_TYPE)
 
 
-class EventSignerRefused(RuntimeError):
+class EventSignerRefused(OperatorWords, RuntimeError):
     """The worker cannot sign the player events; the message names the setting or the file,
     never a key."""
 

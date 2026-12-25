@@ -9,6 +9,7 @@ import uuid
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from classbeat.classes.user_edit_model import EditIn
 from classbeat.design.edit_overlay_model import EMPTY, EditOverlay, Lock, Override
@@ -132,6 +133,79 @@ def test_setting_the_ai_value_again_drops_the_override() -> None:
     first = run(STATE, {"op": "set", "block": 1, "field": "zone", "value": 2 if zone != 2 else 3})
     back = run(after(STATE, first), {"op": "set", "block": 1, "field": "zone", "value": zone})
     assert back.overlay.records == []
+
+
+# --- several drags and sets as one edit (#1661) -------------------------------------------------
+
+
+def step(op_: str, at: int, value: object) -> dict[str, Any]:
+    if op_ == "drag":
+        return {"op": "drag", "block": at, "delta_sec": value}
+    return {"op": "set", "block": at, "field": op_, "value": value}
+
+
+def steps(*parts: dict[str, Any]) -> dict[str, Any]:
+    return {"op": "steps", "steps": list(parts)}
+
+
+def test_steps_give_a_block_time_that_a_later_block_loses() -> None:
+    made = run(STATE, steps(step("drag", 1, 30), step("drag", 0, 30)))
+    was, now = blocks(STATE.content), blocks(made.content)
+    assert total_sec(made.content) == total_sec(STATE.content)
+    # What is outside the three blocks has not moved at all.
+    assert [spans(made.content)[n] for n in range(COUNT) if n > 2] == [
+        spans(STATE.content)[n] for n in range(COUNT) if n > 2
+    ]
+    # The dragged ends are the fit's, at most a snap (6 s) from what was asked.
+    assert abs(now[0].end_ms - was[0].end_ms - 30_000) <= 6_000
+    assert abs(now[1].end_ms - was[1].end_ms - 30_000) <= 6_000
+    fitted = calc.fit(STATE, made.content, STATE.spec, None).content
+    assert [b.end_ms for b in blocks(fitted)[:2]] == [b.end_ms for b in now[:2]]
+    kept = [r for r in made.overlay.records if isinstance(r, Override)]
+    assert [(r.field, r.value, r.ai_value_at_set) for r in kept] == [
+        ("boundary", now[n].end_ms, was[n].end_ms) for n in (0, 1)
+    ]
+
+
+def test_steps_set_several_blocks_with_an_override_each() -> None:
+    zones = [b.interval["zone"] for b in blocks(STATE.content)]
+    new = {n: zones[n] - 1 if zones[n] == 7 else zones[n] + 1 for n in (1, 2)}
+    made = run(STATE, steps(*(step("zone", n, zone) for n, zone in new.items())))
+    assert spans(made.content) == spans(STATE.content)
+    assert {n: blocks(made.content)[n].interval["zone"] for n in new} == new
+    kept = [r for r in made.overlay.records if isinstance(r, Override)]
+    assert [(r.value, r.ai_value_at_set) for r in kept] == [(new[n], zones[n]) for n in (1, 2)]
+
+
+@pytest.mark.parametrize(
+    ("scope", "raw"),
+    [
+        ("timing", steps(step("drag", 2, 30), step("drag", 1, 30))),
+        ("attributes", steps(step("standing", 1, True), step("cue", 2, "Up"))),
+    ],
+)
+def test_steps_that_meet_a_lock_are_refused_whole(scope: str, raw: dict[str, Any]) -> None:
+    assert reason(locked_at(2, scope), raw) == "block_locked"
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        [step("zone", 1, 2)],  # one is a plain ``set``
+        [step("zone", 1, 2)] * 65,
+        [step("zone", 1, 2), {"op": "lock", "block": 1, "scope": "all"}],
+        [step("zone", 1, 2), {"op": "duration", "total_sec": 1200}],
+        [step("zone", 1, 2), steps(step("zone", 1, 2), step("zone", 2, 2))],
+    ],
+)
+def test_steps_are_two_to_64_drags_and_sets_only(parts: list[dict[str, Any]]) -> None:
+    with pytest.raises(ValidationError):
+        op(steps(*parts))
+
+
+def test_steps_with_a_value_the_schema_refuses_are_refused_whole() -> None:
+    raw = steps(step("standing", 1, True), step("zone", 2, 9))
+    assert reason(STATE, raw) in {"invalid_input", "invalid_edit"}
 
 
 # --- locks --------------------------------------------------------------------------------------

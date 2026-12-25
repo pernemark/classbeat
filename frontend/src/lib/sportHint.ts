@@ -83,9 +83,9 @@ const CYCLING_WORDS: ReadonlySet<string> = new Set([
   'cykeltur',
 ])
 
-/** The text's words, lower case: runs of letters and digits in any script, so "løb," is "løb". */
+/** The text's words, lower case: runs of letters and digits in any script, so "løb," is "løb". An "ö" typed as two characters is one. */
 export function words(text: string): string[] {
-  return text.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
+  return text.normalize('NFC').toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
 }
 
 /** Running when the text names running and no ride; Cycling otherwise. */

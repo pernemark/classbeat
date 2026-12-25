@@ -22,6 +22,7 @@ from classbeat.classes.user_edit_model import (
     RemoveAnchor,
     SetAttribute,
     Split,
+    Steps,
     Unlock,
     UseAiValue,
 )
@@ -50,6 +51,18 @@ def _others(state: EditState) -> list[Record]:
     return [r for r in state.overlay.records if not isinstance(r, OverlayPin)]
 
 
+def _sets(edit: Edit) -> list[SetAttribute]:
+    """The attributes ``edit`` sets: one for a ``set``, any number for ``steps``."""
+    parts = edit.steps if isinstance(edit, Steps) else [edit]
+    return [p for p in parts if isinstance(p, SetAttribute)]
+
+
+def _dragged(edit: Edit) -> list[int]:
+    """The blocks whose end ``edit`` drags, in class order."""
+    parts = edit.steps if isinstance(edit, Steps) else [edit]
+    return sorted({p.block for p in parts if isinstance(p, Drag)})
+
+
 def _structural(
     state: EditState, edit: Edit, timing: frozenset[int], attrs: frozenset[int]
 ) -> Edited | None:
@@ -67,6 +80,14 @@ def _structural(
     if isinstance(edit, Duration):
         calc.class_length(state, edit.total_sec)
         return edits.duration(base, edit.total_sec, timing)
+    if isinstance(edit, Steps):
+        steps = [
+            edits.Shift(p.block, p.delta_sec)
+            if isinstance(p, Drag)
+            else edits.Value(p.block, p.field, p.value)
+            for p in edit.steps
+        ]
+        return edits.together(base, steps, timing, attrs)
     return None
 
 
@@ -133,11 +154,11 @@ def _edited(
     if structural is None:
         raise EditRefused("invalid_input")
     placed, loose = moved(_others(state), state.content, structural)
-    if isinstance(edit, SetAttribute):
-        now = calc.attribute_value(state.content, edit.block, edit.field)
-        ai = recs.ai_value(placed, edit.block, edit.field, now)
+    for part in _sets(edit):
+        now = calc.attribute_value(state.content, part.block, part.field)
+        ai = recs.ai_value(placed, part.block, part.field, now)
         try:
-            placed = calc.upsert(placed, structural.content, edit.block, edit.field, edit.value, ai)
+            placed = calc.upsert(placed, structural.content, part.block, part.field, part.value, ai)
         except ValidationError:
             raise EditRefused("invalid_input") from None
     return structural.content, placed, loose
@@ -147,10 +168,11 @@ def _workout(state: EditState, edit: Edit, gates: PlanGates | None) -> EditResul
     timing, attrs = calc.locked(state)
     content, placed, loose = _edited(state, edit, timing, attrs)
     fitted, result, hints, _ = calc.fit(state, content, state.spec, gates)
-    if isinstance(edit, Drag):  # the dragged boundary takes the fitted end, checked again
-        at = edit.block
-        if set_end(content, at, blocks(fitted)[at].end_ms, timing):
-            _, result, hints, _ = calc.fit(state, content, state.spec, gates)
+    dragged = _dragged(edit)
+    # A dragged boundary takes the fitted end, and the whole is checked again.
+    if any([set_end(content, at, blocks(fitted)[at].end_ms, timing) for at in dragged]):
+        _, result, hints, _ = calc.fit(state, content, state.spec, gates)
+    for at in dragged:
         ai = recs.ai_value(placed, at, "boundary", blocks(state.content)[at].end_ms)
         placed = calc.upsert(placed, content, at, "boundary", blocks(content)[at].end_ms, ai)
     content = calc.normal(content)

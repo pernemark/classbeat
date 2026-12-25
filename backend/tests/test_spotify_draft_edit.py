@@ -166,6 +166,50 @@ async def test_a_stale_base_is_refused_with_the_current_id_and_stores_nothing(
     assert count(renv, class_id) == stored
 
 
+def two_zones(renv: ReviseEnv, class_id: UUID, base: object) -> dict[str, Any]:
+    """Two blocks set as one edit (#1661)."""
+    sets = [
+        {
+            "op": "set",
+            "block": at,
+            "field": "zone",
+            "value": other_zone(renv, class_id, base, at),
+        }
+        for at in (0, 1)
+    ]
+    return {"op": "steps", "steps": sets}
+
+
+async def test_several_steps_are_one_revision_and_one_undo(renv: ReviseEnv) -> None:
+    class_id, base = await renv.design()
+    steps = two_zones(renv, class_id, base)
+    made = await edit(renv, class_id, base, steps)
+    assert made.status_code == 200, made.text
+    new = UUID(made.json()["revision_id"])
+    assert (renv.current(class_id), count(renv, class_id)) == (new, 2)
+    assert [zone_of(renv, class_id, new, at) for at in (0, 1)] == [
+        s["value"] for s in steps["steps"]
+    ]
+    stored = row_of(renv, new)
+    assert (stored.parent_id, stored.provenance["edit"]) == (base, "steps")
+    assert bytes(stored.content_hash) == revision_hash(stored.content, overlay=stored.edit_overlay)
+    view = (await renv.browser.get(f"/api/classes/{class_id}/overlay")).json()
+    assert view["undo"]["revision_id"] == str(base)
+    # The same press sent again on the same base: an answer that was lost never makes a second one.
+    again = await edit(renv, class_id, base, steps)
+    assert again.json()["detail"]["reason"] == "stale_revision"
+    assert count(renv, class_id) == 2
+
+
+async def test_steps_whose_last_one_is_refused_store_nothing(renv: ReviseEnv) -> None:
+    class_id, base = await renv.design()
+    locked = await edit(renv, class_id, base, {"op": "lock", "block": 1, "scope": "all"})
+    current = UUID(locked.json()["revision_id"])
+    refused = await edit(renv, class_id, current, two_zones(renv, class_id, current))
+    assert (refused.status_code, refused.json()["detail"]["reason"]) == (409, "block_locked")
+    assert (renv.current(class_id), count(renv, class_id)) == (current, 2)
+
+
 async def test_a_locked_block_refuses_a_change_and_stores_nothing(renv: ReviseEnv) -> None:
     class_id, base = await renv.design()
     locked = await edit(renv, class_id, base, {"op": "lock", "block": 1, "scope": "all"})

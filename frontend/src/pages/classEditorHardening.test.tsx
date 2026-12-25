@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { CLASS_PATH, REV1, REV2 } from '../test/classFixtures'
 import { CURRENT_PATH, EDITS_PATH, EDIT_PAGE, HASH1, HASH2, PREVIEW_PATH, editorRoutes, overlayBody, previewRoutes, refusal, timelineBody } from '../test/editorApi'
@@ -45,6 +45,53 @@ describe('keyboard focus after an edit', () => {
       expect(document.activeElement).toBe(document.querySelector('[data-handle="0"]'))
     })
     expect(document.activeElement?.getAttribute('data-handle')).toBe('0')
+  })
+
+  it('is back on a handle that was focused the moment it came onto the page', async () => {
+    const api = fakeApi(editorRoutes({ [`POST ${EDITS_PATH}`]: { revision_id: REV2, number: 2, content_hash: HASH2, hints: [] } }))
+    // An observer runs as a microtask of the commit: before anything React puts off until after it.
+    let early: SVGElement | null = null
+    const observer = new MutationObserver(() => {
+      early = document.querySelector<SVGElement>('[data-handle="0"]')
+      if (early === null) return
+      observer.disconnect()
+      early.focus()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    renderAt(EDIT_PAGE)
+    await waitFor(() => { expect(early).not.toBeNull() })
+    const before = await handle(1)
+    expect(document.activeElement).toBe(before)
+    fireEvent.keyDown(before, { key: 'ArrowRight' })
+    fireEvent.keyDown(before, { key: 'Enter' })
+    await waitFor(() => { expect(api.to('GET', `${CLASS_PATH}/overlay`)).toHaveLength(2) })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(document.querySelector('[data-handle="0"]'))
+    })
+  })
+
+  const elsewhere: [string, () => HTMLElement][] = [
+    ['inside the editor', () => within(screen.getByTestId('block-list')).getAllByRole('button')[0] as HTMLElement],
+    ['outside the editor', () => screen.getAllByRole('link').find((link) => !screen.getByTestId('class-editor').contains(link)) as HTMLElement],
+  ]
+  it.each(elsewhere)('stays on a control %s that was focused while the edit ran', async (_where, find) => {
+    let answer: (body: object) => void = () => {}
+    const held = new Promise<object>((resolve) => { answer = resolve })
+    const api = fakeApi(editorRoutes({ [`POST ${EDITS_PATH}`]: () => held }))
+    renderAt(EDIT_PAGE)
+    const before = await handle(1)
+    before.focus()
+    fireEvent.keyDown(before, { key: 'ArrowRight' })
+    fireEvent.keyDown(before, { key: 'Enter' })
+    await waitFor(() => { expect(document.querySelector('[data-handle]')).toBeNull() }) // busy
+    const other = find()
+    other.focus()
+    expect(document.activeElement).toBe(other)
+    answer({ revision_id: REV2, number: 2, content_hash: HASH2, hints: [] })
+    await waitFor(() => { expect(api.to('GET', `${CLASS_PATH}/overlay`)).toHaveLength(2) })
+    await handle(1) // back: the page is idle again
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0))) // and its effects have run
+    expect(document.activeElement).toBe(other)
   })
 })
 

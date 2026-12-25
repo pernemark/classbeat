@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { revertEmailChange } from '../api/auth'
-import { ApiError } from '../api/client'
+import { ApiError, isUsedLink } from '../api/client'
 import { errorMessage } from '../api/messages'
 import { useSession } from '../auth/SessionContext'
 import { useT } from '../i18n/I18n'
-import { Notice, useAction } from '../components/forms'
+import { Notice } from '../components/forms'
+import { UnknownNotice } from '../components/UnknownNotice'
+import { useWrite } from '../hooks/useWrite'
 import { AuthCard as Card } from '../components/auth/AuthCard'
 import { Link, useMailToken } from '../router/Router'
 import { Button } from '../components/ui/button'
@@ -20,7 +22,8 @@ export function EmailRevertPage() {
   const token = useMailToken()
   const { refresh, ended } = useSession()
   const [done, setDone] = useState(false)
-  const action = useAction()
+  // The change and the link go in one transaction (`auth/email_revert.py`): a second try is refused.
+  const write = useWrite({ repeat: true })
 
   if (token === null) {
     return (
@@ -43,24 +46,29 @@ export function EmailRevertPage() {
   }
 
   const revert = () => {
-    void action.run(
-      async () => {
-        await revertEmailChange(token)
+    void write.send((listener) => revertEmailChange(token, listener), {
+      done: async () => {
         setDone(true)
         ended() // every session of the account was revoked; only the read says whether this one was another's
         await refresh({ newSession: true })
       },
-      (caught) =>
-        caught instanceof ApiError && caught.reason === 'email_taken'
-          ? t('emailRevert.taken')
-          : errorMessage(caught),
-    )
+      stale: () => {
+        void refresh()
+      },
+      describe: (caught, doubt) => {
+        if (doubt && isUsedLink(caught)) return t('unknown.emailRevert.used')
+        return caught instanceof ApiError && caught.reason === 'email_taken' ? t('emailRevert.taken') : errorMessage(caught)
+      },
+    })
   }
   return (
     <Card title={t('emailRevert.title')}>
       <p>{t('emailRevert.intro')}</p>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      <Button type="button" disabled={action.busy} onClick={revert}>
+      {write.error ? <Notice kind="error">{write.error}</Notice> : null}
+      {write.unknown ? (
+        <UnknownNotice>{[t('unknown.emailRevert', { button: t('emailRevert.confirm') })]}</UnknownNotice>
+      ) : null}
+      <Button type="button" disabled={write.busy} onClick={revert}>
         {t('emailRevert.confirm')}
       </Button>
     </Card>

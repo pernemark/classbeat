@@ -15,7 +15,8 @@ block it came from (``origin``), so the overlay's records follow the edit exactl
 - ``set_attribute``: ``zone``, ``rpm``, ``standing``, ``cue`` or ``game``; never the timing, never
   the music;
 - ``duration``: the class's new total; the **last** block that is neither timing-locked nor an FTP
-  test takes the difference.
+  test takes the difference;
+- ``together``: several drags and sets as one edit (#1661): all of them or none, and none clamped.
 
 A block with ``ftp_test`` (its ``sec`` must match the test) is not dragged, split or merged
 (``ftp_test_fixed``) and ``duration`` skips it. A timing-locked block (``lock`` of scope ``all`` or
@@ -26,7 +27,7 @@ result goes through (the caller). An edit that changes nothing is ``nothing_chan
 """
 
 import copy
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -57,6 +58,23 @@ class Block:
 class Edited:
     content: dict[str, Any]
     origin: tuple[int | None, ...]  # per new block, the old block it came from
+
+
+@dataclass(frozen=True, slots=True)
+class Shift:
+    """``drag`` as one step of ``together``."""
+
+    at: int
+    delta_sec: int
+
+
+@dataclass(frozen=True, slots=True)
+class Value:
+    """``set_attribute`` as one step of ``together``."""
+
+    at: int
+    field: str
+    value: object
 
 
 def blocks(content: dict[str, Any]) -> list[Block]:
@@ -233,3 +251,37 @@ def duration(
         flat[at]["sec"] = sec
         return Edited(out, _same(len(flat)))
     raise EditRefused("block_locked")
+
+
+def _whole_drag(content: dict[str, Any], step: Shift, timing_locked: Collection[int]) -> Edited:
+    """``drag`` by exactly ``step.delta_sec``; one it would clamp is ``block_too_short``."""
+    try:
+        made = drag(content, step.at, step.delta_sec, timing_locked)
+    except EditRefused as refused:
+        if refused.reason == "nothing_changed" and step.delta_sec != 0:
+            raise EditRefused("block_too_short") from None
+        raise
+    moved = _flat(made.content)[step.at]["sec"] - _flat(content)[step.at]["sec"]
+    if moved != step.delta_sec:
+        raise EditRefused("block_too_short")
+    return made
+
+
+def together(
+    content: dict[str, Any],
+    steps: Sequence[Shift | Value],
+    timing_locked: Collection[int] = (),
+    attribute_locked: Collection[int] = (),
+) -> Edited:
+    """``steps`` in order, each on the result of the one before, as one edit (module docstring).
+    No step adds or removes a block, so an index names the same block in every step."""
+    out = content
+    for step in steps:
+        if isinstance(step, Value):
+            made = set_attribute(out, step.at, step.field, step.value, attribute_locked)
+        else:
+            made = _whole_drag(out, step, timing_locked)
+        out = made.content
+    if out == content:
+        raise EditRefused("nothing_changed")
+    return Edited(out, _same(len(_flat(out))))

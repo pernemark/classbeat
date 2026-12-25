@@ -9,6 +9,8 @@ import os
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from classbeat.operator_words import OperatorWords
+
 if TYPE_CHECKING:
     from classbeat.config import Settings
 
@@ -20,7 +22,7 @@ MODEL_KEY_FIELDS = {
 }
 
 
-class ModelProviderRefused(Exception):
+class ModelProviderRefused(OperatorWords, Exception):
     """The worker's model-provider settings are not allowed; the message names the rule only."""
 
 

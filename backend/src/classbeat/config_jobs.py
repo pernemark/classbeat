@@ -9,6 +9,8 @@ A ``BaseSettings`` (not a plain ``BaseModel``) only so its ``model_config`` type
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
+from classbeat.config_hosts import SettingRefused
+
 
 class JobSettings(BaseSettings):
     """The worker's timing, the job queue (ADR 0005) and the per-user and per-plan limits."""
@@ -84,12 +86,12 @@ class JobSettings(BaseSettings):
     @classmethod
     def _check_poll(cls, value: float) -> float:
         if value <= 0:
-            raise ValueError("worker_poll_seconds must be greater than 0")
+            raise SettingRefused("worker_poll_seconds must be greater than 0")
         return value
 
     @field_validator("purge_interval_seconds")
     @classmethod
     def _check_purge_interval(cls, value: float) -> float:
         if value <= 0:
-            raise ValueError("purge_interval_seconds must be greater than 0")
+            raise SettingRefused("purge_interval_seconds must be greater than 0")
         return value
