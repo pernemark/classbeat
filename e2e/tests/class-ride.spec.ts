@@ -131,8 +131,10 @@ test('with reduced motion Rehearse steps from interval to interval', async ({ pa
   await open(page)
   await rehearse(page).click()
   await page.waitForTimeout(1000)
-  expect(await page.getByTestId('ride-head').getAttribute('style')).toContain('left: 0%')
-  await expect.poll(async () => page.getByTestId('ride-head').getAttribute('style'), { timeout: 4000 }).toContain('left: 5%')
+  await expect(page.getByTestId('ride-head')).toHaveAttribute('x', '0%')
+  // The chart carries no `style` attribute (ADR 0030 and the CSP).
+  expect(await page.locator('[data-testid="profile"] [style]').count()).toBe(0)
+  await expect(page.getByTestId('ride-head')).toHaveAttribute('x', '5%', { timeout: 4000 })
   await rehearse(page).click()
   expect(await place(page)).toBe(120)
 })
