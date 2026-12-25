@@ -1,0 +1,125 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MOWL_ID, SPOTIFY_ID, SPOTIFY_STATUS_OK, connectionsBody } from '../test/songFixtures'
+import { fakeApi, json } from '../test/fakeApi'
+import { SESSION_ROUTES, jobBody } from '../test/jobFixtures'
+import { renderAt } from '../test/render'
+
+// #1662: the ride under the form of /classes/new, in both flows. The browser's own undo and the layout are
+// e2e/tests/start-ride.spec.ts. The API is faked; nothing here reaches a network.
+
+function routes(composer: boolean) {
+  return {
+    ...SESSION_ROUTES,
+    'GET /api/connections': { ...connectionsBody(true), composer_flow: composer },
+    'GET /api/connections/spotify': SPOTIFY_STATUS_OK,
+    'GET /api/music/mowl-playlists': { playlists: [] },
+    'POST /api/jobs': () => json(jobBody('queued', { kind: 'interpret_request' }), 201),
+  }
+}
+
+const box = () => screen.findByLabelText<HTMLTextAreaElement>('Describe your class')
+const type = async (words: string) => {
+  fireEvent.change(await box(), { target: { value: words } })
+}
+const read = () => within(screen.getByRole('list', { name: 'We read' }))
+const ask = () => screen.queryByRole('group', { name: 'Which music?' })
+
+afterEach(() => {
+  vi.useRealTimers()
+  window.sessionStorage.clear()
+})
+
+describe.each([
+  ['composer', true, /^Start/],
+  ['classic', false, 'Design my class'],
+] as const)('the start page, %s', (_, composer, startName) => {
+  it('shows an example until there are words, then what was read and what was chosen', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await box()
+    expect(screen.getByText('An example, not your class.')).toBeInTheDocument()
+    expect(ask()).toBeNull()
+    await type('3 climbs, hard')
+    expect(await screen.findByText('A rough shape')).toBeInTheDocument()
+    expect(read().getByRole('button', { name: 'Change 3 climbs' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'We chose' })).getByRole('button', { name: 'Change 45 min' })).toBeInTheDocument()
+  })
+
+  it('sends the words and nothing of the sketch', async () => {
+    const api = fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await type('3 climbs, hard')
+    await screen.findByText('A rough shape')
+    fireEvent.click(screen.getByRole('button', { name: startName }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]?.body).toEqual({
+      kind: 'interpret_request',
+      input: { request: '3 climbs, hard', mowl_connection_id: MOWL_ID, spotify_connection_id: SPOTIFY_ID },
+    })
+  })
+
+  it('writes a correction and a music choice into the words, and takes the last one back', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await type('two climbs, hard')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change 2 climbs' }))
+    fireEvent.click(screen.getByRole('button', { name: '3 climbs' }))
+    expect(await box()).toHaveValue('3 climbs, hard')
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    expect(await box()).toHaveValue('two climbs, hard')
+    fireEvent.click(within(ask()!).getByRole('button', { name: 'Rock' }))
+    expect(await box()).toHaveValue('two climbs, hard, rock music')
+    await waitFor(() => {
+      expect(ask()).toBeNull()
+    })
+  })
+
+  it('takes "No music" as the screen\'s own choice, never as words', async () => {
+    const api = fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await type('3 climbs')
+    await screen.findByText('A rough shape')
+    fireEvent.click(within(ask()!).getByRole('button', { name: 'No music' }))
+    expect(ask()).toBeNull()
+    expect(await box()).toHaveValue('3 climbs')
+    fireEvent.click(screen.getByRole('button', { name: startName }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]?.body).toMatchObject({ input: { request: '3 climbs', music_override: { source: 'none' } } })
+  })
+
+  it('offers a running class no "No music"', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await type('a 45 minute run')
+    await screen.findByText('A rough shape')
+    expect(within(ask()!).getAllByRole('button').map((b) => b.textContent)).toEqual(['House', 'Pop', 'Rock'])
+  })
+
+  it('reads the shape out once the words have stood still for a second', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    const area = await box()
+    vi.useFakeTimers()
+    const write = (words: string) => {
+      fireEvent.change(area, { target: { value: words } })
+    }
+    write('3 climbs')
+    act(() => {
+      vi.advanceTimersByTime(800)
+    })
+    write('3 climbs, ')
+    act(() => {
+      vi.advanceTimersByTime(800)
+    })
+    expect(screen.getByTestId('ride-said')).toHaveTextContent('')
+    act(() => {
+      vi.advanceTimersByTime(200)
+    })
+    expect(screen.getByTestId('ride-said')).toHaveTextContent('Rough shape: 45 min, 3 climbs, moderate.')
+  })
+})

@@ -20,12 +20,18 @@ import { Chip, ChipButton } from '../ui/chip'
 import { BriefFrame, BRIEF_AREA } from './BriefFrame'
 import { STARTERS } from './ideas'
 import { IdeasRow } from './IdeasRow'
+import { MusicAsk } from './MusicAsk'
 import { MusicSourcePicker } from './MusicSourcePicker'
 import { musicRows } from './musicSources'
 import { PlanNotes } from './PlanNotes'
+import { ReadWords } from './ReadWords'
+import { StartLayout } from './StartLayout'
+import { StartRide } from './StartRide'
 import { SpotifyPrompt } from './SpotifyPrompt'
 import { spotifyConnectionId, spotifyGate, type SpotifyGate } from './spotifyGate'
 import { useBlockedToast } from './useBlockedToast'
+import { useSketch } from './useSketch'
+import { useWordsEdit } from './useWordsEdit'
 
 /**
  * `/classes/new`: describe the class in your own words (ADR 0029 section 5, plan section D). The
@@ -118,6 +124,9 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
     setRequest(text)
     setToggle((held) => followText(held, text))
   }
+  const maxMinutes = allowed?.maxMinutes ?? null
+  const sketch = useSketch(request, sport, maxMinutes)
+  const edit = useWordsEdit(request, promptRef, changeRequest)
   const shown = problem ?? (refusedForSpotify !== null ? null : action.error)
   const services = [
     t('start.chip.mowl'),
@@ -125,91 +134,113 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
     ...(source.swedebeat.kind === 'ready' ? [t('start.chip.swedebeat')] : []),
   ]
   return (
-    <form className="flex flex-col gap-4" onSubmit={submit} noValidate aria-label={t('start.formLabel')}>
-      <BriefFrame>
-        <TextArea
-          ref={promptRef}
-          label={t('start.prompt.label')}
-          placeholder={t('start.prompt.placeholder')}
-          rows={4}
-          maxLength={MAX_REQUEST}
-          value={request}
-          className={BRIEF_AREA}
-          onChange={(e) => {
-            changeRequest(e.target.value)
+    <form onSubmit={submit} noValidate aria-label={t('start.formLabel')}>
+      <StartLayout
+        ride={<StartRide sketch={sketch} edit={edit} maxMinutes={maxMinutes} />}
+        top={
+          <>
+          <BriefFrame>
+            <TextArea
+              ref={promptRef}
+              label={t('start.prompt.label')}
+              placeholder={t('start.prompt.placeholder')}
+              rows={3}
+              maxLength={MAX_REQUEST}
+              value={request}
+              className={BRIEF_AREA}
+              onChange={(e) => {
+                changeRequest(e.target.value)
+              }}
+            />
+          </BriefFrame>
+          <ReadWords sketch={sketch} edit={edit} maxMinutes={maxMinutes} />
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>
+              <ChipButton
+                pressed={!running}
+                onClick={() => {
+                  setToggle(chooseSport('cycling'))
+                }}
+              >
+                {t('newclass.sport.cycling')}
+              </ChipButton>
+              <ChipButton
+                pressed={running}
+                onClick={() => {
+                  setToggle(chooseSport('running'))
+                }}
+              >
+                {t('newclass.sport.running')}
+              </ChipButton>
+            </div>
+            <MusicSourcePicker rows={rows} value={chosen?.key ?? null} onChange={setMusicKey} />
+            {sketch !== null && sketch.music !== 'named' && chosen === null ? (
+              <MusicAsk
+                edit={edit}
+                saidNone={sketch.music === 'none'}
+                {...(running
+                  ? {}
+                  : {
+                      onNone: () => {
+                        setMusicKey('none')
+                      },
+                    })}
+              />
+            ) : null}
+            {gate !== null ? (
+              <SpotifyPrompt need={gate.need} soundless={!running} />
+            ) : refusedForSpotify !== null ? (
+              <SpotifyPrompt need={refusedForSpotify} soundless={!running} />
+            ) : null}
+          </div>
+          {shown ? <Notice kind="error">{shown}</Notice> : null}
+          {problem === null && action.upgrade ? <UpgradeLink /> : null}
+          <div>
+            <Button type="submit" disabled={action.busy || gate?.blocking === true} className="min-h-14 px-8 text-[1.0625rem] font-bold">
+              {t('start.design')}
+            </Button>
+          </div>
+          </>
+        }
+      >
+        <PlanNotes classesLeft={classesLeft} allowed={allowed} settled={settled} />
+        <PlanNudge trigger="low" plan={plan} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('start.starters')}>
+          {STARTERS.map((key) => (
+            <ChipButton
+              key={key}
+              pressed={false}
+              onClick={() => {
+                changeRequest(addPhrase(request, t(key)))
+              }}
+            >
+              {t(key)}
+            </ChipButton>
+          ))}
+        </div>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={t('start.services')}>
+          {services.map((name) => (
+            <li key={name}>
+              <Chip tone="ok" dot>
+                {name}
+              </Chip>
+            </li>
+          ))}
+        </ul>
+        <p className="m-0 text-[0.875rem] text-muted" data-testid="destination">
+          {t('start.destination')}
+        </p>
+        <IdeasRow
+          gamesOn={allowed?.gates.games === true}
+          running={running}
+          onAdd={(phrase) => {
+            changeRequest(addPhrase(request, phrase))
           }}
         />
-      </BriefFrame>
-      <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>
-          <ChipButton
-            pressed={!running}
-            onClick={() => {
-              setToggle(chooseSport('cycling'))
-            }}
-          >
-            {t('newclass.sport.cycling')}
-          </ChipButton>
-          <ChipButton
-            pressed={running}
-            onClick={() => {
-              setToggle(chooseSport('running'))
-            }}
-          >
-            {t('newclass.sport.running')}
-          </ChipButton>
-        </div>
-        <MusicSourcePicker rows={rows} value={chosen?.key ?? null} onChange={setMusicKey} />
-        {gate !== null ? (
-          <SpotifyPrompt need={gate.need} soundless={!running} />
-        ) : refusedForSpotify !== null ? (
-          <SpotifyPrompt need={refusedForSpotify} soundless={!running} />
-        ) : null}
-      </div>
-      {shown ? <Notice kind="error">{shown}</Notice> : null}
-      {problem === null && action.upgrade ? <UpgradeLink /> : null}
-      <div>
-        <Button type="submit" disabled={action.busy || gate?.blocking === true} className="min-h-14 px-8 text-[1.0625rem] font-bold">
-          {t('start.design')}
-        </Button>
-      </div>
-      <PlanNotes classesLeft={classesLeft} allowed={allowed} settled={settled} />
-      <PlanNudge trigger="low" plan={plan} />
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t('start.starters')}>
-        {STARTERS.map((key) => (
-          <ChipButton
-            key={key}
-            pressed={false}
-            onClick={() => {
-              changeRequest(addPhrase(request, t(key)))
-            }}
-          >
-            {t(key)}
-          </ChipButton>
-        ))}
-      </div>
-      <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={t('start.services')}>
-        {services.map((name) => (
-          <li key={name}>
-            <Chip tone="ok" dot>
-              {name}
-            </Chip>
-          </li>
-        ))}
-      </ul>
-      <p className="m-0 text-[0.875rem] text-muted" data-testid="destination">
-        {t('start.destination')}
-      </p>
-      <IdeasRow
-        gamesOn={allowed?.gates.games === true}
-        running={running}
-        onAdd={(phrase) => {
-          changeRequest(addPhrase(request, phrase))
-        }}
-      />
-      <p className="m-0">
-        <Link to="/classes/new/advanced">{t('start.advanced')}</Link>
-      </p>
+        <p className="m-0">
+          <Link to="/classes/new/advanced">{t('start.advanced')}</Link>
+        </p>
+      </StartLayout>
     </form>
   )
 }

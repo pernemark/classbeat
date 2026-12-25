@@ -19,9 +19,15 @@ import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { BriefFrame, BRIEF_AREA } from './BriefFrame'
 import { composerInput, initialDraft, keptFromRequest, type ComposerRequest, type Sport } from './composerModel'
+import { MusicAsk } from './MusicAsk'
 import { MusicTagRow } from './MusicTagRow'
 import { PlanNotes } from './PlanNotes'
-import { forSport, toggleNone, togglePlaylist, type PlaylistTag } from './musicTags'
+import { ReadWords } from './ReadWords'
+import { StartLayout } from './StartLayout'
+import { StartRide } from './StartRide'
+import { useSketch } from './useSketch'
+import { useWordsEdit } from './useWordsEdit'
+import { attachedPlaylists, forSport, toggleNone, togglePlaylist, type PlaylistTag } from './musicTags'
 import { SpotifyPrompt } from './SpotifyPrompt'
 import { composerSpotifyGate } from './composerSpotifyGate'
 import { spotifyConnectionId, type SpotifyGate } from './spotifyGate'
@@ -129,11 +135,17 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
     setToggle(next)
   }
 
+  const maxMinutes = allowed?.maxMinutes ?? null
+  const sketch = useSketch(request, sport, maxMinutes)
+  const edit = useWordsEdit(request, promptRef, typed)
+  // Asked while neither the words nor the tags name any music (#1662).
+  const musicOpen =
+    sketch !== null && sketch.music !== 'named' && tags.kind === 'playlists' && attachedPlaylists(tags).length === 0
+
   const shown = problem ?? (refusedForSpotify !== null ? null : action.error)
   const busy = action.busy || gate?.blocking === true
   return (
     <form
-      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
         start(request)
@@ -141,71 +153,93 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
       noValidate
       aria-label={t('start.formLabel')}
     >
-      <BriefFrame>
-        <TextArea
-          ref={promptRef}
-          label={t('start.prompt.label')}
-          placeholder={t('start.prompt.placeholder')}
-          rows={4}
-          maxLength={MAX_REQUEST}
-          value={request}
-          className={BRIEF_AREA}
-          onChange={(e) => {
-            typed(e.target.value)
-          }}
-        />
-      </BriefFrame>
-      <div className="flex min-w-0 flex-col gap-2">
-        <MusicTagRow
-          lead={
-            <select
-              aria-label={t('newclass.sport')}
-              value={sport}
+      <StartLayout
+        ride={<StartRide sketch={sketch} edit={edit} maxMinutes={maxMinutes} />}
+        top={
+          <>
+          <BriefFrame>
+            <TextArea
+              ref={promptRef}
+              label={t('start.prompt.label')}
+              placeholder={t('start.prompt.placeholder')}
+              rows={3}
+              maxLength={MAX_REQUEST}
+              value={request}
+              className={BRIEF_AREA}
               onChange={(e) => {
-                const next: Sport = e.target.value === 'running' ? 'running' : 'cycling'
-                setToggle(chooseSport(next))
+                typed(e.target.value)
               }}
-              className="min-h-11 cursor-pointer edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <option value="cycling">{t('newclass.sport.cycling')}</option>
-              <option value="running">{t('newclass.sport.running')}</option>
-            </select>
-          }
-          offered={offered}
-          tags={tags}
-          noMusicOffered={noMusicOffered}
-          onTogglePlaylist={(tag) => {
-            setPicked(togglePlaylist(tags, tag))
-          }}
-          onToggleNone={() => {
-            setPicked(toggleNone(tags))
-          }}
-        />
-        {gate !== null ? (
-          <SpotifyPrompt need={gate.need} soundless={noMusicOffered} />
-        ) : refusedForSpotify !== null ? (
-          <SpotifyPrompt need={refusedForSpotify} soundless={noMusicOffered} />
-        ) : songsLater ? (
-          <Notice>{t('composer.spotify.later')}</Notice>
-        ) : null}
-      </div>
-      {shown ? <Notice kind="error">{shown}</Notice> : null}
-      {problem === null && action.upgrade ? <UpgradeLink /> : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
-          {t('composer.start')}
-          <ArrowRight aria-hidden="true" size={16} />
-        </Button>
-        <Button variant="secondary" disabled={busy} onClick={surprise}>
-          <Shuffle aria-hidden="true" size={16} />
-          {t('composer.surprise')}
-        </Button>
-      </div>
-      <PlanNotes classesLeft={classesLeft} allowed={allowed} settled={settled} />
-      <PlanNudge trigger="low" plan={plan} />
-      <p className="m-0 text-[0.875rem] text-muted">
-        {t('composer.note')} <Link to="/classes/new/advanced">{t('composer.advanced')}</Link>
-      </p>
+            />
+          </BriefFrame>
+          <ReadWords sketch={sketch} edit={edit} maxMinutes={maxMinutes} />
+          <div className="flex min-w-0 flex-col gap-2">
+            <MusicTagRow
+              lead={
+                <select
+                  aria-label={t('newclass.sport')}
+                  value={sport}
+                  onChange={(e) => {
+                    const next: Sport = e.target.value === 'running' ? 'running' : 'cycling'
+                    setToggle(chooseSport(next))
+                  }}
+                  className="min-h-11 cursor-pointer edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <option value="cycling">{t('newclass.sport.cycling')}</option>
+                  <option value="running">{t('newclass.sport.running')}</option>
+                </select>
+              }
+              offered={offered}
+              tags={tags}
+              noMusicOffered={noMusicOffered}
+              onTogglePlaylist={(tag) => {
+                setPicked(togglePlaylist(tags, tag))
+              }}
+              onToggleNone={() => {
+                setPicked(toggleNone(tags))
+              }}
+            />
+            {musicOpen ? (
+              <MusicAsk
+                edit={edit}
+                saidNone={sketch.music === 'none'}
+                {...(noMusicOffered
+                  ? {
+                      onNone: () => {
+                        setPicked(toggleNone(tags))
+                      },
+                    }
+                  : {})}
+              />
+            ) : null}
+            {gate !== null ? (
+              <SpotifyPrompt need={gate.need} soundless={noMusicOffered} />
+            ) : refusedForSpotify !== null ? (
+              <SpotifyPrompt need={refusedForSpotify} soundless={noMusicOffered} />
+            ) : songsLater ? (
+              <Notice>{t('composer.spotify.later')}</Notice>
+            ) : null}
+          </div>
+          {shown ? <Notice kind="error">{shown}</Notice> : null}
+          {problem === null && action.upgrade ? <UpgradeLink /> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
+              {t('composer.start')}
+              <ArrowRight aria-hidden="true" size={16} />
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={surprise}>
+              <Shuffle aria-hidden="true" size={16} />
+              {t('composer.surprise')}
+            </Button>
+          </div>
+          </>
+        }
+      >
+        <PlanNotes classesLeft={classesLeft} allowed={allowed} settled={settled} />
+        <PlanNudge trigger="low" plan={plan} />
+        <p className="m-0 text-[0.875rem] text-muted">
+          {t('composer.note')} <Link to="/classes/new/advanced">{t('composer.advanced')}</Link>
+        </p>
+      </StartLayout>
     </form>
   )
 }
