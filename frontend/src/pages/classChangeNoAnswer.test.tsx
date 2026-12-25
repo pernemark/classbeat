@@ -170,6 +170,24 @@ describe('Use this version', () => {
     expect(api.to('POST', `${CLASS_PATH}/current`)[0]?.body).toMatchObject({ revision_id: REV1, expected_current_id: REV2 })
   })
 
+  it('sends nothing when the page was left before the version was read', async () => {
+    const slow = later()
+    let pressed = false
+    const api = await two(() => REV2, { revision_id: REV1 }, {
+      [`GET ${CLASS_PATH}`]: (body, headers) =>
+        pressed ? slow.handler(body, headers) : classBody({ current_revision_id: REV2, current_revision_number: 2, revision_count: 2 }),
+      'GET /api/classes': { classes: [], next_cursor: null },
+    })
+    pressed = true
+    await use()
+    fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: 'My classes' })[0]!)
+    await settle()
+    const reads = api.to('GET', `${CLASS_PATH}/revisions/${REV1}`).length
+    await slow.give(classBody({ current_revision_id: REV2, current_revision_number: 2, revision_count: 2 }))
+    expect(api.to('GET', `${CLASS_PATH}/revisions/${REV1}`).length).toBeGreaterThan(reads) // it did go on reading
+    expect(api.to('POST', `${CLASS_PATH}/current`)).toHaveLength(0)
+  })
+
   it('is done when the class shows it, and the late answer then changes nothing', async () => {
     let current = REV2
     const answer = later()
