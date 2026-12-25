@@ -41,7 +41,7 @@ export function Workspace({
   }
 
   return (
-    <div className="flex flex-col gap-4 max-lg:pb-24" data-testid="workspace">
+    <div className="flex flex-col gap-2 max-lg:pb-24 lg:gap-4" data-testid="workspace">
       <div role="tablist" aria-label={t('ws.tabs')} className="flex gap-2 lg:hidden" onKeyDown={onKey}>
         {TABS.map((id) => (
           <button

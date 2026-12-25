@@ -5,8 +5,8 @@ Pure: no I/O.
 ``409 stale_revision``) and **one** operation, by ``op``:
 
 - the workout: ``drag {block, delta_sec}``, ``move {block, direction}``, ``split {block,
-  offset_sec}``, ``merge {block}``, ``set {block, field, value}``, ``duration {total_sec}``, and ``steps
-  {steps}``: 2 to 128 of ``drag`` and ``set`` as one edit, all or none (#1661);
+  offset_sec}``, ``merge {block}``, ``set {block, field, value}``, ``duration {total_sec}``, and
+  ``steps {steps}``: 2 to 128 of ``drag`` and ``set`` as one edit, all or none (#1661);
 - the overlay: ``lock {block, scope}``, ``unlock {block}``, ``anchor {block, edge, event: {piece,
   source_ms, kind}}``, ``remove_anchor {block, edge}``, ``use_ai_value {block, field}``,
   ``clear_all``;

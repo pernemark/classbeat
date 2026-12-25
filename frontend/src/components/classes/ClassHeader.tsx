@@ -1,4 +1,3 @@
-import { Ellipsis } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import type { InterpretationItem } from '../../api/interpretationItems'
@@ -7,7 +6,9 @@ import { useT } from '../../i18n/I18n'
 import { Button } from '../ui/button'
 import { Chip } from '../ui/chip'
 import { PageHeading } from '../ui/page-heading'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
+import { useNarrow } from '../../hooks/useNarrow'
+import { FitTitle } from '../ui/fit-title'
+import { ClassHeaderMenu } from './ClassHeaderMenu'
 import { DuplicateClass } from './DuplicateClass'
 import { NotAskedBefore } from './NotAskedBefore'
 import { SaveActions, SaveNotices, SaveStatus } from './SavePanel'
@@ -62,11 +63,14 @@ export function ClassHeader({
 }) {
   const t = useT()
   const status = classStatus(summary)
+  const narrow = useNarrow()
+  // On a phone the chip is not said a second time under it: not saved yet, or saved and up to date.
+  const saidByChip = narrow && summary.openJob === null && !flow.detached && (!flow.hasSaved || flow.upToDate)
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {early === null ? <SaveActions flow={flow} /> : null}
-      {early === null ? <SendToPlayerActions flow={player} /> : null}
-      {canChangeSongs ? (
+      {early === null && !narrow ? <SendToPlayerActions flow={player} /> : null}
+      {canChangeSongs && !narrow ? (
         <Button
           variant="secondary"
           onClick={() => {
@@ -76,7 +80,7 @@ export function ClassHeader({
           {t('class.page.changeSongs')}
         </Button>
       ) : null}
-      {early === null ? (
+      {early === null && !narrow ? (
         <DuplicateClass
           classId={summary.id}
           title={summary.title}
@@ -84,39 +88,31 @@ export function ClassHeader({
           versionNumber={versionNumber}
         />
       ) : null}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="secondary" aria-label={t('class.page.moreActions')}>
-            <Ellipsis aria-hidden="true" size={18} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          // Delete class moves focus to its confirmation card; the menu must not take it back.
-          onCloseAutoFocus={(event) => {
-            if (deleting) event.preventDefault()
-          }}
-        >
-          <DropdownMenuItem
-            onSelect={() => {
-              onGoTo('versions')
-            }}
-          >
-            {t('class.versions')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onDelete}>{t('class.page.deleteClass')}</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ClassHeaderMenu
+        summary={summary}
+        player={player}
+        folded={narrow}
+        early={early !== null}
+        viewingId={viewingId}
+        versionNumber={versionNumber}
+        canChangeSongs={canChangeSongs}
+        deleting={deleting}
+        onGoTo={onGoTo}
+        onDelete={onDelete}
+      />
     </div>
   )
   return (
-    <header data-testid="class-header" className="flex flex-col gap-3">
-      <PageHeading
-        eyebrow={t('class.page.eyebrow')}
-        title={summary.title}
-        titleClassName="break-words"
-        intro={versionLine}
-      />
+    <header data-testid="class-header" className="flex flex-col gap-2 lg:gap-3">
+      {/* On a phone the label and the version's line are left out: the chip says the version. */}
+      <FitTitle title={summary.title}>
+        <PageHeading
+          eyebrow={narrow ? null : t('class.page.eyebrow')}
+          title={summary.title}
+          titleClassName={narrow ? 'title-fit break-words text-3xl' : 'break-words'}
+          intro={narrow ? null : versionLine}
+        />
+      </FitTitle>
       {/* The title has the width to itself (ADR 0043); the chips and the actions are the line under it. */}
       {early !== null ? <ClassStages current={early} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -131,7 +127,7 @@ export function ClassHeader({
       </div>
       {early !== null ? null : (
         <>
-          <SaveStatus flow={flow} />
+          {saidByChip ? null : <SaveStatus flow={flow} />}
           <NotAskedBefore items={notAsked} before="save" />
           {player.showsState ? (
             <Suspense fallback={null}>

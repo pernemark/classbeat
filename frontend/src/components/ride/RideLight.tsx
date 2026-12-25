@@ -66,7 +66,7 @@ export function RideLight() {
         <p className="m-0 text-[0.875rem] font-semibold whitespace-nowrap tabular-nums">{timesLine(place)}</p>
       </div>
       {widestSaid === '' ? null : (
-        <Steady widest={widestSaid} className="text-base leading-snug">
+        <Steady widest={widestSaid} className="text-base leading-snug max-sm:after:line-clamp-2 max-sm:*:line-clamp-2">
           {running ? null : <strong>{positionWord(place)}</strong>}
           {running || aboutBar(bar) === '' ? '' : ' · '}
           {aboutBar(bar)}
