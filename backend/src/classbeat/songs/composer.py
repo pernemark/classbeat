@@ -190,6 +190,7 @@ async def _swap(
         agent=model.agent,
         config=songs,
         excluded=removed,
+        seeded=seeded,
     )
     step.close()
     preview = content.preview

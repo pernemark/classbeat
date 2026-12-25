@@ -40,8 +40,8 @@ from classbeat.jobs.events import MODELS, notify_event, validated_payload
 
 Factory = async_sessionmaker[AsyncSession]
 
-# ADR 0005 section 6 (the ``job_events.kind`` check of migration 0004); the payload models are
-# in ``classbeat.jobs.events``.
+# ADR 0005 section 6 (the ``job_events.kind`` check, migrations 0004 and 0085); the payload
+# models are in ``classbeat.jobs.events``.
 EVENT_KINDS: Final = frozenset(MODELS)
 # Extra seconds a lease must outlive a provider call by (ADR 0005 section 3).
 CALL_LEASE_MARGIN_SECONDS: Final = 30

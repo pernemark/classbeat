@@ -1,9 +1,9 @@
 import { ChevronDown } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { getIdentities, logout, logoutAll } from '../api/auth'
+import { getIdentities } from '../api/auth'
 import { oauthOutcomeMessage } from '../api/messages'
 import { useSession } from '../auth/SessionContext'
-import { useSessionLost } from '../auth/useSessionLost'
+import { useSignOut } from '../auth/useSignOut'
 import type { CatalogueKey } from '../i18n/en'
 import { useT } from '../i18n/I18n'
 import { AccountHeader } from '../components/account/AccountHeader'
@@ -22,7 +22,7 @@ import { Passkeys } from '../components/account/Passkeys'
 import { SignInMethods } from '../components/account/SignInMethods'
 import { TwoFactor } from '../components/account/TwoFactor'
 import { Usage } from '../components/account/Usage'
-import { Notice, Section, useAction } from '../components/forms'
+import { Notice, Section } from '../components/forms'
 import { RequireAuth } from '../components/RequireAuth'
 import { Button } from '../components/ui/button'
 import { LanguageSetting } from '../components/account/LanguageSetting'
@@ -84,8 +84,8 @@ export function AccountPage() {
  */
 function Account() {
   const t = useT()
-  const { session, refresh, ended } = useSession()
-  const { navigate, path } = useRouter()
+  const { session } = useSession()
+  const { path } = useRouter()
   const outcome = useQuery().get('oauth')
   // /account/spotify and /account/player are Connections with that service's dialog open.
   const spotify = path === SPOTIFY_PATH || path === PLAYER_PATH
@@ -93,21 +93,11 @@ function Account() {
   // Whether a failed provider re-authentication can point to the password (#522).
   // undefined while loading, null when it could not be read.
   const [hasPassword, setHasPassword] = useState<boolean | null | undefined>(undefined)
-  const action = useAction()
-  const lost = useSessionLost()
+  const { busy: signingOut, signOut } = useSignOut()
   const stats = useAccountStats()
   // The Connections tab reports what it sees after a connect or a disconnect.
   const [linked, setLinked] = useState<number | null>(null)
   const email = session?.user?.email ?? ''
-
-  const signOut = (everywhere: boolean) => {
-    void action.run(async () => {
-      await (everywhere ? logoutAll() : logout()).catch(lost)
-      ended()
-      navigate('/signin')
-      void refresh()
-    })
-  }
 
   useEffect(() => {
     if (outcome !== 'reauth_stale') return
@@ -164,7 +154,6 @@ function Account() {
           <Notice kind="error">{oauthOutcomeMessage(outcome, hasPassword)}</Notice>
         )
       ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <Tabs value={tab} onValueChange={choose}>
         <TabsList aria-label={t('account.tabs')}>
           {ACCOUNT_TABS.map((item) => (
@@ -200,7 +189,7 @@ function Account() {
           <ChangePassword />
           <TwoFactor />
           <Devices
-            busy={action.busy}
+            busy={signingOut}
             onSignOutEverywhere={() => {
               signOut(true)
             }}
@@ -221,7 +210,7 @@ function Account() {
             <p>
               <Button
                 variant="secondary"
-                disabled={action.busy}
+                disabled={signingOut}
                 onClick={() => {
                   signOut(false)
                 }}
