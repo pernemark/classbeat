@@ -22,6 +22,7 @@ import { chatBlocked } from '../../lib/composer/chatBlocked_policy'
 import { deriveChip } from '../../lib/composer/chip'
 import { musicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
+import { shownClass } from '../../lib/composer/shownClass'
 import { recallRequest } from '../../lib/startRequest'
 import { saysBlocked } from '../../lib/composer/classStep_policy'
 import type { ReadFailure } from '../../lib/readState'
@@ -120,12 +121,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const shownMessages = messages.filter((m) => m.seq !== request?.seq && (request === null || m.jobId !== request.jobId))
   const blocked = chatBlocked({ paused, unchecked, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
 
-  const ready = chip.state === 'ready' && list !== null && list.status === 'waiting'
-  // A waiting list shows its own designed class: that is what the approval covers.
-  const segments = ready && list.preview != null ? list.preview.segments : shown.status === 'ready' ? shown.revision.segments : null
-  const title = ready && list.preview != null ? list.preview.name : shown.status === 'ready' ? shown.revision.name : summary.title
+  const column = shownClass({ ready: chip.state === 'ready', list, revision: shown.status === 'ready' ? shown.revision : null, classTitle: summary.title, viewingId, currentId: summary.currentRevisionId })
   // What the version about to be approved or saved does not do as asked: its own reading, and the waiting list's.
-  const notAsked = notAskedOf(current.status === 'ready' ? current.revision.interpretation : null, ready ? list.unmet : null)
+  const notAsked = notAskedOf(current.status === 'ready' ? current.revision.interpretation : null, column.waiting?.unmet ?? null)
   const actions = useListActions(classId, summary, list, { reload, changed: read.changed })
   const sketchId = summary.currentRevisionId
   const unreadList = songList.failure !== null && list === null ? songList : null
@@ -197,8 +195,8 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5" data-testid="composer-workspace">
-      <p className="m-0">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 lg:gap-5" data-testid="composer-workspace">
+      <p className="m-0 max-lg:-mt-3" /* the ride and Rehearse belong on a phone's first screen */>
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
       <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} read={read.failure === null || ways.reread === 'failed' ? null : { failure: read.failure, reading: read.reading }} save={save} player={player} onChanged={reload} />
@@ -216,10 +214,12 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
           <ClassColumn
             summary={summary}
-            title={title}
+            title={column.title}
             chip={chip}
-            segments={segments}
+            segments={column.segments}
             songs={list?.songs ?? null}
+            version={column.version}
+            rideSongs={column.rideSongs}
             hasList={list !== null}
             attached={recallRequest(classId)?.playlists?.length ?? 0}
             currentOrigin={currentOrigin}
@@ -243,7 +243,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             }
             below={below}
             runningJob={running}
-            canSwap={ready && !running && actions.asked === null}
+            canSwap={column.waiting !== null && !running && actions.asked === null}
             swapping={actions.asked === 'swapping'}
             onSwap={actions.onSwap}
             onFinished={reload}

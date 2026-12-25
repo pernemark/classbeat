@@ -14,6 +14,9 @@ import { versionLine } from './versionLine'
 import { PatternNotes } from './PatternNotes'
 import { ChartCard } from './ChartCard'
 import { ZoneTime } from './ZoneTime'
+import { PartName } from '../ride/PartName'
+import { RideProvider } from '../ride/RideProvider'
+import { RideStage } from '../ride/RideStage'
 import { NoticeIcon } from '../NoticeIcon'
 
 /**
@@ -52,111 +55,114 @@ export function RevisionView({
   const games = !running && hasGame(revision.segments)
   const showName = pageTitle === null || revision.name !== pageTitle
   return (
-    <article
-      className="flex flex-col gap-6"
-      {...(showName ? { 'aria-labelledby': 'revision-title' } : { 'aria-label': revision.name })}
-    >
-      {showName || revision.description ? (
-        <div className="flex flex-col gap-1">
-          {showName ? (
+    <RideProvider version={revision.id} segments={revision.segments} songs={revision.isCurrent ? songs : null} title={revision.name}>
+      <article
+        className="flex flex-col gap-6"
+        {...(showName ? { 'aria-labelledby': 'revision-title' } : { 'aria-label': revision.name })}
+      >
+        {showName ? (
+          <div className="flex flex-col gap-1">
             <h2 id="revision-title" className="m-0 font-display text-2xl font-bold">
               {revision.name}
             </h2>
-          ) : null}
-          {pageTitle === null ? <p className="m-0 text-muted">{versionLine(t, revision)}</p> : null}
-          {revision.description ? <p className="m-0">{revision.description}</p> : null}
-        </div>
-      ) : null}
-      <RevisionStats revision={revision} bars={bars} running={running} songs={songs} />
-      {classId !== null ? (
-        <PatternNotes
-          classId={classId}
-          hits={revision.ruleHits}
-          notesUseCurrentRules={revision.notesUseCurrentRules}
-        />
-      ) : null}
-      {musicChanged ? (
-        <div className="notice" data-kind="info" role="status" data-testid="music-changed">
-          <NoticeIcon kind="info" />
-          <p>
-            {t('class.revision.musicChanged')}
-          </p>
-        </div>
-      ) : null}
-      {revision.unknownBpm.length > 0 ? (
-        <div className="notice" data-kind="info" role="status" data-testid="unknown-bpm">
-          <NoticeIcon kind="info" />
-          <p>{t('class.unknownBpm')}</p>
-          <ul>
-            {revision.unknownBpm.map((track) => (
-              <li key={track.index} className="break-words">{track.title}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      <ChartCard segments={revision.segments} title={revision.name} songs={songs} arrive={arrive} onArrived={onArrived} />
-      <ZoneTime bars={bars} running={running} />
-      {games ? <GameLicence /> : null}
-      <section aria-labelledby="song-by-song-title" className="flex flex-col gap-4">
-        <PageHeading size="section" as="h3" titleId="song-by-song-title" title={t('class.revision.songBySong')} />
-        {revision.segments.map((segment, index) => (
-          <Card key={index} role="region" aria-label={segment.name} className="flex flex-col gap-2 p-4">
-            <h4 className="m-0 font-display text-base font-bold">
-              {segment.name}{' '}
-              <span className="text-[0.9375rem] font-normal text-muted">
-                {kindLabel(segment.kind)},{' '}
-                {clock(segmentSeconds(segment))}
-              </span>
-            </h4>
-            {games ? segmentGames(segment).map((game) => <GameBadge key={game} game={game} />) : null}
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[0.9375rem]">
-                <thead>
-                  <tr className="text-[0.8125rem] text-muted">
-                    <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.length')}</th>
-                    <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.zone')}</th>
-                    {running ? (
-                      <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.incline')}</th>
-                    ) : (
-                      <>
-                        <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.cadence')}</th>
-                        <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.position')}</th>
-                      </>
-                    )}
-                    <th scope="col" className="py-1 font-medium">{t('class.column.cue')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {segment.intervals.map((interval, row) => (
-                    <tr key={row} className="border-t border-line">
-                      <td className="py-1 pr-3 tabular-nums">{clock(interval.sec)}</td>
-                      <td className="py-1 pr-3">
-                        <span className="inline-flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className="inline-block h-4 w-1 rounded-full"
-                            style={{ background: `var(--cb-zone-${String(Math.min(Math.max(Math.round(interval.zone), 1), 7))})` }}
-                          />
-                          {interval.zone}
-                        </span>
-                      </td>
+            {pageTitle === null ? <p className="m-0 text-muted">{versionLine(t, revision)}</p> : null}
+          </div>
+        ) : null}
+        {/* The ride comes first: on a phone the light, the ride and Rehearse are on the first screen. */}
+        <RideStage>
+          <ChartCard segments={revision.segments} title={revision.name} songs={songs} arrive={arrive} onArrived={onArrived} />
+        </RideStage>
+        {revision.description ? <p className="m-0">{revision.description}</p> : null}
+        <RevisionStats revision={revision} bars={bars} running={running} songs={songs} />
+        {classId !== null ? (
+          <PatternNotes
+            classId={classId}
+            hits={revision.ruleHits}
+            notesUseCurrentRules={revision.notesUseCurrentRules}
+          />
+        ) : null}
+        {musicChanged ? (
+          <div className="notice" data-kind="info" role="status" data-testid="music-changed">
+            <NoticeIcon kind="info" />
+            <p>
+              {t('class.revision.musicChanged')}
+            </p>
+          </div>
+        ) : null}
+        {revision.unknownBpm.length > 0 ? (
+          <div className="notice" data-kind="info" role="status" data-testid="unknown-bpm">
+            <NoticeIcon kind="info" />
+            <p>{t('class.unknownBpm')}</p>
+            <ul>
+              {revision.unknownBpm.map((track) => (
+                <li key={track.index} className="break-words">{track.title}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <ZoneTime bars={bars} running={running} />
+        {games ? <GameLicence /> : null}
+        <section aria-labelledby="song-by-song-title" className="flex flex-col gap-4">
+          <PageHeading size="section" as="h3" titleId="song-by-song-title" title={t('class.revision.songBySong')} />
+          {revision.segments.map((segment, index) => (
+            <Card key={index} role="region" aria-label={segment.name} className="flex flex-col gap-2 p-4">
+              <h4 className="m-0 font-display text-base font-bold">
+                <PartName index={index} name={segment.name} className="font-bold" />{' '}
+                <span className="text-[0.9375rem] font-normal text-muted">
+                  {kindLabel(segment.kind)},{' '}
+                  {clock(segmentSeconds(segment))}
+                </span>
+              </h4>
+              {games ? segmentGames(segment).map((game) => <GameBadge key={game} game={game} />) : null}
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[0.9375rem]">
+                  <thead>
+                    <tr className="text-[0.8125rem] text-muted">
+                      <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.length')}</th>
+                      <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.zone')}</th>
                       {running ? (
-                        <td className="py-1 pr-3">{inclineText(interval.gradient)}</td>
+                        <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.incline')}</th>
                       ) : (
                         <>
-                          <td className="py-1 pr-3">{cadenceText(interval.rpm)}</td>
-                          <td className="py-1 pr-3">{interval.standing ? t('class.position.standing') : t('class.position.seated')}</td>
+                          <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.cadence')}</th>
+                          <th scope="col" className="py-1 pr-3 font-medium">{t('class.column.position')}</th>
                         </>
                       )}
-                      <td className="py-1">{interval.cue}</td>
+                      <th scope="col" className="py-1 font-medium">{t('class.column.cue')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        ))}
-      </section>
-    </article>
+                  </thead>
+                  <tbody>
+                    {segment.intervals.map((interval, row) => (
+                      <tr key={row} className="border-t border-line">
+                        <td className="py-1 pr-3 tabular-nums">{clock(interval.sec)}</td>
+                        <td className="py-1 pr-3">
+                          <span className="inline-flex items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="inline-block h-4 w-1 rounded-full"
+                              style={{ background: `var(--cb-zone-${String(Math.min(Math.max(Math.round(interval.zone), 1), 7))})` }}
+                            />
+                            {interval.zone}
+                          </span>
+                        </td>
+                        {running ? (
+                          <td className="py-1 pr-3">{inclineText(interval.gradient)}</td>
+                        ) : (
+                          <>
+                            <td className="py-1 pr-3">{cadenceText(interval.rpm)}</td>
+                            <td className="py-1 pr-3">{interval.standing ? t('class.position.standing') : t('class.position.seated')}</td>
+                          </>
+                        )}
+                        <td className="py-1">{interval.cue}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ))}
+        </section>
+      </article>
+    </RideProvider>
   )
 }

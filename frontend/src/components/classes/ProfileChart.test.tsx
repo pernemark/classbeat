@@ -108,6 +108,12 @@ describe('the class profile', () => {
     expect(detail).toHaveTextContent('Select a bar')
   })
 
+  it.each(['altKey', 'ctrlKey', 'metaKey'])('leaves an arrow with %s to the browser', (modifier) => {
+    render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
+    expect(fireEvent.keyDown(screen.getByTestId('profile'), { key: 'ArrowRight', [modifier]: true })).toBe(true)
+    expect(screen.getByTestId('profile-detail')).toHaveTextContent('Select a bar')
+  })
+
   it('selects a bar on hover and on tap', () => {
     const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
     fireEvent.mouseEnter(bars(container)[1]!)

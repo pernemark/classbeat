@@ -29,6 +29,7 @@ export function Workspace({
   const label: Record<Tab, string> = { chat: t('ws.tab.chat'), class: t('ws.tab.class') }
 
   const onKey = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     if (step === 0 && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
@@ -41,7 +42,7 @@ export function Workspace({
   }
 
   return (
-    <div className="flex flex-col gap-4 max-lg:pb-24" data-testid="workspace">
+    <div className="flex flex-col gap-2 max-lg:pb-24 lg:gap-4" data-testid="workspace">
       <div role="tablist" aria-label={t('ws.tabs')} className="flex gap-2 lg:hidden" onKeyDown={onKey}>
         {TABS.map((id) => (
           <button

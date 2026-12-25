@@ -2,6 +2,7 @@ import { Repeat } from 'lucide-react'
 import type { DraftSegment } from '../../api/draftTypes'
 import { kindLabel } from '../../api/classMessages'
 import type { Song, SongSource } from '../../api/songs'
+import { PartName } from '../ride/PartName'
 import { TimingMark } from '../songs/TimingMark'
 import { useT } from '../../i18n/I18n'
 import { songRows } from '../../lib/composer/songRows'
@@ -51,9 +52,9 @@ export function SegmentList({
     >
       {rows.map((row) => (
         <li key={row.index} className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
-          <div className="flex flex-wrap items-baseline gap-x-3">
+          <div className="flex flex-wrap items-baseline gap-x-3 [&>button]:-my-2">
             <span className="w-12 tabular-nums text-muted">{clock(row.startSec)}</span>
-            <span className="min-w-0 break-words font-semibold">{row.name}</span>
+            <PartName index={row.index} name={row.name} className="min-w-0 font-semibold break-words" />
             <span className="text-sm text-muted">{kindLabel(row.kind)}</span>
           </div>
           {row.songs.length === 0 ? (
