@@ -8,7 +8,7 @@ import { checkHandoff, designOnMix } from './swedebeatMatch'
 
 // What a start makes of an answer (`keyedStart`): an earlier press's job that is over is never this one's.
 
-const KEY = '0123456789abcdef'
+const KEY = 'k'.repeat(16)
 const JOB = `GET /api/jobs/${JOB_ID}`
 const silent = () => undefined
 
