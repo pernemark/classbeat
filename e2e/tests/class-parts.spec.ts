@@ -24,6 +24,8 @@ for (const composer of [true, false]) {
     await page.getByRole('button', { name: 'Part 4: one zone harder' }).click()
     await expect(page.getByTestId('part-outcome')).toContainText('Part 4 is one zone harder. MOWL has the earlier version until you update it.')
     await expect(page.getByTestId('ride-ghost')).toBeVisible()
+    // Nothing on the ride is styled inline: the site's policy refuses it.
+    await expect(page.locator('[data-testid="profile"] [style]')).toHaveCount(0)
     expect(state.writes).toHaveLength(1)
     // The message stands under the controls and covers none of them.
     const undo = page.getByRole('button', { name: 'Undo' })
