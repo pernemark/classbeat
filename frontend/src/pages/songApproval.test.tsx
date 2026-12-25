@@ -140,6 +140,8 @@ describe('the Songs for approval page', () => {
     ['invalid_input', 422, /approval was not accepted/, true],
     ['not_waiting', 409, /can no longer be approved/, true],
     ['not_connected', 409, /Spotify or MOWL is not connected/, false],
+    ['message_pending', 409, /Nothing was approved: your latest message .* Open the class again to send it/, false],
+    ['reason_from_a_newer_server', 409, /That did not work\. Try again\./, false],
     ['busy', 429, /already have designs running/, false],
     ['quota', 409, /You have used your classes for this month/, false],
   ]

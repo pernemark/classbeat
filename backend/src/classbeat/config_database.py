@@ -5,7 +5,7 @@ puts a password file's value into a URL with ``with_password``. Re-exported from
 ``classbeat.config``, so callers keep importing ``DATABASE_DRIVER`` from there.
 """
 
-from typing import Final
+from typing import Final, LiteralString
 
 from pydantic import SecretStr
 from sqlalchemy.engine import URL, make_url
@@ -16,7 +16,7 @@ from classbeat.operator_words import SettingRefused
 DATABASE_DRIVER: Final = "postgresql+psycopg"
 
 
-def check_database_url(value: SecretStr | None, field_name: str) -> SecretStr | None:
+def check_database_url(value: SecretStr | None, field_name: LiteralString) -> SecretStr | None:
     """``value`` if it is a ``postgresql+psycopg://`` URL; the message names the field only."""
     if value is None:
         return None
@@ -27,6 +27,12 @@ def check_database_url(value: SecretStr | None, field_name: str) -> SecretStr | 
         raise SettingRefused(f"{field_name} is not a valid database URL") from None
     if url.drivername != DATABASE_DRIVER:
         raise SettingRefused(f"{field_name} must use the {DATABASE_DRIVER}:// scheme")
+    if any("@" in part for part in (url.host or "", url.database or "")):
+        # What stands before the last @ is then a part of the password, and the driver would name
+        # it as the host or the database.
+        raise SettingRefused(
+            f"{field_name} has an @ in its host or database name: write an @ in the password as %40"
+        )
     return value
 
 

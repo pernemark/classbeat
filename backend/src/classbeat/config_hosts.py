@@ -6,7 +6,8 @@ Re-exported from ``classbeat.config``, so callers keep importing them from there
 import ipaddress
 from urllib.parse import urlsplit
 
-from classbeat.operator_words import SettingRefused
+from classbeat.operator_words import SettingRefused as SettingRefused
+from classbeat.operator_words import field_of as field_of
 
 # Hosts where unencrypted SMTP (``smtp_tls = none``) is allowed: loopback and the compose service.
 PLAIN_SMTP_HOSTS = frozenset({"localhost", "mailpit"})
