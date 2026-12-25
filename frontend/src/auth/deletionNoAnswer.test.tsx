@@ -119,6 +119,17 @@ describe('when no answer can come any more', () => {
     expect(document.body).not.toHaveTextContent(DELETED)
   })
 
+  it('one that finds nobody signed in at once speaks of no deletion', async () => {
+    const sent = await show(() => {
+      session = ANON
+      return reason(401, 'not_authenticated')
+    })
+    await remove()
+    expect(sent()).toBe(1)
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(document.body).not.toHaveTextContent(/when an account is deleted/)
+  })
+
   it('knows nothing when the session cannot be read either, and looks again', async () => {
     await show((body, headers) => {
       session = () => reason(500, 'boom')

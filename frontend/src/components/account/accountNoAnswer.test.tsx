@@ -375,3 +375,18 @@ describe('one of the other devices', () => {
     expect(within(screen.getByTestId('devices')).getAllByRole('listitem')).toHaveLength(1)
   })
 })
+
+it.each([
+  ['the answer knows', () => ({ disconnected: true, link_may_remain: false }), false],
+  ['the answer is lost', lost, true],
+  ['it found no link to end', () => ({ disconnected: false, link_may_remain: false }), true],
+] as [string, Handler, boolean][])("a player's link that is gone, when %s: whether it may still be listed there", async (_, handler, may) => {
+  const card = CARDS.find((one) => one.name === 'disconnect the player')!
+  await show(card, (body, headers) => {
+    state = card.after
+    return handler(body, headers)
+  })
+  await card.act()
+  expect(document.body).toHaveTextContent(en['player.disconnected'])
+  expect(document.body.textContent.includes(en['player.linkMayRemain'])).toBe(may)
+})
