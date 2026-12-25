@@ -98,6 +98,24 @@ describe.each([
   })
 })
 
+describe('what is asked for', () => {
+  it('is said on the control it was asked on, and on no other', async () => {
+    await page()
+    await press('Climb')
+    const texts = () => ['part-length', 'part-effort', 'part-standing'].map((id) => /asked for/i.test(screen.getByTestId(id).textContent))
+    expect(texts()).toEqual([false, false, false])
+    await press('Climb: 30 seconds longer')
+    expect(texts()).toEqual([true, false, false])
+    await press('Climb: 30 seconds shorter')
+    await press('Climb: one zone harder')
+    expect(texts()).toEqual([false, true, false])
+    fireEvent.click(screen.getByTestId('part-standing'))
+    await settle()
+    expect(texts()).toEqual([false, true, true])
+    expect(screen.getByTestId('part-standing')).toHaveTextContent('Asked for: seated')
+  })
+})
+
 describe('an unsent wish and the approval', () => {
   it('is said beside the button and in the sheet, and the approval does not send it', async () => {
     const { writes } = await page()

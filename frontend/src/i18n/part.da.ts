@@ -13,6 +13,8 @@ export const partDa = {
   'part.sit': 'Bliv siddende',
   'part.standNow': 'Nu siddende',
   'part.sitNow': 'Nu stående på toppen',
+  'part.standWished': 'Ønsket: siddende',
+  'part.sitWished': 'Ønsket: stående på toppen',
   'part.song': 'En anden sang',
   'part.songs': 'Skift sange',
   'part.time.next': 'Tiden tages fra {next} eller går dertil. Holdet beholder sin længde.',

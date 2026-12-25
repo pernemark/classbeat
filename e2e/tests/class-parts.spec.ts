@@ -77,6 +77,37 @@ for (const size of [PHONE, { width: 320, height: 568 }]) {
   }
 }
 
+test.describe('the first wish on a small phone', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+  test('its note never covers the pressed button, and a second tap in the same place approves nothing', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await cannedClass(page)
+    await open(page)
+    const pressed = page.getByRole('button', { name: 'Part 4: one zone harder' })
+    // As low as it can stand and be tapped: right above the bar.
+    await pressed.evaluate((button) => {
+      window.scrollBy({ top: button.getBoundingClientRect().bottom - document.querySelector('[data-class-bar]')!.getBoundingClientRect().top + 4, behavior: 'instant' })
+    })
+    const box = (await pressed.boundingBox())!
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(page.getByTestId('class-step').getByTestId('unsent-wish')).toBeVisible()
+    await expect
+      .poll(() => pressed.evaluate((button) => document.querySelector('[data-class-bar]')!.getBoundingClientRect().top - button.getBoundingClientRect().bottom))
+      .toBeGreaterThanOrEqual(0)
+    await expect(pressed).toBeFocused()
+    const hit = await page.evaluate(({ x, y }) => {
+      const found = document.elementFromPoint(x, y)
+      const control = found?.closest('button, a, input, textarea')
+      return { control: control?.getAttribute('aria-label') ?? control?.textContent ?? null, note: found?.closest('[data-testid="unsent-wish"]') !== null }
+    }, at)
+    expect([null, 'Part 4: one zone harder']).toContain(hit.control)
+    expect(hit.note).toBe(false)
+    await page.touchscreen.tap(at.x, at.y)
+    await expect(page.getByTestId('approve-sheet')).toHaveCount(0)
+  })
+})
+
 test('quick presses are stored one after the other, and the keyboard keeps its place', async ({ page }) => {
   const state = await editableClass(page)
   await open(page)

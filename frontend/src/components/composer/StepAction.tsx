@@ -6,11 +6,14 @@ import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 
-/** Beside an approval or a save: the message box holds a wish that was not sent. */
+/**
+ * Beside an approval or a save: the message box holds a wish that was not sent. It comes up where the
+ * instructor's finger may still be, so a tap on it is a tap on nothing.
+ */
 export function UnsentWish() {
   const t = useT()
   return (
-    <p role="alert" className="notice notice--flush text-sm" data-kind="warning" data-testid="unsent-wish">
+    <p role="alert" className="notice notice--flush pointer-events-none text-sm" data-kind="warning" data-testid="unsent-wish">
       <NoticeIcon kind="warning" />
       {t('part.wish.unsent')}
     </p>

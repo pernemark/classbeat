@@ -13,6 +13,8 @@ export const partSv = {
   'part.sit': 'Sitt kvar',
   'part.standNow': 'Nu sittande',
   'part.sitNow': 'Nu stående på toppen',
+  'part.standWished': 'Önskat: sittande',
+  'part.sitWished': 'Önskat: stående på toppen',
   'part.song': 'En annan låt',
   'part.songs': 'Byt låtar',
   'part.time.next': 'Tiden tas från {next}, eller går dit. Passet behåller sin längd.',

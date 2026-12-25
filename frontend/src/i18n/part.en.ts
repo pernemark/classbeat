@@ -13,6 +13,8 @@ export const partEn = {
   'part.sit': 'Stay seated',
   'part.standNow': 'Now seated',
   'part.sitNow': 'Now standing at the top',
+  'part.standWished': 'Asked for: seated',
+  'part.sitWished': 'Asked for: standing at the top',
   'part.song': 'Another song',
   'part.songs': 'Change songs',
   'part.time.next': 'The time comes from {next}, or goes there. The class keeps its length.',

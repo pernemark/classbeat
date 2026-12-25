@@ -10,7 +10,7 @@ import type { NoControls } from '../../lib/ride/partMode_policy'
 import type { Press } from '../../lib/ride/partEdit_policy'
 import type { PartNames } from '../../lib/ride/partWords'
 import { placeAt } from '../../lib/ride/place_calc'
-import { wished, wishOff, type PartWish } from '../../lib/ride/wish_policy'
+import { askedFor, wished, wishOff, type PartWish } from '../../lib/ride/wish_policy'
 import { Link } from '../../router/Router'
 import { ReadFailed } from '../ReadFailed'
 import { PartControls, type SongControl } from './PartControls'
@@ -110,7 +110,8 @@ export function PartTools({
       <PartControls
         {...shared}
         view={view}
-        wished={wish.wishes.some((w) => w.part === part)}
+        asked={askedFor(wish.wishes, part)}
+        said={wish.written}
         allOff={wish.blocked}
         offOf={(press) => wishOff(view, press, zoneCount(state.running))}
         onPress={(press) => {

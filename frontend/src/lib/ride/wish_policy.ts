@@ -63,6 +63,18 @@ function wishOf(wishes: readonly PartWish[], part: number): PartWish {
   return wishes.find((w) => w.part === part) ?? { part, sec: 0, zones: 0, standing: null }
 }
 
+/** Which of a part's values are asked for, not stored. */
+export interface Asked {
+  length: boolean
+  effort: boolean
+  standing: boolean
+}
+
+export function askedFor(wishes: readonly PartWish[], part: number): Asked {
+  const wish = wishOf(wishes, part)
+  return { length: wish.sec !== 0, effort: wish.zones !== 0, standing: wish.standing !== null }
+}
+
 /** The part as wished. */
 export function wished(view: PartView, wishes: readonly PartWish[], part: number): PartView {
   const wish = wishOf(wishes, part)
