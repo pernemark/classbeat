@@ -98,9 +98,9 @@ describe('Chip', () => {
       </>,
     )
     const primary = screen.getByRole('button', { name: 'Go' }).className
-    expect(primary).toContain('bg-heat')
-    expect(primary).toContain('text-on-heat')
-    expect(primary).toContain('shadow-glow')
+    expect(primary).toContain('bg-action')
+    expect(primary).toContain('text-on-action')
+    expect(primary).toContain('shadow-lift-action')
     const secondary = screen.getByRole('button', { name: 'Back' }).className
     expect(secondary).toContain('bg-raised')
     expect(secondary).toContain('border-line')

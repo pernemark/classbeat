@@ -1,12 +1,16 @@
-// Pure: whether an entitlement like the one asked for has appeared (#1650).
+// Pure: which entitlement like the one asked for has appeared (#1650).
 import type { Entitlement } from '../../api/admin'
 import type { GrantInput } from '../../api/adminUserWrites'
 
 const instant = (value: string | null) => (value === null ? null : Date.parse(value))
 
-export function isSameGrant(entitlements: readonly Entitlement[], asked: GrantInput, before: ReadonlySet<string>): boolean {
+export function findGrant(
+  entitlements: readonly Entitlement[],
+  asked: GrantInput,
+  before: ReadonlySet<string>,
+): Entitlement | undefined {
   const features = [...asked.features].sort().join()
-  return entitlements.some(
+  return entitlements.find(
     (item) =>
       !before.has(item.id) &&
       item.source === 'grant' &&

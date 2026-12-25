@@ -26,7 +26,7 @@ export function HowItWorks() {
             <div className="p-5">
               <span
                 aria-hidden="true"
-                className="mb-3 inline-flex size-9 items-center justify-center rounded-full bg-brand font-display font-bold text-on-brand"
+                className="mb-3 inline-flex size-9 items-center justify-center rounded-full bg-highlight font-display font-bold text-on-highlight"
               >
                 {String(i + 1)}
               </span>

@@ -20,9 +20,10 @@ import { UnknownNotice } from '../../components/UnknownNotice'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { useWrite } from '../../hooks/useWrite'
 import { adminText } from './noAnswerTexts'
-import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
+import { isReason, useMfaRequired } from './StepUp'
 import { sameStored, sameSet } from './storedMatch'
 import { useAdminChange } from './useAdminChange'
+import { useAdminSend } from './useAdminSend'
 import { SectionTitle } from './Table'
 
 const BRANDING: { key: MailKey; title: string; label: string; hint: string; max: number; type?: string }[] = [
@@ -200,7 +201,7 @@ function Switches({ kinds, onChanged }: { kinds: MailKind[]; onChanged: () => vo
 }
 
 function Preview({ kinds }: { kinds: MailKind[] }) {
-  const write = useAdminWrite()
+  const { guarded } = useAdminSend()
   // A second test mail goes to the admin only: it may be sent again once no answer can come any more.
   const action = useWrite({ repeat: 'lost' })
   const [kind, setKind] = useState(kinds[0]?.id ?? '')
@@ -235,7 +236,7 @@ function Preview({ kinds }: { kinds: MailKind[] }) {
           disabled={action.busy || kind === ''}
           onClick={() => {
             setSent(false)
-            void action.send((listener) => write(() => sendTest(kind, listener)), {
+            void action.send(guarded((listener) => sendTest(kind, listener)), {
               done: () => {
                 setSent(true)
               },

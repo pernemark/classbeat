@@ -58,15 +58,11 @@ export function RedeemCodes({ onCreated }: { onCreated: (code: string) => void }
       maxRedemptions: Number(uses),
       expiresAt,
     }
-    const known = newestIds(list, made.current)
     void creating.send({
       task: (listener) => createCode(input, listener),
-      judge: (page) =>
-        known === null
-          ? 'look'
-          : page.items.some((item) => !known.has(item.id) && item.label === input.label)
-            ? 'there'
-            : 'not',
+      before: newestIds(list, made.current),
+      row: (page, before) =>
+        page.items.find((item) => !before.has(item.id) && !made.current.has(item.id) && item.label === input.label)?.id,
       done: (answer) => {
         made.current.add(answer.item.id)
         // Only the label that was sent: one typed since is kept.

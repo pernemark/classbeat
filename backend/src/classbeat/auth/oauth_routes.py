@@ -48,6 +48,7 @@ from classbeat.auth.signup_routes import valid_invite
 from classbeat.db import system_session
 from classbeat.emails.notices import queue
 from classbeat.flags import effective as flags
+from classbeat.operator_words import known_name, words_of
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["auth"])
@@ -212,7 +213,7 @@ async def _handle(
         return Outcome("invalid", why="state_mismatch")
     error = query.get("error")
     if error:
-        named = error if error in OAUTH_ERROR_CODES else "unrecognized"
+        named = known_name(error, OAUTH_ERROR_CODES, "unrecognized")
         return Outcome("denied", why=f"provider_error={named}")
     if not code:
         return Outcome("denied", why="no_code")
@@ -238,7 +239,7 @@ async def _handle(
                 ip=request_ip(request),
                 detail={"provider": provider},
             )
-        return Outcome("invalid", why=f"provider: {exc}")
+        return Outcome("invalid", why=f"provider: {words_of(exc)}")
     async with system_session(factory(request)) as db:
         return await apply(
             db,

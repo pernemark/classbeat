@@ -1125,6 +1125,8 @@ const da: Catalogue = {
   'songs.approve.expired': 'Sangene udløb, før de blev godkendt. Intet blev skrevet til din Spotify.',
   'songs.approve.superseded': 'En nyere liste med sange har afløst disse, så de ikke kan godkendes mere.',
   'songs.approve.hash_mismatch': 'Sangene blev ændret, så intet blev godkendt. Genindlæs for at se den aktuelle liste.',
+  'songs.approve.message_pending':
+    'Intet blev godkendt: din seneste besked er ikke med i sangene endnu. Åbn klassen igen, så sendes den.',
   'songs.approve.not_connected':
     'Spotify eller MOWL er ikke tilsluttet. Tilslut det på din kontoside, kom så tilbage, og godkend.',
   'songs.approve.account_changed':

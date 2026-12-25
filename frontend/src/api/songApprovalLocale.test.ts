@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Listener } from './deadline'
 import { contentHash } from '../lib/canonical'
 import { DEFAULT_LOCALE, setActiveLocale } from '../i18n/locales'
 import { loadCatalogue, resetCatalogues, t } from '../i18n/t'
@@ -53,7 +54,7 @@ describe('approving a song list in another language', () => {
       // ... the list and its hash do not.
       const list = decodeSongList(payload)
       expect(list.contentHash).toBe(payload.content_hash)
-      await approveSongs('job-1', list.id, list.contentHash, vi.fn()).catch(() => undefined)
+      await approveSongs('job-1', list.id, list.contentHash, vi.fn<Listener>()).catch(() => undefined)
       bodies.push(post.mock.calls.at(-1)?.slice(0, 2))
     }
     expect(bodies[0]).toEqual(bodies[1])

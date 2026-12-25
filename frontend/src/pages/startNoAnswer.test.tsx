@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { timing } from '../components/swedebeat/useNextStep'
 import { classBody, classRoutes, REV1 } from '../test/classFixtures'
-import { json, reason, type Handler } from '../test/fakeApi'
+import { goTo, heldSession } from '../test/adminLeaving'
+import { SIGNED_IN, json, reason, type Handler } from '../test/fakeApi'
 import { CLASS_ID, JOB_ID, PLAYLIST_ID, jobBody, openStream } from '../test/jobFixtures'
 import { DRAFT_MIX, OTHER_DIGEST, PREVIEW_PATH, previewBody } from '../test/mixFixtures'
 import { firstThen, never, open, pass, press, settle } from '../test/openApp'
@@ -311,11 +312,12 @@ afterEach(() => {
 })
 
 /** The page, filled in, and its button pressed. */
-async function begin({ url, routes, to = '/api/jobs', fill, button }: Case, start: Handler) {
-  const api = await open(url, { ...routes, [`POST ${to}`]: start })
+async function begin({ url, routes, to = '/api/jobs', fill, button }: Case, start: Handler, session = heldSession(SIGNED_IN), hold = false) {
+  const api = await open(url, { ...routes, [`POST ${to}`]: start, 'GET /api/auth/session': session.route })
   await pass(1000)
   await fill?.()
   await settle()
+  if (hold) session.hold()
   await press(exactly(button))
   return { sent: () => api.to('POST', to) }
 }
@@ -384,6 +386,16 @@ describe.each(CASES)('$name', (one) => {
     expect(sent()).toHaveLength(2)
     expect(sent()[1]?.headers.get('Idempotency-Key')).not.toBe(key)
     expect(window.location.pathname).toBe(one.lands)
+  })
+
+  it('left during the session read before it: starts nothing', async () => {
+    const session = heldSession(SIGNED_IN)
+    const { sent } = await begin(one, STARTED, session, true)
+    await goTo('/en/nowhere')
+    await session.give()
+    await pass(1000)
+    expect(sent()).toHaveLength(0)
+    expect(window.location.pathname).toBe('/en/nowhere')
   })
 
   it('left, and back while its job still runs: goes to that job', async () => {

@@ -10,7 +10,7 @@ export function CountdownRing({ remaining, span }: { remaining: number; span: nu
   const length = 2 * Math.PI * RADIUS
   return (
     <svg viewBox="0 0 36 36" className="size-9 shrink-0 -rotate-90" aria-hidden="true">
-      <circle cx="18" cy="18" r={RADIUS} fill="none" strokeWidth="4" className="stroke-stage-grid" />
+      <circle cx="18" cy="18" r={RADIUS} fill="none" strokeWidth="4" className="stroke-panel-track" />
       <circle
         cx="18"
         cy="18"
@@ -19,7 +19,7 @@ export function CountdownRing({ remaining, span }: { remaining: number; span: nu
         strokeWidth="4"
         strokeLinecap="round"
         strokeDasharray={`${String(share * length)} ${String(length)}`}
-        className="stroke-heat-to"
+        className="stroke-meter-to"
       />
     </svg>
   )

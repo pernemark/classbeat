@@ -18,13 +18,14 @@ import hmac
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import LiteralString
 
 from classbeat.auth.keys import token_hash
 from classbeat.auth.oidc.keyset_policy import KeysetRefused, parse
 from classbeat.auth.oidc.request_policy import Client
 from classbeat.auth.oidc.signing import Signer, SignerRefused
 from classbeat.config import Settings, secrets_dir
-from classbeat.operator_words import OperatorWords
+from classbeat.operator_words import OperatorWords, words_of
 
 SECRET_HASH_FILE = "oidc_client_secret_hash"  # noqa: S105 (a file name)
 PAIRWISE_KEY_FILE = "oidc_pairwise_key"
@@ -56,7 +57,7 @@ class Provider:
         return hmac.compare_digest(token_hash(secret), self.secret_hash)
 
 
-def _hex_file(directory: Path, name: str) -> bytes:
+def _hex_file(directory: Path, name: LiteralString) -> bytes:
     try:
         raw = (directory / name).read_bytes()
     except OSError:
@@ -87,7 +88,9 @@ def _signer(directory: Path) -> Signer:
     try:
         return Signer(parse(raw))
     except (KeysetRefused, SignerRefused) as exc:
-        raise OidcConfigError(f"the secret file {SIGNING_KEYS_FILE} is refused: {exc}") from None
+        raise OidcConfigError(
+            f"the secret file {SIGNING_KEYS_FILE} is refused: {words_of(exc)}"
+        ) from None
 
 
 def load_provider(settings: Settings, directory: Path | None = None) -> Provider | None:

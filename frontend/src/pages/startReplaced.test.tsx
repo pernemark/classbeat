@@ -143,6 +143,20 @@ describe('Ask for changes', () => {
     expect(api.to('POST', '/api/jobs')).toHaveLength(2)
   })
 
+  it('does not send the older search again after a newer press when its security token was refused', async () => {
+    const first = later()
+    const api = await page({ 'POST /api/jobs': firstThen(first.handler, STARTED) })
+    await press('Ask for changes')
+    await pass(ANSWER_TIMEOUT_MS)
+    note('newer note')
+    await press('Ask for changes')
+    expect(api.to('POST', '/api/jobs')).toHaveLength(2)
+    // `api/client.ts` reads the session and sends the same once more, by now with a key that is dropped.
+    await first.give(reason(403, 'csrf_token_invalid'))
+    await pass(1000)
+    expect(api.to('POST', '/api/jobs')).toHaveLength(2)
+  })
+
   it('says that the songs were stopped when the search could not be sent', async () => {
     const connection = { stopped: false, down: false, back: false }
     const api = await page({

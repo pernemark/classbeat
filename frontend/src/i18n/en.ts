@@ -1325,6 +1325,8 @@ export const en = {
   'songs.approve.expired': 'These songs expired before they were approved. Nothing was written to your Spotify.',
   'songs.approve.superseded': 'A newer list of songs has replaced these, so they cannot be approved any more.',
   'songs.approve.hash_mismatch': 'These songs changed, so nothing was approved. Reload to see the current list.',
+  'songs.approve.message_pending':
+    'Nothing was approved: your latest message is not in these songs yet. Open the class again to send it.',
   'songs.approve.not_connected': 'Spotify or MOWL is not connected. Connect it on your account page, then come back and approve.',
   'songs.approve.account_changed': 'Your Spotify account is not the one these songs were chosen for. Ask for new songs.',
   'songs.approve.not_waiting': 'These songs can no longer be approved. They were approved already, or stopped.',

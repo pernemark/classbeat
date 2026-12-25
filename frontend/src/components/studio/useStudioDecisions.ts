@@ -17,7 +17,8 @@ export function useStudioDecisions(job: Job) {
   // Approved by an earlier press whose answer was lost: no "approved, but" lead-in.
   const [earlier, setEarlier] = useState(false)
   const [stopped, setStopped] = useState(false)
-  const approval = useCheckedWrite<Job>({ read: () => getJob(job.id) })
+  const approval = useCheckedWrite<Job>({ read: () => getJob(job.id), holdBack: 'left' })
+  // A stop is sent also for who left the page at once.
   const stop = useCheckedWrite<Job>({ read: () => getJob(job.id) })
   const design = useStudioDesign(job.classId)
 

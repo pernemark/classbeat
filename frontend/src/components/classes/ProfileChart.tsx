@@ -82,7 +82,7 @@ export function ProfileChart({
         role="group"
         aria-label={t('class.chart.keys', { title })}
         onKeyDown={move}
-        className="rounded-lg bg-stage p-3 text-stage-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className="rounded-lg bg-ride-ground p-3 text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         data-testid="profile"
       >
         <div ref={plot} className="relative">
@@ -99,8 +99,8 @@ export function ProfileChart({
               const y = AXIS_Y - PLOT_H * heightShare(z)
               return (
                 <g key={z}>
-                  <line x1={LEFT} x2={W} y1={y} y2={y} className="stroke-stage-grid" strokeWidth={1} />
-                  <text x={2} y={y + 4} fontSize={13} className="fill-stage-muted">
+                  <line x1={LEFT} x2={W} y1={y} y2={y} className="stroke-ride-grid" strokeWidth={1} />
+                  <text x={2} y={y + 4} fontSize={13} className="fill-ride-label">
                     {t('class.zone.short', { zone: z })}
                   </text>
                 </g>
@@ -121,7 +121,7 @@ export function ProfileChart({
                     width={w}
                     height={height}
                     fill={`url(#${id}-z${String(bar.zone)})`}
-                    className={selected === i ? 'stroke-stage-text' : 'stroke-none'}
+                    className={selected === i ? 'stroke-ride-ink' : 'stroke-none'}
                     strokeWidth={2}
                     onMouseEnter={() => {
                       setSelected(i)
@@ -138,7 +138,7 @@ export function ProfileChart({
                       y={y - MARKER - 2}
                       width={MARKER}
                       height={MARKER}
-                      className="stroke-stage-text"
+                      className="stroke-ride-ink"
                     />
                   ) : null}
                   {bar.zone === 7 ? (
@@ -149,7 +149,7 @@ export function ProfileChart({
                       y={y - MARKER - 2}
                       width={MARKER}
                       height={MARKER}
-                      className="stroke-stage-text"
+                      className="stroke-ride-ink"
                     />
                   ) : null}
                   {bar.game !== undefined ? (
@@ -162,13 +162,13 @@ export function ProfileChart({
                       y={y - MARKER - 2 - (bar.zone >= 6 ? MARKER + 2 : 0)}
                       width={MARKER}
                       height={MARKER}
-                      className="stroke-stage-text"
+                      className="stroke-ride-ink"
                     />
                   ) : null}
                 </g>
               )
             })}
-            <line x1={LEFT} x2={W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-stage-muted" strokeWidth={1} />
+            <line x1={LEFT} x2={W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-ride-label" strokeWidth={1} />
             {ticks.map((tick) => (
               <g key={tick}>
                 <line
@@ -176,14 +176,14 @@ export function ProfileChart({
                   x2={LEFT + tick * scale}
                   y1={AXIS_Y}
                   y2={AXIS_Y + 4}
-                  className="stroke-stage-muted"
+                  className="stroke-ride-label"
                 />
                 <text
                   x={LEFT + tick * scale}
                   y={AXIS_Y + 20}
                   fontSize={13}
                   textAnchor="middle"
-                  className="fill-stage-muted"
+                  className="fill-ride-label"
                 >
                   {t('class.chart.minutes', { minutes: tick / 60 })}
                 </text>

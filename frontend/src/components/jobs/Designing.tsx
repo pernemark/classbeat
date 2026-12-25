@@ -51,6 +51,7 @@ export function Designing({
 }) {
   const t = useT()
   // Stopping twice does no more than once (`jobs/user.py cancel`), and the job says whether it went through.
+  // It is sent also for who left the page at once: they want it stopped.
   const action = useCheckedWrite<Job>({ read: () => getJob(job.id), show: onJob })
   const stopping = job.cancelRequested || progress.cancelRequested
   const stop = () => {

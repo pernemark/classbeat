@@ -9,7 +9,7 @@ import { ListRow } from '../ui/list-row'
 /** The list of versions as one card of rows; the row of the version in view has a brand edge. */
 export const VERSION_LIST = 'm-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface p-0'
 export const VERSION_ROW =
-  'flex-col items-stretch gap-3 border-l-4 border-l-transparent aria-[current=true]:border-l-brand'
+  'flex-col items-stretch gap-3 border-l-4 border-l-transparent aria-[current=true]:border-l-selected'
 
 function when(iso: string): string {
   return dateTime(iso, '')

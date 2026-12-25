@@ -128,6 +128,7 @@ export function InviteRequests() {
           }}
           busy={approval.busy}
           error={approval.error}
+          onGone={approval.withdraw}
           onApprove={(input) => {
             setNote(null)
             approval.approve(approving, input)

@@ -65,7 +65,7 @@ export function useNextStep(summary: ClassSummary, onReload: () => void) {
   const [jobProblem, setJobProblem] = useState<string | null>(null)
   const check = useStart()
   const design = useStart()
-  const right = useCheckedWrite<Handoff | null>({ read: () => readLive(), show: setHandoff })
+  const right = useCheckedWrite<Handoff | null>({ read: () => readLive(), show: setHandoff, holdBack: 'left' })
   const later = useAction()
   const alive = useRef(true)
 

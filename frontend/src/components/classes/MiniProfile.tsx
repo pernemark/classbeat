@@ -47,7 +47,7 @@ export function MiniProfile({
       viewBox="0 0 200 56"
       preserveAspectRatio="none"
       className={cn(
-        'block w-full rounded-md bg-stage',
+        'block w-full rounded-md bg-ride-ground',
         tall ? 'h-40' : 'h-14',
         motion === 'play' && 'mini-profile--play draw-in',
         motion === 'hover' && 'mini-profile--hover',

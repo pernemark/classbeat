@@ -18,8 +18,8 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
       className={cn(
         'inline-flex min-h-11 min-w-11 items-center no-underline transition-colors duration-150',
         primary
-          ? 'size-14 -mt-6 justify-center rounded-full border-4 border-solid border-bg bg-heat text-on-heat shadow-glow'
-          : cn('flex-col justify-center gap-0.5 text-[0.6875rem]', active ? 'font-semibold text-brand' : 'text-muted'),
+          ? 'size-14 -mt-6 justify-center rounded-full border-4 border-solid border-bg bg-action text-on-action shadow-lift-action'
+          : cn('flex-col justify-center gap-0.5 text-[0.6875rem]', active ? 'font-semibold text-tab-text' : 'text-muted'),
       )}
     >
       <Icon aria-hidden="true" size={primary ? 28 : 22} strokeWidth={2} />
