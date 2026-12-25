@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { decodeComposerState } from '../../api/composerState'
 import { en } from '../../i18n/en'
+import { workspaceDa } from '../../i18n/workspace.da'
+import { workspaceSv } from '../../i18n/workspace.sv'
 import { endedSongsKey } from './endedSongs'
 
 /** The words for a class answer's `fill_songs`, read as the page reads it. */
@@ -31,6 +33,21 @@ describe('what is said when the songs of a sketch ended', () => {
     for (const work of ['fill', 'swap', 'change']) {
       expect(words('cancelled', { work, how: 'discarded' })).toMatch(/cancelled before you approved it\. It is gone/)
       expect(words('cancelled', { work, how: 'expired' })).toMatch(/not approved in time\. It is gone/)
+    }
+  })
+
+  it('says that nothing was used up only where no change was spent', () => {
+    const used = { en: /nothing was used up/i, sv: /inget har gått åt/i, da: /intet er brugt/i }
+    for (const [lang, words] of [['en', en], ['sv', workspaceSv], ['da', workspaceDa]] as const) {
+      const says = (failure: string, ended: unknown) =>
+        used[lang].test(words[endedSongsKey(decodeComposerState({ fill_songs: { sketch_revision_id: 'r', failure, ended } }).fill) as 'cw.fill.none'] as string)
+      for (const how of ['discarded', 'expired']) {
+        expect(says('cancelled', { work: 'fill', how })).toBe(true)
+        expect(says('cancelled', { work: 'swap', how })).toBe(false)
+        expect(says('cancelled', { work: 'change', how })).toBe(false)
+      }
+      expect(says('cancelled', { work: 'swap', how: 'stopped' })).toBe(true)
+      expect(says('cancelled', null)).toBe(false) // an older server: it can have been a swap's list
     }
   })
 

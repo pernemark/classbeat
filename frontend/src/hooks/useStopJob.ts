@@ -40,7 +40,9 @@ export function useStopJob({
   const [error, setError] = useState<string | null>(null)
   // Two presses can come before the page is drawn again.
   const sent = useRef(false)
-  const off = state !== 'idle' || job === null || !isWorking(job) || job.cancelRequested || progress.cancelRequested || progress.over
+  // A stop that is known to have taken, or a job that is over, answers what the last press left open.
+  const settled = progress.cancelRequested || progress.over || (job !== null && (job.cancelRequested || !isWorking(job)))
+  const off = state !== 'idle' || job === null || settled
 
   const over = async (id: string) => {
     setState('over')
@@ -93,8 +95,8 @@ export function useStopJob({
 
   return {
     off,
-    error,
-    unsure: state === 'unsure',
+    error: settled ? null : error,
+    unsure: state === 'unsure' && !settled,
     press: () => {
       if (!off) run(send)
     },
