@@ -1,4 +1,4 @@
-import { dropKept, keepForADay, keptToday } from './dayStore'
+import { DAY_MS, dropKept, keepForADay, keptToday } from './dayStore'
 import { MAX_REQUEST } from './startRequest'
 
 // The words a visitor wrote on the front page, on their way to the start page (ADR 0043 section 6, #1663).
@@ -34,29 +34,68 @@ export function forgetWords(): void {
   dropKept(WORDS_KEY)
 }
 
-/** Keeps the words over a change of language, for the next front page of this tab. */
+function carryMark(): number | null {
+  try {
+    const mark = window.sessionStorage.getItem(CARRIED_KEY)
+    return mark === null ? null : Number(mark)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Keeps the words over a change of language, for the next front page of this tab. Words that a press on a
+ * sign-in link kept before (sign-up may be open in another tab) go along in the same entry, with their time.
+ */
 export function carryWords(text: string, now = Date.now()): void {
+  if (text.trim() === '') return
+  const earlier = keptToday(WORDS_KEY, now)
+  const words = recallWords(now)
+  const before = words === null || earlier === null ? {} : { before: { words, at: earlier.at } }
   try {
     // The mark first: without it the words would only be left behind.
     window.sessionStorage.setItem(CARRIED_KEY, String(now))
   } catch {
     return
   }
-  if (!keepWords(text, now)) dropCarryMark()
+  if (!keepForADay(WORDS_KEY, { words: text.slice(0, MAX_REQUEST), ...before }, now)) dropCarryMark()
 }
 
-/** The words this tab carried over a change of language just now, else null (it only reads). */
-export function carriedWords(now = Date.now()): string | null {
-  try {
-    const mark = window.sessionStorage.getItem(CARRIED_KEY)
-    const age = mark === null ? Number.NaN : now - Number(mark)
-    return age >= 0 && age < CARRY_MS ? recallWords(now) : null
-  } catch {
-    return null
-  }
+export interface Carried {
+  words: string
+  /** What was kept before the change of language, and is kept again after it. */
+  before: { words: string; at: number } | null
 }
 
-export function dropCarryMark(): void {
+/** What this tab carried over a change of language just now, else null (it only reads). */
+export function carriedWords(now = Date.now()): Carried | null {
+  const mark = carryMark()
+  if (mark === null || !(now - mark >= 0 && now - mark < CARRY_MS)) return null
+  const words = recallWords(now)
+  const entry = keptToday(WORDS_KEY, now)
+  // The entry is the one this tab made: another tab's newer words, or none, are not ours to take.
+  if (words === null || entry?.at !== mark) return null
+  const old = entry.before as { words?: unknown; at?: unknown } | null | undefined
+  const before =
+    typeof old?.words === 'string' && old.words.length <= MAX_REQUEST && typeof old.at === 'number' && now - old.at >= 0 && now - old.at < DAY_MS
+      ? { words: old.words, at: old.at }
+      : null
+  return { words, before }
+}
+
+/**
+ * The front page is there: what was carried is not kept any longer, and what was kept before is as it was.
+ * After more than a minute only the mark goes, and the words wait like any others.
+ */
+export function settleCarried(now = Date.now()): void {
+  const carried = carriedWords(now)
+  dropCarryMark()
+  if (carried === null) return
+  if (carried.before === null) forgetWords()
+  else keepForADay(WORDS_KEY, { words: carried.before.words }, carried.before.at)
+}
+
+function dropCarryMark(): void {
   try {
     window.sessionStorage.removeItem(CARRIED_KEY)
   } catch {

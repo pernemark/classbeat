@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { MAX_REQUEST } from '../../lib/startRequest'
-import { carriedWords, carryWords, dropCarryMark, forgetWords, hasWaitingWords, keepWords, WORDS_KEY } from '../../lib/waitingWords'
+import { carriedWords, carryWords, forgetWords, hasWaitingWords, keepWords, settleCarried, WORDS_KEY } from '../../lib/waitingWords'
 import { splitPath } from '../../router/paths'
 import { LANGUAGE_PICKER } from '../pickerMark'
 
@@ -36,12 +36,12 @@ function opensLink(event: MouseEvent): boolean {
 export function useFrontBox(box: RefObject<HTMLTextAreaElement | null>) {
   const [early] = useState(earlyBox)
   const typed = early?.area.value.slice(0, MAX_REQUEST) ?? ''
-  // What was typed in the new page already goes first; the carried words then wait like any others.
-  const [carried] = useState(() => (typeof window === 'undefined' || typed !== '' ? null : carriedWords()))
-  const [words, setWords] = useState(carried ?? typed)
+  const [carried] = useState(() => (typeof window === 'undefined' ? null : carriedWords()))
+  // What was typed in the new page already is newer than what the change of language brought along.
+  const [words, setWords] = useState(typed !== '' ? typed : (carried?.words ?? ''))
   // Whether words are kept already, from this visit or an earlier one. Never which: see `waitingWords.ts`.
-  const [waiting, setWaiting] = useState(() => typeof window !== 'undefined' && carried === null && hasWaitingWords())
-  const kept = useRef<string | null>(null)
+  const [waiting, setWaiting] = useState(() => typeof window !== 'undefined' && (carried === null ? hasWaitingWords() : carried.before !== null))
+  const kept = useRef<string | null>(carried?.before?.words ?? null)
 
   // The takeover replaces the prerendered box (createRoot): the last key, the focus and the caret go along.
   useLayoutEffect(() => {
@@ -55,9 +55,8 @@ export function useFrontBox(box: RefObject<HTMLTextAreaElement | null>) {
   }, [early, box])
 
   useEffect(() => {
-    if (carried !== null) forgetWords() // back in the box: not kept any longer
-    dropCarryMark()
-  }, [carried])
+    settleCarried()
+  }, [])
 
   useEffect(() => {
     const leave = (event: MouseEvent) => {

@@ -202,6 +202,71 @@ describe('the front page', () => {
     expect(box()).toHaveValue('')
   })
 
+  /** The words are written, the language is changed, and the new page is served: nothing of the client yet. */
+  const changeLanguage = async (words: string) => {
+    fakeApi({ 'GET /api/auth/session': { authenticated: false, csrf_token: 'a', locales: ['en', 'sv', 'da'] } })
+    renderAt('/')
+    const picker = await screen.findByLabelText('Language')
+    write(words)
+    fireEvent.change(picker, { target: { value: 'sv' } })
+    cleanup()
+  }
+
+  it('keeps what was already typed in the page of the new language, and drops the carried words', async () => {
+    await changeLanguage(WORDS)
+    document.body.innerHTML = '<div id="early"><textarea data-front-box=""></textarea></div>'
+    document.querySelector('textarea')!.value = 'newer words'
+    const { container } = renderAt('/')
+    expect(container.querySelector('textarea')).toHaveValue('newer words')
+    expect(window.localStorage.getItem('classbeat.words')).toBeNull()
+    expect(within(container).queryByTestId('words-waiting')).toBeNull()
+  })
+
+  it('lets the words wait like others when the page of the new language takes more than a minute', async () => {
+    await changeLanguage(WORDS)
+    const late = Date.now() + CARRY_MS
+    vi.spyOn(Date, 'now').mockReturnValue(late)
+    renderAt('/')
+    expect(box()).toHaveValue('')
+    expect(recallWords(late)).toBe(WORDS)
+    expect(window.sessionStorage).toHaveLength(0)
+    fireEvent.click(within(screen.getByTestId('words-waiting')).getByRole('button', { name: 'Delete them' }))
+    expect(recallWords(late)).toBeNull()
+  })
+
+  it('leaves words that an earlier press kept as they were, with their old time', async () => {
+    const pressed = Date.now() - 3600 * 1000
+    keepWords('kept by the press', pressed)
+    const entry = window.localStorage.getItem('classbeat.words')
+    await changeLanguage(WORDS)
+    expect(recallWords()).toBe(WORDS) // should the new page never come
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+    expect(box()).toHaveValue(WORDS)
+    expect(window.localStorage.getItem('classbeat.words')).toBe(entry)
+    expect(screen.getByTestId('words-waiting')).toBeInTheDocument()
+  })
+
+  it('takes neither another tab\'s newer words nor removed ones for its own', async () => {
+    await changeLanguage(WORDS)
+    keepWords('of another tab', Date.now() + 1)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2)
+    renderAt('/')
+    expect(box()).toHaveValue('')
+    expect(recallWords()).toBe('of another tab')
+    cleanup()
+    vi.restoreAllMocks()
+    keepWords('kept by the press')
+    await changeLanguage(WORDS)
+    window.localStorage.clear() // signed out in another tab
+    renderAt('/')
+    expect(box()).toHaveValue('')
+    expect(recallWords()).toBeNull()
+  })
+
   it('takes nothing back in another tab, or when the change of language is a while ago', () => {
     fakeApi({})
     for (const mark of [null, String(Date.now() - CARRY_MS), String(Date.now() + 5000), 'x']) {

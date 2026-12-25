@@ -190,12 +190,17 @@ Section 6 said what the visitor's words may do. These were settled when it was b
 - **A change of language** on the front page loads a new document. The words are kept by the same rules as at a sign-in press, never in the
   URL, and the new page puts them back in the box and removes them. This is the only time the front page reads them: a mark in session
   storage (`classbeat.words-language`, a time and no text) says that this tab did it within the last minute.
+  - What the visitor has already typed in the new page stays in the box instead, and the carried words are dropped.
+  - If the new page fails or takes more than a minute, the words wait like other kept words: 24 hours, and the page says so and deletes
+    them on one press.
+  - Words kept by an earlier sign-in press (sign-up may be open in another tab) travel in the same entry and are put back as they were, with
+    their old time. If the new page never comes, the newer words stand, as after a second press.
 - **Age.** Every page load removes words that are more than a day old, that carry a time in the future or that are not what the box can hold.
 - **After sign-in** the start page opens when words wait and the link asked for no other page. `return_to` then holds `/classes/new` alone.
 - **Before the scripts run** the box can be written in. The takeover (ADR 0030 section 5) carries the text, the focus and the caret over. A
   press on the button before then goes to sign-up without the words.
 - **The first screen** is the title, one line, the box, what was read, the button and the ride. "Private beta" is no longer a badge: the
   button and the line under it say that sign-up is by invite.
-- **Loading.** The reader is part of the first script (17 kB gzip more, 240 of the 250 kB allowed). The prerendered page is painted before it.
+- **Loading.** The reader is part of the first script (18 kB gzip more, 240 of the 250 kB allowed). The prerendered page is painted before it.
 - **No API client**, checked for the Landing on everything it imports, directly or not. The walk stops at the session that the router shares
   with the shell.
