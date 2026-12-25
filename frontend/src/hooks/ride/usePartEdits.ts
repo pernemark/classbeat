@@ -48,7 +48,7 @@ export interface PartEdits {
   showing: (state: RevisionState) => RevisionState
 }
 
-/** A 5xx may come after the edit was stored; only the class itself can tell. */
+/** Any 5xx, a `busy` too: an undo reads the class again after its commit, so only the class itself can tell. */
 const isUnknown = (error: unknown) => error instanceof OutcomeUnknownError || (error instanceof ApiError && error.status >= 500)
 
 /**

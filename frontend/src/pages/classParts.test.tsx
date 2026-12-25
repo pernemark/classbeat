@@ -91,6 +91,17 @@ describe('a press under the ride', () => {
     expect(screen.getByTestId('ride-light')).toHaveTextContent('Zone 6')
   })
 
+  it('leaves the place in its part when the part gets shorter under it', async () => {
+    await page()
+    await goTo('Climb')
+    const slider = screen.getByRole('slider')
+    fireEvent.change(slider, { target: { value: '1190' } }) // ten seconds before it ends
+    await press('Climb: 30 seconds shorter')
+    expect(value('length')).toBe('14:30')
+    expect(screen.getByRole('group', { name: 'Change Climb' })).toBeInTheDocument()
+    expect(slider).toHaveValue('1169')
+  })
+
   it('of the last part changes the class’s own length', async () => {
     const { writes } = await page()
     await goTo('Cool down')
@@ -259,6 +270,22 @@ describe('an answer that does not come', () => {
     await settle()
     expect(outcome()).toHaveTextContent('Climb is one zone harder.')
     expect(writes()).toHaveLength(1)
+  })
+
+  it('an undo answered `busy` after it was stored is found, and never sent again', async () => {
+    const server = draftServer()
+    const pick = server.routes[`POST ${CURRENT}`] as Handler
+    const { writes } = await page(server, {
+      [`POST ${CURRENT}`]: (body: unknown, headers: Headers) => {
+        void pick(body, headers)
+        return json({ detail: { reason: 'busy' } }, 503)
+      },
+    })
+    await goTo('Climb')
+    await press(HARDER)
+    await press('Undo')
+    expect(outcome()).toHaveTextContent('Undone.')
+    expect(writes()).toHaveLength(2)
   })
 
   it('treats a server error after the write the same way', async () => {
