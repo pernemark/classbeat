@@ -71,10 +71,8 @@ describe('a message the instructor has sent', () => {
     })
     expect(inSheet()).toBeDisabled()
     fireEvent.click(inSheet())
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Cancel' }))
-    expect(bar()).toBeDisabled()
     broken = false
-    fireEvent.click(inStep('Try again'))
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Try again' }))
     await waitFor(() => {
       expect(wait()).toBe('message')
     })
@@ -131,21 +129,118 @@ describe('a message the instructor has sent', () => {
     })
   })
 
-  it('with a lost answer may be stored: it says so, and only a check that does not find it lets the approval go on', async () => {
-    const { api } = setup({ [`POST ${PENDING}`]: () => reason(502, 'bad_gateway') })
+  describe('with a lost answer that a read after it does not find', () => {
+    /** The first send is lost; the ones after it answer as `later` does. */
+    async function lost(later: (body: unknown) => unknown = () => reason(502, 'bad_gateway')) {
+      let tries = 0
+      const world = setup({ [`POST ${PENDING}`]: (body: unknown) => (++tries === 1 ? reason(502, 'bad_gateway') : later(body)) })
+      renderAt(PAGE)
+      await ready()
+      send()
+      await waitFor(() => {
+        expect(wait()).toBe('notFound')
+      })
+      return { ...world, sent: () => world.api.to('POST', PENDING).map((c) => c.body) }
+    }
+
+    it('says so and holds the approval, through every further read, until the user chooses', async () => {
+      const { api, sent } = await lost()
+      expect(bar()).toBeDisabled()
+      expect(bar()).toHaveAccessibleDescription('We did not find your message. Send it again, or go on without it.')
+      // A swap that is refused reads the class and the messages again; that chooses nothing.
+      const reads = api.to('GET', PENDING).length
+      fireEvent.click(screen.getByRole('button', { name: /^Swap Hills/ }))
+      await waitFor(() => {
+        expect(api.to('GET', PENDING).length).toBeGreaterThan(reads)
+      })
+      await answer(() => undefined)
+      expect(wait()).toBe('notFound')
+      expect(sent()).toHaveLength(1)
+      expect(approvals(api)).toHaveLength(0)
+    })
+
+    it('goes on without it when the user says so', async () => {
+      const { api, sent } = await lost()
+      fireEvent.click(inStep('Go on without it'))
+      expect(bar()).toBeEnabled()
+      expect(sent()).toHaveLength(1)
+      expect(approvals(api)).toHaveLength(0)
+      // What was typed is still the user's.
+      expect(screen.getByLabelText('Tell classbeat what to change')).toHaveValue('Shorter')
+    })
+
+    it('sends the same message again, under its id, when the user says so, and empties the box', async () => {
+      const { messages, sent } = await lost((body) => {
+        messages.push(storedMessage(body))
+        return json(storedMessage(body), 201)
+      })
+      fireEvent.click(inStep('Send it again'))
+      await waitFor(() => {
+        expect(wait()).toBe('message')
+      })
+      expect(sent()).toHaveLength(2)
+      expect(sent()[1]).toEqual(sent()[0])
+      expect(screen.getByLabelText('Tell classbeat what to change')).toHaveValue('')
+    })
+
+    it('holds the approval when the message turns up after the user went on', async () => {
+      const { messages, sent } = await lost()
+      fireEvent.click(inStep('Go on without it'))
+      messages.push(storedMessage(sent()[0]))
+      fireEvent.click(screen.getByRole('button', { name: /^Swap Hills/ }))
+      await waitFor(() => {
+        expect(wait()).toBe('message')
+      })
+    })
+
+    it('offers both in the open sheet, and keeps the focus in it', async () => {
+      const posted = held()
+      setup({ [`POST ${PENDING}`]: posted.route })
+      renderAt(PAGE)
+      await opened()
+      send()
+      await waitFor(() => {
+        expect(posted.calls).toHaveLength(1)
+      })
+      await answer(() => { posted.calls[0]!(reason(502, 'bad_gateway')) })
+      expect(inSheet()).toBeDisabled()
+      expect(within(sheet()).getByRole('button', { name: 'Send it again' })).toBeInTheDocument()
+      const without = within(sheet()).getByRole('button', { name: 'Go on without it' })
+      without.focus()
+      fireEvent.click(without)
+      await waitFor(() => {
+        expect(sheet()).toHaveFocus()
+      })
+      expect(inSheet()).toBeEnabled()
+    })
+  })
+
+  it('with a lost answer keeps saying that it may be stored while the reads after it fail', async () => {
+    let broken = false
+    const { api, messages } = setup({
+      [`POST ${PENDING}`]: () => { broken = true; return reason(502, 'bad_gateway') },
+      [`GET ${PENDING}`]: () => (broken ? reason(500, 'internal') : json({ messages })),
+    })
     renderAt(PAGE)
-    await ready()
+    await opened()
     send()
     await waitFor(() => {
-      expect(wait()).toBe('unsure')
+      expect(sheet()).toHaveTextContent('Your message may have been sent. We could not check yet.')
     })
-    expect(bar()).toBeDisabled()
-    expect(bar()).toHaveAccessibleDescription('We could not see whether your message was sent.')
-    fireEvent.click(inStep('Check again'))
+    const check = () => within(sheet()).getByRole('button', { name: 'Check again' })
+    const reads = api.to('GET', PENDING).length
+    fireEvent.click(check())
     await waitFor(() => {
-      expect(bar()).toBeEnabled()
+      expect(api.to('GET', PENDING).length).toBeGreaterThan(reads)
     })
-    expect(approvals(api)).toHaveLength(0)
+    await answer(() => undefined)
+    expect(wait()).toBe('unsure')
+    broken = false
+    fireEvent.click(check())
+    await waitFor(() => {
+      expect(wait()).toBe('notFound')
+    })
+    expect(inSheet()).toBeDisabled()
   })
 
   it('with a lost answer that was stored all the same is found by the read after it', async () => {
@@ -170,14 +265,14 @@ describe('a message the instructor has sent', () => {
     await ready()
     send()
     await waitFor(() => {
-      expect(wait()).toBe('unsure')
+      expect(wait()).toBe('notFound')
     })
     send()
     await waitFor(() => {
       expect(tries).toBe(2)
     })
     await answer(() => undefined)
-    expect(wait()).toBe('unsure')
+    expect(wait()).toBe('notFound')
   })
 
   it('that was submitted holds the old list until the class is read again, also when the messages answer first', async () => {
@@ -233,9 +328,15 @@ describe('an approval that was not taken', () => {
     await opened()
     now.broken = true
     fireEvent.click(inSheet())
+    // The open sheet says that the read failed, with the retry, and no longer that it is being read.
+    const retry = await within(sheet()).findByRole('button', { name: 'Try again' })
+    expect(sheet()).toHaveTextContent('could not be loaded')
+    expect(sheet()).not.toHaveTextContent('Reading the class again…')
+    expect(inSheet()).toBeDisabled()
+    const reads = api.to('GET', CLASS_PATH).length
+    fireEvent.click(retry)
     await waitFor(() => {
-      expect(inSheet()).toBeDisabled()
-      expect(sheet()).toHaveTextContent('Reading the class again…')
+      expect(api.to('GET', CLASS_PATH).length).toBeGreaterThan(reads)
     })
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Cancel' }))
     // It did not go through, so the page does not say that it did.
@@ -303,9 +404,8 @@ describe('an approval whose answer is late', () => {
     expect(wait()).toBe('sending')
     await pass(ANSWER_TIMEOUT_MS)
     await settle()
-    expect(wait()).toBe('unsure')
-    fireEvent.click(inStep('Check again'))
-    await settle()
+    expect(wait()).toBe('notFound')
+    fireEvent.click(inStep('Go on without it'))
     expect(bar()).toBeEnabled()
   })
 })

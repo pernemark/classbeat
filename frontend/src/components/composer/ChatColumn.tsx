@@ -81,7 +81,7 @@ export function ChatColumn({
   music?: React.ReactNode
   /** The stored messages: the one that waits, and the newest if it was refused. */
   stored: { pending: PendingMessage | null; failed: PendingMessage | null }
-  send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null }
+  send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null; sent: { id: string; text: string } | null }
   blocked: string | null
   /** The next step says it already: the message box does not say it again. */
   blockedSaid?: boolean
@@ -149,7 +149,7 @@ export function ChatColumn({
       </ol>
       <ClassBar>
         {step}
-        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} blockedSaid={blockedSaid} error={send.error} restore={restore} />
+        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} blockedSaid={blockedSaid} error={send.error} restore={restore} sent={send.sent} />
       </ClassBar>
     </div>
   )

@@ -1,50 +1,20 @@
 import { useId, type Ref } from 'react'
-import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
-import { wentThrough, type ClassStep, type Reread, type StepWait } from '../../lib/composer/classStep_policy'
-import type { ReadFailure } from '../../lib/readState'
+import type { ClassStep } from '../../lib/composer/classStep_policy'
 import { Notice } from '../forms'
-import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
-
-const WAITS: Record<StepWait, CatalogueKey> = {
-  paused: 'cw.step.paused',
-  checkFailed: 'cw.approve.checkFailed',
-  sending: 'cw.step.sending',
-  checking: 'cw.approve.checking',
-  message: 'cw.approve.hold',
-  unsure: 'cw.step.unsure',
-  swapping: 'cw.step.replaced',
-  replaced: 'cw.step.replaced',
-  approving: 'cw.step.approving',
-  accepted: 'cw.step.accepted',
-  rereading: 'cw.step.rereading',
-  running: 'class.waitRunning',
-  noProgram: 'class.save.updateUnavailable',
-}
-
-/** Why the step has to wait, in one sentence. */
-export function StepWaitText({ wait, id }: { wait: StepWait; id?: string }) {
-  const t = useT()
-  return (
-    <p id={id} className="m-0 text-sm text-muted" data-testid="step-wait" data-wait={wait}>
-      {t(WAITS[wait])}
-    </p>
-  )
-}
+import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 
 /**
  * The class's next step (ADR 0043 section 3): one primary button, in the bottom bar or in the title
  * line. It writes nothing: Approve and save opens the approval sheet, Save and Update open their
- * confirmation. When it cannot be pressed it says why, and offers the check again when that failed.
+ * confirmation. When it cannot be pressed it says why, with the ways on (`StepWaitNotice`).
  */
 export function StepAction({
   step,
   again,
   onPress,
-  onRetryCheck,
-  reread,
-  read,
+  ways,
   error,
   buttonRef,
 }: {
@@ -52,10 +22,7 @@ export function StepAction({
   /** The last update was undecided and then settled: "Update again". */
   again: boolean
   onPress: () => void
-  onRetryCheck: () => void
-  /** The step waits for the class to be read again, and that brought nothing (`rereadOf`). */
-  reread: Reread
-  read: { failure: ReadFailure | null; reading: boolean; retry: () => void }
+  ways: WaysOn
   /** An approval that failed after its sheet was closed. */
   error: string | null
   buttonRef: Ref<HTMLButtonElement>
@@ -76,25 +43,7 @@ export function StepAction({
       className="flex min-w-0 flex-col gap-2 sm:max-lg:max-w-[45%] sm:max-lg:shrink-0 lg:max-w-72"
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {step.wait !== null && reread === 'failed' && read.failure !== null ? (
-        <div id={why}>
-          <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('class.page.newestFailed')} stale={wentThrough(step)} />
-        </div>
-      ) : step.wait !== null ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <StepWaitText id={why} wait={step.wait} />
-          {step.wait === 'checkFailed' || step.wait === 'unsure' ? (
-            <Button variant="secondary" className="px-3 text-[0.8125rem]" onClick={onRetryCheck}>
-              {t(step.wait === 'unsure' ? 'cw.step.check' : 'cw.approve.checkRetry')}
-            </Button>
-          ) : null}
-          {reread === 'offer' ? (
-            <Button variant="secondary" className="px-3 text-[0.8125rem]" onClick={read.retry}>
-              {t('cw.step.reread')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <StepWaitNotice id={why} step={step} ways={ways} />
       <Button
         ref={buttonRef}
         disabled={step.wait !== null}

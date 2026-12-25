@@ -17,6 +17,8 @@ export interface SendNews {
 interface Send {
   id: string
   since: number | null
+  /** A read since then worked and did not have it. */
+  missed: boolean
   /** The unsure send that was open when this one started: a refusal of this one does not settle it. */
   before: Send | null
 }
@@ -30,11 +32,11 @@ export interface StoredMessages {
   /** `messages` is from a read that started after the last send was answered. `failure` may say that a newer one failed. */
   known: boolean
   sending: boolean
-  /** A send got no answer, and no check has settled whether it was stored. */
-  unsure: boolean
+  /** A send got no answer: `unsure` until a read since then has worked, `notFound` when that did not have it. */
+  lost: 'unsure' | 'notFound' | null
   refresh: () => void
-  /** The user's "Try again": also settles an unsure send that is not among the messages. */
-  check: () => void
+  /** The user goes on without the lost message. */
+  goOn: () => void
   news: SendNews
 }
 
@@ -45,8 +47,9 @@ export interface StoredMessages {
  *
  * What the instructor said last counts from the press of Send. Reads are numbered as they start, and an
  * answer counts only when its read started after the send was answered, so the order in which answers
- * arrive does not matter. A send with no answer may be stored: it stays `unsure` until a read has it, or a
- * read the user asked for has not.
+ * arrive does not matter. A send with no answer may be stored. A read that has it settles that. One that has
+ * not is no proof: the server may still store it after the read. So only the user settles it then, by sending
+ * it again or going on without it (`goOn`). If it turns up later it counts as any pending message.
  *
  * `enabled` is an allowlist: nothing is read unless the caller knows `composer_flow` is on (the API
  * answers 409 `feature_off` otherwise, and the browser logs that as a console error). A caller whose
@@ -56,22 +59,19 @@ export function usePendingMessages(classId: string, version: unknown, enabled: b
   const [answer, setAnswer] = useState<{ messages: PendingMessage[]; read: number } | null>(null)
   const [failure, setFailure] = useState<ReadFailure | null>(null)
   const [reading, setReading] = useState(false)
-  const [round, setRound] = useState({ n: 0, byUser: false })
+  const [round, setRound] = useState(0)
   const [send, setSend] = useState<Send | null>(null)
   /** Answers of reads up to this number are from before the last send was answered. */
   const [needed, setNeeded] = useState(0)
   const reads = useRef(0)
 
-  const read = useCallback((byUser: boolean) => {
-    setReading(true)
-    setRound((was) => ({ n: was.n + 1, byUser }))
-  }, [])
   const refresh = useCallback(() => {
-    read(false)
-  }, [read])
-  const check = useCallback(() => {
-    read(true)
-  }, [read])
+    setReading(true)
+    setRound((n) => n + 1)
+  }, [])
+  const goOn = useCallback(() => {
+    setSend((was) => (was !== null && was.missed ? null : was))
+  }, [])
   const news = useMemo<SendNews>(() => {
     const settle = (next: Send | null) => {
       setNeeded(reads.current)
@@ -80,7 +80,7 @@ export function usePendingMessages(classId: string, version: unknown, enabled: b
     }
     return {
       sending: (id) => {
-        setSend((was) => ({ id, since: null, before: was !== null && was.since === null ? was.before : was }))
+        setSend((was) => ({ id, since: null, missed: false, before: was !== null && was.since === null ? was.before : was }))
       },
       stored: () => {
         settle(null)
@@ -89,7 +89,7 @@ export function usePendingMessages(classId: string, version: unknown, enabled: b
         setSend((was) => was?.before ?? null)
       },
       lost: (id) => {
-        settle({ id, since: reads.current, before: null })
+        settle({ id, since: reads.current, missed: false, before: null })
       },
     }
   }, [refresh])
@@ -105,8 +105,8 @@ export function usePendingMessages(classId: string, version: unknown, enabled: b
         setFailure(null)
         setReading(false)
         setSend((was) => {
-          const settled = was !== null && was.since !== null && number > was.since && (round.byUser || found.some((m) => m.messageId === was.id))
-          return settled ? null : was
+          if (was === null || was.since === null || number <= was.since) return was
+          return found.some((m) => m.messageId === was.id) ? null : { ...was, missed: true }
         })
       },
       (error: unknown) => {
@@ -125,9 +125,9 @@ export function usePendingMessages(classId: string, version: unknown, enabled: b
     reading,
     known: answer !== null && answer.read > needed,
     sending: send !== null && send.since === null,
-    unsure: send !== null && send.since !== null,
+    lost: send === null || send.since === null ? null : send.missed ? 'notFound' : 'unsure',
     refresh,
-    check,
+    goOn,
     news,
   }
 }

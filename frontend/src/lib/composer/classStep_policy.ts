@@ -11,10 +11,11 @@ import type { WorkspaceState } from './chip'
 export type StepWait =
   | 'paused' // the operator turned the composer off
   | 'sending' // a message is on its way: from the press of Send the list is older than the last instruction
+  | 'unsure' // a message got no answer, and no read since has worked: it may be stored
   | 'checkFailed' // the newest read of the stored messages failed, so a pending one is not ruled out
   | 'checking' // they have not been read yet, or not since the last message was stored
   | 'message' // one is pending: the user never approves something older than their last instruction
-  | 'unsure' // a message got no answer and may be stored
+  | 'notFound' // a read since did not find that message, which is no proof: the user sends it again or goes on without it
   | 'swapping' // a swap of this list is on its way
   | 'replaced' // it was made, and the new list is not on the page yet
   | 'approving' // this list's approval is on its way
@@ -38,9 +39,10 @@ export interface StepInput {
   paused: boolean
   /** `composer_flow` could not be read. */
   unchecked: boolean
-  /** The stored messages, as `usePendingMessages` says: whether a message is on its way or may be stored, */
+  /** The stored messages, as `usePendingMessages` says: whether a message is on its way, */
   sending: boolean
-  unsure: boolean
+  /** what is known of one that got no answer, */
+  lost: 'unsure' | 'notFound' | null
   /** whether their newest read failed, */
   checkFailed: boolean
   /** and whether one is pending; null while that is not known. */
@@ -63,10 +65,11 @@ export function savesByHand(chip: WorkspaceState, currentOrigin: string | null):
 function approveWait(p: StepInput): StepWait | null {
   if (p.paused) return 'paused'
   if (p.sending) return 'sending'
+  if (p.lost === 'unsure' || (p.lost === 'notFound' && p.checkFailed)) return 'unsure'
   if (p.checkFailed || p.unchecked) return 'checkFailed'
   if (p.messagePending === null) return 'checking'
   if (p.messagePending) return 'message'
-  if (p.unsure) return 'unsure'
+  if (p.lost !== null) return 'notFound'
   if (p.asked !== null) return p.asked
   if (p.behind) return 'rereading'
   return p.running || !p.approvable ? 'running' : null

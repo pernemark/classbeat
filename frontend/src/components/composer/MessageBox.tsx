@@ -15,6 +15,7 @@ export function MessageBox({
   blockedSaid = false,
   error,
   restore,
+  sent = null,
 }: {
   onSend: (text: string) => Promise<boolean>
   busy: boolean
@@ -25,6 +26,8 @@ export function MessageBox({
   error: string | null
   /** The text of a message that was refused and has not been put back yet. */
   restore: { id: string; text: string } | null
+  /** The last message stored: one sent again from the next step leaves the box, unless it was edited since. */
+  sent?: { id: string; text: string } | null
 }) {
   const t = useT()
   const [text, setText] = useState('')
@@ -36,6 +39,11 @@ export function MessageBox({
     // The text comes back only into an empty box: what the user is typing is never overwritten.
     setText((now) => (now.trim() === '' ? restore.text : now))
   }, [restore])
+  const [seen, setSeen] = useState(sent)
+  if (sent !== seen) {
+    setSeen(sent)
+    if (sent !== null && text.trim() === sent.text) setText('')
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()

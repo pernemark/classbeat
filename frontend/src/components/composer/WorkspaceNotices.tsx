@@ -65,7 +65,7 @@ export function WorkspaceNotices(p: {
       ) : null}
       {stored.failure !== null && !p.stepSaysCheck ? (
         // Anywhere else the driver would wait with nothing said.
-        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.check} message={t('cw.approve.checkFailed')} />
+        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.refresh} message={t('cw.approve.checkFailed')} />
       ) : null}
     </>
   )

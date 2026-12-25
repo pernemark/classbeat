@@ -130,7 +130,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const sketchId = summary.currentRevisionId
   const unreadList = songList.failure !== null && list === null ? songList : null
   const listUnread = unreadList !== null && summary.songs.state === 'waiting'
-  const { step, sheet, press, reread } = useClassStep({
+  const { step, sheet, press, ways } = useClassStep({
     summary,
     chip: chip.state,
     currentOrigin,
@@ -139,8 +139,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     flag,
     stored,
     running,
-    readFailed: read.failure !== null,
-    behind: read.behind,
+    read: { ...read, retry: reload },
+    onRetryFlag,
+    sendAgain: sender.sendAgain,
     actions,
     save,
   })
@@ -152,9 +153,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       step={step}
       again={save.again === 'update'}
       onPress={press}
-      onRetryCheck={unchecked ? onRetryFlag : stored.check}
-      reread={reread}
-      read={{ failure: read.failure, reading: read.reading, retry: reload }}
+      ways={ways}
       error={sheet.state === 'closed' ? actions.approveError : null}
       buttonRef={stepButton}
     />
@@ -202,7 +201,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       <p className="m-0">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
-      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} read={read.failure === null || reread === 'failed' ? null : { failure: read.failure, reading: read.reading }} save={save} player={player} onChanged={reload} />
+      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} read={read.failure === null || ways.reread === 'failed' ? null : { failure: read.failure, reading: read.reading }} save={save} player={player} onChanged={reload} />
       <DeleteClass
         summary={summary}
         open={deleting}
@@ -212,7 +211,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         onDeleted={onDeleted}
         onReload={reload}
       />
-      <ApproveSheet sheet={sheet} step={step} notAsked={notAsked} version={current} error={actions.approveError} opener={stepButton} />
+      <ApproveSheet sheet={sheet} step={step} ways={ways} notAsked={notAsked} version={current} error={actions.approveError} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
           <ClassColumn
@@ -288,7 +287,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
               ) : null
             }
             stored={{ pending, failed }}
-            send={{ run: sender.send, busy: sender.busy, error: sender.error }}
+            send={{ run: sender.send, busy: sender.busy, error: sender.error, sent: sender.sent }}
             blocked={blocked === null ? null : t(blocked)}
             blockedSaid={saysBlocked(step)}
             step={wide ? null : action}

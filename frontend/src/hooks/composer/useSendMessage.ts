@@ -21,6 +21,9 @@ export function useSendMessage(classId: string, news: SendNews) {
   const action = useAction()
   const [problem, setProblem] = useState<string | null>(null)
   const attempt = useRef<{ text: string; id: string } | null>(null)
+  const lost = useRef<{ text: string; id: string } | null>(null)
+  /** The last message that was stored, so the box that still shows it can be emptied. */
+  const [sent, setSent] = useState<{ text: string; id: string } | null>(null)
 
   const send = async (raw: string): Promise<boolean> => {
     const text = raw.trim()
@@ -39,16 +42,25 @@ export function useSendMessage(classId: string, news: SendNews) {
       (error) => {
         // Only an answer that refused it says it was not stored; one is pending already on `message_pending`.
         const refused = error instanceof ApiError && error.status < 500 && error.status !== 408
-        if (!refused) news.lost(id)
-        else if (error.reason === 'message_pending') news.stored()
+        if (!refused) {
+          lost.current = { text, id }
+          news.lost(id)
+        } else if (error.reason === 'message_pending') news.stored()
         else news.refused()
         return storeReasonText(error)
       },
     )
     if (stored === undefined) return false
     attempt.current = null
+    setSent({ text, id })
     news.stored()
     return true
   }
-  return { send, busy: action.busy, error: problem ?? action.error }
+  /** The user's own "Send it again": the message that got no answer, under its id, so it is stored once at most. */
+  const sendAgain = () => {
+    if (lost.current === null) return
+    attempt.current = lost.current
+    void send(lost.current.text)
+  }
+  return { send, sendAgain, sent, busy: action.busy, error: problem ?? action.error }
 }

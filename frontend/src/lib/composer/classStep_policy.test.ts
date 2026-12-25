@@ -13,7 +13,7 @@ const READY: StepInput = {
   paused: false,
   unchecked: false,
   sending: false,
-  unsure: false,
+  lost: null,
   checkFailed: false,
   messagePending: false,
   approvable: true,
@@ -40,9 +40,12 @@ describe('the class’s next step', () => {
     ['a message is on its way', { ...READY, sending: true }, approve('sending')],
     ['a message is on its way while the reads fail', { ...READY, sending: true, checkFailed: true }, approve('sending')],
     ['a message was stored and the messages were not read since', { ...READY, messagePending: null }, approve('checking')],
-    ['a message may be stored, and the check is open', { ...READY, unsure: true, messagePending: null }, approve('checking')],
-    ['a message may be stored, and the check did not settle it', { ...READY, unsure: true }, approve('unsure')],
-    ['a message may be stored and another is pending', { ...READY, unsure: true, messagePending: true }, approve('message')],
+    ['a message may be stored, and no read since has answered', { ...READY, lost: 'unsure', messagePending: null }, approve('unsure')],
+    ['a message may be stored, and the read since failed', { ...READY, lost: 'unsure', messagePending: null, checkFailed: true }, approve('unsure')],
+    ['a read since did not find the message', { ...READY, lost: 'notFound' }, approve('notFound')],
+    ['it was not found, and a later read failed', { ...READY, lost: 'notFound', checkFailed: true }, approve('unsure')],
+    ['it was not found, and another is pending', { ...READY, lost: 'notFound', messagePending: true }, approve('message')],
+    ['the lost message is sent again', { ...READY, lost: null, sending: true }, approve('sending')],
     ['a message is pending', { ...READY, messagePending: true }, approve('message')],
     ['a swap of the list is on its way', { ...READY, asked: 'swapping' }, approve('swapping')],
     ['a swap replaced the list', { ...READY, asked: 'replaced' }, approve('replaced')],
@@ -101,7 +104,7 @@ describe('a step that waits for the page to read the class again', () => {
 })
 
 it('says why no message can be sent only where the step has the same reason', () => {
-  const said = (['message', 'paused', 'checkFailed', 'checking', 'sending', 'unsure', 'replaced', 'approving', 'accepted', 'running', null] as const).filter((wait) => saysBlocked(approve(wait)))
+  const said = (['message', 'paused', 'checkFailed', 'checking', 'sending', 'unsure', 'notFound', 'replaced', 'approving', 'accepted', 'running', null] as const).filter((wait) => saysBlocked(approve(wait)))
   expect(said).toEqual(['message', 'paused', 'checkFailed'])
   expect(saysBlocked(NONE)).toBe(false)
 })
