@@ -87,7 +87,7 @@ export function Outcome({
         </Cheer>
       )
     }
-    if (done.verified === 'checking') return <Notice>{t('class.save.checking')}</Notice>
+    if (done.verified === 'checking') return <p className="m-0 text-muted" role="status">{t('class.save.checking')}</p>
     return <Notice kind={done.verified ? 'success' : 'info'}>{updatedText(done.verified)}</Notice>
   }
   if (job.state === 'failed' && job.errorCategory === 'uncertain_write') {
@@ -117,11 +117,14 @@ export function Outcome({
 
 export function ConfirmButtons({
   label,
+  danger = false,
   busy,
   onConfirm,
   onCancel,
 }: {
   label: string
+  /** It writes over something that cannot be brought back. */
+  danger?: boolean
   busy: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -129,7 +132,7 @@ export function ConfirmButtons({
   const t = useT()
   return (
     <div className="flex flex-wrap gap-2">
-      <Button disabled={busy} onClick={onConfirm}>
+      <Button variant={danger ? 'danger' : 'primary'} disabled={busy} onClick={onConfirm}>
         {label}
       </Button>
       <Button variant="secondary" disabled={busy} onClick={onCancel}>

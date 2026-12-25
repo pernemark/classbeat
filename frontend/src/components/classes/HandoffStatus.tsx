@@ -29,7 +29,11 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
   if (phase === 'idle' || phase === 'confirm') return null // the reading's own questions ask for the confirmation
   if (phase === 'choose' && handoff.held !== null) return <PlanChoice need={handoff.held} onWithin={handoff.designWithinPlan} />
   if (!sad) {
-    return <Notice>{phase === 'reading' ? t('start.handoff.waiting') : t('start.handoff.starting')}</Notice>
+    return (
+      <p className="m-0 text-muted" role="status">
+        {phase === 'reading' ? t('start.handoff.waiting') : t('start.handoff.starting')}
+      </p>
+    )
   }
   const interpretAgainNow = () => {
     void again.send((listener) => interpretAgain(classId, listener), {

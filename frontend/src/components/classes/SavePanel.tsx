@@ -156,6 +156,7 @@ export function SaveNotices({
                 {t('class.save.overwriteText', { number: String(number ?? '?') })}
               </p>
               <ConfirmButtons
+                danger
                 label={t('class.save.replace')}
                 busy={action.busy}
                 onConfirm={() => {

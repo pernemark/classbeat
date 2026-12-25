@@ -51,6 +51,12 @@ describe('a destructive confirmation', () => {
     expect(found.every((variant) => variant === 'danger'), found.join()).toBe(true)
   })
 
+  it('replacing what was changed in MOWL is a danger button', () => {
+    const source = (file: string) => readFileSync(join(srcDir, 'components/classes', file), 'utf8')
+    expect(source('SavePanel.tsx')).toMatch(/<ConfirmButtons\s+danger\s+label=\{t\('class\.save\.replace'\)\}/)
+    expect(source('SaveProgress.tsx')).toContain("variant={danger ? 'danger' : 'primary'}")
+  })
+
   it('the class deletion is a warning, not an error', () => {
     const source = readFileSync(join(srcDir, 'components/classes/DeleteClass.tsx'), 'utf8')
     expect(source).toContain("<Notice kind=\"warning\">\n        {t('class.delete.warning')}")
