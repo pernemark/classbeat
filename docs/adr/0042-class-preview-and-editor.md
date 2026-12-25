@@ -839,6 +839,9 @@ the studio parts taken out.
 - **Length** is this ADR's boundary drag, so the total is kept: 30 seconds move between the longest block of
   the part and the longest block of the part **after** it, and later parts stay on their music. The last part
   has none after it: there it is the `duration` operation, with its own gates.
+  **This differs from the prototype**, where a longer part made the class longer and a new song was fitted under it. Here the songs are
+  the ones that were chosen and play whole, so a longer class would move every later part off its music, and a Spotify class that
+  already fills its music could not grow at all.
 - **Effort** is `zone` by one for the blocks within two zones of the part's hardest, so that a break between
   hard blocks stays easy. **Position** is `standing` on the last of the hardest blocks, or off on all.
 - **Presses in quick succession** wait for each other. Each is worked out on the class the one before it made,

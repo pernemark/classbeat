@@ -172,8 +172,11 @@ Section 2 named colours, type and theme. These were settled when it was built.
 
 ## Notes of 2026-12-25 (the controls under the ride, #1661)
 
-- **The message with Undo** stands under the controls, in the page, and stays until the next press. A toast would lie over the controls
+- **The message with Undo** stands under the controls, in the page, and stays until the next press. When the bar at
+  the bottom of a phone covers it, the page moves just enough to show it, and the focus stays on the pressed button. A toast would lie over the controls
   on a phone and go away by itself.
+- **Length** keeps the class's length: the time moves between the part and the next one, so later parts stay on their music. The prototype
+  made the class longer instead (ADR 0042, notes of #1661).
 - **A wish** is one sentence for each part, replaced where it stands by the next press. Once the instructor changes it by hand it is
   theirs, and the next press adds a new sentence after it. While a wish is unsent, the next step and the approval sheet say that it would
   be left out.

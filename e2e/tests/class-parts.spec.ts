@@ -37,6 +37,45 @@ for (const composer of [true, false]) {
   })
 }
 
+for (const size of [PHONE, { width: 320, height: 568 }]) {
+  for (const composer of [true, false]) {
+    test(`after a press Undo is wholly above the bar, at ${String(size.width)}x${String(size.height)} (composer: ${String(composer)})`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize(size)
+      await editableClass(page, { composer, saved: true })
+      await open(page)
+      const pressed = page.getByRole('button', { name: 'Part 4: one zone harder' })
+      // As low as it can stand and still be pressed: right above the bar, with its message under the bar.
+      const barTop = () =>
+        page.evaluate(() =>
+          Math.min(
+            ...[...document.querySelectorAll('[data-class-bar], [data-bottom-bar], [data-tab-bar]')]
+              .filter((bar) => getComputedStyle(bar).position === 'fixed')
+              .map((bar) => bar.getBoundingClientRect().top),
+          ),
+        )
+      const top = await barTop()
+      await pressed.evaluate((button, bar) => {
+        window.scrollBy({ top: button.getBoundingClientRect().bottom - bar + 4, behavior: 'instant' })
+      }, top)
+      const before = await page.evaluate(() => window.scrollY)
+      await pressed.focus()
+      await page.keyboard.press('Enter')
+      const undo = page.getByRole('button', { name: 'Undo' })
+      await expect(undo).toBeVisible()
+      await expect.poll(async () => (await barTop()) - ((await undo.boundingBox())!.y + (await undo.boundingBox())!.height)).toBeGreaterThanOrEqual(0)
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before)
+      await expect(pressed).toBeFocused()
+      // Where nothing covers it the page stays still.
+      const rest = await page.evaluate(() => window.scrollY)
+      await page.getByRole('button', { name: 'Part 4: one zone easier' }).press('Enter')
+      await expect(page.getByTestId('part-effort')).toContainText('Zone 5')
+      await expect(page.getByTestId('part-outcome')).toContainText('one zone easier')
+      expect(await page.evaluate(() => window.scrollY)).toBe(rest)
+    })
+  }
+}
+
 test('quick presses are stored one after the other, and the keyboard keeps its place', async ({ page }) => {
   const state = await editableClass(page)
   await open(page)

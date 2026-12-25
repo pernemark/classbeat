@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { PartEdits } from '../../hooks/ride/usePartEdits'
 import type { Press } from '../../lib/ride/partEdit_policy'
@@ -6,12 +7,25 @@ import type { Act } from '../../lib/ride/pressQueue_model'
 import { Notice } from '../forms'
 import { UnknownNotice } from '../UnknownNotice'
 import { Button } from '../ui/button'
+import { useClearOfBar } from './useClearOfBar'
 
 /**
  * What the last press under the ride came to: what it did with one Undo, or why it was not made and what
- * else can be done. It stands under the controls, so it never covers them, and stays until the next press.
+ * else can be done. It stands under the controls, so it never covers them, is scrolled clear
+ * of the bar at the bottom when it is under it, and stays until the next press.
  */
-export function PartOutcome({
+export function PartOutcome(props: Parameters<typeof Said>[0]) {
+  const box = useRef<HTMLDivElement>(null)
+  const { waiting, outcome } = props.edits
+  useClearOfBar(box, waiting || outcome === null ? null : outcome.kind)
+  return (
+    <div ref={box} className="empty:hidden">
+      <Said {...props} />
+    </div>
+  )
+}
+
+function Said({
   edits,
   names,
   behind,
