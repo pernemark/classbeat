@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { timing } from '../components/swedebeat/useNextStep'
@@ -311,6 +311,27 @@ describe('the check of the mix the user made', () => {
     expect(first?.body).toEqual({ mix_id: 'mix-1' })
     expect(second?.body).toEqual(first?.body)
     expect(second?.headers.get('Idempotency-Key')).toBe(first?.headers.get('Idempotency-Key'))
+    expect(screen.getByText('Mix verified')).toBeInTheDocument()
+  })
+
+  it('left, and back when it is over: shows what it found, says that nothing was checked now, and checks anew next', async () => {
+    const unchecked = handoff({ state: 'open', verdict: null, mix_id: null, candidates: [], checked_at: null })
+    const before = await step(never, unchecked)
+    await press('I made it')
+    cleanup()
+
+    // The page still shows the step from before that check; the read after the press brings its result.
+    const found = handoff({ verdict: 'not_found', mix_id: null, candidates: [] })
+    const api = await step(firstThen(() => json({ job_id: JOB_ID, handoff: null }, 200), VERIFIED), firstThen(() => json(unchecked), () => json(found)), {
+      [`GET ${JOB}`]: jobBody('completed'),
+    })
+    await press('I made it')
+    expect(notice()).toHaveTextContent('An earlier try did start after all, and it is over now. This time nothing was started.')
+    expect(screen.queryByText('Mix verified')).toBeNull()
+    await press('Check again')
+    const keys = api.to('POST', `${HANDOFF}/check`).map((c) => c.headers.get('Idempotency-Key'))
+    expect(keys[0]).toBe(before.to('POST', `${HANDOFF}/check`)[0]?.headers.get('Idempotency-Key'))
+    expect(keys[1]).not.toBe(keys[0])
     expect(screen.getByText('Mix verified')).toBeInTheDocument()
   })
 

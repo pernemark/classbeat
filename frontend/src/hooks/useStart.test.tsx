@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StartNotice } from '../components/StartNotice'
 import { ApiError } from '../api/client'
 import { ANSWER_TIMEOUT_MS, NoAnswerError, OutcomeUnknownError, type Listener } from '../api/deadline'
+import { EndedStartError } from '../api/keyedStart'
 import { I18nProvider } from '../i18n/I18n'
 import { RouterProvider } from '../router/Router'
 import { useStart, type StartOptions } from './useStart'
@@ -19,7 +20,7 @@ interface Call {
 }
 const calls: Call[] = []
 const done = vi.fn()
-const LOST = 'We got no answer. It may have started anyway. Press Go again: if it did, you go to that one, and nothing starts twice.'
+const LOST = 'We got no answer. It may have started anyway. Press Go again: if it did, we show you that one, and nothing starts twice.'
 
 function task(key: string, late: Listener, prepared: unknown): Promise<string> {
   return new Promise((answer, refuse) => {
@@ -161,13 +162,75 @@ describe('the key', () => {
     await go()
     await tick(() => { calls[1]?.refuse(new ApiError(409, 'idempotency_mismatch', null, undefined)) })
     expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('An earlier try did start after all, with what you had chosen then.')
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('To start this one as well, press Go again.')
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('To start a new one, press Go again.')
     expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c1')
     expect(screen.queryByText('Refused.')).toBeNull()
     expect(done).not.toHaveBeenCalled()
     await go()
     expect(calls[2]?.key).not.toBe(calls[0]?.key)
     expect(screen.queryByText(/An earlier try did start/)).toBeNull()
+  })
+})
+
+describe('a job of an earlier press that is over by now', () => {
+  const ended = (nth: number, classId: string | null = null) => tick(() => { calls[nth]?.refuse(new EndedStartError(classId)) })
+  const notice = () => screen.getByTestId('unknown-outcome')
+
+  it('is not taken for this one, also after the page was left: says so, and only the next press starts another', async () => {
+    const { unmount } = show()
+    await go()
+    unmount()
+    await tick(() => { calls[0]?.answer('job-1') })
+    show()
+    await go()
+    expect(calls[1]?.key).toBe(calls[0]?.key)
+    await ended(1)
+    expect(done).not.toHaveBeenCalled()
+    expect(notice()).toHaveTextContent('An earlier try did start after all, and it is over now. This time nothing was started.')
+    expect(notice()).toHaveTextContent('To start a new one, press Go again.')
+    expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c1')
+    await go()
+    expect(calls[2]?.key).not.toBe(calls[0]?.key)
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    await tick(() => { calls[2]?.answer('job-2') })
+    expect(done).toHaveBeenCalledExactlyOnceWith('job-2')
+  })
+
+  it('is shown in its own class, when the answer names it', async () => {
+    show()
+    await go()
+    await ended(0, 'c2')
+    expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c2')
+  })
+
+  it('is said in the words of what was started', async () => {
+    options = { ended: 'songs.approval.stopped' }
+    show()
+    await go()
+    await ended(0)
+    expect(notice()).toHaveTextContent('The songs were stopped, but the new search did not start.')
+  })
+
+  it('leaves the key alone when a newer press took over, which may still be in doubt', async () => {
+    show()
+    await go()
+    await answerLate(0)
+    await go()
+    await ended(0)
+    expect(screen.queryByText(/it is over now/)).toBeNull()
+    await loseIt(1)
+    await go()
+    expect(calls[2]?.key).toBe(calls[0]?.key)
+  })
+
+  it('reads again before the next press what the start needs', async () => {
+    let read = 0
+    options = { prepare: () => Promise.resolve(++read), about: 'a' }
+    show()
+    await go()
+    await ended(0)
+    await go()
+    expect(calls.map((c) => c.prepared)).toEqual([1, 2])
   })
 })
 

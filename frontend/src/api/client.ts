@@ -154,6 +154,8 @@ export interface RequestOptions {
    * "MOWL cannot be reached"). List one only after reading the route; any other 5xx is an unknown outcome.
    */
   refusals?: readonly string[]
+  /** The status of an answer that went through, for a route that says with it whether it made something new. */
+  answered?: (status: number) => void
 }
 
 /**
@@ -202,6 +204,7 @@ async function send(
     const { response, body } = await (options.listener ? keepListening(exchange, options.listener) : exchange())
     if (response.ok) {
       if (unsafe) csrfToken = null
+      options.answered?.(response.status)
       return body
     }
     const reason = reasonOf(body)
@@ -266,9 +269,9 @@ export function listening(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   listener: Listener,
-  { body, headers, refusals = [] }: Pick<RequestOptions, 'body' | 'headers' | 'refusals'> = {},
+  { body, headers, refusals = [], answered }: Pick<RequestOptions, 'body' | 'headers' | 'refusals' | 'answered'> = {},
 ): Promise<unknown> {
-  return request(method, path, { body, headers, listener, refusals: [...BUSY, ...refusals] })
+  return request(method, path, { body, headers, listener, answered, refusals: [...BUSY, ...refusals] })
 }
 
 /** A POST that changes nothing when it is lost: given up at the deadline, so it may be repeated. */

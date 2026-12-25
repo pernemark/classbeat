@@ -170,7 +170,7 @@ export const READ_SITES: Record<string, Handling> = {
   'components/studio/StudioSpotifySync.tsx StudioSpotifySync: getSpotifySync': 'retry: until the first answer; then a poll',
   'components/studio/StudioSpotifySync.tsx StudioSpotifySync: getSpotifySync (2)': 'retry: until the first answer; then a poll',
   'components/studio/StudioStartDesign.tsx StudioStartDesign: getJob': 'optional: only the heading says that an earlier design failed',
-  'components/studio/approveOutputs.ts approveOutputs: getOutputs': 'action: not read, the page goes to the job that ended',
+  'components/studio/approveOutputs.ts approveOutputs: getOutputs': 'action: not read, the page says that an earlier try has ended',
   'components/studio/useApprovedSongs.ts useApprovedSongs: getStudioList': 'caller',
   'components/studio/useClassKind.ts useClassKind: getJob': 'caller',
   'components/studio/useMixActions.ts connectedSwedebeat: getConnections': 'caller',
@@ -190,6 +190,8 @@ export const READ_SITES: Record<string, Handling> = {
   'components/swedebeat/SwedebeatSection.tsx MatchSection: useSwedebeatConnection': 'optional: a reconnect hint; the actions ask for it themselves',
   'components/swedebeat/SwedebeatSection.tsx StartMatch: getConnectionsView': 'retry',
   'components/swedebeat/SwedebeatSection.tsx useSwedebeatConnection: getConnections': 'caller',
+  'components/swedebeat/useNextStep.ts useNextStep: checkHandoff': 'action: a job it cannot look at is a lost answer, the key is kept',
+  'components/swedebeat/useNextStep.ts useNextStep: designOnMix': 'action: as the check',
   'components/swedebeat/useNextStep.ts useNextStep: getHandoff': 'retry',
   'components/swedebeat/useNextStep.ts useNextStep: getHandoff (2)': 'poll: says the page may be old when it ends',
   'components/swedebeat/useNextStep.ts useNextStep: getJob': 'poll',
@@ -319,6 +321,7 @@ export const CATCHING_READS: readonly string[] = [
   'api/studioOutputStates.ts getOutputs',
   'api/studioOutputs.ts getTimeline',
   'api/swedebeatMatch.ts getHandoff',
+  'api/swedebeatMatch.ts stillOpen', // throws `OutcomeUnknownError` instead
   'api/swedebeatMixes.ts getSwedebeatMixes',
 ]
 
