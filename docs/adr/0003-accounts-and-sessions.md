@@ -1424,13 +1424,16 @@ container prints when it cannot connect, and what the guard test for our own log
   block), so the runbook has the step: no access log and no error log there (section 7, step 3).
 - **The site check** goes from what is refused to what is allowed: the directives the sample has and
   nginx settings known to write no log. The path value is set in the `map` and read in the one
-  `log_format`, both log files have one fixed name, no capture has a name, and `set` gives only a fixed
-  text. It stays a lint for honest mistakes, not a boundary against its own operator.
+  `log_format`, both log files have one fixed name, no capture has a name, `set` gives only a fixed
+  text, and files are served from `/config/www` only. It stays a lint for honest mistakes, not a boundary against its own operator.
 - **The migrations** connect through `db/migrations_connect.py`: a failed connection is a kind of error,
-  a reason in fixed words and the setting's name. The driver's text is not printed, nor chained.
+  a reason in fixed words and the setting's name, also when the engine itself cannot be made. The
+  driver's text is not printed, nor chained.
   `DATABASE_URL` with an `@` in its host or database name is refused by rule, with how to write it.
-- **Our own log calls.** `tests/log_scan.py` reads every call and refuses an error's text however it is
-  written. `OperatorWords` takes a `LiteralString`, so pyright refuses a text built from a value; a
+- **Our own log calls.** `tests/log_scan.py` reads every call by a list of what is allowed
+  (`log_scan_names.py`): fixed words, an error itself, and values read by a listed name. A name is what
+  it was given in its function. A request's part is refused anywhere in the call. A parameter's value and
+  what another function returns are not followed; `plain_value` writes those by kind. `OperatorWords` takes a `LiteralString`, so pyright refuses a text built from a value; a
   value enters only through a function of `operator_words.py` that fixes its kind.
   `log_line_policy.plain_value` applies the same by kind when a line is written.
 

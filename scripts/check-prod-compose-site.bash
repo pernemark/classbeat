@@ -153,6 +153,7 @@ site_verdict() {
     }
     name == "access_log" { nlog++; if (ctx != "server" || NF != 5 || $4 != "/config/log/nginx/classbeat.access.log" || $5 != "classbeat_noquery") badaccess = 1 }
     name == "error_log" { nerr++; if (ctx != "server" || NF != 5 || $4 != "/dev/null" || $5 != "emerg") baderr = 1 }
+    (name == "root" || name == "alias") && (args !~ /^\/config\/www(\/[A-Za-z0-9._-]+)*\/?$/ || index(args, "..")) { bad("line " at ": files are served from /config/www only: another folder can hold the logs") }
     name == "proxy_cache" && args != "off" { bad("proxy_cache off only: a cache keeps the address of a request on disk") }
     index(args, "proxy_add_x_forwarded_for") { bad("never append to a visitor X-Forwarded-For (no proxy_add_x_forwarded_for)") }
     name == "proxy_set_header" {

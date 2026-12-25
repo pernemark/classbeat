@@ -238,6 +238,74 @@ SPELLINGS = (
     'logger.info("got %s", request.url)',
     'logger.info("got %s", request.headers)',
     'logger.info("got", extra={"path": place})',
+    # What is read from an error, directly and through a name.
+    *(
+        line
+        for read in (
+            "str(exc.orig)",
+            "exc.detail",
+            "getattr(exc, 'detail', None)",
+            "vars(exc)",
+            "exc.response.text",
+            "exc.response.json()['error']",
+            "exc.__str__()",
+            "exc.json()",
+            "exc.args[0]",
+            "exc.exceptions[0].args",
+            "traceback.format_exception_only(exc)",
+            "''.join(format_exception_only(exc))",
+            "str(sys.exc_info()[1])",
+            "'%s' % (sys.exc_info(),)",
+            "shorten(str(exc))",
+            "exc.reason.strip()",
+            "exc.response.text if exc.response else None",
+            "[e.args for e in exc.exceptions]",
+        )
+        for line in (
+            f'logger.error("failed: %s", {read})',
+            f'text = {read}\n    logger.error("failed: %s", text)',
+            f'self.last["why"] = {read}\n    logger.error("failed", extra={{"why": self.last}})',
+        )
+    ),
+    "buf = io.StringIO()\n    traceback.print_exc(file=buf)\n    logger.error(buf.getvalue())",
+    "buf = io.StringIO()\n    traceback.print_exc(None, buf)\n    t = buf.getvalue()\n"
+    '    logger.error("%s", t)',
+    'found = sys.exc_info()\n    text = str(found[1])\n    logger.error("failed: %s", text)',
+    'self.why = str(exc)\n    logger.error("failed: %s", self.why)',
+    'with response.stream as text:\n      logger.error("failed: %s", text)',
+    # What is read from a request, directly, through a name and where it is only looked at.
+    *(
+        line
+        for read in (
+            "request.url",
+            "request.url.path",
+            "request.headers",
+            "request.headers.get('x')",
+            "request.cookies['x']",
+            "request.query_params",
+            'scope["path"]',
+            'scope.get("path")',
+            'getattr(request, "url")',
+            'scope["raw_path"]',
+            'scope["query_string"]',
+            'scope["headers"]',
+            'scope["headers"][0]',
+        )
+        for line in (
+            f'logger.info("got %s", {read})',
+            f'logger.info("got", extra={{"where": {read}}})',
+            f'logger.info("got %s", names[{read}])',
+            f'logger.info("got %d", len({read}))',
+            f'logger.info("got", exc_info={read})',
+            f'logger.info("got %s", "a" if {read} else "b")',
+            f'logger.info("got %s", type({read}).__name__)',
+            f'part = {read}\n    logger.info("got %s", part)',
+        )
+    ),
+    # What is read of anything else by a name that is not listed.
+    'logger.info("got %s", answer.body)',
+    'logger.info("got %s", answer["body"])',
+    'text = answer.body\n    logger.info("got %s", text)',
 )
 
 
@@ -262,6 +330,10 @@ def test_the_scan_knows_an_error_that_was_not_caught_here() -> None:
         'logger.error("failed", extra={"job_id": str(lease.job_id), "error": exc})',
         'logger.error("failed: %s", exc.category)',
         'raised = exc\n    logger.error("failed: %s", raised)',
+        'cause = exc.__cause__ or exc\n    logger.error("failed: %s", cause, exc_info=cause)',
+        'status = exc.status_code\n    logger.error("failed: %s", status)',
+        'kind = classify(exc)\n    logger.error("failed: %s", kind)',
+        'logger.error("got %s", answer.status_code, extra=request_fields(request.scope))',
     ],
 )
 def test_the_scan_takes_an_error_itself_its_type_and_fixed_words(line: str) -> None:

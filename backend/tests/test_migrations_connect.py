@@ -13,6 +13,7 @@ from classbeat.config import Settings
 from classbeat.config_database import check_database_url
 from classbeat.db.migrations_connect import (
     MISSING,
+    NO_ENGINE,
     OTHER_REASON,
     REASONS,
     MigrationsNotConnected,
@@ -41,6 +42,10 @@ OWNER = "postgresql+psycopg://classbeat_owner"
         (f"{OWNER}@127.0.0.1:1/x?connect_timeout={{mark}}", SETTING),
         (f"{OWNER}:{{mark}}@127.0.0.1:1/{{mark}}", "nothing listens at the host and port"),
         (f"{OWNER}@/{{mark}}?host=/{{mark}}", SETTING),
+        # What the engine itself refuses, before a connection is tried.
+        (f"{OWNER}@127.0.0.1:1/x?plugin={{mark}}", "the URL has a part that is not understood"),
+        (f"{OWNER}@/x?host=a:1&host=b:{{mark}}", "the URL has a part that is not understood"),
+        (f"{OWNER}@127.0.0.1:1/x?sslrootcert=/{{mark}}&sslmode=verify-ca", SETTING),
     ],
 )
 def test_the_migrations_print_no_part_of_the_url(tmp_path: Path, url: str, told: str) -> None:
@@ -90,6 +95,11 @@ SAID = {
     f'FATAL:  no pg_hba.conf entry for host "{MARK}", user "x", database "y"': "does not take",
     f'FATAL:  role "{MARK}" does not exist': "the role in the URL does not exist",
     f'FATAL:  database "{MARK}" does not exist': "the database in the URL does not exist",
+    f'invalid sslmode value: "{MARK}"': "TLS",
+    f'root certificate file "/{MARK}" does not exist': "TLS",
+    "SSL error: certificate verify failed": "TLS",
+    f'server certificate for "{MARK}" does not match host name "x"': "TLS",
+    "server does not support SSL, but SSL was required": "TLS",
     f"something else about {MARK}": OTHER_REASON,
 }
 
@@ -100,6 +110,11 @@ def test_the_reason_is_told_in_fixed_words(said: str) -> None:
     for error in (driver, OperationalError("SELECT 1", {}, driver)):
         assert SAID[said] in reason_of(error)
         assert MARK not in reason_of(error)
+
+
+def test_a_reason_leaves_the_advice_to_the_message() -> None:
+    for reason in (OTHER_REASON, NO_ENGINE, *(reason for _, reason in (*REASONS, *MISSING))):
+        assert "check" not in reason.lower()
 
 
 def test_every_known_reason_has_its_example() -> None:

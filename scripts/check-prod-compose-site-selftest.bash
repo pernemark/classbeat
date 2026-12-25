@@ -177,6 +177,10 @@ for m in 'rewrite_log on;' 'log_subrequest on;' 'log_not_found on;' 'auth_reques
   'open_log_file_cache max=9;' 'proxy_temp_path /config/log;' 'fastcgi_pass 127.0.0.1:9000;' 'debug_connection 127.0.0.1;'; do
   expect_site_refused 's/^    server_tokens off;$/&\n    '"${m//\//\\/}"'/' 'a directive the check does not know'
 done
+for m in 'alias \/config\/log\/nginx\/;' 'root \/config\/log;' 'root \/config;' 'root \/;' 'alias \/config\/www\/..\/log\/;' \
+  'root "\/config\/log";' 'alias \/config\/$arg_f;' 'root log;' 'alias \/var\/log\/nginx\/;'; do
+  expect_site_refused 's/^( *)location \/ \{$/\1location \/files\/ { '"$m"' }\n&/' 'files are served from /config/www only'
+done
 expect_site_refused 's/proxy_cache off;/proxy_cache mine;/' 'proxy_cache off only'
 expect_site_refused '/^log_format /i\proxy_cache_path /config/cache keys_zone=mine:1m;' 'a directive the check does not know'
 # The refusal names the line, and no word of the file.
@@ -187,6 +191,8 @@ if grep -qF -- "$word" "$tmp/site-refuse.log"; then
 fi
 # An owner's sound file: what the runbook (sections 6b, 6c, 7 and 8) says is theirs to change.
 for m in \
+  's/^( *)location \/ \{$/\1location \/files\/ { alias \/config\/www\/files\/; }\n\1location = \/mine.txt { root \/config\/www; }\n&/' \
+  's/^    listen 443 .*$/    listen 443 ssl default_server backlog=512;/' \
   's/^    server_name .*$/    server_name ride.example.test;/' \
   's/^    set \$upstream_classbeat .*$/    set $upstream_classbeat 127.0.0.1;/; s/:8000;/:8080;/' \
   's/^    set \$upstream_classbeat .*$/    set $upstream_app 192.0.2.7;/; s/\$upstream_classbeat:8000;/$upstream_app:18000;/' \

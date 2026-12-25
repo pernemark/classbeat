@@ -678,7 +678,8 @@ the server's own address. It does not look at any firewall. The hop from swag to
    number. It finds honest mistakes; it is no proof against a file written to pass it.
 
    What is yours to change: `server_name`, the name or address and the port of the app, the Cloudflare
-   lines (both or neither), headers of your own at server level and the settings just named.
+   lines (both or neither), options of `listen`, headers of your own at server level, a `location` of
+   your own (files only from `/config/www`: another folder can hold the logs) and the settings just named.
 6. **Access-log retention: 30 days (required; the privacy notice at `/privacy` says so).** The log
    holds each visitor's IP address, and the sample sets no retention itself. The release ships the
    rule (`swag-classbeat-logrotate.conf`: `daily`, `rotate 29`, `maxage 30`; the current file holds
@@ -944,6 +945,10 @@ docker exec swag nginx -t                          # the configuration itself
 `curl` says in words what nginx would have written: not resolved, refused, timed out. An error log for
 this site, even for an hour, would hold visitors' whole addresses; the check refuses one.
 
+**fail2ban**, or anything else on the server that reads swag's `error.log`, sees nothing of this site
+any more: a failed `auth_basic` or a refused `limit_req` stands only in `classbeat.access.log`, as 401
+or 503 with the address in front. Point such a rule at that file.
+
 swag's other logs are not under this rule: `/config/log/nginx/error.log` and `access.log` hold whole
 request lines of your other sites and, before the release that carries #1672, of this one. Treat them
 as secret: do not copy them into an issue.
@@ -1034,7 +1039,9 @@ keep the old one until the check passes:
      and `real_ip_header CF-Connecting-IP;` again;
    - headers: a header of the sample that you deleted because swag's `ssl.conf` sends it, and an
      `add_header` of your own at server level;
-   - limits, timeouts, TLS and access lines you added (`limit_req`, `allow`, `auth_basic` and the like).
+   - limits, timeouts, TLS and access lines you added (`limit_req`, `allow`, `auth_basic` and the like);
+   - options you added to the `listen` lines, and any `location` of your own (it sets no
+     `proxy_set_header`, `add_header` or log; files it serves are under `/config/www`).
 
    Not the old `map`, `log_format`, `access_log` or `error_log`: those are the new sample's.
 3. `PROD_CHECK_SWAG_CONF=/opt/classbeat/site-new.conf ./check-prod-compose.sh`. If it refuses the file,
