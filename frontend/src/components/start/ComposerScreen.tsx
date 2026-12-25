@@ -221,9 +221,7 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
               <SpotifyPrompt need={gate.need} soundless={noMusicOffered} />
             ) : refusedForSpotify !== null ? (
               <SpotifyPrompt need={refusedForSpotify} soundless={noMusicOffered} />
-            ) : source.connection === null ? (
-              <Notice>{t('start.mowl.later')}</Notice>
-            ) : songsLater ? (
+            ) : songsLater && source.connection !== null ? (
               <Notice>{t('composer.spotify.later')}</Notice>
             ) : null}
           </div>
@@ -239,6 +237,7 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
               {t('composer.surprise')}
             </Button>
           </div>
+          {source.connection === null ? <p className="m-0 text-[0.875rem] leading-snug text-muted">{t('start.mowl.later')}</p> : null}
           </>
         }
       >

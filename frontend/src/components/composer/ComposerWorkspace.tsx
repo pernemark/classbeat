@@ -20,10 +20,10 @@ import { useUseRevision } from '../../hooks/useUseRevision'
 import { useT } from '../../i18n/I18n'
 import { chatBlocked } from '../../lib/composer/chatBlocked_policy'
 import { deriveChip } from '../../lib/composer/chip'
-import { musicGate } from '../../lib/composer/musicGate'
+import { askOf, musicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
 import { recallRequest } from '../../lib/startRequest'
-import { saysBlocked } from '../../lib/composer/classStep_policy'
+import { saysBlocked, type StepAsk } from '../../lib/composer/classStep_policy'
 import type { ReadFailure } from '../../lib/readState'
 import { requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
@@ -35,6 +35,7 @@ import { ChatColumn } from './ChatColumn'
 import { ClassColumn } from './ClassColumn'
 import { MusicSetup } from './MusicSetup'
 import { MoreMenu, MorePanel, type MoreSection } from './MoreMenu'
+import { MowlSignIn } from '../connect/MowlSignIn'
 import { ApproveSheet } from './ApproveSheet'
 import { SaveArea } from './SaveArea'
 import { StepAction } from './StepAction'
@@ -87,7 +88,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     decision !== null &&
     currentOrigin === SKETCH &&
     (summary.composer.fill === null || summary.composer.fill.sketchRevisionId !== summary.currentRevisionId)
-  const music = useMusicSetup(searchOpen)
+  // Confirmed, and the design needs MOWL (no music, or running): the class waits for it (ADR 0043 section 6).
+  const designWaits = handoff.phase === 'refused' && handoff.refusal === 'needs_mowl'
+  const music = useMusicSetup(searchOpen || designWaits)
   // The sketch whose song search the user asked for (ADR 0043 section 6: a class begun without MOWL never starts it itself).
   const [pressed, setPressed] = useState<string | null>(null)
   const begunWithout = summary.composer.begunWithoutMowl
@@ -96,6 +99,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     begunWithout,
     pressed: pressed !== null && pressed === summary.currentRevisionId,
   })
+  const ask: StepAsk | null = designWaits ? (music.mowlMissing === null ? null : music.mowlMissing ? 'mowlForDesign' : 'design') : askOf(gate)
+  const [connecting, setConnecting] = useState(false)
+  const [moved, setMoved] = useState(false)
   const driver = useComposerDriver({
     summary,
     currentOrigin,
@@ -147,6 +153,12 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     flag,
     stored,
     running,
+    ask,
+    onAsk: (asked) => {
+      if (asked === 'find') setPressed(summary.currentRevisionId)
+      else if (asked === 'design') handoff.retry()
+      else setConnecting(true)
+    },
     read: { ...read, retry: reload },
     onRetryFlag,
     sendAgain: sender.sendAgain,
@@ -164,6 +176,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       ways={ways}
       error={sheet.state === 'closed' ? actions.approveError : null}
       buttonRef={stepButton}
+      moved={moved}
     />
   )
 
@@ -183,7 +196,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         unreadList={unreadList}
         stored={stored}
         stepSaysCheck={stepSaysCheck}
+        stepAsks={designWaits}
       />
+      {designWaits && music.failure !== null ? <ReadFailed failure={music.failure} reading={music.reading} onRetry={music.refresh} /> : null}
       <MorePanel
         section={more}
         summary={summary}
@@ -218,6 +233,21 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         }}
         onDeleted={onDeleted}
         onReload={reload}
+      />
+      <MowlSignIn
+        open={connecting}
+        qr={music.mowlQr}
+        again={false}
+        note={t('connect.mowl.waits')}
+        back={stepButton}
+        onClose={() => {
+          setConnecting(false)
+        }}
+        onConnected={() => {
+          setConnecting(false)
+          setMoved(true)
+          music.refresh()
+        }}
       />
       <ApproveSheet sheet={sheet} step={step} ways={ways} notAsked={notAsked} version={current} error={actions.approveError} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -291,9 +321,6 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
                   words={request?.body ?? recallRequest(classId)?.request ?? null}
                   pinned={reading.extras.pinnedSongs.length}
                   reload={reload}
-                  onFind={() => {
-                    setPressed(summary.currentRevisionId)
-                  }}
                 />
               ) : null
             }

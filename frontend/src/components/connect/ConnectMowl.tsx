@@ -1,14 +1,11 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { getConnectionsView } from '../../api/connections'
-import { useLayout } from '../../hooks/useLayout'
-import { isPhoneDevice } from '../../hooks/usePhoneDevice'
 import { useRead } from '../../hooks/useRead'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
-
-const MowlDialog = lazy(() => import('../account/connections/MowlDialog').then((m) => ({ default: m.MowlDialog })))
+import { MowlSignIn } from './MowlSignIn'
 
 /**
  * Asks for MOWL where it is needed (ADR 0043 section 6): why, in one sentence, and the button. The sign-in
@@ -28,10 +25,8 @@ export function ConnectMowl({
   onConnected?: () => void
 }) {
   const t = useT()
-  const layout = useLayout()
   const { data, failure, reading, retry, reload } = useRead(() => getConnectionsView())
-  // `null` until it is first opened; then it stays mounted, so that closing it is the dialog's own closing.
-  const [open, setOpen] = useState<boolean | null>(null)
+  const [open, setOpen] = useState(false)
   const [made, setMade] = useState(false)
   const place = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -48,17 +43,6 @@ export function ConnectMowl({
       window.removeEventListener('focus', again)
     }
   }, [reload])
-  // The page behind the dialog is inert until it has closed, so the focus is put back here, after that: on what
-  // goes on once MOWL is connected, else on the button.
-  useEffect(() => {
-    if (open !== false) return
-    const later = setTimeout(() => {
-      ;(made ? place.current : button.current)?.focus()
-    })
-    return () => {
-      clearTimeout(later)
-    }
-  }, [open, made])
 
   const onMade = useCallback(() => {
     setOpen(false)
@@ -98,19 +82,16 @@ export function ConnectMowl({
           {t(mowl === undefined ? 'mowl.connectButton' : 'mowl.connectAgainButton')}
         </Button>
       )}
-      {open !== null ? (
-        <Suspense fallback={null}>
-          <MowlDialog
-            open={open}
-            qr={data?.mowlQrEnabled === true && layout !== 'phone' && !isPhoneDevice()}
-            again={mowl !== undefined}
-            onClose={() => {
-              setOpen(false)
-            }}
-            onConnected={onMade}
-          />
-        </Suspense>
-      ) : null}
+      <MowlSignIn
+        open={open}
+        qr={data?.mowlQrEnabled === true}
+        again={mowl !== undefined}
+        back={made ? place : button}
+        onClose={() => {
+          setOpen(false)
+        }}
+        onConnected={onMade}
+      />
     </div>
   )
 }

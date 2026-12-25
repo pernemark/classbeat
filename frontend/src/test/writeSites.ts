@@ -163,7 +163,7 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useUseRevision',
     'components/composer/MoreMenu.tsx MorePanel: useUseRevision',
     'components/composer/MusicQuestion.tsx MusicQuestion: putMusicAnswer',
-    'components/composer/MusicSetup.tsx MusicStep: startWithoutMusic',
+    'components/composer/MusicSetup.tsx MusicSetup: startWithoutMusic',
     'components/composer/startWithoutMusic.ts startWithoutMusic: createInterpretJob',
     'components/editor/ClassEditor.tsx ClassEditor: useEditorPlayback',
     'components/editor/spotify/SpotifyAudition.tsx SpotifyAudition: useSpotifyPreview',

@@ -44,6 +44,13 @@ export interface MowlLater {
   pressed: boolean
 }
 
+/** The gates whose way on is the class's next step (`classStep_policy`), not a card in the chat. */
+export function askOf(gate: MusicGate): 'mowl' | 'spotify' | 'find' | null {
+  if (gate === 'needs_mowl') return 'mowl'
+  if (gate === 'press') return 'find'
+  return gate === 'not_connected' ? 'spotify' : null
+}
+
 /**
  * The gate of a class. A class with no decision (an older class, or none the server asked about) is
  * decided: it behaves as before, and the server still enforces the rest. `watching` is false once the

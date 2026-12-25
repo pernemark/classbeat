@@ -38,6 +38,7 @@ export function MowlDialog({
   open,
   qr,
   again,
+  note,
   onClose,
   onConnected,
 }: {
@@ -46,6 +47,8 @@ export function MowlDialog({
   qr: boolean
   /** The user already has a connection that needs to be made again. */
   again: boolean
+  /** What waits meanwhile, on the page that opened it. */
+  note?: string
   onClose: () => void
   onConnected: (connection: Connection) => void
 }) {
@@ -108,6 +111,7 @@ export function MowlDialog({
     <div className="flex flex-col gap-2">
       <DialogTitle className="font-display text-3xl font-extrabold">{t('mowl.connectButton')}</DialogTitle>
       <DialogDescription>
+        {note !== undefined ? `${note} ` : ''}
         {again ? t('mowl.reconnectWarning', { warning: forgetWarning() }) : t('conn.noPassword')}
       </DialogDescription>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}

@@ -24,8 +24,15 @@ export type StepWait =
   | 'running' // another job of the class is open
   | 'noProgram' // the saved workout has no program to update
 
+/**
+ * What the class waits for from the user before it can go on (ADR 0043 section 6): MOWL for the song search or
+ * for the design, Spotify for the song search, or, in a class begun without MOWL, the press that starts either.
+ */
+export type StepAsk = 'mowl' | 'mowlForDesign' | 'spotify' | 'find' | 'design'
+
 export type ClassStep =
   | { kind: 'none' }
+  | { kind: 'ask'; ask: StepAsk; wait: null }
   | { kind: 'approve'; wait: StepWait | null }
   | { kind: 'save' | 'update'; wait: StepWait | null }
 
@@ -54,6 +61,8 @@ export interface StepInput {
   /** Something may have changed the class since it was read (`useClassData`'s `behind`), or its newest read failed. */
   behind: boolean
   running: boolean
+  /** What the class waits for from the user, or null. */
+  ask?: StepAsk | null
   flow: Pick<SaveFlow, 'mode' | 'hasSaved' | 'showUpdate' | 'canWrite' | 'savedId'>
 }
 
@@ -101,6 +110,11 @@ export function saysBlocked(step: ClassStep): boolean {
 
 export function classStep(p: StepInput): ClassStep {
   if (p.chip === 'ready' && p.listWaits) return { kind: 'approve', wait: approveWait(p) }
+  if (p.ask != null && !p.listUnread) {
+    // A message comes first: it is sent by itself and may change the sketch. So does a job that runs.
+    const free = !p.paused && !p.unchecked && !p.running && !p.sending && p.messagePending === false
+    return free ? { kind: 'ask', ask: p.ask, wait: null } : { kind: 'none' }
+  }
   // While a confirmation is open its own buttons are the step.
   if (p.listUnread || !savesByHand(p.chip, p.currentOrigin) || p.flow.mode !== null) return { kind: 'none' }
   const busy = p.flow.canWrite ? null : 'running'

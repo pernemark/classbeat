@@ -4,7 +4,7 @@ import type { SaveFlow } from '../../components/classes/useSaveFlow'
 import type { WaysOn } from '../../components/composer/StepWaitNotice'
 import { approvalOf } from '../../lib/composer/approval_model'
 import type { WorkspaceState } from '../../lib/composer/chip'
-import { classStep, rereadOf } from '../../lib/composer/classStep_policy'
+import { classStep, rereadOf, type StepAsk } from '../../lib/composer/classStep_policy'
 import { pendingOf } from '../../lib/composer/driver'
 import type { ReadFailure } from '../../lib/readState'
 import type { ComposerFlag } from './useComposerFlag'
@@ -13,8 +13,9 @@ import { useApproveSheet } from './useApproveSheet'
 import type { useListActions } from './useListActions'
 
 /**
- * The class's next step and what its one button does (ADR 0043 section 3): it opens the approval
- * sheet or the save's confirmation, and never writes. `classStep` decides; this gathers what it reads.
+ * The class's next step and what its one button does (ADR 0043 section 3): it opens the approval sheet, the
+ * save's confirmation or the MOWL sign-in, or starts the search or the design; it never writes to an
+ * account. `classStep` decides; this gathers what it reads.
  */
 export function useClassStep(p: {
   summary: ClassSummary
@@ -26,6 +27,9 @@ export function useClassStep(p: {
   flag: Exclude<ComposerFlag, 'loading'>
   stored: StoredMessages
   running: boolean
+  /** What the class waits for from the user (a connection, or a press), and what the press does. */
+  ask?: StepAsk | null
+  onAsk?: (ask: StepAsk) => void
   /** The newest read of the class: why it brought nothing, and whether something may have changed the class since (`behind`). */
   read: { failure: ReadFailure | null; reading: boolean; behind: boolean; retry: () => void }
   onRetryFlag: () => void
@@ -51,12 +55,14 @@ export function useClassStep(p: {
     // After a read that brought nothing the class on the page may be old, whether or not this page changed it.
     behind: p.read.behind || readFailed,
     running: p.running,
+    ask: p.ask ?? null,
     flow: p.save,
   })
   const sheet = useApproveSheet(now, step, { send: p.actions.onApprove, clear: p.actions.clearApprove })
   const press = () => {
     if (step.kind === 'none' || step.wait !== null) return
-    if (step.kind === 'approve') sheet.open()
+    if (step.kind === 'ask') p.onAsk?.(step.ask)
+    else if (step.kind === 'approve') sheet.open()
     else if (step.kind === 'save') p.save.setMode('save')
     else p.save.setMode(p.save.updateOverwrites ? 'overwrite' : 'update')
   }

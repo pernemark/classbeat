@@ -216,7 +216,13 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   That is never stored. The hand-off then uses the user's current connection, only where the reading had none. A reading that named a
   connection that is gone keeps today's `not_connected`.
 - **The song search of such a class** starts only on a press (`press_needed`), also after a reload. Every other class starts it as before.
-- **The connect step** is the account page's own dialog, opened on the class page, so nothing on the page is lost.
+- **The connect step** is the class's next step (section 3): one line why and "Connect MOWL", in the bottom bar on a phone and in the title line
+  on a wide screen, then "Find songs" (or "Design this class") in the same place. A missing Spotify connection uses the same place. The
+  consent for the working playlist stays a card in the chat, since its text must be read. The dialog is the account page's own, opened
+  on the class page, so nothing on the page is lost.
+- **Never two next steps.** A list that waits for approval comes first. Then nothing is asked while a job runs, or while a message is being
+  sent, waits or is not yet known: the message may change the sketch. Then the missing connection or the press, and else Save or Update.
+- **On the start page** one muted line under Start says that nothing has to be connected yet.
 - **MOWL disconnected halfway:** a sketch stays, and can be changed while the setting allows it. A running song search ends `not_connected`, asks MOWL for nothing more and leaves the sketch; "Find
   songs again" works after connecting. It may still finish writing to the Spotify working playlist, which has its own consent. A list
   waiting for approval stays, and its approval is refused `not_connected`, also after connecting again: that is another connection, so the

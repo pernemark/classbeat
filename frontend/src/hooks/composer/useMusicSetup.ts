@@ -17,6 +17,8 @@ export interface MusicSetup {
   mowlMissing: boolean | null
   /** A class may be read with no MOWL connection (ADR 0043 section 6). */
   withoutMowl: boolean
+  /** The server offers "Scan with the MOWL app". */
+  mowlQr: boolean
   /** The instructor's Spotify playlists the composer's picker offers. */
   offered: readonly PlaylistTag[]
   /** Why Spotify's state, or the playlists on offer, could not be read; null when both were. */
@@ -42,6 +44,7 @@ export function useMusicSetup(needed: boolean): MusicSetup {
     mowlConnectionId: null,
     mowlMissing: null,
     withoutMowl: false,
+    mowlQr: false,
     offered: [],
     failure: null,
   })
@@ -87,7 +90,7 @@ export function useMusicSetup(needed: boolean): MusicSetup {
         loaded.current = true
         // `songsAvailability` reports a status it could not read as `unreachable` rather than throwing.
         if (songs.kind === 'off' && songs.unreachable === true) failure ??= 'failed'
-        setSetup({ songs, status, mowlConnectionId: mowl?.id ?? null, mowlMissing, withoutMowl: view.sketchWithoutMowl, offered, failure })
+        setSetup({ songs, status, mowlConnectionId: mowl?.id ?? null, mowlMissing, withoutMowl: view.sketchWithoutMowl, mowlQr: view.mowlQrEnabled, offered, failure })
         setReading(false)
       } catch (error) {
         if (abort.signal.aborted) return
