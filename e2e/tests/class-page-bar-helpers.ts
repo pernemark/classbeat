@@ -30,10 +30,14 @@ export interface Canned {
   approvals: unknown[]
   /** The music question is open: a sketch with no songs yet, and Spotify playlists to choose from. */
   asksMusic: boolean
+  /** classbeat-player is linked, so Send to player is offered. */
+  player: boolean
+  /** The classic class's songs are approved, so Change songs is offered. */
+  songs: boolean
 }
 
 export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promise<Canned> {
-  const state: Canned = { composer: true, pending: false, approvals: [], asksMusic: false, ...over }
+  const state: Canned = { composer: true, pending: false, approvals: [], asksMusic: false, player: false, songs: false, ...over }
   const base = `/api/classes/${CLASS_ID}`
   const revision = {
     id: SKETCH, number: 1, parent_id: null, parent_number: null, origin: state.composer ? 'sketch' : 'design_draft', created_at: T, is_current: true,
@@ -56,6 +60,9 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       playlists: ['Hill climbs', 'Sprint set', 'Club classics', 'Cool down'].map((name, i) => ({ spotify_playlist_id: `AbCdEfGhIjKlMnOpQrStU${String(i)}`, name })),
     }),
     '/api/external-operations': () => ({ operations: [] }),
+    ...(state.player
+      ? { '/api/connections/player': () => ({ status: 'connected', last_error: null, connected_at: T, link_enabled: true }) }
+      : {}),
     '/api/settings/public': () => ({ banner: null, signup_mode: 'invite', support_address: 'support@example.test' }),
     [base]: () => ({
       id: CLASS_ID, title: CONTENT.name, created_at: T, updated_at: T, current_revision_id: SKETCH, current_revision_number: 1, revision_count: 1,
@@ -69,7 +76,10 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
             songs: { state: 'waiting', job_id: JOB, revision_id: LIST, content_hash: HASH, expires_at: null },
             open_job_id: JOB, open_job: { id: JOB, kind: 'design_with_songs', state: 'waiting_for_approval' },
           }
-        : { open_job_id: null, open_job: null }),
+        : {
+            open_job_id: null, open_job: null,
+            ...(state.songs ? { songs: { state: 'approved', job_id: JOB, revision_id: LIST, content_hash: HASH, expires_at: null } } : {}),
+          }),
     }),
     [`${base}/revisions`]: () => ({ revisions: [revision] }),
     [`${base}/messages`]: () => ({

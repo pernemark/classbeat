@@ -3,6 +3,7 @@ import type { DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
 import { beatsDue } from './beat_calc'
 import { COLOUR_HOLD_MS, holdColour, type Held } from './hold_policy'
+import { placeText } from './placeWords'
 import { clampAt, keyTarget, knownBpm, placeAt, rideOf } from './place_calc'
 import { MIN_RATE, REHEARSE_SEC, TICK_MS, advance, rehearseRate, startFrom, stepOn } from './rehearse_calc'
 
@@ -59,7 +60,8 @@ describe('the place of a ride', () => {
     [130, 'ArrowLeft', 0],
     [0, 'ArrowDown', 0],
     [0, 'PageUp', 150],
-    [200, 'PageDown', 150],
+    [200, 'PageDown', 0],
+    [200, 'PageUp', 150],
     [200, 'Home', 0],
     [0, 'End', 150],
     [0, 'a', null],
@@ -123,6 +125,15 @@ describe("the light's colour", () => {
     }
     expect(changes.length).toBeGreaterThan(20)
     for (const from of changes) expect(changes.filter((at) => at >= from && at < from + 1000).length).toBeLessThanOrEqual(3)
+  })
+})
+
+describe('a fixed cadence', () => {
+  it('is said once', () => {
+    const fixed: DraftSegment[] = [{ name: 'Flat', kind: 'main', intervals: [{ sec: 60, zone: 2, rpm: [60, 60], standing: false, cue: '' }] }]
+    const text = placeText(placeAt(rideOf(fixed, null), 0)!, 0, 60, false)
+    expect(text).toContain('60 turns a minute')
+    expect(text).not.toContain('60 to 60')
   })
 })
 

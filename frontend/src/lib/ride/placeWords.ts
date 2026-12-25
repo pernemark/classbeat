@@ -34,7 +34,7 @@ function paceSaid(place: Place, running: boolean): string {
   if (running) return inclineText(gradient)
   if (rpm === null) return ''
   if (rpm === 'beat') return t('class.cadence.beat')
-  return t('place.turnsSaid', { low: rpm[0], high: rpm[1] })
+  return rpm[0] === rpm[1] ? t('place.turnsFixed', { value: rpm[0] }) : t('place.turnsSaid', { low: rpm[0], high: rpm[1] })
 }
 
 /** Everything the light and the chart say about the place, in one text. */

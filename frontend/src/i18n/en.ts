@@ -1024,6 +1024,7 @@ export const en = {
   'place.rehearsing': 'Rehearsing the class',
   'place.of': '{time} of {total}',
   'place.turns': 'turns a minute',
+  'place.turnsFixed': '{value} turns a minute',
   'place.turnsSaid': '{low} to {high} turns a minute',
   'place.onBeat': 'On the beat',
   'place.incline': 'treadmill',

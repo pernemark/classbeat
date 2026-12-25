@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { ClassSummary } from '../../api/classes'
 import { RouterProvider } from '../../router/Router'
 import { ClassHeaderMenu } from './ClassHeaderMenu'
+import SendToPlayerNotices from './SendToPlayerNotices'
 import type { PlayerFlow } from './useSendToPlayer'
+import { MoreMenu } from '../composer/MoreMenu'
 
 const summary = { id: 'c1', title: 'Tuesday climb' } as ClassSummary
 const flow = (over: Partial<Record<string, unknown>> = {}) =>
@@ -64,4 +67,43 @@ describe("the class header's menu", () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: 'More actions' })).toHaveFocus()
   })
+})
+
+/** A menu with the send's real confirmation beside it, as the class pages have them. */
+function Sends({ composer }: { composer: boolean }) {
+  const [confirming, setConfirming] = useState(false)
+  const player = flow({ confirming, setConfirming, action: { busy: false, error: null }, number: 1, lost: false, run: null, ended: null })
+  const none = () => undefined
+  return (
+    <RouterProvider>
+      {composer ? (
+        <MoreMenu summary={{ ...summary, beatOne: { available: false }, swedebeatOn: false } as unknown as ClassSummary} player={player} current deleting={false} onPick={none} onDelete={none} />
+      ) : (
+        <ClassHeaderMenu summary={summary} player={player} folded early={false} viewingId="r1" versionNumber={1} canChangeSongs deleting={false} onGoTo={none} onDelete={none} />
+      )}
+      <SendToPlayerNotices flow={player} />
+    </RouterProvider>
+  )
+}
+
+/** The menu's focus scope lets go in a timer. */
+const settle = () => act(() => new Promise((done) => setTimeout(done, 10)))
+
+describe('where the focus ends', () => {
+  it.each<[string, boolean, string]>([
+    ['the classic header', false, 'More actions'],
+    ['the composer menu', true, 'More'],
+  ])('is on the send confirmation in %s, also the second time', async (_, composer, trigger) => {
+    render(<Sends composer={composer} />)
+    for (let round = 0; round < 2; round += 1) {
+      fireEvent.keyDown(screen.getByRole('button', { name: trigger }), { key: 'Enter' })
+      await settle()
+      fireEvent.click(screen.getByRole('menuitem', { name: /Send to/ }))
+      await settle()
+      expect(screen.getByRole('group', { name: 'Send to classbeat-player' }), `round ${String(round)}`).toHaveFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      await settle()
+    }
+  })
+
 })

@@ -2100,6 +2100,7 @@ const da: Catalogue = {
   'place.rehearsing': 'Holdet gennemgås',
   'place.of': '{time} af {total}',
   'place.turns': 'omdrejninger i minuttet',
+  'place.turnsFixed': '{value} omdrejninger i minuttet',
   'place.turnsSaid': '{low} til {high} omdrejninger i minuttet',
   'place.onBeat': 'På takten',
   'place.incline': 'løbebånd',
