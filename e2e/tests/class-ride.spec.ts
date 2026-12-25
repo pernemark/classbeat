@@ -152,3 +152,51 @@ test('the classic class page has the same ride', async ({ page }) => {
   await page.getByRole('tab', { name: 'Class' }).click()
   await expect(rehearse(page)).toHaveText('Rehearse')
 })
+
+test("on a phone the classic header is short: its actions are in the menu, and the ride starts on the first screen", async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await cannedClass(page, { composer: false })
+  await page.goto(`/en/classes/${CLASS_ID}`)
+  await expect(light(page)).toBeVisible()
+  const header = page.getByTestId('class-header')
+  await expect(header.getByText('Your class')).toHaveCount(0)
+  await expect(header.getByTestId('saved-state')).toHaveCount(0)
+  const tabBar = (await page.getByRole('group', { name: 'Save' }).boundingBox())!
+  const ride = (await page.getByTestId('profile').boundingBox())!
+  const stage = (await light(page).boundingBox())!
+  console.log(`classic 390: light ${stage.y}-${stage.y + stage.height}, ride from ${ride.y}, save bar at ${tabBar.y}`)
+  expect(stage.y + stage.height).toBeLessThanOrEqual(tabBar.y)
+  expect(ride.y + 100).toBeLessThanOrEqual(tabBar.y)
+  await header.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await expect(page.getByRole('dialog', { name: 'Duplicate this class' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(header.getByRole('button', { name: 'More actions' })).toBeFocused()
+})
+
+test('on a phone a long title gets smaller before it wraps, and a long cue is cut after two lines', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await cannedClass(page)
+  await open(page)
+  const title = page.getByRole('heading', { level: 1 })
+  const size = () => title.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize))
+  const lines = () => title.evaluate((e) => Math.round(e.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(e).lineHeight)))
+  const usual = await size()
+  for (const text of ['Thursday Hill Challenge', 'Sunday morning long endurance']) {
+    await title.evaluate((e, value) => {
+      e.textContent = value
+      e.parentElement!.style.setProperty('--cb-title-chars', String(value.length))
+    }, text)
+    expect(await lines(), text).toBe(1)
+    expect(await size()).toBeGreaterThanOrEqual(24)
+  }
+  expect(await size()).toBeLessThan(usual)
+  const cue = light(page).locator('p.grid').nth(1)
+  const short = (await cue.boundingBox())!.height
+  await cue.evaluate((e) => {
+    const long = 'Keep the shoulders soft and the elbows light while the resistance climbs. '.repeat(4)
+    e.setAttribute('data-widest', long)
+    e.querySelector('span')!.textContent = long
+  })
+  expect((await cue.boundingBox())!.height).toBeLessThanOrEqual(short * 2 + 1)
+})

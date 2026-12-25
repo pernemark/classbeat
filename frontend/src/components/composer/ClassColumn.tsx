@@ -11,6 +11,7 @@ import { ProfileChart } from '../classes/ProfileChart'
 import { RideProvider } from '../ride/RideProvider'
 import { RideStage } from '../ride/RideStage'
 import { Button } from '../ui/button'
+import { FitTitle } from '../ui/fit-title'
 import { JobStatusLine } from './JobStatusLine'
 import { SegmentList } from './SegmentList'
 import { StateChip } from './StateChip'
@@ -60,7 +61,9 @@ export function ClassColumn(p: ClassColumnProps) {
   return (
     <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
-      <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
+      <FitTitle title={p.title}>
+        <h1 className="title-fit m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
+      </FitTitle>
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
         <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
           {/* On a phone the state comes first, so that the menu is on its row. */}

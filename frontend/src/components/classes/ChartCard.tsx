@@ -42,7 +42,7 @@ export function ChartCard({
     <div
       ref={box}
       // A handoff card never gets `chart-in`: adding it afterwards would draw the chart in again.
-      className={`${handoff ? '' : 'chart-in '}relative overflow-hidden rounded-xl border border-line bg-surface p-3`}
+      className={`${handoff ? '' : 'chart-in '}relative overflow-hidden rounded-xl border-line bg-surface sm:border sm:p-3`}
       data-arrival={arrival ?? undefined}
       data-testid="chart-card"
       onFocus={finish}
