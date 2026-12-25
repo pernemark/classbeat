@@ -5,7 +5,10 @@ that is not the user's). Every statement filters on
 ``owner_id`` as well as running under RLS; another user's class or message is ``not_found``.
 
 - ``store``: the browser's message ``{message_id, body}`` is stored on the class as ``pending``,
-  under the class row's lock. The same id with the same body is the same row (a repeated send);
+  under the owner lock (``jobs.user.lock_owner``) and then the class row's. The approval of a song
+  list reads the pending message under that same owner lock (``songs.last_message``, #1680), so a
+  message is either committed before the approval looks or stored after the approval committed,
+  never unseen by it. The same id with the same body is the same row (a repeated send);
   with another body it is ``idempotency_mismatch``. A class holds at most one pending message
   (``message_pending`` for a second one; the partial unique index of migration 0060 backs it),
   and at most ``MAX_STORED`` messages of any status (``pending_full`` with ``limit`` and
@@ -26,6 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
 from classbeat.design import composer
+from classbeat.jobs.user import lock_owner
+from classbeat.songs.last_message import PENDING_SQL
 
 Factory = async_sessionmaker[AsyncSession]
 MAX_STORED: Final = 50  # a class's stored messages, of any status
@@ -42,10 +47,6 @@ ROW_SQL = text(
 _LIST = text(
     f"SELECT {_COLUMNS} FROM class_pending_messages WHERE owner_id = :owner_id "  # noqa: S608
     "AND class_id = :class_id ORDER BY created_at, id LIMIT :n"
-)
-_OTHER_PENDING = text(
-    "SELECT 1 FROM class_pending_messages WHERE owner_id = :owner_id AND class_id = :class_id "
-    "AND status = 'pending'"
 )
 _COUNT = text(
     "SELECT count(*) FROM class_pending_messages "
@@ -92,6 +93,7 @@ async def store(
     """Store the message as pending (``created``), or answer the one stored with this id."""
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await lock_owner(db, ctx)  # shared with the approval (#1680), before any row lock
         if (await db.execute(_EXISTS, ids_of(ctx, class_id))).first() is None:
             return Answer(reason="not_found")  # the class row is locked from here on
         if not await composer.composer_on(db):
@@ -101,7 +103,7 @@ async def store(
         if found is not None:
             same = found.body == body
             return Answer(message_of(found)) if same else Answer(reason=MISMATCH)
-        if (await db.execute(_OTHER_PENDING, ids_of(ctx, class_id))).first() is not None:
+        if (await db.execute(PENDING_SQL, ids_of(ctx, class_id))).first() is not None:
             return Answer(reason="message_pending")
         count = (await db.execute(_COUNT, ids_of(ctx, class_id))).scalar_one()
         if count >= MAX_STORED:

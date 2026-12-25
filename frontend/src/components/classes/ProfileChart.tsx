@@ -5,7 +5,7 @@ import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, ty
 import { gameLabel } from '../../lib/games'
 import { clock, totalSeconds } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
-import { rideShape } from '../../lib/rideShape'
+import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
 import { ChartMarkers, MarkerList } from './ChartMarkers'
@@ -52,8 +52,8 @@ export function ProfileChart({
   const H = axisY + 28
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
   const shape = rideShape(
-    bars.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone) })),
-    { width: UNITS, total, base: axisY, rise: plotH, slant: SHOULDER },
+    bars.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone), zone: bar.zone })),
+    { width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3 },
   )
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {
@@ -94,6 +94,7 @@ export function ProfileChart({
                 <RideDrawing
                   shape={shape}
                   line={3}
+                  seams
                   faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
                   fill={(i) => `${zoneFill(bars[i]?.zone ?? 1)} ${selected === i ? 'stroke-ride-ink' : ''}`}
                   barProps={(i) => ({

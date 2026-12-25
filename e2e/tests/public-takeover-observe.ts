@@ -151,12 +151,7 @@ export async function boxes(page: Page) {
   })
 }
 
-/** The colour the first stop of each zone gradient resolves to: the bars' zone colours. */
+/** The colour each bar of a ride is filled with: its zone colour. */
 export async function zoneColours(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('#root svg linearGradient')].map((g) => {
-      const stop = g.querySelector('stop')
-      return stop ? getComputedStyle(stop).stopColor : ''
-    }),
-  )
+  return page.evaluate(() => [...document.querySelectorAll('#root svg .ride-bar')].map((bar) => getComputedStyle(bar).fill))
 }

@@ -6,9 +6,11 @@ import { useAction } from '../components/forms'
 export interface WriteOptions {
   /**
    * The server makes a second send harmless, so the button works again while the outcome is unknown and a
-   * new send replaces the old one. Without it nothing more is sent until the answer comes.
+   * new send replaces the old one: at once, or (`'lost'`) only when no answer can come any more, so that a
+   * change is not sent again while the first may still be at work. Without it nothing more is sent until the
+   * answer comes.
    */
-  repeat?: boolean
+  repeat?: boolean | 'lost'
   /** Which failures say nothing about whether the write happened. */
   isUnknown?: (error: unknown) => boolean
 }
@@ -81,7 +83,7 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
       }
       const doubtIt = (how: 'late' | 'lost') => {
         unsettled.current = true
-        if (repeat) shut.current = false
+        if (repeat === true || (repeat === 'lost' && how === 'lost')) shut.current = false
         setState(how)
         spend()
         options.unknown?.()
@@ -143,13 +145,26 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
     [run, repeat],
   )
 
+  /** The page found out by itself what became of the write: it is over, and an answer that still comes is stale. */
+  const settle = useCallback(() => {
+    attempt.current += 1
+    shut.current = false
+    unsettled.current = false
+    setState('idle')
+    void run(() => Promise.resolve()) // the open one no longer keeps the form busy
+  }, [run])
+
+  const repeatable = repeat === true || (repeat === 'lost' && state === 'lost')
   return {
     ...action,
     /** A form that may be sent again is not busy while the outcome of the last send is unknown. */
-    busy: unknown ? !repeat : action.busy || state === 'waiting',
+    busy: unknown ? !repeatable : action.busy || state === 'waiting',
     /** Something was sent and has not been answered. */
     open: state !== 'idle',
     unknown,
+    /** No answer can come any more. */
+    lost: state === 'lost',
     send,
+    settle,
   }
 }

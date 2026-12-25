@@ -5,12 +5,18 @@ file and its rule, and nothing of its value. pydantic's own report is not used, 
 of an error a library raised inside a check can quote the value.
 """
 
-from typing import Any
+from typing import Any, LiteralString
 
 from pydantic import ValidationError
 
 from classbeat.config import SECRET_FILE_FIELDS, Settings
-from classbeat.operator_words import OperatorWords, SettingsRefused
+from classbeat.operator_words import (
+    OperatorWords,
+    SettingsRefused,
+    broken_rule,
+    known_name,
+    words_of,
+)
 
 
 def load_settings() -> Settings:
@@ -21,27 +27,26 @@ def load_settings() -> Settings:
     raise SettingsRefused(words)  # outside the block: the report is not even its context
 
 
-def refusal_words(refused: ValidationError) -> str:
+def refusal_words(refused: ValidationError) -> LiteralString:
     """Every refused setting, in the order pydantic checked them."""
     errors = refused.errors(include_url=False, include_input=False)
     return "the settings are refused: " + "; ".join(_words(dict(error)) for error in errors)
 
 
-def _words(error: dict[str, Any]) -> str:
+def _words(error: dict[str, Any]) -> LiteralString:
     context = error.get("ctx") or {}
     cause = context.get("error")
     # ``loc`` is empty for a check that combines settings: its own text names them.
     name = _name(str(error["loc"][0])) if error["loc"] else ""
     if isinstance(cause, OperatorWords):  # its text names the setting too, but not every one does
-        return f"{name}: {cause}" if name else str(cause)
-    if error["type"] == "literal_error":  # the values the code lists, not the one it was given
-        return f"{name} must be {context.get('expected')}"
-    return f"{name or 'a combination of settings'} is not valid ({error['type']})"
+        return f"{name}: {words_of(cause)}" if name else words_of(cause)
+    return f"{name or 'a combination of settings'} {broken_rule(error)}"
 
 
-def _name(field: str) -> str:
-    if field not in Settings.model_fields:
+def _name(field: str) -> LiteralString:
+    name = known_name(field, Settings.model_fields, "")
+    if not name:
         return "a setting"
     if field in SECRET_FILE_FIELDS:
-        return f"the secret file {field}"
-    return f"CLASSBEAT_{field.upper()}"
+        return f"the secret file {name}"
+    return f"CLASSBEAT_{name.upper()}"

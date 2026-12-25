@@ -51,6 +51,8 @@ const APPROVE_REFUSALS: Record<string, RefusalKeys> = {
   expired: { key: 'songs.approve.expired', final: true, newSongs: true },
   superseded: { key: 'songs.approve.superseded', final: true },
   hash_mismatch: { key: 'songs.approve.hash_mismatch', final: true },
+  // A chat message of the class is pending (ADR 0038 section 8, #1680): it can be tried again once that is sent.
+  message_pending: { key: 'songs.approve.message_pending', final: false },
   not_connected: { key: 'songs.approve.not_connected', final: false, account: true },
   account_changed: { key: 'songs.approve.account_changed', final: true, newSongs: true },
   not_waiting: { key: 'songs.approve.not_waiting', final: true },

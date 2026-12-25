@@ -5,28 +5,30 @@ the current key and publishes only public parts. ``repr`` shows kids, never key 
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, LiteralString
 
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import ECKey
 
 from classbeat.auth.oidc.keyset_policy import KeyEntry, published, signing_key
+from classbeat.operator_words import OperatorWords
 
 ALGORITHM = "ES256"
 
 
-class SignerRefused(ValueError):
+class SignerRefused(OperatorWords, ValueError):
     """A key in the set is not an ES256 (P-256) private key."""
 
 
 def _private_key(entry: KeyEntry) -> ECKey:
+    state: LiteralString = entry.state  # never the id, which is a value of the secret file
     try:
         key = ECKey.import_key(entry.pem)
     except (JoseError, ValueError, TypeError):
-        raise SignerRefused(f"key {entry.kid} is not a PEM EC key") from None
+        raise SignerRefused(f"a {state} key is not a PEM EC key") from None
     if key.curve_name != "P-256" or not key.is_private:
-        raise SignerRefused(f"key {entry.kid} must be a P-256 private key")
+        raise SignerRefused(f"a {state} key must be a P-256 private key")
     return key
 
 
