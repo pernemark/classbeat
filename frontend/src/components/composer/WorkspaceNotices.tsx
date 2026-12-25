@@ -1,7 +1,7 @@
 import type { RevisionSummary } from '../../api/classes'
 import type { SongList } from '../../api/songs'
 import type { UnreadStep } from '../../hooks/composer/useComposerDriver'
-import type { usePendingMessages } from '../../hooks/composer/usePendingMessages'
+import type { StoredMessages } from '../../hooks/composer/usePendingMessages'
 import type { RevisionState } from '../../hooks/useClassData'
 import type { useHandoff } from '../../hooks/useHandoff'
 import type { Read } from '../../hooks/useRead'
@@ -33,7 +33,7 @@ export function WorkspaceNotices(p: {
   shown: RevisionState
   /** The waiting or approved list that could not be read, or null. */
   unreadList: Read<SongList> | null
-  stored: ReturnType<typeof usePendingMessages>
+  stored: StoredMessages
   /** The next step says that the stored messages could not be read. */
   stepSaysCheck: boolean
 }) {

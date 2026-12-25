@@ -47,7 +47,7 @@ type Props = {
   data: ClassData
   reload: () => void
   /** The newest read of the class: with a `failure`, `data` is from before it. */
-  read: { failure: ReadFailure | null; reading: boolean }
+  read: { failure: ReadFailure | null; reading: boolean; behind: boolean; changed: () => void }
   onDeleted: (deleted: Deleted) => void
   /**
    * `composer_flow` for this user. `off`: a notice, no editing. `unknown` (the read failed): the
@@ -95,11 +95,14 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     messages: stored.messages,
     music: gate,
     reload,
+    changed: read.changed,
     refreshMessages: stored.refresh,
     paused,
   })
   const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
-  const version = useRevision(classId, viewingId)
+  // The current version is read whatever is shown: what it does not do as asked is told before it is approved.
+  const current = useRevision(classId, summary.currentRevisionId)
+  const older = useRevision(classId, viewingId === summary.currentRevisionId ? null : viewingId)
   const viewing = revisions.find((r) => r.id === viewingId)
   const toCurrent = () => {
     setChosen(null)
@@ -107,7 +110,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const using = useUseRevision(classId, reload, toCurrent)
   const chip = deriveChip({ ...summary, currentOrigin })
 
-  const sender = useSendMessage(classId, stored.refresh)
+  const sender = useSendMessage(classId, stored.news)
   const pending = pendingOf(stored.messages ?? [])
   const newest = stored.messages?.at(-1) ?? null
   const failed = newest?.status === 'failed' ? newest : null
@@ -116,36 +119,33 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
 
   const edits = usePartEdits({
     summary,
-    revision: version.status === 'ready' && viewingId === summary.currentRevisionId ? version.revision : null,
+    revision: current.status === 'ready' && viewingId === summary.currentRevisionId ? current.revision : null,
     current: viewingId === summary.currentRevisionId,
     beforeApproval: currentOrigin === SKETCH || chip.state === 'ready',
     saving: chip.state === 'saving' || save.mode !== null || save.action.busy,
-    reload,
+    reload: read.changed,
   })
-  const shown = edits.showing(version)
+  const shown = edits.showing(viewingId === summary.currentRevisionId ? current : older)
   const column = shownClass({ ready: chip.state === 'ready', list, revision: shown.status === 'ready' ? shown.revision : null, classTitle: summary.title, viewingId, currentId: summary.currentRevisionId })
-  const box = useWishBox(column.segments, failed === null ? null : { id: failed.messageId, text: failed.body })
+  const box = useWishBox(column.segments, failed === null ? null : { id: failed.messageId, text: failed.body }, sender.sent)
   // What the version about to be approved or saved does not do as asked: its own reading, and the waiting list's.
-  const notAsked = notAskedOf(
-    shown.status === 'ready' && shown.revision.id === summary.currentRevisionId ? shown.revision.interpretation : null,
-    column.waiting?.unmet ?? null,
-  )
-  const actions = useListActions(classId, summary, list, reload)
-  const { act, run } = actions
+  const notAsked = notAskedOf(current.status === 'ready' ? current.revision.interpretation : null, column.waiting?.unmet ?? null)
+  const actions = useListActions(classId, summary, list, { reload, changed: read.changed })
   const sketchId = summary.currentRevisionId
   const unreadList = songList.failure !== null && list === null ? songList : null
   const listUnread = unreadList !== null && summary.songs.state === 'waiting'
-  const { step, sheet, press, reread } = useClassStep({
+  const { step, sheet, press, ways } = useClassStep({
     summary,
     chip: chip.state,
     currentOrigin,
     list,
     listUnread,
     flag,
-    messages: stored.messages,
-    checkFailed: stored.failed,
+    stored,
     running,
-    readFailed: read.failure !== null,
+    read: { ...read, retry: reload },
+    onRetryFlag,
+    sendAgain: sender.sendAgain,
     actions,
     save,
   })
@@ -157,9 +157,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       step={step}
       again={save.again === 'update'}
       onPress={press}
-      onRetryCheck={unchecked ? onRetryFlag : stored.refresh}
-      reread={reread}
-      read={{ ...read, retry: reload }}
+      ways={ways}
       error={sheet.state === 'closed' ? actions.approveError : null}
       unsent={box.unsent}
       buttonRef={stepButton}
@@ -208,7 +206,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       <p className="m-0 max-lg:-mt-3" /* the ride and Rehearse belong on a phone's first screen */>
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
-      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} read={read.failure === null || reread === 'failed' ? null : { failure: read.failure, reading: read.reading }} save={save} player={player} onChanged={reload} />
+      <WorkspaceTop classId={summary.id} flag={flag} onRetryFlag={onRetryFlag} stepSaysCheck={stepSaysCheck} read={read.failure === null || ways.reread === 'failed' ? null : { failure: read.failure, reading: read.reading }} save={save} player={player} onChanged={reload} />
       <DeleteClass
         summary={summary}
         open={deleting}
@@ -218,7 +216,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         onDeleted={onDeleted}
         onReload={reload}
       />
-      <ApproveSheet sheet={sheet} step={step} notAsked={notAsked} error={actions.approveError} unsent={box.unsent} opener={stepButton} />
+      <ApproveSheet sheet={sheet} step={step} ways={ways} notAsked={notAsked} version={current} error={actions.approveError} unsent={box.unsent} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
           <ClassColumn
@@ -236,7 +234,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
                 segments={column.segments ?? []}
                 edits={edits}
                 wish={{ wishes: box.wishes, written: box.written, blocked: blocked !== null || sender.busy ? t('part.wish.closed') : null, press: box.press }}
-                song={column.waiting === null ? null : { kind: 'one', busy: running || act.busy || actions.replaced, press: actions.onSwap }}
+                song={column.waiting === null ? null : { kind: 'one', busy: running || actions.asked !== null, press: actions.onSwap }}
                 behind={save.showUpdate}
                 fineTune={`/classes/${classId}/edit`}
                 onAsk={blocked === null ? box.press : null}
@@ -259,24 +257,24 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             step={wide ? action : null}
             save={
               chip.state === 'ready' || listUnread ? null : (
-                <SaveArea flow={save} step={step} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} />
+                <SaveArea flow={save} step={step} chip={chip.state} currentOrigin={currentOrigin} differed={summary.composer.phase2 === 'differed'} notAsked={notAsked} version={current} />
               )
             }
             below={below}
             runningJob={running}
-            canSwap={column.waiting !== null && !running && act.busy === false && !actions.replaced}
-            swapping={act.busy}
+            canSwap={column.waiting !== null && !running && actions.asked === null}
+            swapping={actions.asked === 'swapping'}
             onSwap={actions.onSwap}
             onFinished={reload}
             onFindAgain={() => {
-              if (sketchId !== null) run(() => fillSongs({ classId, sketchRevisionId: sketchId, retry: true }))
+              if (sketchId !== null) actions.run(() => fillSongs({ classId, sketchRevisionId: sketchId, retry: true }))
             }}
             onCreateAgain={() => {
               const jobId = list?.jobId ?? summary.songs.jobId
-              if (jobId !== null) run(() => resumePlaylist({ classId, listJobId: jobId }))
+              if (jobId !== null) actions.run(() => resumePlaylist({ classId, listJobId: jobId }))
             }}
-            actionError={act.error}
-            actionBusy={act.busy}
+            actionError={actions.swapError ?? actions.act.error}
+            actionBusy={actions.act.busy}
           />
         </section>
         <section aria-label={t('cw.region.chat')} className="order-2 min-w-0 lg:order-1" data-testid="cw-chat">

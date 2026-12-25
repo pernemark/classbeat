@@ -44,9 +44,9 @@ export function typed(box: WishBox, text: string): WishBox {
   return { ...box, text, wishes: [], written: '', kept: true }
 }
 
-/** The box after its text was sent; anything written since then stays. */
+/** The box after `text` was stored; a box that says something else by now stays. */
 export function sent(box: WishBox, text: string): WishBox {
-  return box.text === text ? EMPTY_BOX : box
+  return box.text.trim() === text.trim() ? EMPTY_BOX : box
 }
 
 /** The wishes that hold for `version`: those of another class shape are only text by now. */

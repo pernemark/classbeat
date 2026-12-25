@@ -30,7 +30,7 @@ export const partSv = {
   'part.no.ftp': 'ett FTP-test har en fast längd.',
   'part.no.top': 'det här är den hårdaste zonen.',
   'part.no.bottom': 'det här är den lättaste zonen.',
-  'part.no.swapping': 'en låt håller på att bytas.',
+  'part.no.swapping': 'inte nu, något annat görs först.',
   'part.off.busy': 'Något görs eller sparas för det här passet. Du kan ändra delarna igen efter det.',
   'part.off.soundless': 'Delarna i ett pass utan musik kan inte ändras här. Skriv i chatten vad du vill ändra.',
   'part.off.running': 'Delarna i ett löppass kan inte ändras här. Skriv i chatten vad du vill ändra.',

@@ -30,7 +30,7 @@ export const partEn = {
   'part.no.ftp': 'an FTP test has a fixed length.',
   'part.no.top': 'this is the hardest zone.',
   'part.no.bottom': 'this is the easiest zone.',
-  'part.no.swapping': 'one is being swapped.',
+  'part.no.swapping': 'not now, something else is done first.',
   'part.off.busy': 'Something is being made or saved for this class. You can change its parts again after that.',
   'part.off.soundless': 'The parts of a class with no music cannot be changed here. Write what you want changed in the chat.',
   'part.off.running': 'The parts of a running class cannot be changed here. Write what you want changed in the chat.',

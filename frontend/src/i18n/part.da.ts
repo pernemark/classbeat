@@ -30,7 +30,7 @@ export const partDa = {
   'part.no.ftp': 'en FTP-test har en fast længde.',
   'part.no.top': 'dette er den hårdeste zone.',
   'part.no.bottom': 'dette er den letteste zone.',
-  'part.no.swapping': 'en sang er ved at blive skiftet.',
+  'part.no.swapping': 'ikke nu, noget andet gøres først.',
   'part.off.busy': 'Noget bliver lavet eller gemt for dette hold. Du kan ændre delene igen bagefter.',
   'part.off.soundless': 'Delene i et hold uden musik kan ikke ændres her. Skriv i chatten, hvad du vil have ændret.',
   'part.off.running': 'Delene i et løbehold kan ikke ændres her. Skriv i chatten, hvad du vil have ændret.',

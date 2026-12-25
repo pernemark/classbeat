@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { useSignOut } from '../../auth/useSignOut'
 import { useT } from '../../i18n/I18n'
 import { Button } from '../ui/button'
@@ -15,7 +16,8 @@ export function SignOutNotice() {
 
   if (error) {
     return (
-      <p role="alert" className="m-0 mb-4 rounded-md bg-bad-soft px-4 py-3 text-bad">
+      <p role="alert" className="m-0 mb-4 flex items-start gap-3 rounded-md border-[3px] border-solid border-text px-4 py-3 font-semibold">
+        <CircleAlert aria-hidden="true" size={20} className="mt-0.5 shrink-0" />
         {error}
       </p>
     )

@@ -18,7 +18,7 @@ export function MessageBox({
   blockedSaid = false,
   error,
 }: {
-  box: Pick<WishBoxFlow, 'text' | 'type' | 'wasSent'>
+  box: Pick<WishBoxFlow, 'text' | 'type'>
   onSend: (text: string) => Promise<boolean>
   busy: boolean
   /** A sentence that says why nothing can be sent now, or null. */
@@ -36,9 +36,7 @@ export function MessageBox({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (blocked !== null || busy) return
-    void onSend(text).then((sent) => {
-      if (sent) box.wasSent(text)
-    })
+    void onSend(text) // once it is stored the box is emptied by its owner (`useWishBox`)
   }
   const addMusic = () => {
     const phrase = t('cw.chat.addMusic.phrase')

@@ -13,6 +13,8 @@ describe('the class the column shows', () => {
     ['the version, once the list is approved', { list: { ...list, status: 'approved' } }, 'Sketch', 'v2', true],
     ['the class, before the version is read', { list: null, revision: null }, 'Class', 'v2', false],
     ['an older version without the songs', { ready: false, viewingId: 'v1' }, 'Sketch', 'v1', false],
+    ["the waiting list with its songs, also while an older version is viewed", { viewingId: 'v1' }, 'Designed', 'L', true],
+    ['an older version without the songs of a list that designed nothing', { list: { ...list, preview: null }, viewingId: 'v1' }, 'Sketch', 'L', false],
   ])('is %s', (_, over, title, version, withSongs) => {
     const shown = shownClass({ ...base, ...over })
     expect([shown.title, shown.version, shown.rideSongs !== null]).toEqual([title, version, withSongs])
