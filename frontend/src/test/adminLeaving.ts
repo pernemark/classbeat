@@ -38,11 +38,13 @@ export function heldSession(session: object = ADMIN) {
     rememberCsrfToken(null)
     holding = true
   }
+  /** The next ones are answered again; what is held stays held. */
+  const release = () => { holding = false }
   const give = () => {
-    holding = false
+    release()
     return held.give(session)
   }
-  return { route, hold, give }
+  return { route, hold, release, give }
 }
 
 export const WAITS = [

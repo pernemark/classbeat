@@ -49,7 +49,6 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
       return seen
     },
     sure: true,
-    holdBack: 'closed', // an order that nobody waits for any more is not placed: its key went with this part
   })
   const [choice, setChoice] = useState<Choice | null>(null)
   // The plan id, not its text: the name is looked up when the note renders, so a payment that lands
@@ -113,6 +112,7 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
       },
       {
         about: of,
+        whileShown: true, // its key goes with this part: coming back and ordering again would be a second order
         went: (seen) => carriedOut(seen, chosen, sub),
         done: (answer) => {
           attempt.current = null

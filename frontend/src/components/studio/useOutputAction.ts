@@ -34,7 +34,8 @@ const isStale = (error: unknown) =>
 /**
  * The actions on one output in doubt. The routes act on the output as it is when they are called and make
  * nothing of the key (`studio_output_actions.py`), so a late or lost one is never sent again before the
- * outputs were read: a second "Create another anyway" could mean a newer attempt.
+ * outputs were read: a second "Create another anyway" could mean a newer attempt. That one is not sent any more
+ * either once its row is gone from the page; the question is still there for who comes back.
  */
 export function useOutputAction(
   classId: string,
@@ -52,11 +53,11 @@ export function useOutputAction(
     },
     show: onChange,
     sure: true,
-    holdBack: 'left',
   })
   const press = (action: Pressed, onDone: () => void) => {
     void write.send((listener) => SENT[action](classId, status, listener), {
       about: action,
+      whileShown: action === 'create_another',
       went: (now) => WENT[action](status, now),
       // After a lost answer the refusal may be the first one's doing: what the output is now says it.
       already: (error, doubt) => doubt && isStale(error),

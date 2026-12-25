@@ -41,8 +41,8 @@ interface Case {
   look: string
   /** Not sent again before the state was read. */
   sure?: boolean
-  /** A stop: who left the page still wants it. */
-  stop?: boolean
+  /** Not sent any more once it is gone from the page: the server cannot tell a late one from a newer one. */
+  whileShown?: boolean
   went: () => void
 }
 
@@ -121,7 +121,6 @@ const CASES: Case[] = [
     read: JOB,
     to: `${JOB}/cancel`,
     button: 'Stop designing',
-    stop: true,
     ...WRITE,
     went: () => { expect(screen.getByTestId('progress')).toHaveTextContent('Stopping.') },
   },
@@ -142,7 +141,6 @@ const CASES: Case[] = [
     read: JOB,
     to: `${JOB}/cancel`,
     button: 'Try again later',
-    stop: true,
     ...WRITE,
     went: () => { expect(screen.getByText(/Stopped\. Nothing was changed\./)).toBeInTheDocument() },
   },
@@ -189,6 +187,7 @@ const CASES: Case[] = [
     unread: 'we cannot tell what happened',
     look: 'See what happened',
     sure: true,
+    whileShown: true,
     went: () => { expect(screen.queryByTestId('studio-duplicate-warning')).toBeNull() },
   },
   {
@@ -296,13 +295,39 @@ describe.each(CASES)('$name', (one) => {
 })
 
 describe.each(CASES)('$name, left during the session read before it', (one) => {
-  it(one.stop ? 'is sent all the same: it stops something' : 'is not sent', async () => {
+  const times = one.whileShown ? 0 : 1
+  it(`is sent ${String(times)} times`, async () => {
     const session = heldSession(SIGNED_IN)
     const { sent } = await begin(one, () => reason(409, 'x'), session, true)
     await goTo('/en/nowhere')
     await session.give()
     await pass(1000)
-    expect(sent()).toBe(one.stop ? 1 : 0)
+    expect(sent()).toBe(times)
+    expect(window.location.pathname).toBe('/en/nowhere')
+  })
+
+  it('back, and pressed again before the first went out: one effect, and the page keeps showing it', async () => {
+    const session = heldSession(SIGNED_IN)
+    let effects = 0
+    const { sent } = await begin(one, (server) => {
+      if (server.went) return reason(409, 'x') // or the same answer again: either way nothing changes
+      server.went = true
+      effects += 1
+      return lost(undefined, new Headers())
+    }, session, true)
+    await goTo('/en/nowhere')
+    session.release()
+    await goTo(one.url)
+    await pass(1000)
+    await one.before?.()
+    await press(one.button)
+    expect(effects).toBe(1)
+    one.went()
+    await session.give()
+    await pass(1000)
+    expect(sent()).toBe(1 + times)
+    expect(effects).toBe(1)
+    one.went()
   })
 
   it('is sent when the page stays', async () => {
