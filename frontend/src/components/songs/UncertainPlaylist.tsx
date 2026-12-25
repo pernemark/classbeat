@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import { ApiError } from '../../api/client'
-import { checkAgain, doItAnyway, type Operation } from '../../api/jobs'
+import { useEffect, useRef, useState } from 'react'
+import { getOperation, type Operation } from '../../api/jobs'
 import {
   playlistOutcome,
   playlistOverwriteWarning,
@@ -9,16 +8,14 @@ import {
   type PlaylistOutcome,
 } from '../../api/songMessages'
 import { useT } from '../../i18n/I18n'
-import { Notice, useAction } from '../forms'
+import { useDecision } from '../../hooks/useDecision'
+import { isDecided, outcomeOf } from '../../lib/operationOutcome'
+import { DecisionNotice } from '../DecisionNotice'
+import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 
 export const PLAYLIST_OPERATIONS: readonly string[] = ['spotify_create_playlist', 'spotify_replace_items']
-
-function outcomeOf(operation: Operation, which: 'check' | 'anyway'): PlaylistOutcome {
-  if (operation.state === 'succeeded') return 'found'
-  if (operation.state === 'failed') return which === 'anyway' ? 'decided' : 'nothing'
-  return 'still_unsure'
-}
 
 function waitLeft(iso: string | null): number {
   if (iso === null) return 0
@@ -28,65 +25,85 @@ function waitLeft(iso: string | null): number {
 
 function Panel({
   operation,
-  onOutcome,
+  onOver,
 }: {
   operation: Operation
-  onOutcome: (outcome: PlaylistOutcome) => void
+  /** It is decided, here or in another tab. */
+  onOver: () => void
 }) {
   const t = useT()
   const [outcome, setOutcome] = useState<PlaylistOutcome | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const action = useAction()
-  const waiting = waitLeft(operation.actionableAt) > 0
-
-  const describe = (error: unknown): string => {
-    if (error instanceof ApiError && error.reason === 'call_may_be_running') {
-      return t('songs.uncertain.mayStillRunning')
-    }
-    if (error instanceof ApiError && error.status === 409) return t('songs.uncertain.alreadySettled')
-    return t('common.didNotWork')
+  const [over, setOver] = useState(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  const end = () => {
+    setOver(true)
+    onOver()
   }
-
-  const decide = (which: 'check' | 'anyway') => {
-    void action.run(async () => {
-      const result = await (which === 'check' ? checkAgain(operation.id) : doItAnyway(operation.id))
-      const next = outcomeOf(result, which)
+  const decision = useDecision({
+    onAnswer: (which, answered) => {
+      const next = outcomeOf(answered, which)
       setOutcome(next)
       setConfirming(false)
-      onOutcome(next)
-    }, describe)
-  }
+      if (next !== 'still_unsure') end()
+    },
+    // The write itself may still be at work instead, or a check in another tab: then the buttons stay, and
+    // nothing is called settled.
+    onSettled: async (say) => {
+      setConfirming(false)
+      const now = await getOperation(operation.id).catch(() => undefined)
+      if (now === undefined) return say('songs.uncertain.notRead')
+      if (now !== null && !isDecided(now)) return say('songs.uncertain.notSettled')
+      if (now?.state === 'succeeded') setOutcome('found')
+      end()
+    },
+    texts: { settled: 'songs.uncertain.alreadySettled', other: 'common.didNotWork', running: 'songs.uncertain.mayStillRunning' },
+  })
+  const waiting = waitLeft(operation.actionableAt) > 0
+
+  // The button that was pressed is gone then.
+  useEffect(() => {
+    if (over && (document.activeElement === null || document.activeElement === document.body)) title.current?.focus()
+  }, [over])
 
   return (
     <div className="flex flex-col gap-3" data-testid="uncertain-playlist">
-      <h2 className="m-0 font-display text-xl font-bold text-text">{playlistUncertainTitle()}</h2>
-      {playlistUncertainText().map((line) => (
-        <p key={line} className="m-0 text-text">
-          {line}
-        </p>
-      ))}
-      {waiting ? (
-        <Notice>{t('songs.uncertain.waiting')}</Notice>
+      <h2 ref={title} tabIndex={-1} className="m-0 font-display text-xl font-bold text-text">{playlistUncertainTitle()}</h2>
+      {over
+        ? null
+        : playlistUncertainText().map((line) => (
+            <p key={line} className="m-0 text-text">
+              {line}
+            </p>
+          ))}
+      {waiting && !over ? (
+        <p className="m-0 text-muted" role="status">{t('songs.uncertain.waiting')}</p>
       ) : null}
-      {outcome !== null ? (
-        <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>{playlistOutcome(outcome)}</Notice>
-      ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      {confirming ? (
-        <div className="flex flex-col gap-3" role="group" aria-label={t('songs.uncertain.confirm')}>
+      <DecisionNotice
+        decision={decision}
+        outcome={
+          outcome === null ? null : (
+            <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>{playlistOutcome(outcome)}</Notice>
+          )
+        }
+      />
+      {over ? null : confirming ? (
+        <div className="notice notice--flush flex flex-col gap-3" data-kind="warning" role="group" aria-label={t('songs.uncertain.confirm')}>
+          <NoticeIcon kind="warning" />
           <p className="m-0 text-text">{playlistOverwriteWarning()}</p>
           <div className="flex flex-wrap gap-3">
             <Button
-              disabled={action.busy || waiting}
+              variant="danger"
+              disabled={decision.busy || waiting}
               onClick={() => {
-                decide('anyway')
+                decision.decide('anyway', operation)
               }}
             >
               {t('songs.uncertain.confirmYes')}
             </Button>
             <Button
               variant="secondary"
-              disabled={action.busy}
+              disabled={decision.busy}
               onClick={() => {
                 setConfirming(false)
               }}
@@ -98,16 +115,16 @@ function Panel({
       ) : (
         <div className="flex flex-wrap gap-3">
           <Button
-            disabled={action.busy || waiting}
+            disabled={decision.busy || waiting}
             onClick={() => {
-              decide('check')
+              decision.decide('check', operation)
             }}
           >
             {t('songs.uncertain.checkAgain')}
           </Button>
           <Button
             variant="secondary"
-            disabled={action.busy || waiting}
+            disabled={decision.busy || waiting}
             onClick={() => {
               setConfirming(true)
             }}
@@ -132,18 +149,17 @@ export function UncertainPlaylist({
   operations: Operation[]
   onResolved: () => void
 }) {
-  const [decided, setDecided] = useState<Set<string>>(new Set())
+  /** Not state: two can be decided at once, each knowing only what was there when its button was pressed. */
+  const decided = useRef(new Set<string>())
   return (
     <div className="flex flex-col gap-4">
       {operations.map((operation) => (
         <Panel
           key={operation.id}
           operation={operation}
-          onOutcome={(outcome) => {
-            if (outcome === 'still_unsure') return
-            const next = new Set(decided).add(operation.id)
-            setDecided(next)
-            if (operations.every((o) => next.has(o.id))) onResolved()
+          onOver={() => {
+            decided.current.add(operation.id)
+            if (operations.every((o) => decided.current.has(o.id))) onResolved()
           }}
         />
       ))}

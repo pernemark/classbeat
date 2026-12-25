@@ -1,6 +1,8 @@
 import { ApiError, get, post } from './client'
+import type { Listener } from './deadline'
 import { count, flag, isObject, list, object, optionalCount, optionalFlag, optionalText, text } from './decode'
-import { decodeJob, decodeStartedJob, type Job } from './jobs'
+import { decodeJob, decodeStartedJob, notEnded, type Job } from './jobs'
+import { keyedStart } from './keyedStart'
 
 // A studio class's timeline, its design start, its chat revise and its output choice (ADR 0036
 // sections 4 to 6; backend `classes/studio_timeline.py`, `studio_outputs_routes.py`,
@@ -187,9 +189,9 @@ export async function getTimeline(classId: string, signal?: AbortSignal): Promis
 // The design start and the chat revise ---------------------------------------------------------
 
 /** "Approve" is done: design the class on the approved list (no credit; the pick committed it). */
-export async function startStudioDesign(classId: string, revisionId: string, idempotencyKey: string): Promise<Job> {
+export async function startStudioDesign(classId: string, revisionId: string, idempotencyKey: string, listener: Listener): Promise<Job> {
   const path = `${classBase(classId)}/studio-songs/${encodeURIComponent(revisionId)}/design`
-  return decodeStartedJob(await post(path, {}, { 'Idempotency-Key': idempotencyKey }))
+  return keyedStart(path, { body: {}, key: idempotencyKey }, listener, decodeStartedJob, notEnded)
 }
 
 export interface StudioReviseInput {
@@ -225,6 +227,9 @@ export function toggleOutput(chosen: readonly Output[], output: Output, on: bool
   return OUTPUTS.filter((o) => next.has(o))
 }
 
+/** The SwedeBeat session is checked before anything is stored (`classes/studio_outputs.py choose`). */
+const NOT_CHOSEN = ['app_misconfigured', 'key_unavailable', 'upstream_unavailable', 'invalid_response', 'outbound_blocked'] as const
+
 /**
  * The user's approval of a draft for these outputs. The browser sends only the draft's id and
  * hash and the choice; the server binds the SwedeBeat connection and re-checks everything.
@@ -233,8 +238,10 @@ export async function chooseOutputs(
   classId: string,
   input: { revisionId: string; contentHash: string; outputs: readonly Output[] },
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Job> {
   // `base_revision_id` is the draft the page showed: the server answers `stale_revision` when the class moved.
   const body = { revision_id: input.revisionId, base_revision_id: input.revisionId, content_hash: input.contentHash, outputs: input.outputs }
-  return decodeStartedJob(await post(`${classBase(classId)}/outputs`, body, { 'Idempotency-Key': idempotencyKey }))
+  const sent = { body, key: idempotencyKey, refusals: NOT_CHOSEN }
+  return keyedStart(`${classBase(classId)}/outputs`, sent, listener, decodeStartedJob, notEnded)
 }

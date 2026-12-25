@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { OutputStatus } from '../../api/studioOutputStates'
+import { SessionProvider } from '../../auth/SessionContext'
 import { fakeApi, json, reason } from '../../test/fakeApi'
 import { StudioOutputStates } from './StudioOutputStates'
 
@@ -22,7 +23,7 @@ function status(extra: Record<string, unknown>) {
 
 async function shown(item: Record<string, unknown>, onChange = vi.fn()) {
   const { decodeOutputStatus } = await import('../../api/studioOutputStates')
-  render(<StudioOutputStates classId={CLASS} outputs={[decodeOutputStatus(item)]} onChange={onChange} />)
+  render(<StudioOutputStates classId={CLASS} outputs={[decodeOutputStatus(item)]} onChange={onChange} onStale={vi.fn()} />, { wrapper: SessionProvider })
   return onChange
 }
 
@@ -112,7 +113,7 @@ describe('the per-output states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create another anyway' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByTestId('studio-duplicate-warning')).toBeNull()
-    expect(api.calls).toHaveLength(0)
+    expect(api.calls.filter((call) => call.method === 'POST')).toHaveLength(0)
   })
 
   it('words a refusal in plain text', async () => {

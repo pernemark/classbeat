@@ -1,4 +1,5 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get, postListening } from './client'
+import type { Listener } from './deadline'
 import { isObject, object, optionalText, text } from './decode'
 
 // A studio revision's Spotify sync state and "Sync again" (ADR 0036 section 9; backend
@@ -46,6 +47,6 @@ export async function getSpotifySync(classId: string, revisionId: string, signal
  * "Sync again": the server starts one sync of a failed state and answers `not_failed` for anything
  * else, so a repeated press starts nothing.
  */
-export async function syncAgain(classId: string, revisionId: string, target: SyncTarget): Promise<void> {
-  await post(`${base(classId, revisionId)}/${target}`)
+export async function syncAgain(classId: string, revisionId: string, target: SyncTarget, listener: Listener): Promise<void> {
+  await postListening(`${base(classId, revisionId)}/${target}`, {}, listener)
 }

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { SessionProvider } from '../../auth/SessionContext'
 import { fakeApi, json, reason } from '../../test/fakeApi'
 import { StudioSpotifySync } from './StudioSpotifySync'
 
@@ -14,14 +15,14 @@ function view(workingCopy: unknown, final: unknown = null) {
 describe('the Spotify sync state of a revision', () => {
   it('shows nothing before the revision has a state', async () => {
     const api = fakeApi({ [`GET ${BASE}`]: () => json(view(null)) })
-    const { container } = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    const { container } = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     await waitFor(() => { expect(api.to('GET', BASE)).toHaveLength(1) })
     expect(container).toBeEmptyDOMElement()
   })
 
   it('says a synced working playlist is up to date, with no action', async () => {
     fakeApi({ [`GET ${BASE}`]: () => json(view({ state: 'synced', detail: null })) })
-    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     expect(await screen.findByText('up to date')).toBeInTheDocument()
     expect(screen.getByText('Spotify working playlist')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()
@@ -36,7 +37,7 @@ describe('the Spotify sync state of a revision', () => {
         return json({ job_id: '33333333-3333-4333-8333-333333333333', kind: 'spotify_sync', state: 'queued' }, 201)
       },
     })
-    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="final" />)
+    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="final" />, { wrapper: SessionProvider })
     expect(await screen.findByText('not updated')).toBeInTheDocument()
     expect(screen.getByText('Final Spotify playlist')).toBeInTheDocument()
     expect(screen.getByText(/Spotify did not allow the change/)).toBeInTheDocument()
@@ -48,27 +49,27 @@ describe('the Spotify sync state of a revision', () => {
 
   it('words a list that a newer one took over, and an unknown failure', async () => {
     fakeApi({ [`GET ${BASE}`]: () => json(view({ state: 'failed', detail: 'superseded' })) })
-    const { unmount } = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    const { unmount } = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     expect(await screen.findByText(/follows a newer song list/)).toBeInTheDocument()
     unmount()
     fakeApi({ [`GET ${BASE}`]: () => json(view({ state: 'failed', detail: 'playlist_mismatch' })) })
-    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     expect(await screen.findByText('Spotify did not take the change. Sync again.')).toBeInTheDocument()
   })
 
   it('words the final playlist on its own, and offers Sync again for an interrupted sync', async () => {
     fakeApi({ [`GET ${BASE}`]: () => json(view(null, { state: 'failed', detail: 'superseded' })) })
-    const { unmount } = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="final" />)
+    const { unmount } = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="final" />, { wrapper: SessionProvider })
     expect(await screen.findByText(/follows a newer version of this class/)).toBeInTheDocument()
     expect(screen.queryByText(/working playlist|song list/)).toBeNull()
     unmount()
     fakeApi({ [`GET ${BASE}`]: () => json(view(null, { state: 'failed', detail: 'consent_missing' })) })
-    const second = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="final" />)
+    const second = render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="final" />, { wrapper: SessionProvider })
     expect(await screen.findByText(/Spotify did not allow the change/)).toBeInTheDocument()
     expect(screen.queryByText(/working playlist/)).toBeNull()
     second.unmount()
     fakeApi({ [`GET ${BASE}`]: () => json(view({ state: 'failed', detail: 'interrupted' })) })
-    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     expect(await screen.findByText('The sync stopped before it finished. Sync again.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sync again' })).toBeInTheDocument()
   })
@@ -82,7 +83,7 @@ describe('the Spotify sync state of a revision', () => {
       },
       [`POST ${BASE}/working_copy`]: () => reason(409, 'not_failed'),
     })
-    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     fireEvent.click(await screen.findByRole('button', { name: 'Sync again' }))
     expect(await screen.findByText('up to date')).toBeInTheDocument()
     expect(api.to('POST', `${BASE}/working_copy`)).toHaveLength(1)
@@ -94,7 +95,7 @@ describe('the Spotify sync state of a revision', () => {
       [`GET ${BASE}`]: () => json(view({ state: 'failed', detail: 'forbidden' })),
       [`POST ${BASE}/working_copy`]: () => reason(409, 'not_connected'),
     })
-    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />)
+    render(<StudioSpotifySync classId={CLASS} revisionId={REV} target="working_copy" />, { wrapper: SessionProvider })
     fireEvent.click(await screen.findByRole('button', { name: 'Sync again' }))
     expect(await screen.findByText('The sync did not start. Try again.')).toBeInTheDocument()
   })

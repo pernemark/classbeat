@@ -1,8 +1,9 @@
-import { get, post } from './client'
+import { get, postListening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { count, flag, list, object, optionalCount, optionalText, text } from './decode'
 import { isTrackLink } from './classes'
 import { decodeInterpretationItems, type InterpretationItem } from './interpretationItems'
-import { decodeJob, type Brief, type Job, type RunningBrief } from './jobs'
+import { decodeJob, startJob, type Brief, type Job, type RunningBrief } from './jobs'
 import { decodeDraftContent, type DraftContent } from './draftTypes'
 
 // Song picking (ADR 0008 sections 4 to 6 and 9): the song list a job waits on, the approval, and
@@ -200,13 +201,10 @@ export async function approveSongs(
   jobId: string,
   revisionId: string,
   contentHash: string,
+  listener: Listener,
 ): Promise<Job> {
-  return decodeJob(
-    await post(`/api/jobs/${encodeURIComponent(jobId)}/approve`, {
-      revision_id: revisionId,
-      content_hash: contentHash,
-    }),
-  )
+  const body = { revision_id: revisionId, content_hash: contentHash }
+  return readAnswer(await postListening(`/api/jobs/${encodeURIComponent(jobId)}/approve`, body, listener), decodeJob)
 }
 
 /** What `POST /api/jobs` takes for `design_with_songs` (ADR 0008 section 4). */
@@ -229,9 +227,8 @@ export interface PickInput {
   spotify_connection_id: string
 }
 
-export async function createPickJob(input: PickInput, idempotencyKey: string): Promise<Job> {
-  const body = { kind: PICK_KIND, input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createPickJob(input: PickInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob(PICK_KIND, input, idempotencyKey, listener)
 }
 
 /** What `POST /api/jobs` takes for `revise_songs` (ADR 0008 section 6, issue SJ3). */
@@ -258,10 +255,6 @@ export interface ReviseSongsResume extends ReviseSongsBase {
 
 export type ReviseSongsInput = ReviseSongsPick | ReviseSongsResume
 
-export async function createReviseSongsJob(
-  input: ReviseSongsInput,
-  idempotencyKey: string,
-): Promise<Job> {
-  const body = { kind: REVISE_KIND, input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createReviseSongsJob(input: ReviseSongsInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob(REVISE_KIND, input, idempotencyKey, listener)
 }

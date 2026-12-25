@@ -1,26 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../../api/client'
-import { checkAgain, doItAnyway, listUncertainOperations, type Operation } from '../../api/jobs'
+import { listUncertainOperations, type Operation } from '../../api/jobs'
 import { playerOutcomeText, type PlayerOutcome } from '../../api/playerMessages'
 import { PLAYER_REMOVE_OPERATION } from '../../api/playerSend'
 import { useT } from '../../i18n/I18n'
 import { CheckNeeded } from '../classes/CheckNeeded'
-import { Notice, useAction } from '../forms'
+import { DecisionNotice } from '../DecisionNotice'
+import { Notice } from '../forms'
 import { Button } from '../ui/button'
+import { useDecision } from '../../hooks/useDecision'
+import { outcomeOf } from '../../lib/operationOutcome'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 import { ReadFailed } from '../ReadFailed'
 import { NoticeIcon } from '../NoticeIcon'
-
-/**
- * The backend records `resolved_by = 'user'` for both buttons, so a failed row alone cannot tell
- * the user's own decision (Do it anyway) from a check that proved nothing arrived: the button
- * pressed decides.
- */
-function outcomeOf(operation: Operation, which: 'check' | 'anyway'): PlayerOutcome {
-  if (operation.state === 'succeeded') return 'found'
-  if (operation.state === 'failed') return which === 'anyway' ? 'decided' : 'nothing'
-  return 'still_unsure'
-}
 
 function Panel({
   operation,
@@ -35,57 +26,51 @@ function Panel({
   const which = operation.kind === PLAYER_REMOVE_OPERATION ? 'remove' : 'send'
   const [outcome, setOutcome] = useState<PlayerOutcome | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const action = useAction()
+  const decision = useDecision({
+    onAnswer: (button, answered) => {
+      const next = outcomeOf(answered, button)
+      setOutcome(next)
+      setConfirming(false)
+      if (next !== 'still_unsure') onDecided()
+    },
+    onSettled: () => {
+      setConfirming(false)
+      onChanged()
+    },
+    texts: { settled: 'class.write.settled', other: 'error.generic' },
+  })
   const confirmRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (confirming) confirmRef.current?.focus()
   }, [confirming])
 
-  const decide = (button: 'check' | 'anyway') => {
-    void action.run(
-      async () => {
-        try {
-          const result = await (button === 'check' ? checkAgain(operation.id) : doItAnyway(operation.id))
-          const next = outcomeOf(result, button)
-          setOutcome(next)
-          setConfirming(false)
-          if (next !== 'still_unsure') onDecided()
-        } catch (error) {
-          if (error instanceof ApiError && error.status === 409) {
-            setConfirming(false)
-            onChanged()
-          }
-          throw error
-        }
-      },
-      (error) =>
-        error instanceof ApiError && error.status === 409 ? t('class.write.settled') : t('error.generic'),
-    )
-  }
-
   return (
     <div className="flex flex-col gap-3" data-testid="uncertain-player" data-kind={which}>
       <h3>{t(`player.write.${which}.title`)}</h3>
       <p>{t(`player.write.${which}.text`)}</p>
-      {outcome ? (
-        <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>
-          {playerOutcomeText(operation.kind, outcome)}
-        </Notice>
-      ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <DecisionNotice
+        decision={decision}
+        outcome={
+          outcome === null ? null : (
+            <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>
+              {playerOutcomeText(operation.kind, outcome)}
+            </Notice>
+          )
+        }
+      />
       {!confirming ? (
         <p className="flex flex-wrap gap-2">
           <Button
-            disabled={action.busy}
+            disabled={decision.busy}
             onClick={() => {
-              decide('check')
+              decision.decide('check', operation)
             }}
           >
             {t('class.checkAgain')}
           </Button>
           <Button
             variant="secondary"
-            disabled={action.busy}
+            disabled={decision.busy}
             onClick={() => {
               setConfirming(true)
             }}
@@ -99,16 +84,17 @@ function Panel({
           <p>{t(`player.write.confirm.${which}`)}</p>
           <div className="flex flex-wrap gap-2">
             <Button
-              disabled={action.busy}
+              variant="danger"
+              disabled={decision.busy}
               onClick={() => {
-                decide('anyway')
+                decision.decide('anyway', operation)
               }}
             >
               {t(`player.write.yes.${which}`)}
             </Button>
             <Button
               variant="secondary"
-              disabled={action.busy}
+              disabled={decision.busy}
               onClick={() => {
                 setConfirming(false)
               }}

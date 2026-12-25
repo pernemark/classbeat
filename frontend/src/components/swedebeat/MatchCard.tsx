@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ClassSummary } from '../../api/classes'
+import { useEffect, useState } from 'react'
+import { getClass, type ClassSummary } from '../../api/classes'
 import { getSongList } from '../../api/songs'
 import {
   approveSwedebeatMatch,
@@ -11,10 +11,13 @@ import {
 } from '../../api/swedebeatMatch'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
-import { currentConnectionIds, digest, isNotConnected, minutes } from '../../lib/songs'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
+import { currentConnectionIds, isNotConnected, minutes } from '../../lib/songs'
 import { useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
+import { useStart } from '../../hooks/useStart'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
+import { WriteUnknown } from '../WriteUnknown'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { Chip } from '../ui/chip'
@@ -45,9 +48,9 @@ export function MatchCard({
   const t = useT()
   const [planned, setPlanned] = useState<number | null>(null)
   const [reconnect, setReconnect] = useState(false)
-  const approve = useAction()
-  const replace = useAction()
-  const locked = useRef(false)
+  // Approving the same match again changes nothing (`classes/selection.py`), and the class says whether it is.
+  const approve = useCheckedWrite<ClassSummary>({ read: () => getClass(summary.id) })
+  const replace = useStart()
   const { navigate } = useRouter()
 
   const listId = match.parentId
@@ -69,49 +72,42 @@ export function MatchCard({
   const replaceable = match.unsure + match.missing
   const base = summary.currentRevisionId
 
+  const describe = (error: unknown) => {
+    if (needsReconnect(error)) setReconnect(true)
+    return isNotConnected(error) ? t('swmatch.notConnected') : swedebeatError(error)
+  }
+
   const onApprove = () => {
-    void approve
-      .run(
-        async () => {
-          await approveSwedebeatMatch(summary.id, match.id)
-          onReload()
-        },
-        (error) => {
-          if (needsReconnect(error)) setReconnect(true)
-          return swedebeatError(error)
-        },
-      )
+    void approve.send((listener) => approveSwedebeatMatch(summary.id, match.id, listener), {
+      went: (seen) => seen.swedebeatMatch?.revisionId === match.id && seen.swedebeatMatch.approved,
+      done: onReload,
+      describe,
+    })
   }
 
   const onReplace = () => {
-    if (base === null || locked.current) return
-    locked.current = true
-    const scope = `swedebeat-replace.${summary.id}.${base}.${match.id}.${digest(match.contentHash)}`
-    void replace
-      .run(
-        async () => {
-          const ids = await currentConnectionIds()
-          const job = await createCatalogueReplaceJob(
-            {
-              class_id: summary.id,
-              base_revision_id: base,
-              match_revision_id: match.id,
-              mowl_connection_id: ids.mowl,
-              spotify_connection_id: ids.spotify,
-            },
-            actionKey(scope),
-          )
-          dropActionKey(scope)
-          navigate(`/jobs/${job.id}`)
-        },
-        (error) => {
-          if (needsReconnect(error)) setReconnect(true)
-          return isNotConnected(error) ? t('swmatch.notConnected') : swedebeatError(error)
-        },
-      )
-      .finally(() => {
-        locked.current = false
-      })
+    if (base === null) return
+    void replace.start({
+      scope: `swedebeat-replace.${summary.id}.${base}.${match.id}`,
+      button: t('swmatch.replace'),
+      prepare: currentConnectionIds,
+      task: (key, listener, ids) =>
+        createCatalogueReplaceJob(
+          {
+            class_id: summary.id,
+            base_revision_id: base,
+            match_revision_id: match.id,
+            mowl_connection_id: ids.mowl,
+            spotify_connection_id: ids.spotify,
+          },
+          key,
+          listener,
+        ),
+      done: (job) => {
+        navigate(`/jobs/${job.id}`)
+      },
+      describe,
+    })
   }
 
   return (
@@ -162,15 +158,16 @@ export function MatchCard({
       {match.unsure > 0 ? <Notice>{t('swmatch.checkUnsure')}</Notice> : null}
       {summary.openJob !== null ? <p className="m-0 text-muted">{t('swmatch.waitJob')}</p> : null}
       {reconnect ? <ReconnectPrompt /> : null}
+      <WriteUnknown write={approve} />
       {approve.error ? <Notice kind="error">{approve.error}</Notice> : null}
-      {replace.error ? <Notice kind="error">{replace.error}</Notice> : null}
+      <StartNotice start={replace} classId={summary.id} />
       {approved ? (
         <p className="m-0">
           <Chip tone="ok">{t('swmatch.approved')}</Chip> {t('swmatch.nothingWritten')}
         </p>
       ) : (
         <div className="flex flex-wrap gap-3">
-          <Button disabled={busy} onClick={onApprove}>
+          <Button disabled={busy || replace.pending} onClick={onApprove}>
             {t('swmatch.approve')}
           </Button>
         </div>

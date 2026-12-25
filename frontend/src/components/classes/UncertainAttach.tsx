@@ -1,26 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../../api/client'
-import {
-  checkAgain,
-  doItAnyway,
-  listUncertainOperations,
-  type Operation,
-} from '../../api/jobs'
+import { listUncertainOperations, type Operation } from '../../api/jobs'
 import { forgetWarning } from '../account/mowlWarning'
 import { Trans, useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
 import { Button } from '../ui/button'
 import { CheckNeeded } from './CheckNeeded'
-import { Notice, useAction } from '../forms'
+import { useDecision } from '../../hooks/useDecision'
+import { isDecided, outcomeOf, type OperationOutcome } from '../../lib/operationOutcome'
+import { DecisionNotice } from '../DecisionNotice'
+import { Notice } from '../forms'
 import { NoticeIcon } from '../NoticeIcon'
-
-type Outcome = 'found' | 'absent' | 'still_unsure' | 'decided'
-
-function outcomeOf(operation: Operation): Outcome {
-  if (operation.state === 'succeeded') return 'found'
-  if (operation.state === 'failed') return operation.resolvedBy === 'user' ? 'decided' : 'absent'
-  return 'still_unsure'
-}
 
 type Listing =
   | { status: 'loading' }
@@ -54,17 +43,22 @@ export function UncertainAttach({
   jobId,
   onResolved,
   accept,
+  found,
 }: {
   jobId: string
   onResolved: () => void
+  /** What the caller has read of them already, so that this card does not come before its buttons. */
+  found?: Operation[]
   /** Only these operations of the job are handled here (a song job also has Spotify writes). */
   accept?: (operation: Operation) => boolean
 }) {
   const t = useT()
-  const [listing, setListing] = useState<Listing>({ status: 'loading' })
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [given] = useState(found)
+  const [listing, setListing] = useState<Listing>(
+    given === undefined ? { status: 'loading' } : { status: 'ready', operations: given, scope: 'job' },
+  )
+  const [outcome, setOutcome] = useState<OperationOutcome | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const action = useAction()
   const confirmRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -92,6 +86,7 @@ export function UncertainAttach({
   }, [jobId, accept, apply])
 
   useEffect(() => {
+    if (given !== undefined) return
     let current = true
     readListing(jobId, accept).then(
       (next) => {
@@ -104,66 +99,58 @@ export function UncertainAttach({
     return () => {
       current = false
     }
-  }, [jobId, accept, apply])
+  }, [jobId, accept, apply, given])
 
   // After a decision the list is read again, so a decided row is gone; if that read fails the
   // decided row is dropped from what is shown.
-  const refresh = async (decided: Operation | null) => {
+  const refresh = async (decided: string | null) => {
     try {
       apply(await readListing(jobId, accept))
     } catch {
       if (decided === null) return
       setListing((now) =>
         now.status === 'ready'
-          ? { ...now, operations: now.operations.filter((o) => o.id !== decided.id) }
+          ? { ...now, operations: now.operations.filter((o) => o.id !== decided) }
           : now,
       )
     }
   }
 
-  // The user's two actions answer 409 when the row is final or no longer undecided: look again.
-  const describe = (error: unknown): string => {
-    if (error instanceof ApiError && error.status === 409) {
-      return t('class.attach.settled')
-    }
-    return t('error.generic')
-  }
-
-  const decide = (kind: 'check' | 'anyway', operation: Operation) => {
-    void action.run(async () => {
-      try {
-        const result = await (kind === 'check' ? checkAgain(operation.id) : doItAnyway(operation.id))
-        const next = outcomeOf(result)
-        setOutcome(next)
-        setConfirming(false)
-        if (next !== 'still_unsure') onResolved()
-        await refresh(next === 'still_unsure' ? null : operation)
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 409) {
-          setConfirming(false)
-          await load()
-        }
-        throw error
-      }
-    }, describe)
-  }
+  const decision = useDecision({
+    onAnswer: async (which, answered) => {
+      setOutcome(outcomeOf(answered, which))
+      setConfirming(false)
+      if (isDecided(answered)) onResolved()
+      await refresh(isDecided(answered) ? answered.id : null)
+    },
+    onSettled: async () => {
+      setConfirming(false)
+      await load()
+    },
+    texts: { settled: 'class.attach.settled', other: 'error.generic' },
+  })
 
   const first = listing.status === 'ready' ? listing.operations[0] : undefined
   return (
     <CheckNeeded data-testid="uncertain-attach">
       <h2 className="m-0 font-display text-xl font-bold">{t('class.attach.title')}</h2>
       <p>{t('class.attach.intro')}</p>
-      {outcome ? (
-        <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>{t(`class.attach.${outcome}`)}</Notice>
-      ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <DecisionNotice
+        decision={decision}
+        outcome={
+          outcome === null ? null : (
+            <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>
+              {t(outcome === 'nothing' ? 'class.attach.absent' : `class.attach.${outcome}`)}
+            </Notice>
+          )
+        }
+      />
       {listing.status === 'loading' ? <p>{t('common.loading')}</p> : null}
       {listing.status === 'error' ? (
         <>
           <Notice kind="error">{t('class.attach.loadFailed')}</Notice>
           <p className="flex flex-wrap gap-2">
             <Button
-              
               onClick={() => {
                 void load()
               }}
@@ -191,26 +178,25 @@ export function UncertainAttach({
         </p>
       ) : null}
       {first !== undefined && !confirming ? (
-        <p>
+        <p className="flex flex-wrap gap-2">
           <Button
-            
-            disabled={action.busy}
+            disabled={decision.busy}
             onClick={() => {
-              decide('check', first)
+              decision.decide('check', first)
             }}
           >
             {t('class.checkAgain')}
           </Button>
           <Button
             variant="secondary"
-            disabled={action.busy}
+            disabled={decision.busy}
             onClick={() => {
               setConfirming(true)
             }}
           >
             {t('class.doItAnyway')}
           </Button>
-          </p>
+        </p>
       ) : null}
       {first !== undefined && confirming ? (
         <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
@@ -218,17 +204,17 @@ export function UncertainAttach({
           <p>{t('class.attach.warning')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
-              
-              disabled={action.busy}
+              variant="danger"
+              disabled={decision.busy}
               onClick={() => {
-                decide('anyway', first)
+                decision.decide('anyway', first)
               }}
             >
               {t('class.attach.addAgain')}
             </Button>
             <Button
               variant="secondary"
-              disabled={action.busy}
+              disabled={decision.busy}
               onClick={() => {
                 setConfirming(false)
               }}

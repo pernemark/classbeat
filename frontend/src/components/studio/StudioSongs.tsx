@@ -1,9 +1,5 @@
 import { useState } from 'react'
-import { ApiError } from '../../api/client'
-import { cancelJob, type Job } from '../../api/jobs'
-import { approveSongs } from '../../api/songs'
-import { approveRefusal } from '../../api/songMessages'
-import { startStudioDesign } from '../../api/studioOutputs'
+import type { Job } from '../../api/jobs'
 import {
   actOnStudioList,
   getStudioList,
@@ -15,20 +11,25 @@ import {
 import { useT } from '../../i18n/I18n'
 import { minutes } from '../../lib/songs'
 import { startAgainPath } from '../../lib/startRequest'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
 import { Link, useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { StudioSongRow } from './StudioSongRow'
 import { StudioSpotifySync } from './StudioSpotifySync'
-import { rememberStudioAction, rememberStudioDesign } from './studioAction'
+import { rememberStudioAction } from './studioAction'
+import { useStudioDecisions } from './useStudioDecisions'
 import { useRead } from '../../hooks/useRead'
+import { useStart } from '../../hooks/useStart'
 import { ReadFailed } from '../ReadFailed'
+import { WriteUnknown } from '../WriteUnknown'
 
 // The list can be changed while it waits for approval, or after it ended without one (the server
 // cancels a waiting job in the same step as the action).
 const CHANGEABLE: readonly string[] = ['waiting_for_approval', 'cancelled', 'expired']
+
+const APPROVE = { late: 'unknown.approve.late', lost: 'unknown.approve.lost' } as const
 
 /**
  * The studio's song list (ADR 0036 sections 3 and 5): SwedeBeat's duration and BPM per song, gaps,
@@ -50,15 +51,9 @@ export function StudioSongs({ job }: { job: Job }) {
     revisionId !== null,
   )
   const list = read.data ?? null
-  const [stopped, setStopped] = useState(false)
   const [refused, setRefused] = useState<StudioChanges | null>(null)
-  const act = useAction()
-  const stop = useAction()
-  const approve = useAction()
-  // The list is approved but its design did not start: the next click only starts it again.
-  const [approved, setApproved] = useState(false)
-  // The approval had gone through before (its answer was lost): no "approved, but" lead-in.
-  const [lost, setLost] = useState(false)
+  const act = useStart()
+  const { approved, earlier, stopped, approval, stop, design, approve, tryLater } = useStudioDecisions(job)
 
   if (revisionId === null) return <Notice kind="error">{t('studio.loadFailed')}</Notice>
   if (list === null) {
@@ -70,58 +65,27 @@ export function StudioSongs({ job }: { job: Job }) {
   }
 
   const changeable = CHANGEABLE.includes(job.state) && !stopped && !approved
-  const busy = act.busy || stop.busy || approve.busy
+  // One kind at a time: a change of the list stops the job that an approval is about.
+  const deciding = stop.busy || approval.busy || design.pending
+  const busy = act.busy || deciding
   const gaps = list.songs.filter((song) => song.gap).length
   const changes = list.changes ?? refused
   const suspected = list.evidence.state === 'suspected_unavailable'
 
-  const run = (action: StudioAction, position: number | null) => {
-    const scope = `studio.${revisionId}.${action}.${position === null ? 'all' : String(position)}`
-    void act.run(
-      async () => {
-        const made = await actOnStudioList(job.classId, revisionId, action, position, actionKey(scope))
-        dropActionKey(scope)
+  const run = (action: StudioAction, position: number | null, button: string) => {
+    void act.start({
+      scope: `studio.${revisionId}`,
+      button,
+      task: (key, listener) => actOnStudioList(job.classId, revisionId, action, position, key, listener),
+      done: (made) => {
         rememberStudioAction(made.id, action)
         navigate(`/jobs/${made.id}`)
       },
-      (error) => {
+      describe: (error) => {
         setRefused(refusalChanges(error))
         return studioError(error)
       },
-    )
-  }
-
-  const approveList = () => {
-    const scope = `studio-design.${revisionId}`
-    // The state below is read by the error words after an await, so the step is kept here too.
-    let past = approved
-    void approve.run(
-      async () => {
-        if (!approved) {
-          try {
-            await approveSongs(job.id, revisionId, list.contentHash)
-          } catch (error) {
-            // A lost answer of the approval: the list is approved already, so go on to the design.
-            if (!(error instanceof ApiError && error.reason === 'not_waiting')) throw error
-            setLost(true)
-          }
-          past = true
-          setApproved(true)
-        }
-        const design = await startStudioDesign(job.classId, revisionId, actionKey(scope))
-        dropActionKey(scope)
-        rememberStudioDesign(job.classId, design.id)
-        navigate(`/jobs/${design.id}`)
-      },
-      (error) => (past ? studioError(error) : approveRefusal(error).text),
-    )
-  }
-
-  const tryLater = () => {
-    void stop.run(async () => {
-      await cancelJob(job.id)
-      setStopped(true)
-    }, studioError)
+    })
   }
 
   return (
@@ -144,10 +108,10 @@ export function StudioSongs({ job }: { job: Job }) {
           <p className="m-0 text-muted">{t('studio.suspected.hint')}</p>
           {changeable ? (
             <div className="flex flex-wrap gap-3">
-              <Button variant="secondary" disabled={busy} onClick={tryLater}>
+              <Button variant="secondary" disabled={busy || act.pending} onClick={tryLater}>
                 {t('studio.tryLater')}
               </Button>
-              <Button disabled={busy} onClick={() => { run('swap-anyway', null) }}>
+              <Button disabled={busy} onClick={() => { run('swap-anyway', null, t('studio.swapAnyway')) }}>
                 {t('studio.swapAnyway')}
               </Button>
             </div>
@@ -161,17 +125,22 @@ export function StudioSongs({ job }: { job: Job }) {
             key={song.position}
             song={song}
             disabled={busy || !changeable}
-            onUndo={(position) => { run('undo', position) }}
-            onAnother={(position) => { run('another', position) }}
+            onUndo={(position) => { run('undo', position, t('studio.undo')) }}
+            onAnother={(position) => { run('another', position, t('studio.another')) }}
           />
         ))}
       </ol>
       {gaps > 0 && !suspected ? <Notice>{t('studio.gaps', { count: gaps })}</Notice> : null}
       <StudioSpotifySync classId={job.classId} revisionId={revisionId} target="working_copy" />
-      {act.error ? <Notice kind="error">{act.error}</Notice> : null}
-      {approve.error ? (
-        <Notice kind="error">{approved && !lost ? `${t('studio.designFailed')} ${approve.error}` : approve.error}</Notice>
-      ) : null}
+      <StartNotice start={act} classId={job.classId} />
+      <WriteUnknown write={approval} texts={APPROVE} params={{ button: t('studio.approve') }} />
+      {approval.error ? <Notice kind="error">{approval.error}</Notice> : null}
+      <StartNotice
+        start={design}
+        classId={job.classId}
+        error={design.error ? <Notice kind="error">{earlier ? design.error : `${t('studio.designFailed')} ${design.error}`}</Notice> : null}
+      />
+      <WriteUnknown write={stop}>{stopped ? <></> : null}</WriteUnknown>
       {stop.error ? <Notice kind="error">{stop.error}</Notice> : null}
       {changes !== null ? (
         <p className="m-0 text-muted" data-testid="studio-changes">
@@ -182,7 +151,7 @@ export function StudioSongs({ job }: { job: Job }) {
         <div className="flex flex-col gap-1">
           <p className="m-0 text-muted">{t('studio.approveHint')}</p>
           <div>
-            <Button disabled={busy} onClick={approveList}>
+            <Button disabled={busy || design.busy || act.pending} onClick={() => { approve(revisionId, list.contentHash) }}>
               {approved ? t('studio.designRetry') : t('studio.approve')}
             </Button>
           </div>

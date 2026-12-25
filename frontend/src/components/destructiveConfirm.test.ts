@@ -16,6 +16,12 @@ const CONFIRMS: [string, string[]][] = [
   ['components/account/ConsentSwitch.tsx', ['consent.yesRevoke']],
   ['components/account/DeleteAccount.tsx', ['delete.button', 'delete.confirm']],
   ['components/account/connections/ConfirmDisconnect.tsx', ['{yes}']],
+  // Not a deletion, but it may leave the user with two of something, or write over what they changed.
+  ['components/classes/UncertainAttach.tsx', ['class.attach.addAgain']],
+  ['components/classes/UncertainWrite.tsx', ['class.write.notSaved']],
+  ['components/player/UncertainPlayer.tsx', ['player.write.yes.']],
+  ['components/songs/UncertainPlaylist.tsx', ['songs.uncertain.confirmYes']],
+  ['components/studio/StudioOutputStates.tsx', ['studio.os.createAnotherConfirm']],
   ['components/editor/EditorToolbar.tsx', ['editor.clear.yes']],
   ['components/editor/BlockStructure.tsx', ['editor.timing.mergeYes']],
 ]
