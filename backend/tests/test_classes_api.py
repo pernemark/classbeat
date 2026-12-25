@@ -45,6 +45,8 @@ SECRET_LINK = str(uuid.uuid4())
 SECRET_FINGERPRINT = "ab" * 32
 SECRET_RUN = str(uuid.uuid4())
 SPOTIFY = "37i9dQZF1DXcBWIGoYBM5M"
+# Long, so that no time or id in an answer holds it by chance.
+PLANTED_PROGRAM = 7_318_264_950_003
 FORBIDDEN = (
     "program_id",
     "playlist_id",
@@ -230,7 +232,7 @@ async def test_the_views_show_what_the_page_needs_and_no_provider_ids(
         "saved_workouts",
         owner_id=mine.owner,
         class_id=mine.class_id,
-        program_id=987654,
+        program_id=PLANTED_PROGRAM,
         playlist_id=555,
         revision_id=mine.r1,
         revision_number=1,
@@ -311,7 +313,7 @@ async def test_the_views_show_what_the_page_needs_and_no_provider_ids(
     )
 
     for body in texts:
-        for forbidden in (*FORBIDDEN, "987654"):
+        for forbidden in (*FORBIDDEN, str(PLANTED_PROGRAM)):
             assert forbidden not in body, forbidden
 
 

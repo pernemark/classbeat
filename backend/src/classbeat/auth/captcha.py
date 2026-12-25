@@ -14,8 +14,7 @@ section 5). One log line per refusal names the action and a fixed ``why`` word, 
 the secret, the idempotency key, the address or the body.
 
 ``TurnstileVerifier`` is the real one (``classbeat.egress.turnstile_async_client``);
-``FakeTurnstileVerifier`` is the e2e stack's (``CLASSBEAT_TURNSTILE_FAKE``, refused in prod by
-``Settings``). Both judge Cloudflare's answer with ``check_answer``.
+``FakeTurnstileVerifier`` the e2e stack's (refused in prod). Both use ``check_answer``.
 """
 
 import asyncio
@@ -26,7 +25,7 @@ import uuid
 from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Final, Literal, Protocol
+from typing import Any, Final, Literal, LiteralString, Protocol
 
 import httpx
 from fastapi import HTTPException, Request
@@ -38,6 +37,7 @@ from classbeat.auth.flowtools import reserve
 from classbeat.auth.ratelimit import CAPTCHA_IP, Bucket
 from classbeat.config import Settings
 from classbeat.egress import OutboundBlocked, turnstile_async_client
+from classbeat.operator_words import number
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +65,9 @@ UNAVAILABLE: Final = {"reason": "captcha_unavailable"}
 class CaptchaRefused(Exception):
     """A refusal; ``why`` is one fixed word for the log (never anything from the request)."""
 
-    def __init__(self, why: str, *, misconfigured: bool = False) -> None:
+    def __init__(self, why: LiteralString, *, misconfigured: bool = False) -> None:
         super().__init__(why)
-        self.why = why
+        self.why: LiteralString = why
         self.misconfigured = misconfigured
 
 
@@ -80,9 +80,9 @@ class CaptchaUnavailable(CaptchaRefused):
 
 
 class _Retryable(Exception):
-    def __init__(self, why: str) -> None:
+    def __init__(self, why: LiteralString) -> None:
         super().__init__(why)
-        self.why = why
+        self.why: LiteralString = why
 
 
 class CaptchaVerifier(Protocol):
@@ -91,7 +91,7 @@ class CaptchaVerifier(Protocol):
         ...
 
 
-def token_problem(token: object) -> str | None:
+def token_problem(token: object) -> LiteralString | None:
     """``missing`` or ``malformed`` for a token that cannot be one, else ``None`` (no network)."""
     if token is None or token == "":
         return "missing"
@@ -222,7 +222,7 @@ async def _post_last(client: httpx.AsyncClient, body: dict[str, str]) -> object:
 
 async def _post(client: httpx.AsyncClient, body: dict[str, str]) -> object:
     """One siteverify request: the parsed answer, ``_Retryable`` for what may be retried, else
-    ``CaptchaUnavailable``. No exception text is kept: it could hold the request."""
+    ``CaptchaUnavailable``. No exception text is kept."""
     try:
         async with client.stream(
             "POST",
@@ -232,9 +232,9 @@ async def _post(client: httpx.AsyncClient, body: dict[str, str]) -> object:
         ) as response:
             status = response.status_code
             if status >= 500:
-                raise _Retryable(f"http_{status}")
+                raise _Retryable(f"http_{number(status)}")
             if not 200 <= status < 300:
-                raise CaptchaUnavailable(f"http_{status}")
+                raise CaptchaUnavailable(f"http_{number(status)}")
             if response.headers.get("content-encoding", "identity").strip().lower() != "identity":
                 raise CaptchaUnavailable("bad_json")
             data = bytearray()

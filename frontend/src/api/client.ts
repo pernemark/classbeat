@@ -150,10 +150,10 @@ export interface RequestOptions {
    */
   listener?: Listener
   /**
-   * With `listener`: a 503 `busy` of this route is always from before it acted. Say so only when the backend
-   * does nothing that can answer `busy` after its commit; else it is unknown.
+   * With `listener`: the reasons this route gives with a 5xx only when it has changed nothing (`busy`, or
+   * "MOWL cannot be reached"). List one only after reading the route; any other 5xx is an unknown outcome.
    */
-  busyIsRefusal?: boolean
+  refusals?: readonly string[]
 }
 
 /**
@@ -205,11 +205,9 @@ async function send(
       return body
     }
     const reason = reasonOf(body)
-    // A proxy's 502 or 504, or an error after the change was stored; a `busy` too, unless the call rules it out.
+    // A proxy's 502 or 504, or an error after the change was stored, unless the call knows the reason.
     // The security check runs before anything else, so a 503 of its own is a refusal (`auth/captcha.py`).
-    const refused =
-      response.status === 503 &&
-      ((options.busyIsRefusal === true && reason === 'busy') || reason === 'captcha_unavailable')
+    const refused = reason !== null && ['captcha_unavailable', ...(options.refusals ?? [])].includes(reason)
     if (options.listener && response.status >= 500 && !refused) {
       throw new OutcomeUnknownError()
     }
@@ -252,17 +250,35 @@ export function post(
   return request('POST', path, { body: body ?? {}, headers })
 }
 
+/** A lock timeout before the route's own work, or no free slot for a password hash: nothing was done. */
+const BUSY = ['busy'] as const
+
 /**
  * A write whose answer is waited for however long it takes, and whose 503 `busy` always comes before it
  * acts (`RequestOptions`). `signal` is only for `sessionWrites.ts`.
  */
 export function postListening(path: string, body: unknown, listener: Listener, signal?: AbortSignal): Promise<unknown> {
-  return request('POST', path, { body, listener, signal, busyIsRefusal: true })
+  return request('POST', path, { body, listener, signal, refusals: BUSY })
+}
+
+/** The same with another method, other headers, or more `refusals` than `busy`. */
+export function listening(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  listener: Listener,
+  { body, headers, refusals = [] }: Pick<RequestOptions, 'body' | 'headers' | 'refusals'> = {},
+): Promise<unknown> {
+  return request(method, path, { body, headers, listener, refusals: [...BUSY, ...refusals] })
 }
 
 /** A POST that changes nothing when it is lost: given up at the deadline, so it may be repeated. */
-export function postGivingUp(path: string, body: unknown = {}, signal?: AbortSignal): Promise<unknown> {
-  return request('POST', path, { body, signal, timeoutMs: ANSWER_TIMEOUT_MS })
+export function postGivingUp(
+  path: string,
+  body: unknown = {},
+  signal?: AbortSignal,
+  timeoutMs: number = ANSWER_TIMEOUT_MS,
+): Promise<unknown> {
+  return request('POST', path, { body, signal, timeoutMs })
 }
 
 export function del(path: string): Promise<unknown> {

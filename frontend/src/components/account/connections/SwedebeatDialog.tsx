@@ -1,14 +1,23 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../../api/client'
-import { connectSwedebeat, setSwedebeatPreference, type Connection } from '../../../api/connections'
+import {
+  connectSwedebeat,
+  getConnectionsView,
+  setSwedebeatPreference,
+  type Connection,
+  type ConnectionsAnswer,
+} from '../../../api/connections'
 import { errorMessage } from '../../../api/messages'
 import { useGuard } from '../../../auth/prompts'
+import { useCheckedWrite } from '../../../hooks/useCheckedWrite'
 import type { CatalogueKey } from '../../../i18n/en'
 import { useT } from '../../../i18n/I18n'
 import { t as translate } from '../../../i18n/t'
-import { Field, Notice, useAction } from '../../forms'
+import { WriteUnknown } from '../../WriteUnknown'
+import { Field, Notice } from '../../forms'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../ui/dialog'
+import { madeSince } from './connectWrite'
 
 const CONNECT_ERRORS: Record<string, CatalogueKey> = {
   invalid_credentials: 'swed.err.invalid_credentials',
@@ -40,25 +49,31 @@ function connectError(error: unknown): string {
  *
  * Every call the dialog makes goes through one queue, so a rollback never lands before an attempt it
  * follows (a close during a slow connect) or after one that came later (a reopen and a new try), and
- * whether anything was connected is read when the rollback runs, not when it was asked for.
+ * whether anything was connected is read when the rollback runs, not when it was asked for. A connect
+ * with no answer keeps its place until it is lost or the list shows its connection.
  */
 export function SwedebeatDialog({
   open,
   wasUsing,
-  again,
+  before,
+  onSeen,
   onClose,
   onConnected,
 }: {
   open: boolean
-  /** The stored preference before the dialog opened. */
+  /** The stored preference. */
   wasUsing: boolean
-  again: boolean
+  /** The connection there is now, connected or to be made again. */
+  before: Connection | null
+  /** Shows what was read when a connect had no answer. */
+  onSeen: (seen: ConnectionsAnswer) => void
   onClose: () => void
   onConnected: (connection: Connection) => void
 }) {
   const t = useT()
   const guard = useGuard()
-  const action = useAction()
+  const action = useCheckedWrite({ read: getConnectionsView, show: onSeen, sure: true })
+  const again = before !== null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [understood, setUnderstood] = useState(false)
@@ -66,16 +81,23 @@ export function SwedebeatDialog({
   // Unticked on every open, however the last opening ended (a close or a connection): reset while
   // rendering the opening, not in an effect, so the box is never shown ticked.
   const [shownOpen, setShownOpen] = useState(open)
+  // As it was at the opening: a look during the attempt sees the one this dialog has stored.
+  const [wasOn, setWasOn] = useState(wasUsing)
   if (open !== shownOpen) {
     setShownOpen(open)
-    if (open) setUnderstood(false)
+    if (open) {
+      setUnderstood(false)
+      setWasOn(wasUsing)
+    }
   }
   const done = useRef(false)
   const queue = useRef<Promise<void>>(Promise.resolve())
 
-  const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
+  /** `over` ends the wait for a job whose outcome the page has found out by itself. */
+  const enqueue = <T,>(job: () => Promise<T>, over?: Promise<void>): Promise<T> => {
     const result = queue.current.then(job)
-    queue.current = result.then(
+    const settled: Promise<unknown> = over === undefined ? result : Promise.race([result, over])
+    queue.current = settled.then(
       () => undefined,
       () => undefined,
     )
@@ -91,7 +113,7 @@ export function SwedebeatDialog({
     action.clear()
     // Put the preference back when nothing was connected (best effort: a failure leaves it on, which
     // only means Swedebeat is offered, never that anything is sent without a connection).
-    if (!wasUsing) {
+    if (!wasOn) {
       void enqueue(async () => {
         if (!done.current) await setSwedebeatPreference(false)
       }).catch(() => undefined)
@@ -103,20 +125,37 @@ export function SwedebeatDialog({
     event.preventDefault()
     if (!understood) return
     const sent = { email: email.trim(), password, force: true }
-    void action
-      .run(
-        () =>
-          enqueue(async () => {
-            await setSwedebeatPreference(true)
-            const made = await guard(() => connectSwedebeat(sent.email, sent.password, sent.force))
-            done.current = true
-            onConnected(made)
-          }),
-        connectError,
-      )
-      .finally(() => {
-        setPassword('') // the password is not kept on the page after the attempt
-      })
+    const forget = () => {
+      setPassword('') // the password is not kept on the page after the attempt
+    }
+    let end = () => {}
+    const over = new Promise<void>((resolve) => {
+      end = resolve
+    })
+    void action.send(
+      (listener) =>
+        enqueue(async () => {
+          await setSwedebeatPreference(true)
+          const made = await guard(() => connectSwedebeat(sent.email, sent.password, sent.force, listener))
+          done.current = true // before the queue goes on: no rollback after a connection
+          return made
+        }, over),
+      {
+        went: (seen) => madeSince(before, 'swedebeat', seen) !== null,
+        done: (answer, seen) => {
+          forget()
+          done.current = true
+          end()
+          const made = answer ?? (seen === null ? null : madeSince(before, 'swedebeat', seen))
+          if (made === null) return
+          // Found by a look: a rollback may have run since the answer was lost.
+          if (answer === null) void enqueue(() => setSwedebeatPreference(true)).catch(() => undefined)
+          onConnected(made)
+        },
+        spent: forget,
+        describe: connectError,
+      },
+    )
     setEmail(sent.email)
   }
 
@@ -131,6 +170,12 @@ export function SwedebeatDialog({
         <DialogTitle>{t('swed.connect')}</DialogTitle>
         <DialogDescription>{t('conn.noPassword')}</DialogDescription>
         {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+        <WriteUnknown
+          write={action}
+          texts={{ lost: 'unknown.connect.lost' }}
+          params={{ service: t('swed.title') }}
+          again="unknown.connect.phone"
+        />
         <form onSubmit={submit} className="flex flex-col gap-3">
           <Field
             label={t('swed.email')}

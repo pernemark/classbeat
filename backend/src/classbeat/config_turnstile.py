@@ -5,7 +5,7 @@ the checks are those of ``classbeat.config``. Re-exported from ``classbeat.confi
 """
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, LiteralString
 
 from pydantic import SecretStr
 
@@ -49,10 +49,11 @@ def check_settings(settings: "Settings") -> None:
         if settings.turnstile_fake:
             raise SettingRefused("turnstile_fake is not allowed when environment is prod")
         secret = settings.turnstile_secret_key
-        for name, value in (
+        checked: tuple[tuple[LiteralString, str | None], ...] = (
             ("turnstile_site_key", settings.turnstile_site_key),
             ("turnstile_secret_key", None if secret is None else secret.get_secret_value()),
-        ):
+        )
+        for name, value in checked:
             if value is not None and TURNSTILE_DUMMY_KEY.fullmatch(value) is not None:
                 raise SettingRefused(f"{name} is a Cloudflare test key, not allowed in prod")
     if settings.turnstile_enabled and not settings.turnstile_fake:

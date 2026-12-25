@@ -14,7 +14,8 @@ from sqlalchemy.engine import Connection
 from authtools import APP_SECRET
 from classbeat.config import Settings
 from classbeat.db import DatabaseRoleError, create_engine, queue_verified, verify_database_role
-from classbeat.db.queue_check import QUEUE_QUERY, queue_problems
+from classbeat.db.queue_check import QUEUE_QUERY
+from classbeat.db.queue_problems import queue_problems
 from classbeat.web import create_app
 from classbeat.worker.__main__ import _run  # pyright: ignore[reportPrivateUsage]
 from dbtools import QUEUE_SCRIPT, install_queue

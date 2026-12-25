@@ -7,15 +7,15 @@ importing them from there.
 
 import os
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final, LiteralString
 
-from classbeat.operator_words import OperatorWords
+from classbeat.operator_words import OperatorWords, variable_name
 
 if TYPE_CHECKING:
     from classbeat.config import Settings
 
 # Each model provider's key file (ADR 0006 §9, ADR 0012 §2): worker only, never the web app.
-MODEL_KEY_FIELDS = {
+MODEL_KEY_FIELDS: Final[dict[str, LiteralString]] = {
     "anthropic": "anthropic_api_key",
     "openai": "openai_api_key",
     "deepseek": "deepseek_api_key",
@@ -73,7 +73,8 @@ def check_worker_model_provider(settings: "Settings") -> None:
     )
     if real and refused:
         raise ModelProviderRefused(
-            "a real model provider: the worker must not set " + ", ".join(refused)
+            "a real model provider: the worker must not set "
+            + ", ".join(variable_name(name) for name in refused)
         )
     if settings.model_provider == "fake" and settings.environment == "prod":
         raise ModelProviderRefused("model_provider fake is not allowed when environment is prod")

@@ -6,18 +6,23 @@ in no other module, ``tests/test_maint_privileges.py``), and are passed in. Re-e
 ``classbeat.config``, so callers keep importing them from there.
 """
 
-import errno
 import logging
 import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, LiteralString
 
 from pydantic import SecretStr
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
-from classbeat.operator_words import SecretFileNotText, SecretFileUnreadable, SettingRefused
+from classbeat.operator_words import (
+    SecretFileNotText,
+    SecretFileUnreadable,
+    SettingRefused,
+    number,
+    system_error,
+)
 
 # Pinned to the name this logger had in ``classbeat.config``: operators' log filters and the
 # warning test (tests/test_secret_files.py) look for it there.
@@ -30,7 +35,9 @@ MIN_APP_SECRET_BYTES = 32
 def check_app_secret(value: SecretStr | None) -> SecretStr | None:
     """The validator of ``app_secret_key``."""
     if value is not None and len(value.get_secret_value().encode()) < MIN_APP_SECRET_BYTES:
-        raise SettingRefused(f"app_secret_key must be at least {MIN_APP_SECRET_BYTES} bytes long")
+        raise SettingRefused(
+            f"app_secret_key must be at least {number(MIN_APP_SECRET_BYTES)} bytes long"
+        )
     return value
 
 
@@ -41,7 +48,7 @@ def secrets_dir() -> Path:
 
 def read_files(
     directory: Path,
-    names: tuple[str, ...],
+    names: tuple[LiteralString, ...],
     *,
     optional: frozenset[str],
     byte_exact: frozenset[str],
@@ -56,34 +63,40 @@ def read_files(
     """
     if not directory.is_dir():
         return {}
-    values: dict[str, str] = {}
-    for name in names:
-        path = directory / name
-        if path.is_file():
-            try:
-                raw = path.read_bytes()
-            except OSError as error:
-                if name not in optional:
-                    reason = errno.errorcode.get(error.errno or 0, "unknown error")
-                    raise SecretFileUnreadable(
-                        f"the secret file {name} cannot be read ({reason})"
-                    ) from None
-                logger.warning("secret file %s is not readable; treated as not set", name)
-                continue
-            try:
-                text = raw.decode("utf-8")
-            except UnicodeDecodeError:  # its text quotes a byte of the file, and it holds them all
-                raise SecretFileNotText(f"the secret file {name} is not UTF-8 text") from None
-            # Only the trailing newline an editor or `echo` adds; spaces may be part of a secret.
-            text = text.removesuffix("\n").removesuffix("\r")
-            if name not in byte_exact and not text.strip():
-                text = ""  # a blank file is the empty placeholder: that secret is off
-            values[name] = text
-    return values
+    found = {
+        name: _read(directory / name, name, optional=name in optional, exact=name in byte_exact)
+        for name in names
+    }
+    return {name: text for name, text in found.items() if text is not None}
+
+
+def _read(path: Path, name: LiteralString, *, optional: bool, exact: bool) -> str | None:
+    """The secret of the field ``name`` in the file ``path``; ``None`` when it is not set. What
+    is told of a file is its field, never its path, which a variable can hold."""
+    if not path.is_file():
+        return None
+    try:
+        raw = path.read_bytes()
+    except OSError as error:
+        if not optional:
+            raise SecretFileUnreadable(
+                f"the secret file {name} cannot be read ({system_error(error)})"
+            ) from None
+        logger.warning("secret file %s is not readable; treated as not set", name)
+        return None
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:  # its text quotes a byte of the file, and it holds them all
+        raise SecretFileNotText(f"the secret file {name} is not UTF-8 text") from None
+    # Only the trailing newline an editor or `echo` adds; spaces may be part of a secret.
+    text = text.removesuffix("\n").removesuffix("\r")
+    if not exact and not text.strip():
+        return ""  # a blank file is the empty placeholder: that secret is off
+    return text
 
 
 def with_file_variables(
-    values: dict[str, str], variables: Mapping[str, str], optional: frozenset[str]
+    values: dict[str, str], variables: Mapping[LiteralString, str], optional: frozenset[str]
 ) -> dict[str, str]:
     """``values`` where each field of ``variables`` whose variable is set (a path, never the
     secret) comes from that file instead, by the rules of ``read_files``: missing is not set,
@@ -95,11 +108,9 @@ def with_file_variables(
         if not named:
             continue
         result.pop(field, None)
-        path = Path(named)
-        allowed = frozenset({path.name}) if field in optional else frozenset[str]()
-        found = read_files(path.parent, (path.name,), optional=allowed, byte_exact=frozenset())
-        if path.name in found:
-            result[field] = found[path.name]
+        text = _read(Path(named), field, optional=field in optional, exact=False)
+        if text is not None:
+            result[field] = text
     return result
 
 

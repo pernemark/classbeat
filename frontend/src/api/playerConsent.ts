@@ -1,4 +1,4 @@
-import { del, get, postListening } from './client'
+import { get, listening, postListening } from './client'
 import type { Listener } from './deadline'
 import { flag, object, optionalText, text } from './decode'
 
@@ -31,6 +31,6 @@ export async function getPlayerConsent(signal?: AbortSignal): Promise<PlayerCons
   return { enabled: flag(body, 'enabled'), consentAt: optionalText(body, 'consent_at') }
 }
 
-export async function withdrawPlayerConsent(): Promise<boolean> {
-  return flag(object(await del('/api/auth/player-consent'), 'withdraw'), 'withdrawn')
+export async function withdrawPlayerConsent(listener: Listener): Promise<void> {
+  await listening('DELETE', '/api/auth/player-consent', listener)
 }

@@ -30,7 +30,8 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
 
 /**
  * The phone's bottom tab bar; the + is the heat gradient (ADR 0013 Afterburn A2). It publishes its
- * height (`--cb-tabbar-h`) so the cookie notice sits right above it (app.css).
+ * height (`--cb-tabbar-h`) so the cookie notice sits right above it (app.css). A page with a
+ * bottom bar of its own takes its place (bottomBar.ts).
  */
 export function TabBar({ pathname }: { pathname: string }) {
   const t = useT()
