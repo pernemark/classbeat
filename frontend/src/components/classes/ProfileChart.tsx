@@ -7,7 +7,7 @@ import { clock, totalSeconds } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import { rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
-import { RideSeekContext } from '../ride/rideContext'
+import { RideGhostContext, RideSeekContext } from '../ride/rideContext'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
 import { ChartMarkers, MarkerList } from './ChartMarkers'
 import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
@@ -51,16 +51,18 @@ export function ProfileChart({
   const total = totalSeconds(segments)
   const [selected, setSelected] = useState<number | null>(null)
   const seek = useContext(RideSeekContext)
+  const before = useContext(RideGhostContext)
   const driven = seek !== null
   if (total <= 0) return null
   const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
   const { plotH, axisY } = geometry
   const H = axisY + 28
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
-  const shape = rideShape(
-    bars.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone) })),
-    { width: UNITS, total, base: axisY, rise: plotH, slant: SHOULDER },
-  )
+  // On the same time scale as the class now; what was longer ends at the plot's edge.
+  const box = { width: UNITS, total, base: axisY, rise: plotH, slant: SHOULDER }
+  const shapeOf = (of: readonly Bar[]) => rideShape(of.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone) })), box)
+  const shape = shapeOf(bars)
+  const ghost = before === null ? undefined : shapeOf(flatten(before as DraftSegment[])).outline
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {
     title,
@@ -97,6 +99,7 @@ export function ProfileChart({
                 <RideDrawing
                   shape={shape}
                   line={3}
+                  ghost={ghost}
                   faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
                   fill={(i) => `${zoneFill(bars[i]?.zone ?? 1)} ${selected === i ? 'stroke-ride-ink' : ''}`}
                   barProps={(i) => ({

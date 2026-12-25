@@ -47,6 +47,19 @@ export function clampAt(total: number, at: number): number {
   return Math.min(Math.max(at, 0), Math.max(total - 1, 0))
 }
 
+/**
+ * The place in the class after a change: the part under it stays under it, so that the next press is about
+ * the same part. A class with other parts keeps only the time.
+ */
+export function keptPlace(before: Ride, after: Ride, at: number): number {
+  const same = before.partNames.length === after.partNames.length && before.partNames.every((name, i) => name === after.partNames[i])
+  const part = placeAt(before, at)?.part
+  if (!same || part === undefined) return clampAt(after.total, at)
+  const start = after.partStarts[part] ?? 0
+  const end = after.partStarts[part + 1] ?? after.total
+  return Math.min(Math.max(at, start), Math.max(end - 1, start))
+}
+
 const lastAtOrBefore = (starts: readonly number[], at: number): number => {
   let found = 0
   for (let i = 0; i < starts.length; i += 1) if ((starts[i] ?? 0) <= at) found = i

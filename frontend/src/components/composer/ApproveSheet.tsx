@@ -7,7 +7,7 @@ import { NotAskedBefore } from '../classes/NotAskedBefore'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
-import { StepWaitText } from './StepAction'
+import { StepWaitText, UnsentWish } from './StepAction'
 
 /**
  * What Approve and save writes, and the only button that approves (ADR 0043 section 3, ADR 0038
@@ -20,6 +20,7 @@ export function ApproveSheet({
   step,
   notAsked,
   error,
+  unsent = false,
   opener,
 }: {
   sheet: ApproveSheetFlow
@@ -27,6 +28,8 @@ export function ApproveSheet({
   /** What the list and its class do not do as asked: seen before the approval. */
   notAsked: readonly InterpretationItem[]
   error: string | null
+  /** A wish stands in the message box: the approval would leave it out. */
+  unsent?: boolean
   /** The button that opened the sheet: focus goes back to it. */
   opener: RefObject<HTMLButtonElement | null>
 }) {
@@ -66,6 +69,7 @@ export function ApproveSheet({
         ) : (
           <NotAskedBefore items={notAsked} before="approve" />
         )}
+        {unsent && !changed ? <UnsentWish /> : null}
         {wait !== null ? (
           <div role="status">
             <StepWaitText wait={wait} />

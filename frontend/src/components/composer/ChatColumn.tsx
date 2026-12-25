@@ -5,6 +5,7 @@ import type { PendingMessage } from '../../api/pendingMessages'
 import { pendingReasonText } from '../../api/pendingReasons'
 import type { ReadingExtras } from '../../api/readingExtras'
 import type { Confirmation } from '../../hooks/useHandoff'
+import type { WishBoxFlow } from '../../hooks/composer/useWishBox'
 import { useT } from '../../i18n/I18n'
 import { recallRequest } from '../../lib/startRequest'
 import { Chip } from '../ui/chip'
@@ -63,7 +64,7 @@ export function ChatColumn({
   send,
   blocked,
   blockedSaid = false,
-  restore,
+  box,
   step = null,
 }: {
   classId: string
@@ -85,7 +86,7 @@ export function ChatColumn({
   blocked: string | null
   /** The next step says it already: the message box does not say it again. */
   blockedSaid?: boolean
-  restore: { id: string; text: string } | null
+  box: WishBoxFlow
   /** The class's next step, over the message box in the bottom bar (`StepAction`); null on a wide screen. */
   step?: React.ReactNode
 }) {
@@ -149,7 +150,7 @@ export function ChatColumn({
       </ol>
       <ClassBar>
         {step}
-        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} blockedSaid={blockedSaid} error={send.error} restore={restore} />
+        <MessageBox box={box} onSend={send.run} busy={send.busy} blocked={blocked} blockedSaid={blockedSaid} error={send.error} />
       </ClassBar>
     </div>
   )

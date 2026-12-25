@@ -19,6 +19,12 @@ const FORBIDDEN: Record<string, RegExp> = {
   "a real-time run (the editor's clock and transports)": /useSilentCursor|SilentTransport|components\/editor\/|\.\.\/editor\/|\/preview\//,
 }
 
+// What the controls under the ride share with the editor (#1661): the blocks of a draft, its locks, an
+// edit kept over a stale answer and the words of a refusal. None of them plays or times anything.
+const SHARED = ['lib/editor/blocks.ts', 'lib/editor/overlayMarks.ts', 'lib/editor/pendingEdit.ts', 'components/editor/reasons.ts']
+const IMPORT_OF_SHARED = /from '(?:\.\.\/)+(?:lib\/editor|editor|components\/editor)\/(?:blocks|overlayMarks|pendingEdit|reasons)'/g
+const read = (source: string) => source.replace(IMPORT_OF_SHARED, '')
+
 describe('no class-performance mode on the class pages', () => {
   it('reads the ride and the class pages', () => {
     expect(files.length).toBeGreaterThan(50)
@@ -35,7 +41,17 @@ describe('no class-performance mode on the class pages', () => {
   })
 
   it.each(Object.entries(FORBIDDEN))('has no %s', (_, pattern) => {
-    expect(files.filter(([, source]) => pattern.test(source)).map(([name]) => name)).toEqual([])
+    expect(files.filter(([, source]) => pattern.test(read(source))).map(([name]) => name)).toEqual([])
+  })
+
+  it('shares only modules of the editor that play and time nothing', () => {
+    expect(read("import { useSilentCursor } from '../editor/useSilentCursor'")).toContain('useSilentCursor')
+    for (const name of SHARED) {
+      const source = readFileSync(join(root, name), 'utf8')
+      expect(source, name).not.toMatch(/setInterval|setTimeout|requestAnimationFrame|performance\.now|\/preview\/|[tT]ransport|use[A-Z]\w*\(/)
+      const from = [...source.matchAll(/from '\.[^']*\/([^'/]+)'/g)].map((m) => m[1])
+      expect(from.filter((n) => !['blocks', 'decode', 'classEdits', 'en'].includes(n ?? '')), name).toEqual([])
+    }
   })
 
   it('the ride asks the server for nothing', () => {

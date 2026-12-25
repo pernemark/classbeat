@@ -26,6 +26,7 @@ const snapshot = (b: EditorBlock): BlockSnapshot => ({ segmentKind: b.segmentKin
 
 /** The blocks an edit reads: its own, and the next one for a drag or a merge. */
 function targetIndexes(op: EditOp): number[] {
+  if (op.op === 'steps') return [...new Set(op.steps.flatMap(targetIndexes))].sort((a, b) => a - b)
   if (!('block' in op)) return []
   return op.op === 'drag' || op.op === 'merge' ? [op.block, op.block + 1] : [op.block]
 }

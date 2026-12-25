@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
 import { placeAt } from '../../lib/ride/place_calc'
-import { RidePartContext, RideSeekContext, RideStateContext } from './rideContext'
+import { RideGhostContext, RidePartContext, RideSeekContext, RideStateContext } from './rideContext'
 import { RideSeek } from './RideSeek'
 import { useRide } from './useRide'
 
@@ -15,6 +15,7 @@ export function RideProvider({
   songs,
   title,
   version,
+  ghost = null,
   children,
 }: {
   segments: DraftSegment[]
@@ -23,6 +24,8 @@ export function RideProvider({
   title: string
   /** The version shown: another one stops the rehearsal. */
   version: string
+  /** The class before the last change, dotted behind the ride for a while. */
+  ghost?: readonly DraftSegment[] | null
   children: ReactNode
 }) {
   const { ride, at, from, take, toggle, stop } = useRide(segments, songs, version)
@@ -43,7 +46,9 @@ export function RideProvider({
   return (
     <RideStateContext value={state}>
       <RidePartContext value={parts}>
-        <RideSeekContext value={ride.total > 0 ? seek : null}>{children}</RideSeekContext>
+        <RideGhostContext value={ghost}>
+          <RideSeekContext value={ride.total > 0 ? seek : null}>{children}</RideSeekContext>
+        </RideGhostContext>
       </RidePartContext>
     </RideStateContext>
   )

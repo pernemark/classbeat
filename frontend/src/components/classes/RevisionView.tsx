@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import type { Revision } from '../../api/classes'
+import type { DraftSegment } from '../../api/draftTypes'
 import { isRunningDraft } from '../../api/jobs'
 import { kindLabel } from '../../api/classMessages'
 import type { Song } from '../../api/songs'
@@ -33,6 +35,8 @@ export function RevisionView({
   pageTitle = null,
   arrive = false,
   onArrived,
+  tools = null,
+  ghost = null,
 }: {
   revision: Revision
   musicChanged: boolean
@@ -47,6 +51,10 @@ export function RevisionView({
   /** The instructor watched this version being made: the placeholder becomes the chart (`ChartCard`). */
   arrive?: boolean
   onArrived?: () => void
+  /** What changes the parts, under Rehearse (`PartTools`). */
+  tools?: ReactNode
+  /** The class before the last change, dotted behind the ride. */
+  ghost?: readonly DraftSegment[] | null
 }) {
   const t = useT()
   const bars = flatten(revision.segments)
@@ -54,7 +62,7 @@ export function RevisionView({
   const games = !running && hasGame(revision.segments)
   const showName = pageTitle === null || revision.name !== pageTitle
   return (
-    <RideProvider version={revision.id} segments={revision.segments} songs={revision.isCurrent ? songs : null} title={revision.name}>
+    <RideProvider version={revision.id} ghost={ghost} segments={revision.segments} songs={revision.isCurrent ? songs : null} title={revision.name}>
       <article
         className="flex flex-col gap-6"
         {...(showName ? { 'aria-labelledby': 'revision-title' } : { 'aria-label': revision.name })}
@@ -68,7 +76,7 @@ export function RevisionView({
           </div>
         ) : null}
         {/* The ride comes first: on a phone the light, the ride and Rehearse are on the first screen. */}
-        <RideStage>
+        <RideStage tools={tools}>
           <ChartCard segments={revision.segments} title={revision.name} songs={songs} arrive={arrive} onArrived={onArrived} />
         </RideStage>
         {revision.description ? <p className="m-0">{revision.description}</p> : null}

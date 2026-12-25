@@ -192,13 +192,13 @@ def test_steps_that_meet_a_lock_are_refused_whole(scope: str, raw: dict[str, Any
     "parts",
     [
         [step("zone", 1, 2)],  # one is a plain ``set``
-        [step("zone", 1, 2)] * 65,
+        [step("zone", 1, 2)] * 129,
         [step("zone", 1, 2), {"op": "lock", "block": 1, "scope": "all"}],
         [step("zone", 1, 2), {"op": "duration", "total_sec": 1200}],
         [step("zone", 1, 2), steps(step("zone", 1, 2), step("zone", 2, 2))],
     ],
 )
-def test_steps_are_two_to_64_drags_and_sets_only(parts: list[dict[str, Any]]) -> None:
+def test_steps_are_two_to_128_drags_and_sets_only(parts: list[dict[str, Any]]) -> None:
     with pytest.raises(ValidationError):
         op(steps(*parts))
 

@@ -6,7 +6,7 @@ Pure: no I/O.
 
 - the workout: ``drag {block, delta_sec}``, ``move {block, direction}``, ``split {block,
   offset_sec}``, ``merge {block}``, ``set {block, field, value}``, ``duration {total_sec}``, and ``steps
-  {steps}``: 2 to 64 of ``drag`` and ``set`` as one edit, all or none (#1661);
+  {steps}``: 2 to 128 of ``drag`` and ``set`` as one edit, all or none (#1661);
 - the overlay: ``lock {block, scope}``, ``unlock {block}``, ``anchor {block, edge, event: {piece,
   source_ms, kind}}``, ``remove_anchor {block, edge}``, ``use_ai_value {block, field}``,
   ``clear_all``;
@@ -79,7 +79,7 @@ class Steps(BaseModel):
     op: Literal["steps"]
     steps: Annotated[
         list[Annotated[Drag | SetAttribute, Field(discriminator="op")]],
-        Field(min_length=2, max_length=64),
+        Field(min_length=2, max_length=128),
     ]
 
 

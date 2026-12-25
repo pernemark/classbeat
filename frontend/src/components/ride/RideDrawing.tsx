@@ -23,6 +23,7 @@ export function RideDrawing({
   line = 2,
   dashed = false,
   faint,
+  ghost,
   barProps,
 }: {
   shape: RideShape
@@ -33,6 +34,8 @@ export function RideDrawing({
   dashed?: boolean | ((i: number) => boolean)
   /** Whether bar `i`'s colour is under 3:1 against the light ground. */
   faint?: (i: number) => boolean
+  /** The outline of the ride as it was, dotted behind this one. */
+  ghost?: string
   barProps?: (i: number) => SVGProps<SVGPathElement>
 }) {
   const stroke = { fill: 'none', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const
@@ -55,6 +58,12 @@ export function RideDrawing({
         const extra = barProps?.(i)
         return <path key={i} {...extra} d={bar.d} data-x0={bar.x0} data-x1={bar.x1} className={`ride-bar ${fill(i)} ${extra?.className ?? ''}`.trim()} />
       })}
+      {ghost === undefined ? null : (
+        <g data-testid="ride-ghost">
+          <path {...stroke} d={ghost} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={4} />
+          <path {...stroke} d={ghost} className="stroke-ride-ink pointer-events-none" strokeWidth={2} strokeDasharray="2 5" />
+        </g>
+      )}
       {typeof dashed === 'function' ? (
         // Each part's own piece of the outline; a part of a reading is never too short for its sides.
         shape.tops.map((d, i) => <Fragment key={i}>{outline(d, 'ride-outline', '', dashed(i))}</Fragment>)

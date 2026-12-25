@@ -7,6 +7,7 @@ import { editorDa } from './editor.da'
 import { previewDa } from './preview.da'
 import { workspaceDa } from './workspace.da'
 import { shapeDa } from './shape.da'
+import { partDa } from './part.da'
 
 const da: Catalogue = {
   ...legalDa,
@@ -15,6 +16,7 @@ const da: Catalogue = {
   ...examplesDa,
   ...workspaceDa,
   ...shapeDa,
+  ...partDa,
   ...editorDa,
   ...previewDa,
   'language.label': 'Sprog',

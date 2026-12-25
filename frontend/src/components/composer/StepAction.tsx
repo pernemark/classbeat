@@ -29,6 +29,16 @@ export function StepWaitText({ wait, id }: { wait: StepWait; id?: string }) {
   )
 }
 
+/** Beside an approval or a save: the message box holds a wish that was not sent. */
+export function UnsentWish() {
+  const t = useT()
+  return (
+    <p className="m-0 text-sm font-semibold" data-testid="unsent-wish">
+      {t('part.wish.unsent')}
+    </p>
+  )
+}
+
 /**
  * The class's next step (ADR 0043 section 3): one primary button, in the bottom bar or in the title
  * line. It writes nothing: Approve and save opens the approval sheet, Save and Update open their
@@ -42,6 +52,7 @@ export function StepAction({
   reread,
   read,
   error,
+  unsent = false,
   buttonRef,
 }: {
   step: ClassStep
@@ -54,6 +65,8 @@ export function StepAction({
   read: { failure: ReadFailure | null; reading: boolean; retry: () => void }
   /** An approval that failed after its sheet was closed. */
   error: string | null
+  /** A wish stands in the message box: this step would leave it out. */
+  unsent?: boolean
   buttonRef: Ref<HTMLButtonElement>
 }) {
   const t = useT()
@@ -91,6 +104,7 @@ export function StepAction({
           ) : null}
         </div>
       ) : null}
+      {unsent && step.wait === null ? <UnsentWish /> : null}
       <Button
         ref={buttonRef}
         disabled={step.wait !== null}

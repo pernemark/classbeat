@@ -12,6 +12,7 @@ import { editorEn } from './editor.en'
 import { previewEn } from './preview.en'
 import { workspaceEn } from './workspace.en'
 import { shapeEn } from './shape.en'
+import { partEn } from './part.en'
 
 export const en = {
   ...legalEn,
@@ -21,6 +22,7 @@ export const en = {
   ...examplesEn,
   ...workspaceEn,
   ...shapeEn,
+  ...partEn,
   ...editorEn,
   ...previewEn,
   'language.label': 'Language',

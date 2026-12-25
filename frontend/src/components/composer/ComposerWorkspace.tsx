@@ -8,10 +8,11 @@ import { useComposerDriver } from '../../hooks/composer/useComposerDriver'
 import { usePendingMessages } from '../../hooks/composer/usePendingMessages'
 import { useListActions } from '../../hooks/composer/useListActions'
 import { useMusicSetup } from '../../hooks/composer/useMusicSetup'
-import { NO_EXTRAS } from '../../api/readingExtras'
 import { useClassStep } from '../../hooks/composer/useClassStep'
 import { useReading } from '../../hooks/composer/useReading'
 import { useSendMessage } from '../../hooks/composer/useSendMessage'
+import { useWishBox } from '../../hooks/composer/useWishBox'
+import { usePartEdits } from '../../hooks/ride/usePartEdits'
 import { useSongsOfClass } from '../../hooks/composer/useSongsOfClass'
 import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { useHandoff } from '../../hooks/useHandoff'
@@ -26,22 +27,20 @@ import { shownClass } from '../../lib/composer/shownClass'
 import { recallRequest } from '../../lib/startRequest'
 import { saysBlocked } from '../../lib/composer/classStep_policy'
 import type { ReadFailure } from '../../lib/readState'
-import { requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
 import { Link } from '../../router/Router'
 import { DeleteClass } from '../classes/DeleteClass'
 import { useSaveFlow } from '../classes/useSaveFlow'
 import { useSendToPlayer } from '../classes/useSendToPlayer'
-import { ChatColumn } from './ChatColumn'
 import { ClassColumn } from './ClassColumn'
-import { MusicSetup } from './MusicSetup'
 import { MoreMenu, MorePanel, type MoreSection } from './MoreMenu'
 import { ApproveSheet } from './ApproveSheet'
 import { SaveArea } from './SaveArea'
 import { StepAction } from './StepAction'
+import { WorkspaceChat } from './WorkspaceChat'
 import { WorkspaceNotices } from './WorkspaceNotices'
 import { WorkspaceTop } from './WorkspaceTop'
-import { ReadFailed } from '../ReadFailed'
+import { PartTools } from '../ride/PartTools'
 
 type Props = {
   classId: string
@@ -68,7 +67,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const t = useT()
   const paused = flag === 'off'
   const unchecked = flag === 'unknown'
-  const { summary, revisions, messages } = data
+  const { summary, revisions } = data
   const [chosen, setChosen] = useState<string | null>(null)
   const [more, setMore] = useState<MoreSection | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -100,7 +99,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     paused,
   })
   const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
-  const shown = useRevision(classId, viewingId)
+  const version = useRevision(classId, viewingId)
   const viewing = revisions.find((r) => r.id === viewingId)
   const toCurrent = () => {
     setChosen(null)
@@ -113,11 +112,19 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const newest = stored.messages?.at(-1) ?? null
   const failed = newest?.status === 'failed' ? newest : null
   const running = summary.openJob !== null && (summary.openJob.state === 'queued' || summary.openJob.state === 'running')
-  const request = requestOf(messages)
-  const shownMessages = messages.filter((m) => m.seq !== request?.seq && (request === null || m.jobId !== request.jobId))
   const blocked = chatBlocked({ paused, unchecked, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
 
+  const edits = usePartEdits({
+    summary,
+    revision: version.status === 'ready' && viewingId === summary.currentRevisionId ? version.revision : null,
+    current: viewingId === summary.currentRevisionId,
+    beforeApproval: currentOrigin === SKETCH || chip.state === 'ready',
+    saving: chip.state === 'saving' || save.mode !== null || save.action.busy,
+    reload,
+  })
+  const shown = edits.showing(version)
   const column = shownClass({ ready: chip.state === 'ready', list, revision: shown.status === 'ready' ? shown.revision : null, classTitle: summary.title, viewingId, currentId: summary.currentRevisionId })
+  const box = useWishBox(column.segments, failed === null ? null : { id: failed.messageId, text: failed.body })
   // What the version about to be approved or saved does not do as asked: its own reading, and the waiting list's.
   const notAsked = notAskedOf(
     shown.status === 'ready' && shown.revision.id === summary.currentRevisionId ? shown.revision.interpretation : null,
@@ -154,6 +161,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       reread={reread}
       read={{ ...read, retry: reload }}
       error={sheet.state === 'closed' ? actions.approveError : null}
+      unsent={box.unsent}
       buttonRef={stepButton}
     />
   )
@@ -210,7 +218,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         onDeleted={onDeleted}
         onReload={reload}
       />
-      <ApproveSheet sheet={sheet} step={step} notAsked={notAsked} error={actions.approveError} opener={stepButton} />
+      <ApproveSheet sheet={sheet} step={step} notAsked={notAsked} error={actions.approveError} unsent={box.unsent} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
           <ClassColumn
@@ -222,6 +230,18 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             version={column.version}
             rideSongs={column.rideSongs}
             hasList={list !== null}
+            ghost={edits.ghost}
+            tools={
+              <PartTools
+                segments={column.segments ?? []}
+                edits={edits}
+                wish={{ wishes: box.wishes, written: box.written, blocked: blocked !== null || sender.busy ? t('part.wish.closed') : null, press: box.press }}
+                song={column.waiting === null ? null : { kind: 'one', busy: running || act.busy || actions.replaced, press: actions.onSwap }}
+                behind={save.showUpdate}
+                fineTune={`/classes/${classId}/edit`}
+                onAsk={blocked === null ? box.press : null}
+              />
+            }
             attached={recallRequest(classId)?.playlists?.length ?? 0}
             currentOrigin={currentOrigin}
             menu={
@@ -260,39 +280,17 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
           />
         </section>
         <section aria-label={t('cw.region.chat')} className="order-2 min-w-0 lg:order-1" data-testid="cw-chat">
-          <ChatColumn
-            classId={classId}
-            request={request}
-            messages={shownMessages}
-            numbers={new Map(revisions.map((r) => [r.id, r.number]))}
-            items={handoff.phase === 'reading' ? null : (handoff.items ?? reading.items)}
-            extras={handoff.phase === 'reading' ? NO_EXTRAS : handoff.items !== null ? handoff.extras : reading.extras}
-            unread={
-              // With no version yet `useHandoff` reads the same and says it itself.
-              reading.failure !== null && reading.items === null && summary.currentRevisionId !== null ? (
-                <ReadFailed failure={reading.failure} reading={reading.reading} onRetry={reading.retry} message={t('cw.readingFailed')} />
-              ) : null
-            }
-            confirm={handoff.confirmation}
-            music={
-              searchOpen ? (
-                <MusicSetup
-                  classId={classId}
-                  gate={gate}
-                  decision={decision}
-                  setup={music}
-                  words={request?.body ?? recallRequest(classId)?.request ?? null}
-                  pinned={reading.extras.pinnedSongs.length}
-                  reload={reload}
-                />
-              ) : null
-            }
+          <WorkspaceChat
+            data={data}
+            handoff={handoff}
+            reading={reading}
+            music={searchOpen && decision !== null ? { gate, decision, setup: music, reload } : null}
             stored={{ pending, failed }}
-            send={{ run: sender.send, busy: sender.busy, error: sender.error }}
+            sender={sender}
             blocked={blocked === null ? null : t(blocked)}
             blockedSaid={saysBlocked(step)}
             step={wide ? null : action}
-            restore={failed === null ? null : { id: failed.messageId, text: failed.body }}
+            box={box}
           />
         </section>
       </div>

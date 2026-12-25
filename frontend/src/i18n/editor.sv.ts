@@ -203,6 +203,7 @@ export const editorSv: Catalogue = {
   'editor.reason.split_out_of_range': 'Blocket är för kort för att delas där.',
   'editor.reason.duration_out_of_range': 'Den passlängden ligger utanför gränserna.',
   'editor.reason.block_too_long': 'Ett block kan inte vara så långt.',
+  'editor.reason.block_too_short': 'Ett block här är för kort för att ge så mycket tid.',
   'editor.reason.overlay_too_large': 'Du har nått det högsta antal ändringar ett pass kan spara. Rensa några först.',
   'editor.reason.cut_out_of_range': 'Klippet ligger utanför låten.',
   'editor.reason.cut_on_inexact_track': 'Den här låten kan inte klippas på ett exakt ställe.',

@@ -11,6 +11,7 @@ import { ProfileChart } from '../classes/ProfileChart'
 import { RideProvider } from '../ride/RideProvider'
 import { RideStage } from '../ride/RideStage'
 import { Button } from '../ui/button'
+import { RollingNumber } from '../ui/rolling-number'
 import { JobStatusLine } from './JobStatusLine'
 import { SegmentList } from './SegmentList'
 import { StateChip } from './StateChip'
@@ -26,6 +27,10 @@ export interface ClassColumnProps {
   /** The songs that belong to that version, for the light above the ride. */
   rideSongs: readonly Song[] | null
   hasList: boolean
+  /** What changes the parts, under Rehearse (`PartTools`). */
+  tools: ReactNode
+  /** The class before the last change, dotted behind the ride. */
+  ghost: readonly DraftSegment[] | null
   attached: number
   currentOrigin: string | null
   /** The More menu, on the state's line. */
@@ -64,7 +69,7 @@ export function ClassColumn(p: ClassColumnProps) {
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
         <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
           {/* On a phone the state comes first, so that the menu is on its row. */}
-          {seconds > 0 ? <span className="text-muted max-sm:order-last">{lengthLabel(seconds)}</span> : null}
+          {seconds > 0 ? <span className="text-muted max-sm:order-last"><RollingNumber value={seconds} format={lengthLabel} /></span> : null}
           <StateChip state={p.chip.state} summary={p.summary} />
         </div>
         <div className="flex shrink-0 items-start gap-3 lg:ml-auto">
@@ -94,8 +99,8 @@ export function ClassColumn(p: ClassColumnProps) {
       ) : null}
       {p.actionError !== null ? <Notice kind="error">{p.actionError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
-        <RideProvider version={p.version} segments={p.segments as DraftSegment[]} songs={p.rideSongs} title={p.title}>
-          <RideStage>
+        <RideProvider version={p.version} ghost={p.ghost} segments={p.segments as DraftSegment[]} songs={p.rideSongs} title={p.title}>
+          <RideStage tools={p.tools}>
             <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall />
           </RideStage>
           <SegmentList
