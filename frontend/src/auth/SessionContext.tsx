@@ -28,6 +28,8 @@ interface SessionValue {
   refresh: (options?: { newSession?: boolean }) => Promise<SessionState | null>
   /** The server has ended this session (sign-out, delete ...): drop it at once, whatever comes next. */
   ended: () => void
+  /** Goes up with every `ended()`: what a form says about an earlier session no longer holds. */
+  ends?: number
 }
 
 function signedOut(): void {
@@ -41,6 +43,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [session, setSession] = useState<SessionState | null>(null)
   const [failure, setFailure] = useState<ReadFailure | null>(null)
+  const [ends, setEnds] = useState(0)
 
   // Reads can overlap (the first read on mount, one after sign-in, one after sign-out) and answer out of
   // order. Only the read that started last may set the state: an older answer that arrives late would
@@ -50,6 +53,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const ended = useCallback(() => {
     started.current += 1 // an open read was asked before the session ended
     signedOut()
+    setEnds((n) => n + 1)
     setSession((was) =>
       was === null ? null : { ...was, authenticated: false, user: null, session: null },
     )
@@ -98,8 +102,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ status, session, failure, refresh, ended }),
-    [status, session, failure, refresh, ended],
+    () => ({ status, session, failure, refresh, ended, ends }),
+    [status, session, failure, refresh, ended, ends],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

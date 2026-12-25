@@ -41,6 +41,9 @@ OTHER_PLAYLIST = "4hOKQuZbraPDIfaGbM3lKI"
 TOKEN_A = "aaaaaaaa-0000-1111-2222-333333333333"
 TOKEN_B = "bbbbbbbb-0000-1111-2222-333333333333"
 ACCOUNT_BASE = {TOKEN_A: 1000, TOKEN_B: 2000}
+# For a test that searches events and logs for a MOWL id: it sets an account's base to this, so
+# that no time, count or uuid group holds the id by chance, as ``wait_ms`` can hold ``1002``.
+PLANTED_MOWL_BASE = 7_318_264_950_000
 KIND = "test_kind"
 
 

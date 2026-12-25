@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { confirmSignUp } from '../api/auth'
+import { isUsedLink } from '../api/client'
+import { errorMessage } from '../api/messages'
 import { useT } from '../i18n/I18n'
-import { Field, Notice, useAction } from '../components/forms'
+import { Field, Notice } from '../components/forms'
+import { UnknownNotice } from '../components/UnknownNotice'
+import { useWrite } from '../hooks/useWrite'
 import { AuthCard as Card } from '../components/auth/AuthCard'
 import { Link, useMailToken } from '../router/Router'
 import { Button } from '../components/ui/button'
@@ -16,7 +20,8 @@ export function SignUpConfirmPage() {
   const token = useMailToken()
   const [password, setPassword] = useState('')
   const [done, setDone] = useState(false)
-  const action = useAction()
+  // One transaction makes the account and uses the link up (`auth/signup_routes.py`): a second try is refused.
+  const write = useWrite({ repeat: true })
 
   if (token === null) {
     return (
@@ -48,10 +53,12 @@ export function SignUpConfirmPage() {
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    void action.run(async () => {
-      // A provider sign-up has no password: the server then checks the browser instead.
-      await confirmSignUp(token, password === '' ? null : password)
-      setDone(true)
+    // A provider sign-up has no password: the server then checks the browser instead.
+    void write.send((listener) => confirmSignUp(token, password === '' ? null : password, listener), {
+      done: () => {
+        setDone(true)
+      },
+      describe: (error, doubt) => (doubt && isUsedLink(error) ? t('unknown.confirm.used') : errorMessage(error)),
     })
   }
 
@@ -60,7 +67,8 @@ export function SignUpConfirmPage() {
       <p>
         {t('confirm.intro')}
       </p>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {write.error ? <Notice kind="error">{write.error}</Notice> : null}
+      {write.unknown ? <UnknownNotice>{[t('unknown.confirm', { button: t('confirm.submit') })]}</UnknownNotice> : null}
       <form onSubmit={submit}>
         <Field
           label={t('common.password')}
@@ -71,7 +79,7 @@ export function SignUpConfirmPage() {
             setPassword(e.target.value)
           }}
         />
-        <Button type="submit" disabled={action.busy}>
+        <Button type="submit" disabled={write.busy}>
           {t('confirm.submit')}
         </Button>
       </form>

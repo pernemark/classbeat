@@ -1,13 +1,10 @@
 import { LegalFooter } from '../../pages/legal/LegalFooter'
-import { CircleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { logout } from '../../api/auth'
 import { useSession } from '../../auth/SessionContext'
+import { SignOutContext, useSignOut, useSignOutFlow } from '../../auth/useSignOut'
 import { useT } from '../../i18n/I18n'
 import { useLayout } from '../../hooks/useLayout'
-import { forgetExample } from '../../lib/exampleHandoff'
 import { useRouter } from '../../router/Router'
-import { useAction } from '../forms'
 import { SessionUnread } from '../SessionUnread'
 import { AvatarMenu } from './AvatarMenu'
 import { PhoneSignInNotice } from './PhoneSignInNotice'
@@ -15,6 +12,7 @@ import { BrandLink } from './BrandLink'
 import { useBottomTaken } from './bottomBar'
 import { FocusHeader } from './FocusHeader'
 import { FooterLanguage, SignedOutHeader } from './SignedOutHeader'
+import { SignOutNotice } from './SignOutNotice'
 import { TabBar } from './TabBar'
 import { TopBar } from './TopBar'
 import { isFocusRoute } from './navItems'
@@ -59,12 +57,20 @@ function Frame({ top, mainClass, alert, bottom, language, children }: FrameProps
 
 /** The page frame: signed out, a plain header; signed in, the navigation for the width (ADR 0013 section 4). */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { status, session, refresh, ended } = useSession()
-  const { path: pathname, navigate } = useRouter()
+  return (
+    <SignOutContext value={useSignOutFlow()}>
+      <Shell>{children}</Shell>
+    </SignOutContext>
+  )
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const { status, session } = useSession()
+  const { path: pathname } = useRouter()
   const layout = useLayout()
   const bottomTaken = useBottomTaken()
   const t = useT()
-  const action = useAction()
+  const { busy, signOut } = useSignOut()
 
   if (status !== 'ready' || session === null || !session.authenticated) {
     const ready = status === 'ready' && session !== null
@@ -76,7 +82,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         }
         language={<FooterLanguage ready={ready} offered={offered} />}
         mainClass="app-main"
-        alert={status === 'error' ? <SessionUnread /> : null}
+        alert={
+          <>
+            <SignOutNotice />
+            {status === 'error' ? <SessionUnread /> : null}
+          </>
+        }
       >
         {children}
       </Frame>
@@ -84,25 +95,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const email = session.user?.email ?? ''
-  const signOut = () => {
-    void action.run(async () => {
-      await logout()
-      // A kept example slug belongs to the browser, not the account: the next person must not inherit it.
-      forgetExample()
-      ended()
-      navigate('/signin')
-      void refresh()
-    })
+  const signOutHere = () => {
+    signOut(false)
   }
   const alert = (
     <>
-      <PhoneSignInNotice busy={action.busy} onSignOut={signOut} />
-      {action.error ? (
-        <p role="alert" className="m-0 mb-4 flex items-start gap-3 rounded-md border-[3px] border-solid border-text px-4 py-3 font-semibold">
-          <CircleAlert aria-hidden="true" size={20} className="mt-0.5 shrink-0" />
-          {action.error}
-        </p>
-      ) : null}
+      <PhoneSignInNotice busy={busy} onSignOut={signOutHere} />
+      <SignOutNotice />
     </>
   )
 
@@ -124,8 +123,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <AvatarMenu
       email={email}
       isAdmin={session.user?.role === 'admin' || session.session?.adminPendingMfa === true}
-      busy={action.busy}
-      onSignOut={signOut}
+      busy={busy}
+      onSignOut={signOutHere}
     />
   )
 

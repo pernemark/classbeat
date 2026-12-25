@@ -2,75 +2,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { Toaster } from '../components/ui/toast'
-import { CLASS_PATH, CONTENT, MOWL_CONNECTION, REV1, classBody, message, revisionBody, summaryBody } from '../test/classFixtures'
-import { fakeApi, json, reason } from '../test/fakeApi'
-import { CLASS_ID, JOB_ID, SESSION_ROUTES, jobBody } from '../test/jobFixtures'
+import { CLASS_PATH, CONTENT, REV1, revisionBody, summaryBody } from '../test/classFixtures'
+import { reason } from '../test/fakeApi'
+import { JOB_ID, jobBody } from '../test/jobFixtures'
+import { APPROVE, DRAFT_ID, HASH2, JOB2, LIST2, NAME, PAGE, approvals, bar, inSheet, opened, setup, sheet, waiting } from '../test/composerApproval'
 import { setWidth } from '../test/layout'
 import { renderAt } from '../test/render'
-import { HASH, LIST_ID, SPOTIFY_ID, listBody } from '../test/songFixtures'
+import { HASH, LIST_ID } from '../test/songFixtures'
 
 // The next step of a composer class and the approval sheet (issue #1656, ADR 0043 section 3).
-
-const PAGE = `/classes/${CLASS_ID}`
-const PENDING = `${CLASS_PATH}/pending-messages`
-const APPROVE = `/api/jobs/${JOB_ID}/approve`
-const LIST2 = '66666666-6666-4666-8666-666666666666'
-const HASH2 = 'cd'.repeat(32)
-const JOB2 = 'e1111111-1111-4111-8111-111111111111'
-const DRAFT_ID = 'a9999999-9999-4999-8999-999999999999'
-const OK = { status: 'connected', last_error: null, connected_at: '2026-10-28T10:00:00Z', last_used_at: null }
-const NAME = 'Approve and save'
-const waiting = (list = LIST_ID, hash = HASH, job = JOB_ID) => ({
-  songs: { state: 'waiting', job_id: job, revision_id: list, content_hash: hash, expires_at: null },
-  open_job_id: job,
-  open_job: { id: job, kind: 'design_with_songs', state: 'waiting_for_approval' },
-})
-
-function setup(routes: Record<string, unknown> = {}) {
-  const now = { cls: waiting() as Record<string, unknown>, broken: false }
-  const messages: unknown[] = []
-  const api = fakeApi({
-    ...SESSION_ROUTES,
-    'GET /api/connections': {
-      connections: [{ id: MOWL_CONNECTION, provider: 'mowl', ...OK }, { id: SPOTIFY_ID, provider: 'spotify', ...OK }],
-      composer_flow: true,
-    },
-    [`GET ${CLASS_PATH}`]: () => now.broken ? reason(500, 'internal') : classBody({ sport: 'cycling', composer: true, fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: null }, ...now.cls }),
-    [`GET ${CLASS_PATH}/revisions`]: { revisions: [summaryBody(REV1, 1, { origin: 'sketch' })] },
-    [`GET ${CLASS_PATH}/messages`]: { messages: [message(1, 'user', 'Three climbs', { job_id: JOB_ID, base_revision_id: null })] },
-    [`GET ${CLASS_PATH}/revisions/${REV1}`]: revisionBody(REV1, 1, CONTENT, { origin: 'sketch', provenance: { origin: 'sketch' } }),
-    [`GET ${CLASS_PATH}/interpretation`]: { interpret_job_id: JOB_ID, items: [], questions: [] },
-    [`GET ${CLASS_PATH}/revisions/${LIST_ID}`]: listBody(),
-    [`GET ${CLASS_PATH}/revisions/${LIST2}`]: listBody({ id: LIST2, content_hash: HASH2, job_id: JOB2 }),
-    [`GET ${PENDING}`]: () => json({ messages }),
-    [`POST ${PENDING}`]: (body: unknown) => {
-      const one = { ...(body as object), status: 'pending', reason: null, job_id: null, created_at: '2026-11-18T10:00:00Z' }
-      messages.push(one)
-      return json(one, 201)
-    },
-    [`POST ${CLASS_PATH}/swap-songs`]: () => json({ job_id: JOB2, kind: 'design_with_songs', state: 'queued' }, 201),
-    [`POST ${APPROVE}`]: () => json(jobBody('running', { kind: 'design_with_songs' })),
-    ...(routes as Record<string, never>),
-  })
-  return { api, now, messages }
-}
-
-const bar = () => within(screen.getByTestId('class-step')).getByRole('button', { name: NAME })
-const sheet = () => screen.getByRole('dialog', { name: NAME })
-const inSheet = () => within(sheet()).getByRole('button', { name: NAME })
-const approvals = (api: ReturnType<typeof setup>['api']) => api.to('POST', APPROVE)
-
-/** The page with its sheet open and its button ready to be pressed. */
-async function opened() {
-  await screen.findByTestId('class-step')
-  await waitFor(() => {
-    expect(bar()).toBeEnabled()
-  })
-  fireEvent.click(bar())
-  await waitFor(() => {
-    expect(inSheet()).toBeEnabled()
-  })
-}
 
 describe('the approval sheet', () => {
   it('writes nothing from the bar, also with a double click, and nothing from a cancelled sheet', async () => {
@@ -119,10 +59,10 @@ describe('the approval sheet', () => {
     fireEvent.change(screen.getByLabelText('Tell classbeat what to change'), { target: { value: 'Shorter' } })
     fireEvent.submit(screen.getByTestId('message-box'))
     await waitFor(() => {
-      expect(inSheet()).toBeDisabled()
+      expect(sheet()).toHaveTextContent('Approve waits until your message has been sent.')
     })
+    expect(inSheet()).toBeDisabled()
     expect(messages).toHaveLength(1)
-    expect(sheet()).toHaveTextContent('Approve waits until your message has been sent.')
     // The page says it in one line, not once for the button and once for the message box.
     expect(within(screen.getByTestId('class-step')).getByTestId('step-wait')).toBeInTheDocument()
     expect(screen.queryByText('Your last message is still waiting to be sent.')).toBeNull()

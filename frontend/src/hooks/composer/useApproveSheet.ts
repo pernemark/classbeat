@@ -44,7 +44,8 @@ export function useApproveSheet(
     press: () => {
       if (opened === null || !armed || state !== 'open') return
       void approve.send(opened).then((sent) => {
-        if (sent) close()
+        // A late answer closes only the sheet it was given in, never one opened for a newer list.
+        if (sent) setOpened((shown) => (shown === opened ? null : shown))
       })
     },
   }

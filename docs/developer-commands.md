@@ -760,6 +760,13 @@ docker compose logs -f web worker
 docker compose down -v                   # stop and delete the volume
 ```
 
+**What a log line may hold** (#1648, ADR 0003 amendment of 2026-12-24). In a log call: name a request only
+with `**log_path_policy.request_fields(scope)`; give an error as `exc_info` or as a `%s` value (the
+formatter writes its type), never `str(error)`; raise `SettingRefused` in a settings check (its words
+reach the operator, a plain `ValueError`'s do not). A new class marked `OperatorWords` goes in the list
+of `tests/test_operator_words.py`. To see a library's own lines while debugging, run it in a test or a
+shell: the app's log shows only their place.
+
 Every worktree gets its own project name, volume and ports (web `20000+<issue>`, Postgres
 `30000+<issue>`, Mailpit UI `40000+<issue>`, the e2e `web-passkeys` `50000+<issue>`, the e2e `web-paddle` `60000+<issue>`; issue numbers
 1-5535), disjoint from the defaults of the main checkout (8000, 55432, 8025, 8001, 8002), so stacks never collide:

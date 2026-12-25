@@ -1,4 +1,5 @@
-import { get, post, request } from './client'
+import { get, postListening, request } from './client'
+import type { Listener } from './deadline'
 import { flag, object, strings } from './decode'
 
 // Email preferences (ADR 0022, backend/src/classbeat/auth/mail_routes.py). Only optional kinds
@@ -34,6 +35,6 @@ export async function setMailPreferences(prefs: MailPreferences): Promise<MailPr
 }
 
 /** The unsubscribe page's button: the signed token is the credential; it can only turn mail off. */
-export async function confirmUnsubscribe(token: string): Promise<void> {
-  await post('/api/mail/unsubscribe/confirm', { token })
+export async function confirmUnsubscribe(token: string, listener: Listener): Promise<void> {
+  await postListening('/api/mail/unsubscribe/confirm', { token }, listener)
 }
