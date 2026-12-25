@@ -27,8 +27,9 @@ for (const composer of [true, false]) {
     expect(state.writes).toHaveLength(1)
     // The message stands under the controls and covers none of them.
     const undo = page.getByRole('button', { name: 'Undo' })
-    const group = (await controls(page).getByRole('group').boundingBox())!
-    expect((await undo.boundingBox())!.y).toBeGreaterThanOrEqual(group.y + group.height)
+    // Both in one reading: the page may still be gliding to the message.
+    const gap = await undo.evaluate((button) => button.getBoundingClientRect().top - button.closest('[data-testid="part-controls"]')!.querySelector('[role="group"]')!.getBoundingClientRect().bottom)
+    expect(gap).toBeGreaterThanOrEqual(0)
     await expect(page.getByTestId('ride-ghost')).toHaveCount(0, { timeout: 10_000 })
     await expect(undo).toBeVisible()
     await undo.click()
