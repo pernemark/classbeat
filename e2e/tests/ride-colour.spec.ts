@@ -46,7 +46,7 @@ for (const theme of ['dark', 'light']) {
       }, theme)
     })
 
-    test('a 1 min sprint shows at least 3 px of red at 320 px, also when it is chosen', async ({ page }) => {
+    test("a 1 min sprint shows at least 3 px of red at 320 px: on the class page, and in the editor's read-only chart also when it is chosen", async ({ page }) => {
       await cannedClass(page, { segments: SPRINTS })
       const peak = page.locator('svg.profile-plot path.ride-bar[data-zone="6"]').nth(4)
       // A class page's chart moves the ride's place and chooses no part (#1660). The chart that still
@@ -65,6 +65,13 @@ for (const theme of ['dark', 'light']) {
           // #f0483c, with room for the blending at its two edges.
           const red = pixels.filter(([r, g, b]) => r > 190 && g < 150 && b < 150).length
           expect(red, `red px in a peak ${box.width.toFixed(1)} px wide, chosen: ${String(chosen)}`).toBeGreaterThanOrEqual(3)
+        }
+        if (!chosen) {
+          // The place's line may cover so short a part (ADR 0043 section 2): the light says its zone.
+          await page.getByRole('slider').focus()
+          for (let i = 0; i < 8; i += 1) await page.keyboard.press('ArrowRight')
+          await expect(page.getByTestId('ride-light')).toHaveAttribute('data-zone', '6')
+          await expect(page.getByTestId('ride-light')).toContainText('Zone 6')
         }
       }
     })
