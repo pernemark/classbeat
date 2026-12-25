@@ -166,6 +166,20 @@ async def test_a_class_with_no_music_waits_for_mowl_before_its_design(alone: Alo
     assert (again.status_code, again.json()["job_id"]) == (200, made.json()["job_id"])
 
 
+async def test_a_connection_that_must_be_made_again_is_none_for_a_waiting_class(
+    alone: AloneEnv,
+) -> None:
+    """A failed first design would discard the class (ADR 0039), so the class goes on waiting."""
+    class_id, _ = await alone.read(music_override=NO_MUSIC)
+    await alone.connect()
+    alone.sql("UPDATE connections SET status = 'needs_reconnect' WHERE provider = 'mowl'")
+    before = alone.ienv.counts()
+    assert detail(await alone.ienv.handoff(class_id)) == (409, "needs_mowl")
+    assert alone.ienv.counts() == before
+    await alone.connect()  # in place: the same connection works again
+    assert (await alone.ienv.handoff(class_id)).status_code == 201
+
+
 async def test_a_running_class_is_read_and_then_waits_for_mowl_and_spotify(
     alone: AloneEnv,
 ) -> None:
@@ -180,6 +194,8 @@ async def test_a_running_class_is_read_and_then_waits_for_mowl_and_spotify(
     assert detail(await alone.ienv.handoff(class_id)) == (409, "needs_spotify")
     view = (await alone.renv.browser.get(f"/api/classes/{class_id}/interpretation")).json()
     assert view["refusal"] is None  # the class waits for this one too
+    page = (await alone.renv.browser.get(f"/api/classes/{class_id}")).json()
+    assert (page["composer"], page["begun_without_mowl"]) == (True, True)
 
 
 async def test_a_reading_that_named_a_connection_keeps_todays_behaviour(alone: AloneEnv) -> None:

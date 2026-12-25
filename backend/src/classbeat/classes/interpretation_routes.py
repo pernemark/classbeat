@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from classbeat import auth
 from classbeat.agent.brief import Brief
 from classbeat.agent.interpretation_record import InterpretationItem
-from classbeat.classes import interpret_again, interpretation
+from classbeat.classes import interpret_again, interpretation, interpretation_view
 from classbeat.classes.handoff_routes import job_enqueue
 from classbeat.context import UserContext
 from classbeat.design.interpret_composer_policy import PinnedSong
@@ -99,7 +99,7 @@ async def get_interpretation(
     wanted = _uuid(class_id)
     if wanted is None:
         return _refuse("not_found")
-    found = await interpretation.read_view(request.app.state.session_factory, ctx, wanted)
+    found = await interpretation_view.read_view(request.app.state.session_factory, ctx, wanted)
     if isinstance(found, str):
         return _refuse(found)
     row = found.interpretation

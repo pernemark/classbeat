@@ -51,7 +51,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from classbeat.classes.begun_without_mowl import names_own_music, read_without_mowl
+from classbeat.classes.begun_without_mowl import current_mowl, read_without_mowl
 from classbeat.classes.interpretation_design import design_input
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
@@ -72,12 +72,12 @@ Factory = async_sessionmaker[AsyncSession]
 MAX_COUNTS: Final = 8
 PLAYLIST: Final = "mowl_spotify_playlist"
 
-_EXISTS = text("SELECT 1 FROM classes WHERE owner_id = :owner_id AND id = :class_id")
-_INTERPRET_JOB = text(
+EXISTS = text("SELECT 1 FROM classes WHERE owner_id = :owner_id AND id = :class_id")
+INTERPRET_JOB = text(
     "SELECT input FROM jobs WHERE owner_id = :owner_id AND id = :job_id AND class_id = :class_id "
     "AND kind = :kind AND state = 'completed'"
 )
-_DESIGN_JOB = text(
+DESIGN_JOB = text(
     "SELECT id, kind, state FROM jobs WHERE owner_id = :owner_id AND class_id = :class_id "
     "AND idempotency_key = :key"
 )
@@ -154,7 +154,7 @@ class _Hold:
         hand-off exists: a later call (a reopened tab) must not move the class's route."""
         if self.route is None or row.route == self.route:
             return
-        if (await db.execute(_DESIGN_JOB, self.ids())).first() is not None:
+        if (await db.execute(DESIGN_JOB, self.ids())).first() is not None:
             return
         stored = row.model_copy(update={"route": self.route})
         await interpretation_row.write(db, self.owner_id, self.class_id, stored)
@@ -162,7 +162,7 @@ class _Hold:
     async def refused(
         self, db: AsyncSession, reason: str, counts: Mapping[str, int | str], /
     ) -> Held:
-        if reason == MISMATCH and (await db.execute(_DESIGN_JOB, self.ids())).first():
+        if reason == MISMATCH and (await db.execute(DESIGN_JOB, self.ids())).first():
             # The design job of this key exists (its input was serialized otherwise, by an
             # earlier deploy): not a refusal to store; the caller answers that job.
             return Held(MISMATCH)
@@ -208,24 +208,25 @@ async def design_from_interpretation(
     async with user_session(factory, ctx) as db:
         row = await interpretation_row.read(db, ctx.user_id, class_id)
         if row is None:
-            found = (await db.execute(_EXISTS, owner)).first()
+            found = (await db.execute(EXISTS, owner)).first()
             return Handoff(reason="not_ready" if found is not None else "not_found")
         if interpret_job_id is not None and row.job_id != interpret_job_id:
             return Handoff(reason="not_ready")
         params = {**owner, "job_id": row.job_id, "kind": INTERPRET_KIND}
-        job_input = (await db.execute(_INTERPRET_JOB, params)).scalar_one_or_none()
+        job_input = (await db.execute(INTERPRET_JOB, params)).scalar_one_or_none()
         picking = await flags.song_picking_admits(db, ctx, songs_config.current().enabled)
         # ADR 0038 section 4: the operator's flag and the user's plan, now
         composing = await composer.composer_available(db, ctx)
         alone = read_without_mowl(job_input)  # ADR 0043 section 6
         sketch_alone = alone and await without_mowl.available(db, ctx)
+        mowl = await current_mowl(db, ctx) if alone else None
     planned = design_input(
         row,
         job_input,
         class_id,
         song_picking=picking,
         composer=composing,
-        mowl=ctx.connection("mowl"),
+        mowl=mowl,
         spotify=ctx.connection("spotify"),
         without_mowl=sketch_alone,
     )
@@ -262,46 +263,7 @@ async def _existing(factory: Factory, ctx: UserContext, hold: _Hold) -> Handoff:
     """The design job of the hand-off's key, answered as a repeated call's (``idempotency_mismatch``
     with a job of that key: the job is the answer, nothing is stored)."""
     async with user_session(factory, ctx) as db:
-        job = (await db.execute(_DESIGN_JOB, hold.ids())).first()
+        job = (await db.execute(DESIGN_JOB, hold.ids())).first()
     if job is None:
         return Handoff(reason=MISMATCH)
     return Handoff(job.id, job.kind, job.state)
-
-
-@dataclass(frozen=True, slots=True)
-class View:
-    """What the class page reads: the interpretation and the design job of the hand-off, if any
-    (none and no revision: the page calls the hand-off again, after a reopened tab)."""
-
-    interpretation: StoredInterpretation
-    design: Handoff | None
-    playlists_need_mowl: bool = False  # read without MOWL, still none, and the words name music
-
-
-async def read_view(factory: Factory, ctx: UserContext, class_id: UUID) -> View | str:
-    """The view, or ``not_found`` (no such class of the user's) or ``not_ready`` (none stored)."""
-    require_context(ctx)
-    async with user_session(factory, ctx) as db:
-        row = await interpretation_row.read(db, ctx.user_id, class_id)
-        if row is None:
-            found = await db.execute(_EXISTS, {"owner_id": ctx.user_id, "class_id": class_id})
-            return "not_ready" if found.first() is not None else "not_found"
-        params = {
-            "owner_id": ctx.user_id,
-            "class_id": class_id,
-            "key": interpretation_row.handoff_key(row.job_id),
-        }
-        job = (await db.execute(_DESIGN_JOB, params)).first()
-        read = (
-            await db.execute(
-                _INTERPRET_JOB, {**params, "job_id": row.job_id, "kind": INTERPRET_KIND}
-            )
-        ).scalar_one_or_none()
-    design = None if job is None else Handoff(job.id, job.kind, job.state)
-    later = (
-        ctx.connection("mowl") is None
-        and isinstance(read, dict)
-        and read_without_mowl(read)
-        and names_own_music(str(read.get("request", "")))
-    )
-    return View(row, design, later)

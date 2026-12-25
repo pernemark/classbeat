@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState, type RefObject } from 'react'
 import type { Connection } from '../../api/connections'
 import { useLayout } from '../../hooks/useLayout'
 import { isPhoneDevice } from '../../hooks/usePhoneDevice'
+import { focusIsFree } from '../../lib/focusIsFree'
 
 const MowlDialog = lazy(() => import('../account/connections/MowlDialog').then((m) => ({ default: m.MowlDialog })))
 
@@ -36,7 +37,7 @@ export function MowlSignIn({
   useEffect(() => {
     if (open || !opened) return
     const later = setTimeout(() => {
-      back.current?.focus()
+      if (focusIsFree()) back.current?.focus()
     })
     return () => {
       clearTimeout(later)

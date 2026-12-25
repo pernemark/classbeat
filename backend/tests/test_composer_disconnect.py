@@ -119,6 +119,8 @@ async def test_a_class_begun_without_mowl_searches_only_on_a_press(cenv: Compose
     assert cenv.sql("SELECT count(*) FROM jobs").scalar_one() == before
     made = await rider.browser.post(f"/api/classes/{class_id}/fill-songs", {"press": True})
     assert made.status_code == 201, made.text
+    repeated = await cenv.fill(rider, class_id)  # the search it started is the answer, no press
+    assert (repeated.status_code, repeated.json()) == (200, made.json())
     again = await cenv.fill(rider, class_id, retry=True)  # "Find songs again" is a press
     assert again.status_code in (200, 201, 409)
     assert again.status_code != 409 or again.json()["detail"]["reason"] == "class_busy"

@@ -25,10 +25,18 @@ export type StepWait =
   | 'noProgram' // the saved workout has no program to update
 
 /**
- * What the class waits for from the user before it can go on (ADR 0043 section 6): MOWL for the song search or
- * for the design, Spotify for the song search, or, in a class begun without MOWL, the press that starts either.
+ * What the class waits for from the user before it can go on (ADR 0043 section 6): MOWL or Spotify, for the song
+ * search or for the design, or, in a class begun without MOWL, the press that starts either.
  */
-export type StepAsk = 'mowl' | 'mowlForDesign' | 'spotify' | 'find' | 'design'
+export type StepAsk =
+  | 'mowl'
+  | 'mowlForDesign'
+  | 'mowlAgain' // the connection must be made again
+  | 'spotify'
+  | 'spotifyForDesign'
+  | 'find'
+  | 'design' // MOWL is there; whether Spotify is needed too is the server's to say
+  | 'designReady' // Spotify was asked for, and is there now
 
 export type ClassStep =
   | { kind: 'none' }

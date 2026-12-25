@@ -40,7 +40,7 @@ function connections(world: World) {
         composer_flow: world.composer ?? true,
         sketch_without_mowl: world.allowed ?? true,
       }),
-    'GET /api/connections/spotify': { ...SPOTIFY_STATUS_OK, status: world.spotify === false ? 'not_connected' : 'connected' },
+    'GET /api/connections/spotify': () => json({ ...SPOTIFY_STATUS_OK, status: world.spotify === false ? 'not_connected' : 'connected' }),
     'GET /api/music/mowl-playlists': () => (world.mowl === 'connected' ? json({ playlists: [] }) : reason(409, 'not_connected')),
     'POST /api/connections/mowl': () => {
       if (world.badPassword === true) return reason(400, 'invalid_credentials')
@@ -81,7 +81,7 @@ describe('the start page with no MOWL connection', () => {
     const api = start({ mowl: false, spotify: false })
     renderAt('/classes/new')
     expect(await screen.findByLabelText('Describe your class')).toHaveValue(WORDS)
-    expect(screen.getByText('Nothing to connect yet. We ask for MOWL when you want songs or want to save.')).toBeInTheDocument()
+    expect(screen.getByText('You connect MOWL and Spotify later, for the songs.')).toBeInTheDocument()
     expect(screen.queryByText(/Your music comes from MOWL/)).toBeNull()
     expect(api.to('GET', '/api/music/mowl-playlists')).toHaveLength(0)
     expect(api.to('POST', '/api/jobs')).toHaveLength(0)
@@ -90,6 +90,19 @@ describe('the start page with no MOWL connection', () => {
       expect(api.to('POST', '/api/jobs')).toHaveLength(1)
     })
     expect(api.to('POST', '/api/jobs')[0]?.body).toEqual({ kind: 'interpret_request', input: { request: WORDS } })
+  })
+
+  it('asks a runner with nothing connected for nothing before the reading, and says when it will', async () => {
+    const api = start({ mowl: false, spotify: false })
+    renderAt('/classes/new')
+    fireEvent.change(await screen.findByLabelText('Describe your class'), { target: { value: 'a 30 minute run with hills' } })
+    expect(await screen.findByText('You connect MOWL and Spotify later, for the design.')).toBeInTheDocument()
+    expect(screen.queryByTestId('spotify-prompt')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]?.body).toEqual({ kind: 'interpret_request', input: { request: 'a 30 minute run with hills' } })
   })
 
   it.each<[string, World]>([
@@ -109,7 +122,7 @@ describe('the start page with no MOWL connection', () => {
     start({ mowl: 'connected' })
     renderAt('/classes/new')
     await screen.findByLabelText('Describe your class')
-    expect(screen.queryByText(/Nothing to connect yet/)).toBeNull()
+    expect(screen.queryByText(/You connect/)).toBeNull()
   })
 })
 
@@ -156,6 +169,57 @@ describe('the sketch of a class begun without MOWL', () => {
       expect(api.to('POST', FILL)).toHaveLength(1)
     })
     expect(api.to('POST', FILL)[0]?.body).toEqual({ base_revision_id: REV1, press: true })
+  })
+
+  it('moves the focus once for the sign-in, and never out of the message box when a later job ends', async () => {
+    const world: World = { mowl: false }
+    let running = false
+    const routes = sketchRoutes(world)
+    const plain = routes[`GET ${CLASS_PATH}`] as () => object
+    const job = { id: 'b1111111-1111-4111-8111-111111111111', kind: 'revise_draft', state: 'running' }
+    const api = fakeApi({
+      ...routes,
+      [`GET ${CLASS_PATH}`]: () => (running ? { ...plain(), open_job: job, open_job_id: job.id } : plain()),
+      [`POST ${CLASS_PATH}/pending-messages`]: () => {
+        running = true
+        return json({ message_id: 'm1', body: 'Shorter', status: 'submitted', reason: null, job_id: job.id, created_at: '2026-10-29T10:00:00Z' }, 201)
+      },
+      [`GET /api/jobs/${job.id}`]: () => jobBody(running ? 'running' : 'completed', { id: job.id, kind: 'revise_draft' }),
+    })
+    renderAt(PAGE)
+    await signInToMowl()
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Find songs' })).toHaveFocus()
+    })
+    const box = screen.getByRole('textbox')
+    await userEvent.type(box, 'Shorter')
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => {
+      expect(screen.queryByTestId('class-step')).toBeNull()
+    }, { timeout: 5000 })
+    await userEvent.type(box, 'And a softer')
+    expect(box).toHaveFocus()
+    running = false
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Find songs' })).toBeInTheDocument()
+    }, { timeout: 8000 })
+    await settle()
+    expect(box).toHaveFocus()
+    await userEvent.keyboard(' finish')
+    expect(box).toHaveValue('And a softer finish')
+    expect(api.to('POST', FILL)).toHaveLength(0)
+  }, 20_000)
+
+  it('asks to connect again when the sign-in has expired, and never says that all is connected', async () => {
+    const api = sketch({ mowl: 'needs_reconnect' })
+    renderAt(PAGE)
+    const step = await screen.findByTestId('class-step')
+    expect(step).toHaveTextContent('Your MOWL sign-in has expired.')
+    expect(within(step).getByRole('button', { name: 'Connect MOWL again' })).toBeInTheDocument()
+    expect(screen.queryByText('Everything is connected.')).toBeNull()
+    await settle()
+    expect(api.to('POST', FILL)).toHaveLength(0)
   })
 
   it('says why a sign-in failed and stays where it was, for another try', async () => {
@@ -291,6 +355,42 @@ describe('a class whose design needs MOWL', () => {
       expect(api.to('POST', DESIGN)).toHaveLength(2)
     })
     expect(api.to('POST', DESIGN)[1]?.body).toEqual({ interpret_job_id: JOB_ID })
+  })
+
+  it('then asks for Spotify there, and for nothing twice', async () => {
+    const world: World = { mowl: 'connected', spotify: false }
+    fakeApi({
+      ...SESSION_ROUTES,
+      ...classRoutes({ cls: { ...NO_VERSION, sport: 'running', composer: true, begun_without_mowl: true }, revisions: [] }),
+      ...connections(world),
+      [`GET ${CLASS_PATH}/interpretation`]: reading(),
+      [`GET ${CLASS_PATH}/pending-messages`]: { messages: [] },
+      [`POST ${DESIGN}`]: () => (world.spotify === true ? json({ job_id: JOB_ID }, 201) : reason(409, 'needs_spotify')),
+    })
+    renderAt(PAGE)
+    fireEvent.click(await screen.findByRole('button', { name: 'Design this class' }))
+    const step = await screen.findByTestId('class-step')
+    expect(step).toHaveTextContent('Designing this class needs Spotify.')
+    expect(within(step).getByRole('link', { name: 'Connect Spotify' })).toBeInTheDocument()
+    expect(screen.queryByTestId('handoff-stopped')).toBeNull()
+    world.spotify = true
+    window.dispatchEvent(new Event('focus'))
+    expect(await within(await screen.findByTestId('class-step')).findByRole('button', { name: 'Design this class' })).toBeInTheDocument()
+    expect(screen.getByTestId('class-step')).toHaveTextContent('Everything is connected.')
+  })
+
+  it('keeps the focus by the playlists when MOWL is connected from the confirm screen', async () => {
+    const music = { topic: 'music', code: 'which_music', options: ['my_playlists', 'no_music'], no_music_index: 1 }
+    unread({ mowl: false }, reading({ questions: [music] }))
+    renderAt(PAGE)
+    fireEvent.click(await screen.findByRole('radio', { name: /playlists/i }))
+    await connectButton()
+    await signInToMowl()
+    await screen.findByTestId('reading-playlists')
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body)
+      expect(document.activeElement).toContainElement(screen.getByTestId('reading-playlists'))
+    })
   })
 
   it('says that the playlists come with MOWL only when the server says the words name one', async () => {

@@ -33,7 +33,7 @@
   note; a row stored before reads ``decided`` / ``request``). Null for every other class.
 
 - ``begun_without_mowl`` (ADR 0043 section 6): a reading of the class had no MOWL connection, so its
-  song search starts only on a press. False without a music decision.
+  song search starts only on a press. False for a class of the older flow.
 
 Every read filters on ``owner_id`` and runs in the caller's ``user_session``. Codes only.
 """
@@ -137,7 +137,7 @@ class ComposerState:
 
 async def composer_state(db: AsyncSession, owner_id: UUID, class_id: UUID) -> ComposerState:
     state = await _state(db, owner_id, class_id)
-    if state.music_decision is None:
+    if not state.composer:
         return state
     begun = await begun_without_mowl(db, owner_id, class_id)
     return ComposerState(**{**state.fields(), "begun_without_mowl": begun})

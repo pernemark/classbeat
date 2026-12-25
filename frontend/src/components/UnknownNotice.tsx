@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { focusIsFree } from '../lib/focusIsFree'
 
 interface Props {
   /** What may have happened, then what to do next: whole sentences, one per paragraph. */
@@ -7,12 +8,6 @@ interface Props {
   actions?: ReactNode
   /** The page is still finding out: said politely, and nothing is wrong yet. */
   checking?: boolean
-}
-
-/** Nothing holds the focus, or only a button that was switched off while it waited. */
-function focusIsFree(): boolean {
-  const held = document.activeElement
-  return held === null || held === document.body || held.matches(':disabled')
 }
 
 /**

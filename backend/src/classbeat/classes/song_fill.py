@@ -180,6 +180,11 @@ async def _plan(
         # The sketch's nearest stated layer: the latest instruction, not the first design's brief.
         layer = await stated_layer(db, ctx.user_id, class_id, found.current_revision_id)
         waits = not (retry or press) and await begun_without_mowl(db, ctx.user_id, class_id)
+        if waits:  # a fill of this sketch was started before: its job or refusal is the answer
+            fill = fill_of(row, found.current_revision_id)
+            key = fill_key(class_id, fill.sketch_revision_id, fill.attempt)
+            made = (await db.execute(_JOB_OF_KEY, {**owner, "key": key})).first()
+            waits = made is None and fill.refusal is None
     sketch = found.current_revision_id
     if base is not None and base != sketch:
         return Handoff(reason="stale_base")  # the page shows an older sketch: it reads again

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type Ref } from 'react'
+import { useId, useRef, type Ref } from 'react'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
+import { useFocusAnswer } from '../../hooks/composer/useFocusAnswer'
 import type { ClassStep, StepAsk } from '../../lib/composer/classStep_policy'
 import { Link } from '../../router/Router'
 import { Notice } from '../forms'
@@ -16,6 +17,9 @@ const ASKS: Record<StepAsk, { said: CatalogueKey; label: CatalogueKey }> = {
   spotify: { said: 'connect.spotify.songs', label: 'music.connectSpotify' },
   find: { said: 'connect.mowl.press', label: 'connect.mowl.find' },
   design: { said: 'mowl.connected', label: 'interp.confirm.design' },
+  mowlAgain: { said: 'connect.mowl.again', label: 'mowl.connectAgainButton' },
+  spotifyForDesign: { said: 'connect.spotify.design', label: 'music.connectSpotify' },
+  designReady: { said: 'connect.mowl.press', label: 'interp.confirm.design' },
 }
 
 /**
@@ -30,7 +34,7 @@ export function StepAction({
   ways,
   error,
   buttonRef,
-  moved = false,
+  answer = 0,
 }: {
   step: ClassStep
   /** The last update was undecided and then settled: "Update again". */
@@ -40,32 +44,32 @@ export function StepAction({
   /** An approval that failed after its sheet was closed. */
   error: string | null
   buttonRef: Ref<HTMLButtonElement>
-  /** MOWL was connected from this button on this visit. */
-  moved?: boolean
+  /** How many times MOWL was connected from this button (`useFocusAnswer`). */
+  answer?: number
 }) {
   const t = useT()
   const why = useId()
   const section = useRef<HTMLElement>(null)
   const ask = step.kind === 'ask' ? step.ask : null
-  // MOWL was connected from this very button, and it has become something else: the focus follows.
-  useEffect(() => {
-    if (moved && ask !== null && ask !== 'mowl' && ask !== 'mowlForDesign') section.current?.querySelector<HTMLElement>('a, button')?.focus()
-  }, [moved, ask])
+  useFocusAnswer(section, ask, answer)
   if (step.kind === 'none') return null
   if (step.kind === 'ask') {
     const { said, label } = ASKS[step.ask]
+    const spotify = step.ask === 'spotify' || step.ask === 'spotifyForDesign'
+    const dialog = step.ask === 'mowl' || step.ask === 'mowlForDesign' || step.ask === 'mowlAgain'
     return (
       <section ref={section} aria-label={t('cw.step.region')} data-testid="class-step" data-ask={step.ask} className={PLACE}>
-        <div className="flex min-w-0 flex-col gap-2" data-testid={step.ask === 'spotify' ? 'music-connect' : undefined}>
+        <div className="flex min-w-0 flex-col gap-2" data-testid={spotify ? 'music-connect' : undefined}>
           <p id={why} role="status" className="m-0 text-sm text-muted">
             {t(said)}
           </p>
-          {step.ask === 'spotify' ? (
+          {spotify ? (
             <Button asChild aria-describedby={why}>
               <Link to="/account/spotify">{t(label)}</Link>
             </Button>
           ) : (
-            <Button ref={buttonRef} aria-describedby={why} aria-haspopup={step.ask === 'mowl' || step.ask === 'mowlForDesign' ? 'dialog' : undefined} onClick={onPress}>
+            // A new meaning is a new button: a press meant for the old one never does the new thing.
+            <Button key={step.ask} ref={buttonRef} aria-describedby={why} aria-haspopup={dialog ? 'dialog' : undefined} onClick={onPress}>
               {t(label)}
             </Button>
           )}

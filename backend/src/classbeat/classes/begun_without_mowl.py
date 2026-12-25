@@ -19,6 +19,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from classbeat import connections
+from classbeat.context import UserContext
 from classbeat.jobs.without_mowl_policy import lacks
 
 PRESS_NEEDED: Final = "press_needed"
@@ -34,6 +36,14 @@ _BEGUN = text(
 async def begun_without_mowl(db: AsyncSession, owner_id: UUID, class_id: UUID) -> bool:
     found = await db.execute(_BEGUN, {"owner_id": owner_id, "class_id": class_id})
     return found.first() is not None
+
+
+async def current_mowl(db: AsyncSession, ctx: UserContext) -> UUID | None:
+    """The user's MOWL connection if it works now. One that must be made again is none here: the
+    design would fail on it, and a failed first design discards its class (ADR 0039)."""
+    connection = ctx.connection("mowl")
+    info = None if connection is None else await connections.find_in(db, ctx, connection)
+    return connection if info is not None and info.status == "connected" else None
 
 
 def read_without_mowl(job_input: Any) -> bool:

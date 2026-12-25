@@ -60,7 +60,7 @@ export function MusicSetup({
           connected={setup.songs.kind !== 'needs_spotify'}
           canPick={pinned > 0}
           canStartWithout={words !== null && (mowl !== null || setup.withoutMowl)}
-          mowlMissing={setup.mowlMissing === true}
+          mowlMissing={setup.mowl === 'missing'}
           onMowl={setup.refresh}
           onAnswered={reload}
           onLater={() => {

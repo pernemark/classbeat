@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { getConnectionsView } from '../../api/connections'
+import { useFocusParentOnLeave } from '../../hooks/useFocusParentOnLeave'
 import { useRead } from '../../hooks/useRead'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 import { MowlSignIn } from './MowlSignIn'
+
+interface Props {
+  why: CatalogueKey
+  /** Shown once MOWL is connected: what the user presses to go on. */
+  done?: ReactNode
+  onConnected?: () => void
+}
 
 /**
  * Asks for MOWL where it is needed (ADR 0043 section 6): why, in one sentence, and the button. The sign-in
@@ -14,25 +22,9 @@ import { MowlSignIn } from './MowlSignIn'
  * nothing: once MOWL is there `done` takes the place of the question (the button that goes on), and
  * the focus goes to it.
  */
-export function ConnectMowl({
-  why,
-  done = null,
-  onConnected,
-}: {
-  why: CatalogueKey
-  /** Shown once MOWL is connected: what the user presses to go on. */
-  done?: ReactNode
-  onConnected?: () => void
-}) {
+export function ConnectMowl(props: Props) {
   const t = useT()
   const { data, failure, reading, retry, reload } = useRead(() => getConnectionsView())
-  const [open, setOpen] = useState(false)
-  const [made, setMade] = useState(false)
-  const place = useRef<HTMLDivElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const mowl = data?.connections.find((c) => c.provider === 'mowl')
-  const connected = made || mowl?.status === 'connected'
-
   // Connected in another tab, or on the account page: seen on coming back.
   useEffect(() => {
     const again = () => {
@@ -43,14 +35,7 @@ export function ConnectMowl({
       window.removeEventListener('focus', again)
     }
   }, [reload])
-
-  const onMade = useCallback(() => {
-    setOpen(false)
-    setMade(true)
-    onConnected?.()
-  }, [onConnected])
-
-  if (data === undefined && !made) {
+  if (data === undefined) {
     return failure === null ? (
       <p className="m-0 text-muted" role="status" aria-busy="true">
         {t('common.loading')}
@@ -59,6 +44,36 @@ export function ConnectMowl({
       <ReadFailed failure={failure} reading={reading} onRetry={retry} />
     )
   }
+  return <Asked {...props} status={data.connections.find((c) => c.provider === 'mowl')?.status ?? null} qr={data.mowlQrEnabled} />
+}
+
+function Asked({ why, done = null, onConnected, status, qr }: Props & { status: string | null; qr: boolean }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  const [made, setMade] = useState(false)
+  const place = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  useFocusParentOnLeave(place) // what it asked for may take its place
+  const connected = made || status === 'connected'
+  const onMade = useCallback(() => {
+    setOpen(false)
+    setMade(true)
+  }, [])
+  const tell = useRef(onConnected)
+  useEffect(() => {
+    tell.current = onConnected
+  })
+  // Told once the dialog has given the focus back (`MowlSignIn`): what it leads to may take this place away.
+  useEffect(() => {
+    if (!made) return
+    const later = setTimeout(() => {
+      tell.current?.()
+    })
+    return () => {
+      clearTimeout(later)
+    }
+  }, [made])
+
   return (
     <div
       ref={place}
@@ -79,13 +94,13 @@ export function ConnectMowl({
             setOpen(true)
           }}
         >
-          {t(mowl === undefined ? 'mowl.connectButton' : 'mowl.connectAgainButton')}
+          {t(status === null ? 'mowl.connectButton' : 'mowl.connectAgainButton')}
         </Button>
       )}
       <MowlSignIn
         open={open}
-        qr={data?.mowlQrEnabled === true}
-        again={mowl !== undefined}
+        qr={qr}
+        again={status !== null}
         back={made ? place : button}
         onClose={() => {
           setOpen(false)

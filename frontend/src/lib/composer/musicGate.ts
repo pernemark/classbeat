@@ -8,7 +8,7 @@ import type { SongsAvailability } from '../../components/songs/MusicChoice'
 export type MusicGate =
   | 'ready'
   | 'undecided'
-  /** The song search is made through MOWL and the user has not connected it. */
+  /** The song search is made through MOWL, and the user has no connection (or, in a class begun without one, none that works). */
   | 'needs_mowl'
   /** Everything is there, in a class begun without MOWL: only the user's press starts the search. */
   | 'press'
@@ -36,8 +36,8 @@ export function songsGate(songs: SongsAvailability | null): Exclude<MusicGate, '
 
 /** What ADR 0043 section 6 adds: MOWL is connected later, and the search then waits for a press. */
 export interface MowlLater {
-  /** The user has no MOWL connection; null until that is read. */
-  missing: boolean | null
+  /** The user's MOWL connection; null until that is read. */
+  state: 'connected' | 'again' | 'missing' | null
   /** The class was begun without one. */
   begunWithout: boolean
   /** The user pressed "Find songs" for this sketch. */
@@ -59,7 +59,8 @@ export function askOf(gate: MusicGate): 'mowl' | 'spotify' | 'find' | null {
 export function musicGate(decision: MusicDecision | null, songs: SongsAvailability | null, watching: boolean, mowl: MowlLater): MusicGate {
   if (decision === null || !watching) return 'ready'
   if (decision.state === 'undecided') return 'undecided'
-  if (mowl.missing === true) return 'needs_mowl'
+  // One that must be made again fails the search; a class begun with MOWL says so afterwards, as before.
+  if (mowl.state === 'missing' || (mowl.state === 'again' && mowl.begunWithout)) return 'needs_mowl'
   const gate = songsGate(songs)
   return gate === 'ready' && mowl.begunWithout && !mowl.pressed ? 'press' : gate
 }

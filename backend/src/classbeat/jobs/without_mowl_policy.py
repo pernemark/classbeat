@@ -6,7 +6,7 @@ An **allowlist** of exactly three: the reading of a request (``interpret_request
 field ``sketch_base``). Every other job whose input has a ``mowl_connection_id`` names one, or it is
 not created. Three layers use the same rule: the input models (``OPTIONAL_CONNECTIONS``,
 ``jobs.inputs``), every create (``jobs.bound_admit``: ``may_lack``) and the database (the check
-``jobs_mowl_connection``, migration 0086). ``tests/test_without_mowl_guard.py`` keeps them equal.
+``jobs_mowl_connection``, migration 0086). ``tests/test_without_mowl_policy.py`` keeps them equal.
 
 ``allowed`` decides who may use it, from ``CLASSBEAT_SKETCH_WITHOUT_MOWL``: today a MOWL account is
 a barrier in front of every model call, so opening sign-up to everyone must not by itself open

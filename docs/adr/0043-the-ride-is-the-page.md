@@ -222,7 +222,14 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   on the class page, so nothing on the page is lost.
 - **Never two next steps.** A list that waits for approval comes first. Then nothing is asked while a job runs, or while a message is being
   sent, waits or is not yet known: the message may change the sketch. Then the missing connection or the press, and else Save or Update.
-- **On the start page** one muted line under Start says that nothing has to be connected yet.
+- **On the start page** a user with no MOWL is asked for nothing before the reading, running included: the server does not need it. One muted
+  line by Start says what is connected later and for what: for the songs (cycling with music) or for the design (running, or "No music",
+  which have no sketch), with Spotify named only when it is missing and needed. No line while something stops Start. A user with MOWL
+  and no Spotify is still asked for it before a running class, since that reading would be refused for good at its design.
+- **The focus follows once**, for the change that the sign-in itself made, and never out of a field, a selection or an open dialog
+  (`useFocusAnswer`). A step that gets a new meaning is a new button, so a key meant for the old one never does the new thing.
+- **A MOWL sign-in that has expired** counts as none for a class begun without MOWL: the step says so and offers to connect again. A
+  design on it would fail, and a failed first design discards its class (ADR 0039).
 - **MOWL disconnected halfway:** a sketch stays, and can be changed while the setting allows it. A running song search ends `not_connected`, asks MOWL for nothing more and leaves the sketch; "Find
   songs again" works after connecting. It may still finish writing to the Spotify working playlist, which has its own consent. A list
   waiting for approval stays, and its approval is refused `not_connected`, also after connecting again: that is another connection, so the

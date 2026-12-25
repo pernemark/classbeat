@@ -13,8 +13,8 @@ export interface MusicSetup {
   /** The Spotify status for the consent switch; read only while the consent is missing. */
   status: SpotifyStatus | null
   mowlConnectionId: string | null
-  /** The user has no MOWL connection at all; null until that is read. */
-  mowlMissing: boolean | null
+  /** The user's MOWL connection: `missing` (none at all) or `again` (it must be made again); null until that is read. */
+  mowl: 'connected' | 'again' | 'missing' | null
   /** A class may be read with no MOWL connection (ADR 0043 section 6). */
   withoutMowl: boolean
   /** The server offers "Scan with the MOWL app". */
@@ -42,7 +42,7 @@ export function useMusicSetup(needed: boolean): MusicSetup {
     songs: null,
     status: null,
     mowlConnectionId: null,
-    mowlMissing: null,
+    mowl: null,
     withoutMowl: false,
     mowlQr: false,
     offered: [],
@@ -73,11 +73,11 @@ export function useMusicSetup(needed: boolean): MusicSetup {
         // The consent card's place shows (with `status` still null) while its status is read.
         if (songs.kind === 'needs_consent' && !abort.signal.aborted) setSetup((was) => ({ ...was, songs }))
         const status = songs.kind === 'needs_consent' ? await getSpotifyStatus(abort.signal) : null
-        const mowl = view.connections.find((c) => c.provider === 'mowl' && c.status === 'connected')
         let failure: ReadFailure | null = null
-        const mowlMissing = !view.connections.some((c) => c.provider === 'mowl')
+        const row = view.connections.find((c) => c.provider === 'mowl')
+        const state = row === undefined ? 'missing' : row.status === 'connected' ? 'connected' : 'again'
         // The playlists are read through MOWL: with no connection there is nothing to read, and nothing failed.
-        const offered = mowlMissing
+        const offered = state === 'missing'
           ? []
           : await getMowlPlaylists(abort.signal).then(
               (found) => found.map((p) => ({ id: p.spotifyPlaylistId, name: p.name })),
@@ -90,7 +90,7 @@ export function useMusicSetup(needed: boolean): MusicSetup {
         loaded.current = true
         // `songsAvailability` reports a status it could not read as `unreachable` rather than throwing.
         if (songs.kind === 'off' && songs.unreachable === true) failure ??= 'failed'
-        setSetup({ songs, status, mowlConnectionId: mowl?.id ?? null, mowlMissing, withoutMowl: view.sketchWithoutMowl, mowlQr: view.mowlQrEnabled, offered, failure })
+        setSetup({ songs, status, mowlConnectionId: state === 'connected' ? (row?.id ?? null) : null, mowl: state, withoutMowl: view.sketchWithoutMowl, mowlQr: view.mowlQrEnabled, offered, failure })
         setReading(false)
       } catch (error) {
         if (abort.signal.aborted) return
