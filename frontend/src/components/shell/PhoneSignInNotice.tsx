@@ -1,6 +1,7 @@
 import { isPhoneSignIn } from '../../auth/phoneSignIn'
 import { useT } from '../../i18n/I18n'
 import { Button } from '../ui/button'
+import { NoticeIcon } from '../NoticeIcon'
 
 /**
  * After a passkey sign-in the browser reported as `cross-platform` (a phone over the QR code, or
@@ -12,6 +13,7 @@ export function PhoneSignInNotice({ busy, onSignOut }: { busy: boolean; onSignOu
   if (!isPhoneSignIn()) return null
   return (
     <div className="notice" data-kind="info" role="status">
+      <NoticeIcon kind="info" />
       <p>{t('passkey.phoneNotice')}</p>
       <Button variant="secondary" disabled={busy} onClick={onSignOut}>
         {t('account.signOut')}

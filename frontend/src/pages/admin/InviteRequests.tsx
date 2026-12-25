@@ -18,6 +18,7 @@ import { Pager } from './Pager'
 import { RequestTable } from './RequestTable'
 import { useAdminWrite } from './StepUp'
 import { useRequests, useSettingsFacts } from './useInviteRequests'
+import { NoticeIcon } from '../../components/NoticeIcon'
 
 const TABS = [
   { value: 'pending', label: 'Pending' },
@@ -152,7 +153,8 @@ export function InviteRequests() {
         {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
         {list.error !== null ? <Notice kind="error">{list.error}</Notice> : null}
         {confirming !== null ? (
-          <div className="notice mb-3" role="group" aria-label="Confirm the decline">
+          <div className="notice mb-3" data-kind="warning" role="group" aria-label="Confirm the decline">
+            <NoticeIcon kind="warning" />
             <p className="m-0 mb-2">
               {confirming.length === 1
                 ? `Decline the request from ${confirming[0]?.email ?? ''}?`

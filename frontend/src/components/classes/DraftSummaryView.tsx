@@ -5,6 +5,7 @@ import { hasGame, segmentGames } from '../../lib/games'
 import { GameBadge, GameLicence } from './GameBits'
 import { inclineText } from '../../lib/profile'
 import type { TFunction } from '../../i18n/t'
+import { NoticeIcon } from '../NoticeIcon'
 
 // A read-only view of what GET /api/jobs/{id}/revision returned. Every string is rendered as
 // text by React; nothing is computed here beyond adding up the lengths that are shown.
@@ -39,6 +40,7 @@ export function DraftSummaryView({ draft }: { draft: DraftSummary }) {
       {draft.description ? <p>{draft.description}</p> : null}
       {draft.unknownBpm.length > 0 ? (
         <div className="notice" data-kind="info" role="status" data-testid="unknown-bpm">
+          <NoticeIcon kind="info" />
           <p>
             {t('class.unknownBpm')}
           </p>

@@ -17,6 +17,7 @@ import { time } from '../../i18n/format'
 import { useT } from '../../i18n/I18n'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 function kindOf(operation: Operation): WriteKind | null {
   if (operation.kind === SAVE_OPERATION) return 'save'
@@ -154,7 +155,8 @@ function Panel({
           </Button>
         </p>
       ) : (
-        <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           <p>{kind === 'save' ? duplicateWarning() : overwriteWarning()}</p>
           <Button
             

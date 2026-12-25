@@ -213,6 +213,17 @@
   left: var(--cb-space-3);
 }
 
+/* A warning, a confirmation among them. */
+.notice[data-kind='warning'] {
+  border: 2px solid var(--cb-text);
+  background: var(--cb-surface);
+}
+
+/* Inside a column that already spaces its parts. */
+.notice--flush {
+  margin: 0;
+}
+
 .notice[data-kind='success'] {
   border: 2px solid var(--cb-text);
   background: var(--cb-surface);

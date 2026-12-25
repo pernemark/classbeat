@@ -31,6 +31,7 @@ import { TermsPage } from './pages/TermsPage'
 import { EXAMPLES } from './publicSite/examples'
 import { hasUnknownLanguage, isAdminPath } from './router/paths'
 import { Link, RouterProvider, useRouter, type Location } from './router/Router'
+import { NoticeIcon } from './components/NoticeIcon'
 
 // Pages that are not prerendered load as their own chunks, so the first load stays small (#1072).
 // The prerendered public pages stay in the entry (the takeover replaces them in one render), and so
@@ -88,6 +89,7 @@ function Admin() {
       ) : (
         <Card title={t('shell.admin')}>
           <p role="alert" className="notice" data-kind="error">
+            <NoticeIcon kind="error" />
             {t('shell.notAdmin')}
           </p>
         </Card>

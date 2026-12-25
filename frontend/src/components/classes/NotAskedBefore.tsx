@@ -3,6 +3,7 @@ import type { RevisionState } from '../../hooks/useClassData'
 import { useT } from '../../i18n/I18n'
 import { interpretationNote } from '../../lib/interpretationNote'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 /**
  * What the version in front of the instructor does not do as asked, shown before Approve and before
@@ -14,7 +15,8 @@ export function NotAskedBefore({ items, before }: { items: readonly Interpretati
   const lines = interpretationNote(items).notAsked
   if (lines.length === 0) return null
   return (
-    <div className="notice" data-kind="info" role="status" data-testid="not-asked-before">
+    <div className="notice" data-kind="warning" role="status" data-testid="not-asked-before">
+      <NoticeIcon kind="warning" />
       <p className="m-0">{before === 'approve' ? t('cw.approve.notAsked') : t('cw.save.notAsked')}</p>
       <ul className="m-0 pl-5">
         {lines.map((line) => (
