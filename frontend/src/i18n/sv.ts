@@ -1131,6 +1131,8 @@ const sv: Catalogue = {
   'songs.approve.expired': 'Låtarna gick ut innan de godkändes. Inget skrevs till ditt Spotify.',
   'songs.approve.superseded': 'En nyare lista med låtar har ersatt de här, så de kan inte godkännas längre.',
   'songs.approve.hash_mismatch': 'Låtarna ändrades, så inget godkändes. Ladda om för att se den aktuella listan.',
+  'songs.approve.message_pending':
+    'Inget godkändes: ditt senaste meddelande är inte med i låtarna än. Öppna passet igen så skickas det.',
   'songs.approve.not_connected':
     'Spotify eller MOWL är inte anslutet. Anslut det på din kontosida, kom sedan tillbaka och godkänn.',
   'songs.approve.account_changed': 'Ditt Spotify-konto är inte det som låtarna valdes för. Be om nya låtar.',
