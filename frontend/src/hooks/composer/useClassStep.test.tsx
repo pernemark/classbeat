@@ -17,11 +17,11 @@ function draft(save: object) {
     list: null,
     listUnread: false,
     flag: 'on',
-    messages: [],
-    checkFailed: false,
+    stored: { messages: [], failure: null, known: true, sending: false, unsure: false },
     running: false,
     readFailed: false,
-    actions: { replaced: false, approving: false, accepted: false, readSince: false, onApprove: vi.fn(), clearApprove: vi.fn() },
+    behind: false,
+    actions: { asked: null, late: false, onApprove: vi.fn(), clearApprove: vi.fn() },
     save: { mode: null, canWrite: true, hasSaved: false, showUpdate: false, savedId: 'w1', updateOverwrites: false, setMode, start, ...save },
   } as unknown as Input
   const { result } = renderHook(() => useClassStep(input))
@@ -45,6 +45,29 @@ describe('pressing the next step of a draft', () => {
     press()
     expect(setMode).not.toHaveBeenCalled()
   })
+})
+
+it.each([
+  ['the class was read since the last change', { behind: false, readFailed: false }, null],
+  ['it was not read since a change', { behind: true, readFailed: false }, 'rereading'],
+  ['its newest read failed, though this page changed nothing', { behind: false, readFailed: true }, 'rereading'],
+])('an approval when %s', (_, read, wait) => {
+  const input = {
+    summary: { currentRevisionId: 'r1', songs: { jobId: 'j1' } } as unknown as ClassSummary,
+    chip: 'ready',
+    currentOrigin: 'sketch',
+    list: { id: 'l1', status: 'waiting', jobId: 'j1', contentHash: 'h1' },
+    listUnread: false,
+    flag: 'on',
+    stored: { messages: [], failure: null, known: true, sending: false, unsure: false },
+    running: false,
+    actions: { asked: null, late: false, onApprove: vi.fn(), clearApprove: vi.fn() },
+    save: { mode: null, canWrite: false, hasSaved: false, showUpdate: false, savedId: null },
+    ...read,
+  } as unknown as Input
+  const { result } = renderHook(() => useClassStep(input))
+  expect(result.current.step).toEqual({ kind: 'approve', wait })
+  expect(result.current.reread).toBe(read.readFailed ? 'failed' : null)
 })
 
 it('says "Update again" after an update that was undecided', () => {

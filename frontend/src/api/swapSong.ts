@@ -1,4 +1,5 @@
-import { ApiError, post } from './client'
+import { ApiError, request } from './client'
+import type { Listener } from './deadline'
 import { object, text } from './decode'
 import { actionKey, dropActionKey } from '../lib/submittedInput'
 
@@ -16,12 +17,14 @@ export async function swapSong(args: {
   listJobId: string
   /** The song's slot, counted from 0: the list shows positions from 1, the API takes slots (ADR 0008 section 6). */
   slot: number
+  /** Told when the answer is late; a lost one is `OutcomeUnknownError`, and a retry reuses the key. */
+  late: Listener
 }): Promise<string> {
   const scope = `swap.${args.listJobId}.${String(args.slot)}`
   const path = `/api/classes/${encodeURIComponent(args.classId)}/swap-songs`
   try {
     const body = { song_list_revision_id: args.listRevisionId, replace: [args.slot] }
-    const answer = object(await post(path, body, { 'Idempotency-Key': actionKey(scope) }), 'swap job')
+    const answer = object(await request('POST', path, { body, headers: { 'Idempotency-Key': actionKey(scope) }, listener: args.late }), 'swap job')
     dropActionKey(scope)
     return text(answer, 'job_id')
   } catch (error) {

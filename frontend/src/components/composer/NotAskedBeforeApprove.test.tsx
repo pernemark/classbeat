@@ -18,6 +18,7 @@ const OFF: InterpretationItem = {
 const SHEET = {
   sheet: { state: 'open' as const, armed: true, open: () => undefined, close: () => undefined, press: () => undefined },
   step: { kind: 'approve' as const, wait: null },
+  version: { status: 'none' as const },
   error: null,
   opener: { current: null },
 }

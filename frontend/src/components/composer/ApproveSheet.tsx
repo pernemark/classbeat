@@ -1,9 +1,10 @@
 import type { RefObject } from 'react'
 import type { InterpretationItem } from '../../api/interpretationItems'
+import type { RevisionState } from '../../hooks/useClassData'
 import type { ApproveSheetFlow } from '../../hooks/composer/useApproveSheet'
 import { useT } from '../../i18n/I18n'
 import type { ClassStep } from '../../lib/composer/classStep_policy'
-import { NotAskedBefore } from '../classes/NotAskedBefore'
+import { NotAskedOfVersion } from '../classes/NotAskedBefore'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
@@ -19,6 +20,7 @@ export function ApproveSheet({
   sheet,
   step,
   notAsked,
+  version,
   error,
   opener,
 }: {
@@ -26,6 +28,8 @@ export function ApproveSheet({
   step: ClassStep
   /** What the list and its class do not do as asked: seen before the approval. */
   notAsked: readonly InterpretationItem[]
+  /** The class's current version, whose reading those items come from. */
+  version: RevisionState
   error: string | null
   /** The button that opened the sheet: focus goes back to it. */
   opener: RefObject<HTMLButtonElement | null>
@@ -64,7 +68,7 @@ export function ApproveSheet({
         {changed ? (
           <Notice>{t('cw.sheet.changed')}</Notice>
         ) : (
-          <NotAskedBefore items={notAsked} before="approve" />
+          <NotAskedOfVersion version={version} items={notAsked} before="approve" />
         )}
         {wait !== null ? (
           <div role="status">

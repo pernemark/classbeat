@@ -1,7 +1,7 @@
 import { useId, type Ref } from 'react'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
-import type { ClassStep, Reread, StepWait } from '../../lib/composer/classStep_policy'
+import { wentThrough, type ClassStep, type Reread, type StepWait } from '../../lib/composer/classStep_policy'
 import type { ReadFailure } from '../../lib/readState'
 import { Notice } from '../forms'
 import { ReadFailed } from '../ReadFailed'
@@ -10,11 +10,15 @@ import { Button } from '../ui/button'
 const WAITS: Record<StepWait, CatalogueKey> = {
   paused: 'cw.step.paused',
   checkFailed: 'cw.approve.checkFailed',
+  sending: 'cw.step.sending',
   checking: 'cw.approve.checking',
   message: 'cw.approve.hold',
+  unsure: 'cw.step.unsure',
+  swapping: 'cw.step.replaced',
   replaced: 'cw.step.replaced',
   approving: 'cw.step.approving',
   accepted: 'cw.step.accepted',
+  rereading: 'cw.step.rereading',
   running: 'class.waitRunning',
   noProgram: 'class.save.updateUnavailable',
 }
@@ -74,14 +78,14 @@ export function StepAction({
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       {step.wait !== null && reread === 'failed' && read.failure !== null ? (
         <div id={why}>
-          <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} stale />
+          <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('class.page.newestFailed')} stale={wentThrough(step)} />
         </div>
       ) : step.wait !== null ? (
         <div className="flex flex-wrap items-center gap-2">
           <StepWaitText id={why} wait={step.wait} />
-          {step.wait === 'checkFailed' ? (
+          {step.wait === 'checkFailed' || step.wait === 'unsure' ? (
             <Button variant="secondary" className="px-3 text-[0.8125rem]" onClick={onRetryCheck}>
-              {t('cw.approve.checkRetry')}
+              {t(step.wait === 'unsure' ? 'cw.step.check' : 'cw.approve.checkRetry')}
             </Button>
           ) : null}
           {reread === 'offer' ? (

@@ -89,6 +89,7 @@ export const READ_SITES: Record<string, Handling> = {
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: usePendingMessages': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useReading': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useRevision': 'retry',
+  'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useRevision (2)': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSaveFlow': 'action',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSendToPlayer': 'action',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSongsOfClass': 'retry',

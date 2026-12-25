@@ -38,6 +38,7 @@ export function useComposerDriver({
   music,
   reload,
   refreshMessages,
+  changed = reload,
   paused = false,
 }: {
   summary: ClassSummary
@@ -48,6 +49,8 @@ export function useComposerDriver({
   music: MusicGate
   reload: () => void
   refreshMessages: () => void
+  /** The reload after a step that may have replaced the waiting list (a submitted message). */
+  changed?: () => void
   /** The operator has turned the composer off: no step is started (the server would answer `feature_off`). */
   paused?: boolean
 }): { error: string | null; unread: UnreadStep | null } {
@@ -56,9 +59,11 @@ export function useComposerDriver({
   const [round, setRound] = useState(0)
   const last = useRef<string>('')
   const reloadRef = useRef(reload)
+  const changedRef = useRef(changed)
   const refreshRef = useRef(refreshMessages)
   useEffect(() => {
     reloadRef.current = reload
+    changedRef.current = changed
     refreshRef.current = refreshMessages
   })
 
@@ -77,6 +82,8 @@ export function useComposerDriver({
     if (key === last.current) return
     last.current = key
     if (step.kind === 'none') return
+    // A submit replaces the waiting list, so what the page holds is old before any read says so.
+    const after = step.kind === 'submit' ? changedRef : reloadRef
     void run(summary.id, summary.currentRevisionId, step).then(
       (outcome) => {
         if (outcome === 'busy') {
@@ -86,7 +93,7 @@ export function useComposerDriver({
         setError(null)
         setUnread(null)
         refreshRef.current()
-        reloadRef.current()
+        after.current()
       },
       (failure: unknown) => {
         if (failure instanceof StepUnread) {
@@ -97,7 +104,7 @@ export function useComposerDriver({
           setUnread(null)
         }
         refreshRef.current()
-        reloadRef.current()
+        after.current()
       },
     )
     // `step` is a function of `key`: the effect runs once per state, and once more per retry.

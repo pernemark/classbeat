@@ -1,7 +1,7 @@
 import type { RevisionSummary } from '../../api/classes'
 import type { SongList } from '../../api/songs'
 import type { UnreadStep } from '../../hooks/composer/useComposerDriver'
-import type { usePendingMessages } from '../../hooks/composer/usePendingMessages'
+import type { StoredMessages } from '../../hooks/composer/usePendingMessages'
 import type { RevisionState } from '../../hooks/useClassData'
 import type { useHandoff } from '../../hooks/useHandoff'
 import type { Read } from '../../hooks/useRead'
@@ -33,7 +33,7 @@ export function WorkspaceNotices(p: {
   shown: RevisionState
   /** The waiting or approved list that could not be read, or null. */
   unreadList: Read<SongList> | null
-  stored: ReturnType<typeof usePendingMessages>
+  stored: StoredMessages
   /** The next step says that the stored messages could not be read. */
   stepSaysCheck: boolean
 }) {
@@ -65,7 +65,7 @@ export function WorkspaceNotices(p: {
       ) : null}
       {stored.failure !== null && !p.stepSaysCheck ? (
         // Anywhere else the driver would wait with nothing said.
-        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.refresh} message={t('cw.approve.checkFailed')} />
+        <ReadFailed failure={stored.failure} reading={stored.reading} onRetry={stored.check} message={t('cw.approve.checkFailed')} />
       ) : null}
     </>
   )

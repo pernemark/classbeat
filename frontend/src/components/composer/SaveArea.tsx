@@ -1,8 +1,9 @@
 import type { WorkspaceState } from '../../lib/composer/chip'
 import { savesByHand, type ClassStep } from '../../lib/composer/classStep_policy'
 import type { InterpretationItem } from '../../api/interpretationItems'
+import type { RevisionState } from '../../hooks/useClassData'
 import { useT } from '../../i18n/I18n'
-import { NotAskedBefore } from '../classes/NotAskedBefore'
+import { NotAskedBefore, NotAskedOfVersion } from '../classes/NotAskedBefore'
 import { SaveNotices } from '../classes/SavePanel'
 import type { SaveFlow } from '../classes/useSaveFlow'
 
@@ -22,6 +23,7 @@ export function SaveArea({
   currentOrigin,
   differed,
   notAsked = [],
+  version,
 }: {
   flow: SaveFlow
   step: ClassStep
@@ -31,15 +33,16 @@ export function SaveArea({
   differed: boolean
   /** The draft's Not as asked items, shown before Save. */
   notAsked?: readonly InterpretationItem[]
+  /** The current version, whose reading those items come from. */
+  version: RevisionState
 }) {
   const t = useT()
   const showDiffered = differed && savesByHand(chip, currentOrigin) && !(flow.hasSaved && flow.upToDate)
-  const list = <NotAskedBefore items={notAsked} before="save" />
   return (
     <section aria-label={t('cw.save.region')} data-testid="save-area" className="flex flex-col gap-3 empty:hidden">
       {showDiffered ? <p className="m-0 text-[0.9375rem] text-muted">{t('cw.approve.differed')}</p> : null}
-      {step.kind === 'save' || step.kind === 'update' ? list : null}
-      <SaveNotices flow={flow} before={list} said={step.kind === 'none' ? null : step.wait} />
+      {step.kind === 'save' || step.kind === 'update' ? <NotAskedBefore items={notAsked} before="save" /> : null}
+      <SaveNotices flow={flow} before={<NotAskedOfVersion version={version} items={notAsked} before="save" />} said={step.kind === 'none' ? null : step.wait} />
     </section>
   )
 }
