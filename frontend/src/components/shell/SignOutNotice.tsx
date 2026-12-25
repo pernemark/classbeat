@@ -1,0 +1,53 @@
+import { useSignOut } from '../../auth/useSignOut'
+import { useT } from '../../i18n/I18n'
+import { Button } from '../ui/button'
+import { UnknownNotice } from '../UnknownNotice'
+
+/**
+ * A sign-out with no answer, or one that was refused. It says "signed out" only where the session said
+ * so, and otherwise what to do before leaving a shared computer.
+ */
+export function SignOutNotice() {
+  const t = useT()
+  const { verdict, everywhere, error, busy, signOut, lookAgain } = useSignOut()
+  const button = t(everywhere ? 'devices.signOutAll' : 'account.signOut')
+  const check = t('unknown.check')
+
+  if (error) {
+    return (
+      <p role="alert" className="m-0 mb-4 rounded-md bg-bad-soft px-4 py-3 text-bad">
+        {error}
+      </p>
+    )
+  }
+  if (verdict === null) return null
+  if (verdict === 'checking') return <UnknownNotice checking>{[t('unknown.signOut.checking')]}</UnknownNotice>
+  if (verdict === 'elsewhere') return <UnknownNotice>{[t('unknown.signOut.elsewhere')]}</UnknownNotice>
+  const again = (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      onClick={() => {
+        signOut(everywhere)
+      }}
+    >
+      {button}
+    </Button>
+  )
+  return verdict === 'in' ? (
+    <UnknownNotice actions={again}>{[t('unknown.signOut.in', { button }), t('unknown.signOut.shared')]}</UnknownNotice>
+  ) : (
+    <UnknownNotice
+      actions={
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={lookAgain}>
+            {check}
+          </Button>
+          {again}
+        </div>
+      }
+    >
+      {[t('unknown.signOut.unread', { button, check }), t('unknown.signOut.shared')]}
+    </UnknownNotice>
+  )
+}
