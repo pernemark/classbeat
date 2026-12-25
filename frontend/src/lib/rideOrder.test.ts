@@ -289,7 +289,7 @@ describe('what stands below our correction', () => {
     ['Make it rock music. Actually no music.', 'music', undefined],
     ['Make it 45 minutes. Actually 60 minutes.', 'length', undefined],
     ['Make it 45 minutes. Then 30 minutes instead.', 'length', undefined],
-    ['Gör det till 45 minuter. Nej, 60 minuter.', 'length', undefined],
+    ['Gör det till 45 minuter. Nej, 60 minuter.', 'length', 60],
     ['Gør det uden stigninger. Med 3 stigninger.', 'climbs', undefined],
     ['3 climbs. Make it 3 climbs. No thanks.', 'climbs', undefined],
     // the other fields and what says nothing of the field do not touch it
@@ -351,5 +351,105 @@ describe('a range is no number', () => {
     ['fire sprints', 'sprints', 4],
   ] as [string, Field, unknown][])('%j', (text, field, value) => {
     expect(readRide(text)[field]).toBe(value)
+  })
+})
+
+/**
+ * A refusal that points back, in any words: every word that refuses with every word that points, in three
+ * sentences each ("{r}" and "{p}"). What it takes back is unread, whatever stands around it.
+ */
+const POINTING = {
+  en: {
+    refuse: ['skip', 'drop', 'remove', 'cut', 'forget', 'avoid', 'ditch', 'omit', 'exclude', 'cancel', 'delete', 'ignore', 'no', 'not', 'never', 'without', "don't do", "won't do", 'hate'],
+    one: ['it', 'that'],
+    several: ['them', 'those', 'these', 'both', 'all', 'any', 'either', 'everything'],
+    around: ["We'll {r} {p} today", "Let's {r} {p}, my knees hurt", 'Honestly the riders would rather {r} {p} this week'],
+    statements: ['4 climbs', '45 minutes', 'A sprint finish', '6 sprints', 'Make it 3 climbs', 'Make it 45 minutes'],
+  },
+  sv: {
+    refuse: ['skippa', 'skippar', 'stryk', 'stryker', 'hoppa över', 'ta bort', 'tar bort', 'slopa', 'undvik', 'glöm', 'droppa', 'utan', 'inte', 'aldrig', 'inga', 'strunta i', 'utesluter'],
+    one: ['den', 'det'],
+    several: ['dem', 'dom', 'dessa', 'båda', 'alla', 'allt', 'de där'],
+    around: ['Vi {r} {p} idag', 'Jag tror vi {r} {p}, knäna gör ont', 'Gruppen vill nog helst {r} {p} den här veckan'],
+    statements: ['4 backar', '45 minuter', 'En slutspurt', '6 spurter', 'Gör det till 3 klättringar', 'Gör det till 45 minuter'],
+  },
+  da: {
+    refuse: ['drop', 'dropper', 'fjern', 'fjerner', 'stryg', 'skip', 'undgå', 'glem', 'udelad', 'uden', 'ikke', 'aldrig', 'ingen', 'springer over'],
+    one: ['den', 'det'],
+    several: ['dem', 'dem her', 'begge', 'alle', 'alt', 'disse', 'de der'],
+    around: ['Vi {r} {p} i dag', 'Jeg tror vi {r} {p}, knæene gør ondt', 'Holdet vil nok helst {r} {p} i denne uge'],
+    statements: ['4 bakker', '45 minutter', 'En slutspurt', '6 spurter', 'Gør det til 3 stigninger', 'Gør det til 45 minutter'],
+  },
+} as const
+
+/** What each of the statements names. */
+const NAMES: readonly Field[] = ['climbs', 'length', 'finish', 'sprints', 'climbs', 'length']
+const TWO = ['both', 'either', 'båda', 'begge', 'everything', 'allt', 'alt']
+
+describe.each(['en', 'sv', 'da'] as const)('a refusal that points back, %s', (locale) => {
+  const { refuse, one, several, around, statements } = POINTING[locale]
+  it('leaves what stands before it unread, whatever words stand around it', { timeout: 60_000 }, () => {
+    const wrong: string[] = []
+    let count = 0
+    const check = (text: string, fields: readonly Field[]) => {
+      count += 1
+      const read = readRide(text)
+      for (const field of fields) if (read[field] !== undefined) wrong.push(`${text} -> ${field} ${String(read[field])}`)
+    }
+    for (const r of refuse) {
+      for (const p of [...one, ...several]) {
+        for (const pattern of around) {
+          const refusal = pattern.replace('{r}', r).replace('{p}', p)
+          statements.forEach((first, i) => {
+            const n = (i + 1) % statements.length
+            const names = [NAMES[i]!, NAMES[n]!]
+            check(`${first}. ${refusal}.`, [names[0]!])
+            // "it" is of the nearest clause; "them" is every part; "both" and "everything" are both of them
+            const gone = (one as readonly string[]).includes(p) ? [names[1]!] : TWO.includes(p) ? names : names.filter((name) => name !== 'length')
+            check(`${first}. ${statements[n]!}. ${refusal}.`, gone)
+          })
+        }
+      }
+    }
+    expect(wrong.slice(0, 10)).toEqual([])
+    expect(count).toBeGreaterThan(4000)
+  })
+})
+
+describe('a refusal that points back', () => {
+  it.each([
+    // the review of 89ed60d0
+    "4 climbs. We'll skip them.", "4 climbs. Let's skip those.", '4 climbs. Can you remove them?', "4 climbs, but we'll do without them",
+    '4 climbs and 6 sprints. Skip both.', "Make it 3 climbs. We'll skip them.", "sprint finish. We'll skip it.", "45 minutes. We'll skip it.",
+    '4 backar. Hoppa över dem.', '4 backar. Vi tar bort dem.', '4 backar. Vi kör utan dem.', '4 bakker. Spring dem over.', '4 bakker. Vi dropper dem.',
+    'Gør det til 3 stigninger. Spring dem over.', '4 climbs. 6 sprints. Remove them.', 'sprints, I hate them',
+    // beside another wish, and in two words
+    '4 climbs. Leave them out.', '4 climbs. Take those out please.', '4 backar. Låt bli dem.', '4 bakker. Lad dem være.', '4 climbs. Skip the whole thing.',
+    '45 minutes, 4 climbs. Skip both.', '45 minutes, hard. Skip both.', 'half the 6 sprints', 'hälften av de 6 spurterna', 'Rockmusik. Ingen rock.', 'rock songs, 4 riders. Skip those.',
+  ])('%j reads nothing', (text) => {
+    expect(readRide(text)).toEqual({ sport: 'cycling' })
+  })
+
+  it('leaves other wishes, and what is said after it', () => {
+    expect(readRide('45 min with 4 climbs. Skip them.')).toEqual({ sport: 'cycling', length: 45 })
+    expect(readRide('4 climbs. Skip them and do 6 sprints').climbs).toBeUndefined()
+    expect(readRide('4 climbs. Skip them. Make it 2 climbs.').climbs).toBe(2)
+    expect(readRide('4 backar. Vi hoppar över dem. 2 backar').climbs).toBe(2)
+    expect(readRide('4 climbs. Make it 45 minutes. We skip it.')).toEqual({ sport: 'cycling', climbs: 4 })
+    expect(readRide('45 min run. We forget everything and start over.')).toEqual({ sport: 'cycling' })
+  })
+
+  it.each([
+    // no word that points back, or none that refuses
+    ['en', ['No rush at the end', 'Not that hard', 'Nothing fancy', 'Without shouting please', 'Make it fun', 'All levels welcome', 'No newbies', 'No longer', 'No equipment', 'Not a fan of long intros', 'For those who train a lot', 'They love it', 'Never boring', 'Work it out for me', 'It is for all of us']],
+    ['sv', ['Ingen stress på slutet', 'Det blir kul', 'Inget krångel', 'Utan skrik tack', 'Alla är välkomna', 'Aldrig tråkigt', 'De älskar det', 'Jag hoppas på det', 'Det är för alla']],
+    ['da', ['Ingen stress til sidst', 'Det bliver sjovt', 'Uden stress', 'Alle er velkomne', 'Aldrig kedeligt', 'De elsker det', 'Lad det være sjovt', 'Det er for alle']],
+  ] as const)('ordinary talk in %s keeps every chip', (locale, talk) => {
+    const wish = { en: '45 min with 3 climbs', sv: '45 min med 3 backar', da: '45 min med 3 bakker' }[locale]
+    for (const said of talk) {
+      for (const text of [`${wish}. ${said}.`, `${wish}, ${said.toLowerCase()}`]) {
+        expect(readRide(text), text).toMatchObject({ length: 45, climbs: 3 })
+      }
+    }
   })
 })

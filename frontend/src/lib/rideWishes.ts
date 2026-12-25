@@ -74,7 +74,7 @@ export function readMusic(all: Clause[]): 'named' | 'none' | null {
       if (!w.MUSIC_WORDS.has(token)) return
       // a refused genre ("no metal") says neither
       const said = !refused.has(i) ? 'named' : w.MUSIC_ITSELF.has(token) ? 'none' : null
-      ;(refused.has(i) ? refusedWords : wanted).add(token)
+      ;(refused.has(i) ? refusedWords : wanted).add(token.replace(/(?<=.)(musik|music)$/, '')) // "rockmusik" is rock
       if (!plain) found = null
       else if (said === 'none') found = said
       // "no music", and then a genre: which of them is not said

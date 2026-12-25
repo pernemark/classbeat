@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client'
 import { createInterpretJob } from '../../api/interpret'
 import { useLocale, useT } from '../../i18n/I18n'
 import { forgetExample } from '../../lib/exampleHandoff'
-import { chooseSport, followText } from '../../lib/sportHint'
+import { AUTO_CYCLING, chooseSport, followText } from '../../lib/sportHint'
 import { newIdempotencyKey } from '../../lib/submittedInput'
 import { MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
 import { exampleKey, type ExampleSlug } from '../../publicSite/examples'
@@ -134,14 +134,14 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
   // While the instructor types, the select follows the words; a sport picked by hand stays (#1544).
   const typed = (text: string) => {
     setRequest(text)
-    const next = followText(toggle, text)
-    if (next === toggle) return
-    setToggle(next)
+    setToggle((held) => followText(held, text))
   }
 
   const maxMinutes = allowed?.maxMinutes ?? null
   const sketch = useSketch(request, sport, maxMinutes)
-  const edit = useWordsEdit(request, promptRef, typed)
+  const edit = useWordsEdit(request, promptRef, typed, () => {
+    setToggle(AUTO_CYCLING)
+  })
   // Asked while neither the words nor the tags name any music (#1662).
   const musicOpen =
     sketch !== null && sketch.music !== 'named' && tags.kind === 'playlists' && attachedPlaylists(tags).length === 0

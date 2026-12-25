@@ -22,8 +22,11 @@ function writeInto(box: HTMLTextAreaElement | null, next: string, change: (text:
   change(next)
 }
 
-/** Corrections of what was read, as edits of the words, with the last one to take back (#1662). */
-export function useWordsEdit(words: string, box: RefObject<HTMLTextAreaElement | null>, change: (text: string) => void) {
+/**
+ * Corrections of what was read, as edits of the words, with the last one to take back (#1662). `letGo`: the
+ * sport is about to be corrected in the words, so a sport picked by hand gives way to them.
+ */
+export function useWordsEdit(words: string, box: RefObject<HTMLTextAreaElement | null>, change: (text: string) => void, letGo?: () => void) {
   const { locale } = useLocale()
   const [last, setLast] = useState<{ before: string; after: string; field: Field } | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -46,6 +49,7 @@ export function useWordsEdit(words: string, box: RefObject<HTMLTextAreaElement |
       setFailed(null)
       setLast({ before: words, after: next, field })
       wrote(field)
+      if (field === 'sport') letGo?.()
       writeInto(box.current, next, change)
     },
     /** Shown until the instructor types on. */

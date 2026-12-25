@@ -16,6 +16,16 @@ const LEAVE_OUT = words(
     'stryg skrot spring fjern undgå glem undlad udelad skift erstat aflyst aflys stop',
 )
 
+/** More forms of leaving out, as they stand with "them" or "it": "we'll omit them", "vi hoppar över dem". */
+const LEAVE_OUT_FORMS = words(
+  'drops dropped skips removes removed avoids avoided leaves cuts scraps scrapped nix nixed ditching ditched binned axed deletes deleted deleting excludes excluded excluding ' +
+    'omits omitted omitting forgetting banned scratch undo ignore ignores ignoring disregard discard erase refuse reject rid wont doesnt didnt shouldnt wouldnt nah ' +
+    'stryker stryks skrotar skippar skippas hoppar slopa slopar slopas droppa droppar struntar slipper undviker sparar byter ersätter glömmer radera raderar ångra ångrar ' +
+    'utesluta utesluter uteslut lämna lämnar avstå avstår ignorera ignorerar utgår nix nä icke ingenting ' +
+    'stryger stryge stryges skrotter skrotte skipper skippe dropper droppe droppes fjerner fjerne fjernes undgår glemmer glemme udelader udelade ' +
+    'undlader undlade skifter erstatter ignorer ignorere fortryder udgår væk aflyser',
+)
+
 /** What people dislike or are done with. */
 const DISLIKE = words(
   'hate hates hated dislike moan moaned complain complained bored tired sick fed struggle hatar avskyr klagar klagade trött trötta orkar hader brokker brokkede træt trætte orker',
@@ -45,4 +55,7 @@ const ELSEWHERE = words(
 /** Each and every: a count or a length of one of many. ("Each harder" is taken before this.) */
 const EACH = words('each every varje hver hvert')
 
-export const DOUBT_SIGNS: ReadonlySet<string> = new Set([...NEGATION, ...LEAVE_OUT, ...DISLIKE, ...COMPARISON, ...HEDGE, ...ELSEWHERE, ...EACH])
+/** A sign of refusal: with "it" or "them" beside it, it takes back what stands before (`rideRetract`). */
+export const REFUSALS: ReadonlySet<string> = new Set([...NEGATION, ...LEAVE_OUT, ...LEAVE_OUT_FORMS, ...DISLIKE])
+
+export const DOUBT_SIGNS: ReadonlySet<string> = new Set([...REFUSALS, ...COMPARISON, ...HEDGE, ...ELSEWHERE, ...EACH])

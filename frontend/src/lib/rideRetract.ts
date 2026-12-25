@@ -1,17 +1,16 @@
-// Clauses that name nothing but speak of what was said just before them: "no thanks" takes it back, and
-// "actually 2" or "a bit more" puts another number, unnamed, against it. Read so only when every word of
-// the clause is in these lists. Pure.
+// Clauses that speak of what was said before them without naming it. A refusal with a word that points back
+// ("we'll skip them", "vi kör utan det") takes it back, whatever else the clause says; so does one of nothing
+// but such words ("no thanks"). "Actually 2" or "a bit more" puts another number, unnamed, against it. Pure.
 
+import { REFUSALS } from './rideDoubt'
 import { kindOf } from './rideKnown'
 import { numberAt } from './rideTokens'
 import * as w from './rideWords'
 
 const set = (words: string): ReadonlySet<string> => new Set(words.split(' '))
 
-/** One of these must be there for a clause to take back the one before it. */
-const TAKES_BACK = set(
-  'no none nej nope nah not never nothing zero without inte ej icke ikke ingen inga inget ingenting intet utan uden forget scratch skip drop cancel undo remove delete away changed glöm strunta skippa slopa bort stryk ångrar glem fjern stryg fortryder droppa',
-)
+/** Refuses where nothing but the words around it stands with it. */
+const TAKES_BACK = set('no without zero drop away changed never ingen inga inget utan uden slet')
 /** What may stand around it: "actually, none of them", "nej tack inte det". */
 const AROUND = set(
   'actually or maybe perhaps on second thought thoughts take my oh ah well wait sorry please ok okay hmm hm oops really any of them those these that it this the just at all thanks thank you tack tak ' +
@@ -19,10 +18,56 @@ const AROUND = set(
     'faktisk egentlig alligevel vent slet overhovedet undskyld måske mig tag det jeg vil have over i',
 )
 
-const isNo = (token: string) => TAKES_BACK.has(token) || token.endsWith("n't")
+const isNo = (token: string) => TAKES_BACK.has(token) || REFUSALS.has(token) || token.endsWith("n't")
 
-/** "no", "no thanks", "actually none", "never mind": the clause before it is not meant. */
-export const takesBack = (words: string[]): boolean => words.some(isNo) && words.every((token) => isNo(token) || AROUND.has(token))
+/** What is taken back: what the nearest clause names, every part, two things, or everything. */
+export type Back = 'nearest' | 'parts' | 'both' | 'everything'
+
+const POINTS: readonly (readonly [Back, ReadonlySet<string>])[] = [
+  ['nearest', set('it that den det')],
+  ['parts', set('them em those these all any none dem dom dessa alla några samtliga alle disse nogen nogle')],
+  ['both', set('both either neither båda bägge begge')],
+  ['everything', set('everything allt alltihop alltihopa alltsammans rubbet alt alting')],
+]
+/** "de där", "de her", da "dem": "de" alone is a subject, or an article. */
+const POINTS_AFTER_DE = set('där här der her')
+/** Those that stand for a thing by themselves; "all" and "that" may belong to the word after them. */
+const PRONOUNS = set('it them em those these that both dem dom det den dessa disse båda begge')
+/** "take them out", "they are out"; "all out" and "work it out" refuse nothing. */
+const OUT_WITH = set('take takes taking leave leaving throw chuck kick get rule are is want count')
+
+/** Whether the word at `i` refuses, in a clause that points at something. */
+function refuses(words: string[], i: number): boolean {
+  const token = words[i] ?? ''
+  if (isNo(token)) return true
+  if (token === 'out') return words[i - 1] !== 'all' && words.slice(0, i).some((other) => OUT_WITH.has(other))
+  // da "vi springer dem over"; sv "springer" is to run
+  if (token.startsWith('spring')) return words.includes('over')
+  // sv "låt bli dem", da "lad dem være", "lad være med det"
+  if (token === 'bli') return ['låt', 'låter'].includes(words[i - 1] ?? '')
+  return (token === 'være' || token === 'ude') && ['lad', 'lader'].some((lad) => words.includes(lad)) && (i === words.length - 1 || ['lad', 'lader'].includes(words[i - 1] ?? ''))
+}
+
+/**
+ * What the clause takes back of what stands before it, or null. `named`: whether a word names a field: a clause
+ * with one refuses that ("without any climbs"), unless the refusal stands right by a pronoun ("skip them and
+ * do 6 sprints").
+ */
+export function takesBack(words: string[], named: (words: string[]) => boolean): Set<Back> | null {
+  const refusals = words.flatMap((_, i) => (refuses(words, i) ? [i] : []))
+  if (refusals.length === 0) return null
+  if (named(words)) {
+    const beside = refusals.some((i) => [i - 1, i + 1].some((n) => PRONOUNS.has(words[n] ?? '') && !named([words[n + 1] ?? '', words[n + 2] ?? ''])))
+    if (!beside) return null
+  }
+  const out = new Set(POINTS.flatMap(([back, set]) => (words.some((token) => set.has(token)) ? [back] : [])))
+  if (words.some((token, i) => token === 'de' && POINTS_AFTER_DE.has(words[i + 1] ?? ''))) out.add('parts')
+  // "the whole thing", "det hele"
+  if (words.some((token, i) => (token === 'whole' && ['thing', 'lot'].includes(words[i + 1] ?? '')) || (token === 'hele' && words[i - 1] === 'det'))) out.add('everything')
+  if (out.size > 0) return out
+  // "no", "no thanks", "never mind"
+  return words.every((token) => isNo(token) || AROUND.has(token)) ? new Set(['nearest']) : null
+}
 
 /** What leads to another value: "actually 2", "make it 60", "or 4 instead". */
 const LEADS = set(

@@ -289,6 +289,12 @@ describe('the edit', () => {
 
   it('leaves the words alone where it would not fit in the box', () => {
     expect(correctWords('x'.repeat(1999), 'climbs', 3, 'en')).toBeNull()
+    // a number that grows by a digit in a full box
+    const full = `9 sprints. ${'x'.repeat(1989)}`
+    expect(full).toHaveLength(2000)
+    expect(readRide(full).sprints).toBe(9)
+    expect(correctWords(full, 'sprints', 8, 'en')).toBe(full.replace('9', '8'))
+    expect(correctWords(full, 'sprints', 10, 'en')).toBeNull()
   })
 
   it('stays quick on the longest text', () => {

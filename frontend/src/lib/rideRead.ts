@@ -7,7 +7,8 @@
 // Known limits, accepted:
 // - a number after a way of leaving out that `rideDoubt` lacks is read as wanted ("nix the 3 climbs");
 // - a habit is read as a wish ("we usually do 8 sprints" reads 8);
-// - a doubt said in a clause of its own that names nothing ("sprints, I hate them") is not carried back;
+// - a refusal of its own takes back what stands before it only with a word that points there ("we'll skip them"):
+//   one with a noun the reader does not know and no such word ("no rush at the end") takes nothing back;
 // - an effort word about one part, said far from it, can be taken for the class;
 // - music is seen by music words and a few genres, never by an artist's name;
 // - a bare number ("90") is no length.
@@ -19,10 +20,9 @@ import { inOrder, readers } from './rideOrder'
 import { readParts } from './rideParts'
 import type { Mentions } from './ridePlaces'
 import { denied } from './rideRetract'
-import { clip } from './rideTokens'
 import { isBuild, isSteady, readEffort, readMusic, wished } from './rideWishes'
 import type { Effort } from './rideWords'
-import { sportHint, type Sport } from './sportHint'
+import { namedSport, type Sport } from './sportWords'
 
 /** A number of parts, or "some": named without a number. */
 export type Count = number | 'some'
@@ -51,10 +51,10 @@ export interface Read {
   clauses: Clause[]
 }
 
-/** `sportHint`'s, but not from words that refuse the run ("not a run"). */
-function readSport(text: string, all: Clause[]): Sport {
-  const refused = all.some(({ words }) => words.some((word, i) => sportHint(word) === 'running' && denied(words, i)))
-  return refused ? 'cycling' : sportHint(clip(text))
+/** The sport the words name, but not from words that refuse the run ("not a run"). */
+function readSport(all: Clause[]): Sport {
+  const refused = all.some(({ words }) => words.some((word, i) => namedSport(word) === 'running' && denied(words, i)))
+  return refused ? 'cycling' : namedSport(all.map(({ words }) => words.join(' ')).join(' '))
 }
 
 export function readPlaces(text: string): Read {
@@ -62,7 +62,7 @@ export function readPlaces(text: string): Read {
   const reads = readers(all)
   /** The clauses a field is read from. */
   const of = (field: Field) => all.filter((_, i) => reads(field, i))
-  const out: RideReading = { sport: readSport(text, all) }
+  const out: RideReading = { sport: readSport(of('sport')) }
   const length = readLength(of('length'))
   if (length !== null) out.length = length.minutes
   const { parts, mentions } = readParts(all, reads)

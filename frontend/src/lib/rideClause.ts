@@ -6,6 +6,7 @@
 
 import { DOUBT_SIGNS } from './rideDoubt'
 import { BUILD, kindOf, known } from './rideKnown'
+import type { Field } from './rideListed'
 import type { Unnamed } from './rideRetract'
 import type { Said } from './rideSaid'
 import { spanAt } from './rideSpan'
@@ -28,8 +29,8 @@ export interface Clause {
   unsure: Set<number>
   /** The correction this clause is (`rideSaid`), and where it stands with its full stop. */
   sentence: Sentence | null
-  /** A "no thanks" after it takes it back. */
-  takenBack: boolean
+  /** The fields it takes back of what stands before it ("skip them", `rideRetract`). */
+  voids: ReadonlySet<Field>
   /** Another number with no name: "actually 2" (`rideRetract`). */
   unnamed: Unnamed | null
 }
@@ -110,6 +111,8 @@ function doubtful(words: string[], i: number, refused: Set<number>): boolean {
   if (upTo && (numberAt(words, i + 2) !== null || spanAt(words, i + 2) !== null)) return true
   // "my class is in 45 minutes", "in an hour"; "in 30 seconds" is no time of day
   if (token === 'in' && (spanAt(words, i + 1)?.minutes ?? 0) >= 1) return true
+  // "half the 6 sprints", "hälften av de 6 spurterna"; not "half the class easy"
+  if (w.SHARES.has(token) && w.SHARE_OF.has(after) && [2, 3, 4].some((n) => numberAt(words, i + n) !== null)) return true
   // "no climbs or sprints": the "or" of a refusal
   if (w.OR.has(token) && refused.has(i - 1)) return false
   return token === DOUBT || token.endsWith("n't") || DOUBT_SIGNS.has(token)
@@ -125,7 +128,7 @@ export function judge(clause: string[], places: Place[]): Clause {
     refused: new Set(),
     unsure: new Set(),
     sentence: null,
-    takenBack: false,
+    voids: new Set(),
     unnamed: null,
   }
   words.forEach((token, i) => {

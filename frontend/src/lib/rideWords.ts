@@ -89,6 +89,10 @@ export const SINGULAR_PARTS = set('climb hill backe bakke stigning klättring kl
 /** "45m" is minutes, "100m repeats" is metres. */
 export const REPEATS = set('repeats repeat reps rep')
 
+/** "half the 6 sprints": a share of a number is not the number. */
+export const SHARES = set('half halv halva hälften halvdelen third thirds quarter quarters fourth tredjedel tredjedelar fjärdedel tredjedele fjerdedel')
+export const SHARE_OF = set('the of as my our those these them that av af så de den mina mine')
+
 /** A length next to one of these is a part of the class, not the class. */
 export const PART_OF_CLASS = set(
   'warm warmup cool cooldown uppvärmning uppvärmningen opvarmning opvarmningen nedvarvning nedvarvningen nedkøling nedjogging rest vila pause paus',

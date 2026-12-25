@@ -3,7 +3,7 @@
 
 import type { RideSketch } from './rideSketch'
 import type { PartKind } from './rideWords'
-import type { Sport } from './sportHint'
+import type { Sport } from './sportWords'
 
 export type Field = 'length' | PartKind | 'finish' | 'build' | 'effort' | 'steady' | 'sport' | 'music'
 

@@ -141,6 +141,39 @@ describe.each([
     expect(api.to('POST', '/api/jobs')[0]?.body).toMatchObject({ input: { request: '3 climbs', music_override: { source: 'none' } } })
   })
 
+  it('lets the sport follow the words that are read, also after a tap on the sport', async () => {
+    const api = fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await box()
+    const isRunning = (yes: boolean) => {
+      if (composer) expect(screen.getByRole('combobox', { name: 'Sport' })).toHaveValue(yes ? 'running' : 'cycling')
+      else expect(within(screen.getByRole('group', { name: 'Sport' })).getByRole('button', { name: 'Running' })).toHaveAttribute('aria-pressed', String(yes))
+    }
+    await type('not a run, 45 min')
+    isRunning(false)
+    await type('a 45 min run')
+    isRunning(true)
+    // picked by hand too, which is sent whatever the words say, until the words are corrected
+    if (composer) fireEvent.change(screen.getByRole('combobox', { name: 'Sport' }), { target: { value: 'running' } })
+    else fireEvent.click(within(screen.getByRole('group', { name: 'Sport' })).getByRole('button', { name: 'Running' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Running' }))
+    fireEvent.click(within(screen.getByTestId('read-words')).getByRole('button', { name: 'Cycling' }))
+    expect(await box()).toHaveValue('a 45 min run. Make it a cycling class.')
+    isRunning(false)
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    isRunning(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Change Running' }))
+    fireEvent.click(within(screen.getByTestId('read-words')).getByRole('button', { name: 'Cycling' }))
+    fireEvent.click(screen.getByRole('button', { name: startName }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]?.body).toEqual({
+      kind: 'interpret_request',
+      input: { request: 'a 45 min run. Make it a cycling class.', mowl_connection_id: MOWL_ID, spotify_connection_id: SPOTIFY_ID },
+    })
+  })
+
   it('offers a running class no "No music"', async () => {
     fakeApi(routes(composer))
     renderAt('/classes/new')
