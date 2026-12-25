@@ -52,7 +52,7 @@ test('re-authentication with the passkey, then rename and remove', async ({ page
   await page.getByRole('button', { name: 'Remove Desk' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Confirm it is you' })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Use your passkey' }).click()
+  await dialog.getByRole('button', { name: 'Remove the passkey Desk with your passkey' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('You have no passkeys yet.')).toBeVisible()
   expect(passkeyLabels(email)).toEqual([])

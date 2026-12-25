@@ -211,8 +211,8 @@ describe('the wizard', () => {
     fireEvent.change(await sp.findByLabelText('Spotify Client ID'), { target: { value: GOOD_ID } })
     fireEvent.click(sp.getByRole('button', { name: 'Connect Spotify' }))
     const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' })
-    fireEvent.change(await within(dialog).findByLabelText('Password'), { target: { value: 'pw' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm with password' }))
+    fireEvent.change(await within(dialog).findByLabelText('Current password'), { target: { value: 'pw' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Connect Spotify' }))
     await waitFor(() => {
       expect(goToProvider).toHaveBeenCalledWith(AUTHORIZE)
     })

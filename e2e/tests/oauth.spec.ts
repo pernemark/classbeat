@@ -244,7 +244,7 @@ test('Google re-authentication: refused with a password, accepted without auth_t
   // With a password the prompt offers the password only, and the server refuses a Google start.
   ageReauth(email)
   let dialog = await changePassword()
-  await expect(dialog.getByRole('button', { name: 'Confirm with password' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Save your new password' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Confirm with Google' })).toHaveCount(0)
   const csrf = (await (await page.request.get('/api/auth/session')).json()) as { csrf_token: string }
   const refused = await page.request.post('/api/auth/oauth/google/start', {
@@ -262,7 +262,7 @@ test('Google re-authentication: refused with a password, accepted without auth_t
   ageReauth(email)
   who.authTime = null
   dialog = await changePassword()
-  await expect(dialog.getByRole('button', { name: 'Confirm with password' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Save your new password' })).toHaveCount(0)
   await expect(dialog).not.toContainText('in the last 5 minutes')
   await dialog.getByRole('button', { name: 'Confirm with Google' }).click()
   await expect(page.getByText('Thanks, you are confirmed. Repeat the change you were making.')).toBeVisible()

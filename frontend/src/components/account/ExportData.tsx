@@ -32,7 +32,7 @@ export function ExportData() {
     setDone(false)
     void action
       .run(async () => {
-        const data = await guard(exportMyData)
+        const data = await guard({ text: 'export.button' }, ({ still }) => exportMyData(still))
         saveAsFile(`classbeat-export-${new Date().toISOString().slice(0, 10)}.json`, data)
         return true
       })

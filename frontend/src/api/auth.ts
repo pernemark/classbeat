@@ -2,7 +2,7 @@ import { resolveBrowserLocale } from '../i18n/locales'
 import { clearSubmittedInputs } from '../lib/submittedInput'
 import { captchaField, decodeCaptcha, type CaptchaConfig } from './captcha'
 import { get, listening, postGivingUp, postListening, readSessionJson } from './client'
-import type { Listener } from './deadline'
+import type { Listener, Still } from './deadline'
 import {
   flag,
   list,
@@ -200,14 +200,21 @@ export async function startOAuth(
   provider: string,
   purpose: OAuthPurpose,
   extra: { inviteCode?: string; returnTo?: string } = {},
+  still?: Still,
 ): Promise<string> {
   const body = object(
-    await postGivingUp(`/api/auth/oauth/${encodeURIComponent(provider)}/start`, {
-      purpose,
-      invite_code: extra.inviteCode ? extra.inviteCode : null,
-      return_to: extra.returnTo ?? null,
-      locale: resolveBrowserLocale(),
-    }),
+    await postGivingUp(
+      `/api/auth/oauth/${encodeURIComponent(provider)}/start`,
+      {
+        purpose,
+        invite_code: extra.inviteCode ? extra.inviteCode : null,
+        return_to: extra.returnTo ?? null,
+        locale: resolveBrowserLocale(),
+      },
+      undefined,
+      undefined,
+      still,
+    ),
     'oauth start',
   )
   return text(body, 'authorization_url')

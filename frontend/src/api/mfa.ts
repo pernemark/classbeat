@@ -1,6 +1,6 @@
 import { request } from './client'
 import { count, flag, object, strings, text } from './decode'
-import { ANSWER_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
+import { ANSWER_TIMEOUT_MS, readAnswer, type Listener, type Still } from './deadline'
 import { sessionWrite } from './sessionWrites'
 
 // Two-factor and "confirm it is you" (ADR 0003 sections 5 to 7; backend/src/classbeat/auth/mfa_routes.py
@@ -9,8 +9,8 @@ import { sessionWrite } from './sessionWrites'
 
 // --- Given up at the deadline: these store nothing and leave the session as it is. ---------------
 
-function giveUpLate(method: 'GET' | 'POST', path: string, signal?: AbortSignal): Promise<unknown> {
-  return request(method, path, { body: method === 'POST' ? {} : undefined, signal, timeoutMs: ANSWER_TIMEOUT_MS })
+function giveUpLate(method: 'GET' | 'POST', path: string, signal?: AbortSignal, still?: Still): Promise<unknown> {
+  return request(method, path, { body: method === 'POST' ? {} : undefined, signal, timeoutMs: ANSWER_TIMEOUT_MS, still })
 }
 
 export interface MfaStatus {
@@ -36,8 +36,8 @@ export interface Enrollment {
   pending: string
 }
 
-export async function startTotp(): Promise<Enrollment> {
-  const body = object(await giveUpLate('POST', '/api/auth/mfa/totp/start'), 'enrollment')
+export async function startTotp(still?: Still): Promise<Enrollment> {
+  const body = object(await giveUpLate('POST', '/api/auth/mfa/totp/start', undefined, still), 'enrollment')
   return {
     secret: text(body, 'secret'),
     qrSvg: text(body, 'qr_svg'),

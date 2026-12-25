@@ -161,8 +161,8 @@ describe('a guard prompt from inside the dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Spotify' })).toBe(spotify)
     expect(screen.getByRole('dialog', { name: 'Confirm it is you' })).toBe(prompt) // still showing
     expect(spotify.closest('[inert]')).not.toBeNull() // and the dialog still waits under it
-    fireEvent.change(await within(prompt).findByLabelText('Password'), { target: { value: 'pw' } })
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Confirm with password' }))
+    fireEvent.change(await within(prompt).findByLabelText('Current password'), { target: { value: 'pw' } })
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Connect Spotify' }))
     await waitFor(() => {
       expect(goToProvider).toHaveBeenCalledWith('https://accounts.example.test/authorize?state=opaque')
     })

@@ -24,7 +24,7 @@ export function ChangePassword() {
     }
     setMismatch(false)
     const clear = (was: string) => (was === password ? '' : was) // what was typed since stays
-    void action.send((listener) => guard(() => changePassword(password, listener)), {
+    void action.send((listener) => guard({ text: 'guard.do.password' }, (mine) => changePassword(password, mine), listener), {
       done: () => {
         setSaved(true)
         setPassword(clear)

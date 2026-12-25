@@ -43,9 +43,9 @@ const base = {
 
 const TABS = ['Connections', 'Plan and usage', 'Sign-in and security', 'Your data', 'Appearance']
 
-async function confirmWithPassword(dialog: HTMLElement, password: string) {
-  fireEvent.change(await within(dialog).findByLabelText('Password'), { target: { value: password } })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm with password' }))
+async function confirmWithPassword(dialog: HTMLElement, password: string, action: string) {
+  fireEvent.change(await within(dialog).findByLabelText('Current password'), { target: { value: password } })
+  fireEvent.click(within(dialog).getByRole('button', { name: action }))
 }
 
 describe('account tabs', () => {
@@ -237,7 +237,7 @@ describe('the consent switch', () => {
     expect(screen.getByTestId('spotify-consent-text').textContent).toBe(CONSENT_TEXT)
     fireEvent.click(toggle)
     const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' })
-    await confirmWithPassword(dialog, 'my password here')
+    await confirmWithPassword(dialog, 'my password here', 'Allow the working playlist')
     expect(await screen.findByText(/We may use the working playlist/)).toBeInTheDocument()
     const puts = api.to('PUT', '/api/connections/spotify/pool-consent')
     expect(puts).toHaveLength(2)
@@ -289,7 +289,7 @@ describe('delete my account', () => {
     fireEvent.click(go)
 
     const prompt = await screen.findByRole('dialog')
-    await confirmWithPassword(prompt, 'my password here')
+    await confirmWithPassword(prompt, 'my password here', 'Delete the account ann@example.test')
     await waitFor(() => {
       expect(window.location.pathname).toBe('/en')
     })
@@ -319,7 +319,7 @@ describe('delete my account', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Delete for good' }))
     const prompt = await screen.findByRole('dialog')
     fireEvent.change(within(prompt).getByLabelText('Authenticator or recovery code'), { target: { value: '123456' } })
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Continue' }))
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Delete the account ann@example.test' }))
     await waitFor(() => {
       expect(api.to('POST', '/api/account/delete')).toHaveLength(2)
     })
@@ -373,7 +373,7 @@ describe('download my data', () => {
     renderAt('/account#data')
     fireEvent.click(await screen.findByRole('button', { name: 'Download my data' }))
     const prompt = await screen.findByRole('dialog')
-    await confirmWithPassword(prompt, 'my password here')
+    await confirmWithPassword(prompt, 'my password here', 'Download my data')
     await waitFor(() => {
       expect(click).toHaveBeenCalledTimes(1)
     })
@@ -422,7 +422,7 @@ describe('removing two-factor', () => {
     )
     const prompt = await screen.findByRole('dialog')
     fireEvent.change(within(prompt).getByLabelText('Authenticator or recovery code'), { target: { value: '654321' } })
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Continue' }))
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Remove two-factor' }))
     expect(await screen.findByRole('button', { name: 'Set up authenticator' })).toBeInTheDocument()
     expect(api.to('DELETE', '/api/auth/mfa/totp')).toHaveLength(2)
     expect(api.to('POST', '/api/auth/mfa/stepup')[0]?.body).toEqual({ code: '654321' })

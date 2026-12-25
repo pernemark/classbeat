@@ -8,7 +8,8 @@ import {
   type ConnectionsAnswer,
 } from '../../../api/connections'
 import { errorMessage } from '../../../api/messages'
-import { useGuard } from '../../../auth/prompts'
+import { PromptCancelled, useGuard } from '../../../auth/prompts'
+import { useMounted } from '../../../hooks/useMounted'
 import { useCheckedWrite } from '../../../hooks/useCheckedWrite'
 import type { CatalogueKey } from '../../../i18n/en'
 import { useT } from '../../../i18n/I18n'
@@ -71,7 +72,8 @@ export function SwedebeatDialog({
   onConnected: (connection: Connection) => void
 }) {
   const t = useT()
-  const guard = useGuard()
+  const guard = useGuard(open)
+  const mounted = useMounted()
   const action = useCheckedWrite({ read: getConnectionsView, show: onSeen, sure: true })
   const again = before !== null
   const [email, setEmail] = useState('')
@@ -136,7 +138,17 @@ export function SwedebeatDialog({
       (listener) =>
         enqueue(async () => {
           await setSwedebeatPreference(true)
-          const made = await guard(() => connectSwedebeat(sent.email, sent.password, sent.force, listener))
+          const made = await guard(
+            { text: again ? 'swed.connectAgain' : 'swed.connect' },
+            (mine) => connectSwedebeat(sent.email, sent.password, sent.force, mine),
+            listener,
+          ).catch(async (error: unknown) => {
+            // The page was left with the prompt open: `close` never runs, so the preference goes back here.
+            if (error instanceof PromptCancelled && !mounted() && !wasOn) {
+              await setSwedebeatPreference(false).catch(() => undefined)
+            }
+            throw error
+          })
           done.current = true // before the queue goes on: no rollback after a connection
           return made
         }, over),

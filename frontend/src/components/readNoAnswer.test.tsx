@@ -103,11 +103,11 @@ const HANDOFF = `${CLASS_PATH}/swedebeat-handoff`
 
 const CASES: Case[] = [
   { name: 'sign-in methods', path: '/api/auth/identities', ui: () => <SignInMethods /> },
-  { name: 'confirm it is you: ways', path: '/api/auth/identities', ui: () => <ReauthPrompt onDone={nothing} /> },
+  { name: 'confirm it is you: ways', path: '/api/auth/identities', ui: () => <ReauthPrompt asked={{ text: 'export.button' }} onDone={nothing} /> },
   {
     name: 'confirm it is you: passkeys',
     path: '/api/auth/passkeys',
-    ui: () => <ReauthPrompt onDone={nothing} />,
+    ui: () => <ReauthPrompt asked={{ text: 'export.button' }} onDone={nothing} />,
     routes: { 'GET /api/auth/identities': { identities: [], has_password: false, available: [] } },
     session: { ...SIGNED_IN, passkeys: true },
     passkeys: true,

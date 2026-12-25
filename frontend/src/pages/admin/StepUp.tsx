@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { stepUp } from '../../api/mfa'
 import { adminError } from '../../api/admin'
 import { ApiError } from '../../api/client'
@@ -9,6 +9,7 @@ import { useRouter } from '../../router/Router'
 import { UnknownOutcome } from '../../components/account/UnknownOutcome'
 import { Field, Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
+import { focusedControl, returnFocus } from '../../lib/returnFocus'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
 
 /**
@@ -55,21 +56,28 @@ export function StepUpProvider({
   onMfaRequired: () => void
   children: ReactNode
 }) {
-  const [open, setOpen] = useState(false)
-  // While a sent code has no answer the dialog stays: closing it would let a second one be sent.
+  /** Which opening is shown: the late answer to a code from an earlier one must not end this one. */
+  const [open, setOpen] = useState<number | null>(null)
+  // While a sent code may still be answered in time the dialog stays: closing it would let a second one be sent.
   const [sending, setSending] = useState(false)
+  const openings = useRef(0)
   const waiters = useRef<Waiter[]>([])
-  // What had focus when the prompt opened (the button that started the write): focus goes back to it.
+  // The button that started the write, asked for at the press (a busy one loses the focus): it gets it back.
   const opener = useRef<HTMLElement | null>(null)
 
+  /** The last code was right, so the write goes on. */
+  const goesOn = useRef(false)
+
   const ask = useCallback(
-    () =>
+    (pressed: HTMLElement | null) =>
       new Promise<void>((resolve, reject) => {
         if (waiters.current.length === 0) {
-          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          opener.current = focusedControl() ?? pressed
+          openings.current += 1
+          setSending(false)
         }
         waiters.current.push({ resolve, reject })
-        setOpen(true)
+        setOpen(openings.current)
       }),
     [],
   )
@@ -77,7 +85,8 @@ export function StepUpProvider({
   const finish = useCallback((outcome: 'ok' | 'cancelled' | 'mfa') => {
     const waiting = waiters.current
     waiters.current = []
-    setOpen(false)
+    setOpen(null)
+    goesOn.current = outcome === 'ok'
     for (const waiter of waiting) {
       if (outcome === 'ok') waiter.resolve()
       else waiter.reject(new PromptCancelled())
@@ -87,6 +96,7 @@ export function StepUpProvider({
 
   const run = useCallback<AdminWrite>(
     async (write, still) => {
+      const pressed = focusedControl()
       try {
         return await write()
       } catch (error) {
@@ -97,7 +107,7 @@ export function StepUpProvider({
         if (!isReason(error, 403, 'stepup_required')) throw error
       }
       still()
-      await ask()
+      await ask(pressed)
       try {
         return await write() // once: a second stepup_required is reported, not prompted again
       } catch (error) {
@@ -108,12 +118,13 @@ export function StepUpProvider({
     [ask, onMfaRequired],
   )
 
-  // The page that asked was left (Back works behind a dialog): nobody waits for the code any more.
+  // The page that asked was left (Back works behind a dialog): nobody waits for the code any more, also not
+  // for one that was sent (its answer only says that the session has a fresh check).
   const { path } = useRouter()
   const leave = useRef<() => void>(() => undefined)
   useEffect(() => {
     leave.current = () => {
-      if (open && !sending) finish('cancelled')
+      if (open !== null) finish('cancelled')
     }
   })
   useEffect(
@@ -128,12 +139,26 @@ export function StepUpProvider({
     <StepUpContext.Provider value={value}>
       <MfaContext.Provider value={onMfaRequired}>{children}</MfaContext.Provider>
       <Dialog
-        open={open}
+        open={open !== null}
         onOpenChange={(next) => {
           if (!next && !sending) finish('cancelled')
         }}
       >
-        {open ? <StepUpDialog onDone={finish} openerRef={opener} busy={sending} onBusy={setSending} /> : null}
+        {open !== null ? (
+          <StepUpDialog
+            key={open}
+            onDone={(outcome) => {
+              if (open === openings.current && waiters.current.length > 0) finish(outcome)
+            }}
+            onClosed={() => {
+              returnFocus(opener.current, !goesOn.current)
+            }}
+            sending={sending}
+            onSending={(now) => {
+              if (open === openings.current) setSending(now)
+            }}
+          />
+        ) : null}
       </Dialog>
     </StepUpContext.Provider>
   )
@@ -142,16 +167,19 @@ export function StepUpProvider({
 /** The prompt itself; unmounted (and its input with it) as soon as it closes. */
 function StepUpDialog({
   onDone,
-  openerRef,
-  busy,
-  onBusy: setBusy,
+  onClosed,
+  sending,
+  onSending,
 }: {
   onDone: (outcome: 'ok' | 'cancelled' | 'mfa') => void
-  openerRef: RefObject<HTMLElement | null>
-  busy: boolean
-  onBusy: (busy: boolean) => void
+  /** Gives the focus back. */
+  onClosed: () => void
+  /** A sent code may still be answered in time: no closing now. */
+  sending: boolean
+  onSending: (sending: boolean) => void
 }) {
   const { refresh, ended } = useSession()
+  const [busy, setBusy] = useState(false)
   const [code, setCode] = useState('')
   const [unknown, setUnknown] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -162,19 +190,26 @@ function StepUpDialog({
     setCode('') // not kept once sent, right or wrong
     if (typed === '' || busy) return
     setBusy(true)
+    onSending(true)
     setError(null)
-    stepUp(typed, setUnknown).then(
+    const late = (is: boolean) => {
+      setUnknown(is)
+      onSending(!is)
+    }
+    stepUp(typed, late).then(
       () => {
         setBusy(false)
+        onSending(false)
         onDone('ok')
       },
       (caught: unknown) => {
         if (caught instanceof OutcomeUnknownError) {
-          setUnknown(true) // and still busy: the page has to be loaded again
+          late(true) // and still busy: the page has to be loaded again, but the prompt can be closed
           return
         }
         setBusy(false)
         setUnknown(false)
+        onSending(false)
         if (caught instanceof SupersededError) return // the page is about a newer sign-in or sign-out
         if (caught instanceof ApiError && caught.status === 401) {
           onDone('cancelled')
@@ -194,11 +229,8 @@ function StepUpDialog({
       aria-describedby="stepup-description"
       lang="en"
       onCloseAutoFocus={(event) => {
-        const target = openerRef.current
-        if (target?.isConnected === true) {
-          target.focus()
-          event.preventDefault()
-        }
+        event.preventDefault()
+        onClosed()
       }}
     >
       <DialogTitle>Enter a two-factor code</DialogTitle>
@@ -224,7 +256,7 @@ function StepUpDialog({
           </Button>
           <Button
             variant="ghost"
-            disabled={busy}
+            disabled={sending}
             onClick={() => {
               onDone('cancelled')
             }}

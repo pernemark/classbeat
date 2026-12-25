@@ -13,7 +13,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
  * goes through the guard, which asks for recent authentication and, with two-factor on, a step-up
  * code, exactly as the server answers. The dialog closes before the request so the guard's prompt
  * is on top. The typed text is sent only to that request and kept nowhere. The page frame waits for the
- * answer (`useDeletion`) and says what it found when none comes.
+ * answer (`useDeletion`) and says what it found when none comes. The confirmation is this section's, not the
+ * frame's: leaving the page before it is given ends the deletion, as nothing has been deleted yet and a prompt
+ * on another page would ask about something no longer in view. A request already sent is not touched.
  */
 export function DeleteAccount({ email }: { email: string }) {
   const t = useT()
@@ -29,7 +31,9 @@ export function DeleteAccount({ email }: { email: string }) {
     const confirmEmail = typed.trim()
     setOpen(false)
     setTyped('')
-    deletion.remove((listener) => guard(() => deleteAccount(confirmEmail, listener)))
+    deletion.remove((listener) =>
+      guard({ text: 'guard.do.delete', params: { email } }, (mine) => deleteAccount(confirmEmail, mine), listener),
+    )
   }
 
   return (
