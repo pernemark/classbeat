@@ -9,7 +9,7 @@ import type { Field } from './rideListed'
 import { leadsOn, takesBack, unnamed, type Back } from './rideRetract'
 import { saidBy, sentenceFor } from './rideSaid'
 import { spans } from './rideSpan'
-import { namedSport } from './sportWords'
+import { isRun } from './sportWords'
 import { clauses, placed, tokens, type Place } from './rideTokens'
 import { isBuild, isSteady, saysEffort } from './rideWishes'
 import * as w from './rideWords'
@@ -44,12 +44,14 @@ function speaksOf(field: Field, { words, unnamed: other }: Pick<Clause, 'words' 
     case 'music':
       return words.some((token) => w.MUSIC_WORDS.has(token))
     default:
-      return namedSport(words.join(' ')) === 'running'
+      return words.some(isRun)
   }
 }
 
 const PARTS: readonly Field[] = ['climbs', 'sprints', 'intervals', 'finish']
-const FIELDS: readonly Field[] = [...PARTS, 'length', 'effort', 'build', 'steady', 'music', 'sport']
+/** All but the sport, which changes what is sent: only a refusal of the sport itself takes it back. */
+const CHIPS: readonly Field[] = [...PARTS, 'length', 'effort', 'build', 'steady', 'music']
+const FIELDS: readonly Field[] = [...CHIPS, 'sport']
 
 const namesAny = (words: string[]) => FIELDS.some((field) => speaksOf(field, { words, unnamed: null }))
 
@@ -59,17 +61,19 @@ const fieldsOf = (clause: Clause): Field[] =>
 
 /** The fields that are taken back of what stands before. */
 function voided(before: Clause[], back: Set<Back>): Set<Field> {
-  if (back.has('everything')) return new Set(FIELDS)
+  if (back.has('everything')) return new Set(CHIPS)
   const named = before.map(fieldsOf)
   const nearest = (among: readonly Field[]) => named.findLast((fields) => fields.some((field) => among.includes(field))) ?? []
-  const out = new Set(back.has('nearest') ? nearest(FIELDS) : [])
+  const last = nearest(FIELDS)
+  const alone = back.has('sport') && last.every((field) => field === 'sport')
+  const out = new Set(back.has('nearest') ? last.filter((field) => field !== 'sport' || alone) : [])
   if (!back.has('parts') && !back.has('both')) return out
   const parts = PARTS.filter((part) => named.some((fields) => fields.includes(part)))
   // "a sprint finish" is one thing, and speaks of two
   const kinds = parts.filter((part) => part !== 'finish').length
   // songs are several things too; a length or an effort is, only when nothing else can be meant
   const music = nearest([...PARTS, 'music']).includes('music')
-  if ((parts.length === 0 && !music) || (back.has('both') && kinds < 2)) return new Set(FIELDS)
+  if ((parts.length === 0 && !music) || (back.has('both') && kinds < 2)) return new Set(CHIPS)
   for (const field of parts) out.add(field)
   if (music) out.add('music')
   return out
@@ -80,7 +84,8 @@ export function inOrder(text: string): Clause[] {
   const { list, at } = placed(text)
   const out: Clause[] = []
   let led = false
-  for (const indexes of clauses(list)) {
+  const parted = clauses(list)
+  for (const [n, indexes] of parted.entries()) {
     const words = indexes.map((i) => list[i]!)
     const places = indexes.map((i) => at[i]!)
     const said = saidBy(words)
@@ -91,6 +96,8 @@ export function inOrder(text: string): Clause[] {
       continue
     }
     const back = takesBack(words, namesAny)
+    const next = parted[n + 1]?.map((i) => list[i]!)
+    if (back?.has('sport, if last') && !(next && namesAny(next))) back.add('sport')
     const clause = { ...judge(words, places), unnamed: unnamed(words, led) }
     out.push(back === null ? clause : { ...clause, unnamed: null, voids: voided(out, back) })
     led = back !== null || leadsOn(words)

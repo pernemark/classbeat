@@ -21,7 +21,7 @@ const LEAVE_OUT_FORMS = words(
   'drops dropped skips removes removed avoids avoided leaves cuts scraps scrapped nix nixed ditching ditched binned axed deletes deleted deleting excludes excluded excluding ' +
     'omits omitted omitting forgetting banned scratch undo ignore ignores ignoring disregard discard erase refuse reject rid wont doesnt didnt shouldnt wouldnt nah ' +
     'stryker stryks skrotar skippar skippas hoppar slopa slopar slopas droppa droppar struntar slipper undviker sparar byter ersätter glömmer radera raderar ångra ångrar ' +
-    'utesluta utesluter uteslut lämna lämnar avstå avstår ignorera ignorerar utgår nix nä icke ingenting ' +
+    'utesluta utesluter uteslut lämna lämnar avstå avstår ignorera ignorerar utgå utgår nix nä icke ingenting ' +
     'stryger stryge stryges skrotter skrotte skipper skippe dropper droppe droppes fjerner fjerne fjernes undgår glemmer glemme udelader udelade ' +
     'undlader undlade skifter erstatter ignorer ignorere fortryder udgår væk aflyser',
 )

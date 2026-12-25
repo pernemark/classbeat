@@ -2022,7 +2022,7 @@ const da: Catalogue = {
   'start.ride.summary': 'Grov skitse: {parts}.',
   'start.ride.over': 'Din plan tillader hold på op til {minutes} minutter.',
   'start.ride.shorten': 'Gør det til {minutes} minutter',
-  'start.read.label': 'Vi læser',
+  'start.read.label': 'Indtil videre',
   'start.read.chose': 'Vi valgte',
   'start.read.hint': 'Længde, bakker, sprints, musik. Udelad hvad du vil.',
   'start.read.change': 'Skift {value}',

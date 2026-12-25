@@ -946,7 +946,7 @@ export const en = {
   'start.ride.summary': 'Rough shape: {parts}.',
   'start.ride.over': 'Your plan allows classes of up to {minutes} minutes.',
   'start.ride.shorten': 'Make it {minutes} minutes',
-  'start.read.label': 'We read',
+  'start.read.label': 'So far',
   'start.read.chose': 'We chose',
   'start.read.hint': 'Length, climbs, sprints, music. Leave out what you like.',
   'start.read.change': 'Change {value}',

@@ -2035,7 +2035,7 @@ const sv: Catalogue = {
   'start.ride.summary': 'Grov skiss: {parts}.',
   'start.ride.over': 'Din plan tillåter pass på upp till {minutes} minuter.',
   'start.ride.shorten': 'Gör det {minutes} minuter',
-  'start.read.label': 'Vi läser',
+  'start.read.label': 'Hittills',
   'start.read.chose': 'Vi valde',
   'start.read.hint': 'Längd, backar, sprintar, musik. Utelämna vad du vill.',
   'start.read.change': 'Ändra {value}',

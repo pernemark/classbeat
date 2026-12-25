@@ -4,6 +4,7 @@ import { MOWL_ID, SPOTIFY_ID, SPOTIFY_STATUS_OK, connectionsBody } from '../test
 import { fakeApi, json } from '../test/fakeApi'
 import { SESSION_ROUTES, jobBody } from '../test/jobFixtures'
 import { renderAt } from '../test/render'
+import { LOCALES, SPORTS } from '../test/rideSentences'
 
 // #1662: the ride under the form of /classes/new, in both flows. The browser's own undo and the layout are
 // e2e/tests/start-ride.spec.ts. The API is faked; nothing here reaches a network.
@@ -22,7 +23,7 @@ const box = () => screen.findByLabelText<HTMLTextAreaElement>('Describe your cla
 const type = async (words: string) => {
   fireEvent.change(await box(), { target: { value: words } })
 }
-const read = () => within(screen.getByRole('list', { name: 'We read' }))
+const read = () => within(screen.getByRole('list', { name: 'So far' }))
 const ask = () => screen.queryByRole('group', { name: 'Which music?' })
 
 afterEach(() => {
@@ -139,6 +140,39 @@ describe.each([
       expect(api.to('POST', '/api/jobs')).toHaveLength(1)
     })
     expect(api.to('POST', '/api/jobs')[0]?.body).toMatchObject({ input: { request: '3 climbs', music_override: { source: 'none' } } })
+  })
+
+  it('shows and sends the sport the words name, whatever else they refuse', async () => {
+    const api = fakeApi({ ...routes(composer), 'POST /api/jobs': () => json({ detail: { reason: 'class_busy' } }, 409) })
+    renderAt('/classes/new')
+    await box()
+    let sent = 0
+    // two runs and two rides of each language, with the reviews' first
+    for (const [words, sport] of LOCALES.flatMap((locale) =>
+      (['running', 'cycling'] as const).flatMap((one) => SPORTS[locale].filter(([, named]) => named === one).slice(0, 2)),
+    )) {
+      await type(words)
+      if (composer) expect(screen.getByRole('combobox', { name: 'Sport' }), words).toHaveValue(sport)
+      else expect(within(screen.getByRole('group', { name: 'Sport' })).getByRole('button', { name: 'Running' }), words).toHaveAttribute('aria-pressed', String(sport === 'running'))
+      // a run is offered no "No music", which would be sent
+      await waitFor(() => {
+        const none = screen.queryByTestId('music-ask')
+        if (sport === 'running' && none !== null) expect(within(none).queryByRole('button', { name: 'No music' })).toBeNull()
+      })
+      fireEvent.click(await screen.findByRole('button', { name: startName }))
+      sent += 1
+      await waitFor(() => {
+        expect(api.to('POST', '/api/jobs')).toHaveLength(sent)
+      })
+      expect(api.to('POST', '/api/jobs').at(-1)?.body).toEqual({
+        kind: 'interpret_request',
+        input: { request: words, mowl_connection_id: MOWL_ID, spotify_connection_id: SPOTIFY_ID },
+      })
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: startName })).toBeEnabled()
+      })
+    }
+    expect(sent).toBe(12)
   })
 
   it('lets the sport follow the words that are read, also after a tap on the sport', async () => {

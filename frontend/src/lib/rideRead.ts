@@ -1,6 +1,9 @@
 // What the instructor's words say about the ride, in en, sv and da (ADR 0043 section 5). Pure: no
 // React, storage, catalogue or API. It is not the reading: `interpret_request` decides.
 //
+// It cannot know every way to say something, and the page does not promise so ("So far"). It is held to the
+// sentences in `test/rideSentences`; the sport alone changes what the page sends, so any doubt leaves a run a run.
+//
 // Missing a wish is fine, a wrong reading is not (`rideClause`): a number tied to its field is read
 // unless a known sign of doubt stands by it; a bare word only from a clause of known words.
 //
@@ -19,7 +22,6 @@ import type { Field } from './rideListed'
 import { inOrder, readers } from './rideOrder'
 import { readParts } from './rideParts'
 import type { Mentions } from './ridePlaces'
-import { denied } from './rideRetract'
 import { isBuild, isSteady, readEffort, readMusic, wished } from './rideWishes'
 import type { Effort } from './rideWords'
 import { namedSport, type Sport } from './sportWords'
@@ -51,18 +53,20 @@ export interface Read {
   clauses: Clause[]
 }
 
-/** The sport the words name, but not from words that refuse the run ("not a run"). */
-function readSport(all: Clause[]): Sport {
-  const refused = all.some(({ words }) => words.some((word, i) => namedSport(word) === 'running' && denied(words, i)))
-  return refused ? 'cycling' : namedSport(all.map(({ words }) => words.join(' ')).join(' '))
-}
+/** The last text read: the sketch and the sport select both ask for the one in the box, on every key. */
+let last: { text: string; read: Read } | null = null
 
 export function readPlaces(text: string): Read {
+  if (last?.text !== text) last = { text, read: readAnew(text) }
+  return last.read
+}
+
+function readAnew(text: string): Read {
   const all = inOrder(text)
   const reads = readers(all)
   /** The clauses a field is read from. */
   const of = (field: Field) => all.filter((_, i) => reads(field, i))
-  const out: RideReading = { sport: readSport(of('sport')) }
+  const out: RideReading = { sport: namedSport(of('sport').map(({ words }) => words)) }
   const length = readLength(of('length'))
   if (length !== null) out.length = length.minutes
   const { parts, mentions } = readParts(all, reads)
@@ -77,4 +81,4 @@ export function readPlaces(text: string): Read {
   return { reading: out, mentions, clauses: all }
 }
 
-export const readRide = (text: string): RideReading => readPlaces(text).reading
+export const readRide = (text: string): RideReading => ({ ...readPlaces(text).reading })
