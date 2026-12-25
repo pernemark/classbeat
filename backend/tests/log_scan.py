@@ -1,13 +1,13 @@
 """Test helper (#1672): reads our code for what its log lines are given.
 
 A list of what is allowed, by kind (``log_scan_names``): fixed words, an error itself (the formatter
-writes it by ``log_error_policy``), a value that is listed with the object it is read from, a listed
-call, and what is worked out from these. Anything else is refused, so every text put together is. A
-name is what it was given in its function, by the same rules. A request's part is refused wherever
-it stands in a log call, also where it is only looked at.
+writes it by ``log_error_policy``), a value listed with the object it is read from, a listed call,
+and what is worked out from these. Anything else is refused, so every text put together is. A name
+is what it was given in its function, by the same rules. A request's part is refused wherever it
+stands in a log call, also where it is only looked at.
 
-Not seen by the scan: a text that comes from a parameter, from another function's result (one that is
-not awaited is refused when it was given a text), from a name bound by ``match``, or from a name
+Not seen by the scan: a text that comes from a parameter, from another function's result (one that
+is not awaited is refused when it was given a text), from a name bound by ``match``, or from a name
 that is imported or set by another function. Nor is a log method called by another name, or what
 class a listed object has: it is known by how the code writes it. Such a text is written as it is,
 so whoever writes or reviews the line has to look where the value comes from.

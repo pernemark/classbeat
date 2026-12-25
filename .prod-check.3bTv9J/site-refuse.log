@@ -1,0 +1,1 @@
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: line 56: a directive the check does not know: a site file holds only what the sample has and settings known to write no log (#1672)

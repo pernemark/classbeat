@@ -1,0 +1,5 @@
+services:
+  p:
+    image: busybox
+    environment: {CHECK_ENV_READ: '1'}
+    env_file: '/home/user/classbeat/.claude/worktrees/agent-abaa4c52ca6696c73/.prod-check.3bTv9J/owner.env'

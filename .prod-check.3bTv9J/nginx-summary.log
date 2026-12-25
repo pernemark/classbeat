@@ -1,0 +1,6 @@
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: nginx -t: emerg at line 1 of the site config
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: nginx -t: emerg at line 1 of the site config
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: nginx -t: emerg at line 1 of the site config
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: nginx -t: emerg at line 1 of the site config
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: nginx -t: emerg at line 1 of the site config
+check-prod-compose: docs/runbooks/swag-classbeat.subdomain.conf: nginx -t: 2 more error lines

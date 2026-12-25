@@ -1,0 +1,1 @@
+check-prod-compose: not on the allow-list of compose keys (check_keys in scripts/check-prod-compose.sh): services.spy 

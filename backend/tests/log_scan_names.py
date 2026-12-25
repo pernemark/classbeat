@@ -86,6 +86,7 @@ PAIRS = {
     "run.lease.job_id",
     "self._dropped",
     "self.lease.job_id",
+    "self.run.lease.job_id",
     "step.accept_with_warning",
     "step.replace",
     "verdict.verdict",

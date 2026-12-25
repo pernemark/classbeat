@@ -1,0 +1,4 @@
+services:
+  spy:
+    image: busybox
+    logging: {driver: json-file, options: {max-size: 10m}}

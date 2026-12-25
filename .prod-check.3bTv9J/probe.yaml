@@ -1,0 +1,4 @@
+services:
+  p:
+    image: busybox
+    env_file: ./probe.env
