@@ -26,7 +26,9 @@ for (const theme of ['dark', 'light']) {
       clip: { x: Math.floor(box.x) - 2, y: Math.round(box.y + box.height / 5), width: Math.ceil(box.width) + 4, height: 1 },
       animations: 'disabled',
     })
-    const red = await page.evaluate(async (png) => {
+    // Read on a blank page: the site's own policy refuses `data:` pictures.
+    const blank = await page.context().newPage()
+    const red = await blank.evaluate(async (png) => {
       const image = new Image()
       image.src = `data:image/png;base64,${png}`
       await image.decode()

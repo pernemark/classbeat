@@ -86,10 +86,12 @@ export function defineTakeoverCells(lang: GateLanguage): void {
           const coloursBefore = await zoneColours(page)
           const h1Before = await page.locator('#root h1').textContent()
           expect(before.h1).not.toBeNull()
-          if (path.startsWith('/examples/')) {
-            expect(before.chart).not.toBeNull()
+          if (path.startsWith('/examples/')) expect(before.chart).not.toBeNull()
+          // The landing page's small profile and an example's chart are rides.
+          if (path === '' || path.startsWith('/examples/')) {
             expect(coloursBefore.length).toBeGreaterThan(0)
-            expect(coloursBefore.every((c) => c !== '' && c !== 'rgb(0, 0, 0)')).toBe(true)
+            const unpainted = ['', 'none', 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)']
+            expect(coloursBefore.filter((c) => unpainted.includes(c))).toEqual([])
           }
 
           // English text: a scratch page parses the English page; the prerendered page must hold none
