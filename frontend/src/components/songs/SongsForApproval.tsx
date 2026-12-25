@@ -75,7 +75,7 @@ function Approval({
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   // Approving the same list twice is answered with the job as it is (`jobs/approval.py`), and the job says
   // whether it was approved.
-  const approval = useCheckedWrite<Job>({ read: () => getJob(job.id), holdBack: 'left' })
+  const approval = useCheckedWrite<Job>({ read: () => getJob(job.id) })
   const [marks, setMarks] = useState<ReadonlySet<number>>(new Set())
   const [note, setNote] = useState('')
   // The notices sit at the top of a long page, the button in the bar: bring a new one into view.

@@ -22,13 +22,14 @@ export interface DecisionOptions {
  * The two buttons of an undecided external write (ADR 0005 section 7). Check again only reads at the
  * provider; Do it anyway records the user's word that nothing arrived, so that it may be done again. With no
  * answer the operation is read: a decision is never sent twice without knowing that the first one did not
- * count, because by then the same row may stand for a newer write (`operations/user.py`).
+ * count, because by then the same row may stand for a newer write (`operations/user.py`). For the same reason
+ * Do it anyway is not sent any more once its panel is gone: the question is still there for who comes back.
  */
 export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
   const asked = useRef('')
   const presses = useRef(0)
   const [gone, setGone] = useState<CatalogueKey | null>(null)
-  const write = useCheckedWrite<Operation | null>({ read: () => getOperation(asked.current), sure: true, holdBack: 'left' })
+  const write = useCheckedWrite<Operation | null>({ read: () => getOperation(asked.current), sure: true })
 
   const decide = (which: Decision, operation: Operation) => {
     asked.current = operation.id
@@ -62,6 +63,7 @@ export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
           if (mine === presses.current) setGone(found)
         },
         describe,
+        whileShown: which !== 'check',
       },
     )
   }

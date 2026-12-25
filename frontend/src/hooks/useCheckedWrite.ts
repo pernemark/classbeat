@@ -3,7 +3,7 @@ import { ApiError } from '../api/client'
 import type { Listener } from '../api/deadline'
 import { useSession } from '../auth/SessionContext'
 import { useLook } from './useLook'
-import { useWrite, type SendOptions, type Sent, type Turn, type WriteOptions } from './useWrite'
+import { useWrite, type SendOptions, type Sent, type Turn } from './useWrite'
 
 export interface CheckedOptions<S> {
   /** Reads the state the writes change. */
@@ -12,11 +12,9 @@ export interface CheckedOptions<S> {
   show?: (seen: S) => void
   /** The server makes a repeat harmless only once the first one is known not to have gone through. */
   sure?: boolean
-  /** See `WriteOptions`. */
-  holdBack?: WriteOptions['holdBack']
 }
 
-export interface CheckedSend<T, S> extends Pick<SendOptions<T>, 'spent' | 'describe'> {
+export interface CheckedSend<T, S> extends Pick<SendOptions<T>, 'spent' | 'describe' | 'whileShown'> {
   /** What is sent, for a repeat of the same: the id, the code. */
   about?: string
   /** Whether the state that was read shows that the write went through. */
@@ -38,8 +36,8 @@ export const isGone = (error: unknown) => error instanceof ApiError && error.sta
  * the page reads the state instead of guessing: when that shows the change, it counts as done; else the
  * user is told what was seen (`WriteUnknown`), and may send it again only when no answer can come any more.
  */
-export function useCheckedWrite<S>({ read, show, sure = false, holdBack }: CheckedOptions<S>) {
-  const write = useWrite({ repeat: 'lost', holdBack })
+export function useCheckedWrite<S>({ read, show, sure = false }: CheckedOptions<S>) {
+  const write = useWrite({ repeat: 'lost' })
   const { refresh } = useSession()
   const { verdict, look, forget } = useLook<S, 'not'>(async () => {
     try {
@@ -58,7 +56,7 @@ export function useCheckedWrite<S>({ read, show, sure = false, holdBack }: Check
 
   const send = async <T,>(
     task: (listener: Listener, turn: Turn) => Promise<T>,
-    { about = '', went, already, done, spent, describe }: CheckedSend<T, S>,
+    { about = '', went, already, done, spent, describe, whileShown }: CheckedSend<T, S>,
   ): Promise<Sent> => {
     if (busy) return 'shut'
     let mine = 0
@@ -99,6 +97,7 @@ export function useCheckedWrite<S>({ read, show, sure = false, holdBack }: Check
         },
         spent,
         describe,
+        whileShown,
       },
     )
     if (mine === turn.current && (sent === 'refused' || sent === 'stale')) forget()

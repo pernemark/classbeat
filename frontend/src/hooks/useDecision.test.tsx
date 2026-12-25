@@ -77,7 +77,10 @@ afterEach(() => {
 })
 
 describe.each(PANELS)('$name', (one) => {
-  it.each([['Check again', null], ['Do it anyway', one.yes]])('%s: is not decided when the page is left during the session read before it', async (first, yes) => {
+  it.each([
+    ['Check again', ['check-again'], null],
+    ['Do it anyway', [], one.yes],
+  ])('%s, when the page is left during the session read before it: sends %j', async (first, then, yes) => {
     const session = heldSession(SIGNED_IN)
     const { sent } = await panel(one, { [CHECK]: lost, [ANYWAY]: lost, 'GET /api/auth/session': session.route })
     if (yes !== null) await press(first)
@@ -86,19 +89,41 @@ describe.each(PANELS)('$name', (one) => {
     await goTo('/en/nowhere')
     cleanup() // the panel is mounted alone, without the pages
     await session.give()
-    expect(sent()).toEqual([])
+    expect(sent()).toEqual(then)
   })
 
-  it('is decided after that read when the panel was only closed, and when it stays', async () => {
-    for (const close of [cleanup, () => undefined]) {
-      const session = heldSession(SIGNED_IN)
-      const { sent } = await panel(one, { [CHECK]: lost, 'GET /api/auth/session': session.route })
-      session.hold()
-      await press('Check again')
-      close()
-      await session.give()
-      expect(sent()).toEqual(['check-again'])
+  it('Do it anyway is sent after that read when the page stays', async () => {
+    const session = heldSession(SIGNED_IN)
+    const { sent } = await panel(one, { [ANYWAY]: lost, 'GET /api/auth/session': session.route })
+    await press('Do it anyway')
+    session.hold()
+    await press(one.yes)
+    await session.give()
+    expect(sent()).toEqual(['do-it-anyway'])
+  })
+
+  it('Do it anyway, left during that read and decided again after coming back, is not sent a second time about a newer write', async () => {
+    const session = heldSession(SIGNED_IN)
+    let state = 'uncertain'
+    const decided: Handler = () => {
+      state = 'failed'
+      return json(row(one.kind, state))
     }
+    const routes = { [ANYWAY]: decided, 'GET /api/auth/session': session.route }
+    await panel(one, routes)
+    await press('Do it anyway')
+    session.hold()
+    await press(one.yes)
+    cleanup()
+    session.release()
+    const { sent } = await panel(one, routes)
+    await press('Do it anyway')
+    await press(one.yes)
+    expect(state).toBe('failed')
+    state = 'uncertain' // the next save took the same row over, and has no answer either
+    await session.give()
+    expect(sent()).toEqual(['do-it-anyway'])
+    expect(state).toBe('uncertain')
   })
 
   it('is not decided twice while the first answer can still come', async () => {

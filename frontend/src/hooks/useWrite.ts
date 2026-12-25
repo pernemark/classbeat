@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../api/messages'
 import { OutcomeUnknownError, SupersededError, type Listener } from '../api/deadline'
 import { useAction } from '../components/forms'
-import { splitPath } from '../router/paths'
 
 export interface WriteOptions {
   /**
@@ -14,13 +13,6 @@ export interface WriteOptions {
   repeat?: boolean | 'lost'
   /** Which failures say nothing about whether the write happened. */
   isUnknown?: (error: unknown) => boolean
-  /**
-   * A press has to wait before its request goes out, at last for the session read before every write
-   * (`Listener.still`). It is not sent any more when a newer one took its place meanwhile, or (`'left'`) when its
-   * page was left. A part of the page that is gone (a dialog that closes at the press, a panel the page no longer
-   * shows) keeps nothing back, unless it says so (`'closed'`). Without this every press is sent.
-   */
-  holdBack?: 'left' | 'closed'
 }
 
 export interface SendOptions<T> {
@@ -37,6 +29,12 @@ export interface SendOptions<T> {
   unknown?: () => void
   /** The text of a refusal; `doubt`: an earlier send of this form may have gone through. Null says nothing. */
   describe?: (error: unknown, doubt: boolean) => string | null
+  /**
+   * Not sent any more when the part of the page it was pressed in went away while it waited for the session read
+   * before it. Only for a write that the user, back on the page, could do a second time by pressing again: its key
+   * went with the part, or the server cannot tell the late one from a decision about something newer.
+   */
+  whileShown?: boolean
 }
 
 /**
@@ -50,9 +48,6 @@ export type Sent = 'done' | 'refused' | 'unknown' | 'stale' | 'shut'
 
 type State = 'idle' | 'waiting' | 'late' | 'lost'
 
-/** The page in the address, whatever its language. */
-const pageNow = () => splitPath(window.location.pathname).path
-
 const isLost = (error: unknown) => error instanceof OutcomeUnknownError
 
 /**
@@ -60,16 +55,18 @@ const isLost = (error: unknown) => error instanceof OutcomeUnknownError
  * (`RequestOptions.listener`). It is never given up: the deadline ends the waiting, `unknown` says so,
  * and an answer that still comes is used unless a newer send or another page has taken over. The page
  * says what may have happened (`UnknownNotice`); what is safe to do next is the caller's to know.
+ *
+ * Nearly every write waits for a session read before its request goes out (`api/client.ts` `send`). A press is
+ * sent after it also when the page was left meanwhile, since the user did ask for it (but see `whileShown`), and
+ * not when a newer one took its place (`Listener.still`).
  */
-export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: WriteOptions = {}) {
+export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = {}) {
   const action = useAction()
   const { run } = action
   const [state, setState] = useState<State>('idle')
   const shut = useRef(false)
   const attempt = useRef(0)
   const mounted = useRef(true)
-  /** The page that was in the address when this part went away. */
-  const goneTo = useRef('')
   /** The outcome of the last send is unknown now; and whether that was ever so when another was sent. */
   const unsettled = useRef(false)
   const doubt = useRef(false)
@@ -83,7 +80,6 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
     mounted.current = true
     return () => {
       mounted.current = false
-      goneTo.current = pageNow()
     }
   }, [])
 
@@ -95,13 +91,11 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
       unsettled.current = false
       const mine = ++attempt.current
       const current = () => mine === attempt.current && mounted.current
-      const page = pageNow()
-      const left = () => !mounted.current && (goneTo.current !== page || pageNow() !== page)
       const turn = () => {
         if (!current()) throw new SupersededError()
       }
       const still = () => {
-        if (holdBack === 'closed' || mine !== attempt.current || left()) turn()
+        if (options.whileShown === true || mine !== attempt.current) turn()
       }
       let told = false
       const spend = () => {
@@ -135,7 +129,7 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
               if (late) doubtIt('late')
               else settled()
             }
-            if (holdBack !== undefined) listener.still = still
+            listener.still = still
             answer = await task(listener, turn)
           } catch (error) {
             const lost = lostBy.current(error)
@@ -171,7 +165,7 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
       )
       return result
     },
-    [run, repeat, holdBack],
+    [run, repeat],
   )
 
   /** The page found out by itself what became of the write: it is over, and an answer that still comes is stale. */

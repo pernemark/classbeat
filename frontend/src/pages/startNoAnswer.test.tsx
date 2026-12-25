@@ -50,6 +50,8 @@ interface Case {
   button: string
   /** What the notice says besides the button to press. */
   says?: RegExp
+  /** It first stops the old list, and that is what waits for the session: left by then, nothing is started. */
+  stopsFirst?: boolean
   lands: string
 }
 
@@ -174,6 +176,7 @@ const CASES: Case[] = [
     kept: () => { holds(/What to change/, 'More rock') },
     button: 'Ask for changes',
     says: /These songs may already be stopped/,
+    stopsFirst: true,
     lands: `/en/jobs/${NEW_JOB.id}`,
   },
   {
@@ -327,6 +330,19 @@ const answer = (job: { id: string; state: string }, status: number): Handler => 
   return json(kind === undefined ? made : { ...made, kind }, status)
 }
 const STARTED = answer(NEW_JOB, 201)
+/** One job per key, and a key with something else is refused, as the server does it (`jobs/user.py create`). */
+function keyed() {
+  const jobs = new Map<string | null, string>()
+  const start: Handler = (body, headers) => {
+    const key = headers.get('Idempotency-Key')
+    const of = JSON.stringify(body)
+    const known = jobs.get(key)
+    if (known === undefined) jobs.set(key, of)
+    else if (known !== of) return reason(409, 'idempotency_mismatch')
+    return answer(NEW_JOB, known === undefined ? 201 : 200)(body, headers)
+  }
+  return { start, jobs }
+}
 /** The job an earlier press made: the server answers its key with it for ever, with 200 (`jobs/routes.py`). */
 const OLD_JOB = { ...NEW_JOB, id: '99999999-9999-4999-8999-999999999999' }
 const earlier = (state: string) => answer({ ...OLD_JOB, state }, 200)
@@ -385,14 +401,40 @@ describe.each(CASES)('$name', (one) => {
     expect(window.location.pathname).toBe(one.lands)
   })
 
-  it('left during the session read before it: starts nothing', async () => {
+  const alone = one.stopsFirst ? 0 : 1
+  it(`left during the session read before it: starts ${String(alone)} times, and leaves the user where they are`, async () => {
     const session = heldSession(SIGNED_IN)
     const { sent } = await begin(one, STARTED, session, true)
     await goTo('/en/nowhere')
+    expect(sent()).toHaveLength(0)
     await session.give()
     await pass(1000)
-    expect(sent()).toHaveLength(0)
+    expect(sent()).toHaveLength(alone)
     expect(window.location.pathname).toBe('/en/nowhere')
+  })
+
+  it('left during that read, back, and pressed again before the first went out: one job', async () => {
+    const session = heldSession(SIGNED_IN)
+    const server = keyed()
+    const { sent } = await begin(one, server.start, session, true)
+    await goTo('/en/nowhere')
+    session.release()
+    await goTo(one.url)
+    await pass(1000)
+    await one.fill?.()
+    await settle()
+    expect(sent()).toHaveLength(0)
+    await press(exactly(one.button))
+    expect(sent()).toHaveLength(1)
+    expect(window.location.pathname).toBe(one.lands)
+    await session.give()
+    await pass(1000)
+    expect(sent()).toHaveLength(1 + alone)
+    const [second, first = second] = sent()
+    expect(first?.headers.get('Idempotency-Key')).toBe(second?.headers.get('Idempotency-Key'))
+    expect(first?.body).toEqual(second?.body)
+    expect(server.jobs.size).toBe(1)
+    expect(window.location.pathname).toBe(one.lands)
   })
 
   it('left, and back while its job still runs: goes to that job', async () => {
