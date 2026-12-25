@@ -115,4 +115,11 @@ export const workspaceEn = {
   'cw.music.consent.title': 'Before the song search',
   'cw.music.consent.body': 'classbeat keeps one public working playlist in your Spotify account with candidate songs and links it in MOWL, so your class can be timed to it. classbeat analyses the songs. For each song it uses the following: the title, artists, length, the explicit-lyrics flag from Spotify and a code derived from the song’s Spotify track id. It analyses the same recording from a source other than Spotify. The final playlist and the workout are created only when you approve.',
   'composer.spotify.later': 'Songs need Spotify. You can connect it after the sketch.',
+  // Before MOWL is connected (ADR 0043 section 6).
+  'start.mowl.later': 'Nothing to connect yet. See your class first. We ask for MOWL when you want songs or want to save.',
+  'connect.mowl.songs': 'Finding songs needs your MOWL account. Your class waits here while you connect it.',
+  'connect.mowl.design': 'Designing this class needs your MOWL account, because that is where the finished class is saved. It waits here while you connect.',
+  'connect.mowl.playlists': 'You can choose your own playlists once MOWL is connected.',
+  'connect.mowl.press': 'Everything is connected. Your class is as you left it.',
+  'connect.mowl.find': 'Find songs',
 }

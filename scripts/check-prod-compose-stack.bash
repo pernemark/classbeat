@@ -119,6 +119,8 @@ check_common() {
     || fail "the listing lags are unset by default on web and worker (the owner measures them)" || return 1
   q '.services.worker.environment.CLASSBEAT_WORKER_CONCURRENCY == "2"' \
     || fail "the worker's concurrency is 2 by default" || return 1
+  q '.services.web.environment.CLASSBEAT_SKETCH_WITHOUT_MOWL == "invite_only"' \
+    || fail "a class before MOWL is for invited users only by default (the owner sets SKETCH_WITHOUT_MOWL in .env)" || return 1
   q '.services.web.environment.CLASSBEAT_MOWL_QR_ENABLED == "true"' \
     || fail "the MOWL QR sign-in must be on by default (ADR 0028)" || return 1
   # On by default (the dummy render sets no TURNSTILE_ENABLED; "false" is the owner's own emergency

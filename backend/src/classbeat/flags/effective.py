@@ -68,7 +68,12 @@ def environment_signup_held(settings: Settings) -> HeldReason | None:
 
 async def signup_mode(db: AsyncSession, settings: Settings) -> SignupMode:
     """The stricter of the environment's mode and the stored ``signup_mode``."""
-    return core.stricter_signup(environment_signup_mode(settings), await _stored(db, "signup_mode"))
+    return await stricter_signup_mode(db, environment_signup_mode(settings))
+
+
+async def stricter_signup_mode(db: AsyncSession, environment: SignupMode) -> SignupMode:
+    """``signup_mode`` for a caller that keeps the environment's mode, not the settings."""
+    return core.stricter_signup(environment, await _stored(db, "signup_mode"))
 
 
 async def song_picking(db: AsyncSession, environment_on: bool) -> SongPicking:

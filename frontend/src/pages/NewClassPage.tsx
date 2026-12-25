@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useT } from '../i18n/I18n'
 import { SourceGate } from '../components/newclass/SourceGate'
-import { ComposerScreen } from '../components/start/ComposerScreen'
+import { ComposerScreen, withoutMowlSource } from '../components/start/ComposerScreen'
 import type { Handed } from '../components/start/handed'
 import { StartScreen } from '../components/start/StartScreen'
 import { RequireAuth } from '../components/RequireAuth'
@@ -42,7 +42,7 @@ export function NewClassPage() {
           <h1 className="m-0 font-display text-4xl font-extrabold leading-none sm:text-5xl">{t('newclass.title')}</h1>
           <p className="m-0 max-w-[32.5rem] text-[0.9375rem] leading-normal text-muted sm:text-[1.0625rem] lg:max-w-none">{t('start.hero.intro')}</p>
         </header>
-        <SourceGate>
+        <SourceGate withoutMowl={({ songs }) => <ComposerScreen source={withoutMowlSource(songs)} handed={handed} />}>
           {(source) =>
             source.composerFlow ? (
               <ComposerScreen source={source} handed={handed} />

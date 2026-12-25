@@ -62,7 +62,7 @@ from classbeat.agent.running import design_stage_for
 from classbeat.config import Settings
 from classbeat.context import UserContext
 from classbeat.crypto.keks import KeyRing
-from classbeat.design import kind_music, mixadmit, music_kind, revision, sport
+from classbeat.design import kind_music, mixadmit, music_kind, revision, sport, without_mowl
 from classbeat.design.interpreted import with_interpretation
 from classbeat.design.kind_music_step import music_step as music_step
 from classbeat.design.kind_nomusic import run_no_music
@@ -92,10 +92,11 @@ STAGES: Final = ("music", "design")
 
 class DesignDraftInput(ModelJobInput):
     CONNECTIONS: ClassVar[tuple[str, ...]] = ("mowl",)
+    OPTIONAL_CONNECTIONS: ClassVar[frozenset[str]] = frozenset({"mowl"})  # a sketch only
 
     brief: Brief
     music: MusicChoice
-    mowl_connection_id: UUID
+    mowl_connection_id: UUID | None = None  # ``_only_a_sketch_without_mowl``
     # Set by the Swedebeat hand-off (ADR 0016 section 7). A browser sending it is refused.
     handoff_id: UUID | None = None
     # Set by the interpretation hand-off for a playlist stored with no Spotify connection before
@@ -109,6 +110,14 @@ class DesignDraftInput(ModelJobInput):
     def _brief_fits_the_class(self) -> Self:
         if jsonb_size(self.brief.stored()) > revision.MAX_BRIEF_BYTES:
             raise ValueError("the brief is too long")
+        return self
+
+    @model_validator(mode="after")
+    def _only_a_sketch_without_mowl(self) -> Self:
+        """ADR 0043 section 6: only the sketch, which calls nothing, may have no connection. A
+        browser may not send ``mode``, so its design always needs one."""
+        if self.mowl_connection_id is None and self.mode != "sketch":
+            raise ValueError("only a sketch is designed without a MOWL connection")
         return self
 
     @model_validator(mode="after")
@@ -192,6 +201,10 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitt
     refused = await sport.admit_brief(db, ctx, parsed.brief, parsed.class_id)
     if refused is not None:
         return refused
+    if parsed.mowl_connection_id is None:  # a sketch (the model); ADR 0043 section 6
+        refused = await without_mowl.refusal(db, ctx)
+        if refused is not None:
+            return refused
     refused = await kind_music.admit_music_choice(
         db,
         ctx,
@@ -224,6 +237,8 @@ async def run(job_run: JobRun) -> Complete:
     if isinstance(given.music, NoMusicChoice):
         music_kind.serve_model(model, sketch=given.mode == "sketch")  # #527, #1543
         return await run_no_music(job_run, given, model)  # soundless, or a sketch (ADR 0038)
+    if given.mowl_connection_id is None:
+        raise JobFailure("not_connected")  # not reached: the model lets only a sketch through
     await job_run.stage("music")
     step, timing = await music_step(job_run, runtime, given.music, given.mowl_connection_id)
     handed_over = False  # the outcome's ``release`` closes the step from then on

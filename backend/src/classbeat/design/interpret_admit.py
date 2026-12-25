@@ -4,7 +4,9 @@ out of ``classbeat.design.interpret_kind`` (which re-exports the input models).
 **Admit** (``POST /api/jobs``, in the create transaction, under the owner lock, after the generic
 checks: the MOWL connection is the user's current one, the per-user limit), reading only, in this
 order: the plan's gates and the route key (``with_plan``: the request has no brief to check yet),
-``not_connected`` for a Spotify connection id that is not the user's current one, then the period's
+``not_connected`` for a Spotify connection id that is not the user's current one, the same for a
+request with no MOWL connection unless this user may start without one (``without_mowl``, ADR 0043
+section 6) and for a SwedeBeat mix without it, then the period's
 cost cap (``quota.check_cost``, 409 ``quota`` ``cost``). It then resolves, as server fields, what
 the interpreter may be offered (and refuses ``needs_spotify``, or ``song_picking_unavailable`` when
 song picking is off for the user, before any model call and with no credit, a request that has no
@@ -40,6 +42,7 @@ from classbeat.design import (
     limits,
     mixadmit,
     revision,
+    without_mowl,
 )
 from classbeat.design.interpret_music_policy import no_music_reason, without_spotify_is_refused
 from classbeat.design.kind import NoMusicChoice, SpotifyMusicChoice, SwedebeatMusicChoice
@@ -67,12 +70,15 @@ MusicOverride = Annotated[
 
 class InterpretRequestInput(ModelJobInput):
     CONNECTIONS: ClassVar[tuple[str, ...]] = ("mowl",)
+    OPTIONAL_CONNECTIONS: ClassVar[frozenset[str]] = frozenset({"mowl"})  # ADR 0043 section 6
 
     request: Request
     music_override: MusicOverride | None = None
     music_sources: MusicSources | None = None
     sport_override: Sport | None = None
-    mowl_connection_id: UUID
+    # None: read without the names of the user's playlists (``without_mowl``), for good: the worker
+    # never looks for a connection made since.
+    mowl_connection_id: UUID | None = None
     spotify_connection_id: UUID | None = None
     title: Title | None = None
     # Server fields, set only by ``admit``.
@@ -122,6 +128,12 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitt
     spotify = parsed.spotify_connection_id
     if spotify is not None and ctx.connection("spotify") != spotify:
         return Refused("not_connected")
+    alone = parsed.mowl_connection_id is None  # ADR 0043 section 6
+    if alone:
+        if isinstance(parsed.music_override, SwedebeatMusicChoice):
+            return Refused("not_connected")  # a mix is read through MOWL
+        if (refused := await without_mowl.refusal(db, ctx)) is not None:
+            return refused
     if parsed.reread_of is not None and (refused := await _reread_refusal(db, ctx, parsed)):
         return refused
     composing = await composer.composer_available(db, ctx)
@@ -131,8 +143,10 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitt
     sports = list(ALL_SPORTS)  # running is always available (ADR 0018 Amendment 6, #1544)
     picking = await song_picking(db, ctx)
     pick_ready = spotify is not None and picking
-    mixes = await mixadmit.flag_on(db, mixadmit.current().enabled) and await _uses_swedebeat(
-        db, ctx
+    mixes = (
+        not alone
+        and await mixadmit.flag_on(db, mixadmit.current().enabled)
+        and await _uses_swedebeat(db, ctx)
     )
     override = parsed.music_override
     if spotify is None and without_spotify_is_refused(

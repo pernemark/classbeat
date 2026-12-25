@@ -163,6 +163,11 @@ export function ReadingQuestions({
       }}
     >
       <p className="m-0 text-[0.9375rem]">{t('interp.confirm.intro')}</p>
+      {confirm.playlistsLater === true ? (
+        <p className="m-0 text-[0.9375rem]" data-testid="playlists-later">
+          {t('connect.mowl.playlists')}
+        </p>
+      ) : null}
       {confirm.rereadFailed ? <Notice kind="error">{t('interp.confirm.rereadFailed')}</Notice> : null}
       {questions.map((question, index) => (
         <QuestionBlock

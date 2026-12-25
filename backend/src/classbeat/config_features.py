@@ -84,6 +84,11 @@ class FeatureSettings(BaseSettings):
     # only a stored admin flag ``composer_flow`` of ``on`` turns it on under it. Not set in
     # ``compose.prod.yaml`` until the owner's live check (``scripts/check-prod-compose.sh``).
     composer_flow: bool = False
+    # ADR 0043 section 6 (#1664): who may write and sketch a class before connecting MOWL.
+    # ``invite_only`` (the default): everyone, but only while sign-up needs an invite; ``always``;
+    # ``never`` (MOWL first, as before). Opening sign-up (``public_signup``) therefore does not by
+    # itself open model calls to people with no MOWL account: that is this setting, the owner's.
+    sketch_without_mowl: Literal["invite_only", "always", "never"] = "invite_only"
     # Soundless classes have no switch (ADR 0007 amendment of 2026-11-27, #1543): "No music" is
     # always a choice. An environment that still sets the retired variable is ignored
     # (``extra="ignore"``).

@@ -12,6 +12,10 @@ and ``classbeat.connections`` reports it ``connected``. ``design_draft`` (D1) is
         music: ...
         mowl_connection_id: UUID
 
+A provider named in ``OPTIONAL_CONNECTIONS`` too may be left out (``UUID | None``): only ``mowl``,
+only for the three kinds of ``jobs.without_mowl_policy`` (ADR 0043 section 6). An id that is given
+is checked like any other; one that is not is no connection at all, and is never looked up.
+
 Kinds whose input model is not a ``JobInput`` are not creatable through the API.
 
 A **model job**'s input is a ``ModelJobInput``: it also carries ``route_key`` (ADR 0012 section
@@ -55,6 +59,7 @@ class JobInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     CONNECTIONS: ClassVar[tuple[str, ...]] = ()
+    OPTIONAL_CONNECTIONS: ClassVar[frozenset[str]] = frozenset()
     # Fields only the server sets, whatever the kind: the jobs API refuses a body naming one.
     SERVER_FIELDS: ClassVar[frozenset[str]] = frozenset()
 
@@ -68,7 +73,8 @@ class JobInput(BaseModel):
             if provider not in PROVIDERS:
                 raise TypeError("CONNECTIONS names an unknown provider")
             field = cls.model_fields.get(f"{provider}_connection_id")
-            if field is None or field.annotation is not UUID:
+            wanted = (UUID | None) if provider in cls.OPTIONAL_CONNECTIONS else UUID
+            if field is None or field.annotation != wanted:
                 raise TypeError("each provider in CONNECTIONS needs <provider>_connection_id")
 
     @model_validator(mode="after")
@@ -78,8 +84,14 @@ class JobInput(BaseModel):
         return self
 
     def connection_ids(self) -> dict[str, UUID]:
-        """The connection id the job uses per provider of ``CONNECTIONS``."""
-        return {p: getattr(self, f"{p}_connection_id") for p in self.CONNECTIONS}
+        """The connection id the job uses per provider of ``CONNECTIONS``; an optional one that
+        was not given is left out."""
+        ids: dict[str, UUID] = {}
+        for provider in self.CONNECTIONS:
+            given: UUID | None = getattr(self, f"{provider}_connection_id")
+            if given is not None:  # a required one is never None (the field's type)
+                ids[provider] = given
+        return ids
 
 
 class ModelJobInput(JobInput):

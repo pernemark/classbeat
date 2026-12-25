@@ -44,6 +44,7 @@ pytest_plugins = [
     "revisetools",
     "interprettools",
     "sketchtools",
+    "withoutmowltools",
     "savetools",
     "updatetools",
     "playlisttools",

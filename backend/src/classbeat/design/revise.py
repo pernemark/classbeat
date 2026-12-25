@@ -76,6 +76,7 @@ from classbeat.design import (
     revision,
     revision_overlay,
     sport,
+    without_mowl,
 )
 from classbeat.design.interpreted import with_interpretation
 from classbeat.design.kind import (
@@ -115,6 +116,12 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitt
     sketch, refused = await admit_base(db, ctx, class_id, given.base_revision_id)
     if refused is not None:
         return refused
+    if given.mowl_connection_id is None:  # ADR 0043 section 6: a sketch, and who may
+        if not sketch:
+            return Refused("not_connected")
+        refused = await without_mowl.refusal(db, ctx)
+        if refused is not None:
+            return refused
     chat_limits = limits.current()
     allowed = await chat_limits.policy.limit_for(db, ctx, class_id)
     if state.chat_revisions >= allowed:
@@ -122,9 +129,10 @@ async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitt
     await quota.check_cost(db, ctx)  # QuotaRefused ``cost``: 409 ``quota`` (ADR 0011 section 4)
     if state.requests >= chat_limits.max_requests:
         return Refused("chat_full", {"limit": chat_limits.max_requests, "count": state.requests})
-    mix = await mixadmit.admit_class_mix(db, ctx, class_id, given.mowl_connection_id)
-    if mix is not None:
-        return mix
+    if given.mowl_connection_id is not None:  # a sketch has no music source, so no mix
+        mix = await mixadmit.admit_class_mix(db, ctx, class_id, given.mowl_connection_id)
+        if mix is not None:
+            return mix
     message_id = uuid.uuid4()
 
     async def after_insert(db: AsyncSession, job_id: UUID) -> None:
@@ -162,6 +170,9 @@ async def run(job_run: JobRun) -> Complete:
     class_id, base_id = given.class_id, given.base_revision_id
     request_message_id = given.request_message_id
     sketch = given.sketch_base is True
+    mowl = given.mowl_connection_id
+    if mowl is None and not sketch:
+        raise JobFailure("not_connected")  # before any read or call (ADR 0043 section 6)
     loaded = await revise_base.load(
         job_run, base_id, given.base_revision_hash, runtime.context_requests, sketch=sketch
     )
@@ -171,6 +182,8 @@ async def run(job_run: JobRun) -> Complete:
         return await run_soundless(job_run, given, loaded, runtime, sketch=sketch)
     if isinstance(music, SwedebeatMusicChoice):
         await mixadmit.still_on(job_run, runtime.swedebeat_enabled)  # before anything is called
+    if mowl is None:
+        raise JobFailure("not_connected")  # not reached: a sketch ran above
     model = await group_model(runtime, job_run, given.route_key, "design")  # before any MOWL call
     if brief.sport == sport.RUNNING:
         sport.serve_model(model)  # served, or with the stale-route warning (ADR 0012, #1544)
@@ -180,7 +193,7 @@ async def run(job_run: JobRun) -> Complete:
         job_run,
         runtime,
         music,
-        given.mowl_connection_id,
+        mowl,
         base.fingerprint,
         carry,
         fresh_on_change=True,

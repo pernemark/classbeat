@@ -1,0 +1,260 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it } from 'vitest'
+import { keepWords } from '../lib/waitingWords'
+import { CLASS_PATH, CONTENT, MOWL_CONNECTION, REV1, classBody, classRoutes, message, revisionBody, summaryBody } from '../test/classFixtures'
+import { fakeApi, json, reason } from '../test/fakeApi'
+import { CLASS_ID, JOB_ID, SESSION_ROUTES, jobBody } from '../test/jobFixtures'
+import { renderAt } from '../test/render'
+import { SPOTIFY_ID, SPOTIFY_STATUS_OK } from '../test/songFixtures'
+
+// #1664 (ADR 0043 section 6): the class comes before MOWL. The API is faked: nothing real is reached.
+
+const PAGE = `/classes/${CLASS_ID}`
+const FILL = `${CLASS_PATH}/fill-songs`
+const DESIGN = `${CLASS_PATH}/design-from-interpretation`
+const WORDS = '30 minutes, two climbs, hard'
+const ON = { status: 'connected', last_error: null, connected_at: '2026-10-28T10:00:00Z', last_used_at: null }
+const MOWL = { id: MOWL_CONNECTION, provider: 'mowl', ...ON }
+const SPOTIFY = { id: SPOTIFY_ID, provider: 'spotify', ...ON }
+const DECIDED = { state: 'decided', choice: 'request', playlists: 0 }
+
+interface World {
+  mowl: false | 'connected' | 'needs_reconnect'
+  spotify?: boolean
+  /** The server's answer to whether this user may start without MOWL. */
+  allowed?: boolean
+  composer?: boolean
+  /** MOWL refuses the sign-in. */
+  badPassword?: boolean
+}
+
+function connections(world: World) {
+  return {
+    'GET /api/connections': () =>
+      json({
+        connections: [
+          ...(world.mowl === false ? [] : [{ ...MOWL, status: world.mowl }]),
+          ...(world.spotify === false ? [] : [SPOTIFY]),
+        ],
+        composer_flow: world.composer ?? true,
+        sketch_without_mowl: world.allowed ?? true,
+      }),
+    'GET /api/connections/spotify': { ...SPOTIFY_STATUS_OK, status: world.spotify === false ? 'not_connected' : 'connected' },
+    'GET /api/music/mowl-playlists': () => (world.mowl === 'connected' ? json({ playlists: [] }) : reason(409, 'not_connected')),
+    'POST /api/connections/mowl': () => {
+      if (world.badPassword === true) return reason(400, 'invalid_credentials')
+      world.mowl = 'connected'
+      return json(MOWL)
+    },
+  }
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
+const connectButton = () => screen.findByRole('button', { name: 'Connect MOWL' })
+
+async function signInToMowl() {
+  fireEvent.click(await connectButton())
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.change(within(dialog).getByLabelText(/email/i), { target: { value: 'me@example.com' } })
+  fireEvent.change(within(dialog).getByLabelText(/password/i), { target: { value: 'secret' } })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Connect MOWL' }))
+  return dialog
+}
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+
+describe('the start page with no MOWL connection', () => {
+  const start = (world: World) =>
+    fakeApi({
+      ...SESSION_ROUTES,
+      ...connections(world),
+      'POST /api/jobs': () => json(jobBody('queued', { kind: 'interpret_request' }), 201),
+    })
+
+  it('opens with the words waiting, reads no playlist, and sends the request without a connection', async () => {
+    keepWords(WORDS)
+    const api = start({ mowl: false, spotify: false })
+    renderAt('/classes/new')
+    expect(await screen.findByLabelText('Describe your class')).toHaveValue(WORDS)
+    expect(screen.getByText('Nothing to connect yet. See your class first. We ask for MOWL when you want songs or want to save.')).toBeInTheDocument()
+    expect(screen.queryByText(/Your music comes from MOWL/)).toBeNull()
+    expect(api.to('GET', '/api/music/mowl-playlists')).toHaveLength(0)
+    expect(api.to('POST', '/api/jobs')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]?.body).toEqual({ kind: 'interpret_request', input: { request: WORDS } })
+  })
+
+  it.each<[string, World]>([
+    ['the server does not allow it', { mowl: false, allowed: false }],
+    ['the composer is not available', { mowl: false, composer: false }],
+    ['the connection must be made again', { mowl: 'needs_reconnect' }],
+  ])('asks for MOWL first, as before, when %s, and keeps the words', async (_, world) => {
+    keepWords(WORDS)
+    start(world)
+    renderAt('/classes/new')
+    expect(await screen.findByRole('link', { name: /Connect MOWL/ })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Describe your class')).toBeNull()
+    expect(window.localStorage.getItem('classbeat.words')).not.toBeNull()
+  })
+
+  it('says nothing about it to a user with MOWL', async () => {
+    start({ mowl: 'connected' })
+    renderAt('/classes/new')
+    await screen.findByLabelText('Describe your class')
+    expect(screen.queryByText(/Nothing to connect yet/)).toBeNull()
+  })
+})
+
+describe('the sketch of a class begun without MOWL', () => {
+  function sketch(world: World, over: { begun?: boolean; decision?: object } = {}) {
+    return fakeApi({
+      ...SESSION_ROUTES,
+      ...connections(world),
+      [`GET ${CLASS_PATH}`]: () =>
+        classBody({ sport: 'cycling', composer: true, music_decision: over.decision ?? DECIDED, begun_without_mowl: over.begun ?? true }),
+      [`GET ${CLASS_PATH}/revisions`]: { revisions: [summaryBody(REV1, 1, { origin: 'sketch' })] },
+      [`GET ${CLASS_PATH}/messages`]: { messages: [message(1, 'user', WORDS, { job_id: JOB_ID, base_revision_id: null })] },
+      [`GET ${CLASS_PATH}/revisions/${REV1}`]: revisionBody(REV1, 1, CONTENT, { origin: 'sketch', provenance: { origin: 'sketch' } }),
+      [`GET ${CLASS_PATH}/interpretation`]: { interpret_job_id: JOB_ID, items: [], questions: [], pinned_songs: [] },
+      [`GET ${CLASS_PATH}/pending-messages`]: { messages: [] },
+      [`POST ${FILL}`]: { job_id: 'f1111111-1111-4111-8111-111111111111' },
+    })
+  }
+
+  it('asks for MOWL with the reason, keeps the class and what is typed, and searches only on the press', async () => {
+    const world: World = { mowl: false }
+    const api = sketch(world)
+    renderAt(PAGE)
+    expect(await screen.findByText('Finding songs needs your MOWL account. Your class waits here while you connect it.')).toBeInTheDocument()
+    expect(api.to('GET', '/api/music/mowl-playlists')).toHaveLength(0)
+    const box = screen.getByRole<HTMLTextAreaElement>('textbox')
+    fireEvent.change(box, { target: { value: 'A longer warm-up' } })
+    await signInToMowl()
+    const find = await screen.findByRole('button', { name: 'Find songs' })
+    await waitFor(() => {
+      expect(find.closest('[tabindex="-1"]')).toHaveFocus() // not lost with the button that asked
+    })
+    expect(window.location.pathname).toBe(`/en${PAGE}`)
+    expect(screen.getByRole('textbox')).toHaveValue('A longer warm-up')
+    await settle()
+    expect(api.to('POST', FILL)).toHaveLength(0)
+    fireEvent.click(find)
+    await waitFor(() => {
+      expect(api.to('POST', FILL)).toHaveLength(1)
+    })
+    expect(api.to('POST', FILL)[0]?.body).toEqual({ base_revision_id: REV1, press: true })
+  })
+
+  it('says why a sign-in failed and stays where it was, for another try', async () => {
+    const world: World = { mowl: false, badPassword: true }
+    const api = sketch(world)
+    renderAt(PAGE)
+    const dialog = await signInToMowl()
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Connect MOWL' })).toHaveFocus()
+    })
+    expect(api.to('POST', FILL)).toHaveLength(0)
+    world.badPassword = false
+    await signInToMowl()
+    expect(await screen.findByRole('button', { name: 'Find songs' })).toBeInTheDocument()
+  })
+
+  it('waits for the press after a reload too, with everything connected', async () => {
+    const api = sketch({ mowl: 'connected' })
+    const first = renderAt(PAGE)
+    await screen.findByRole('button', { name: 'Find songs' })
+    first.unmount()
+    renderAt(PAGE)
+    await screen.findByRole('button', { name: 'Find songs' })
+    await settle()
+    expect(api.to('POST', FILL)).toHaveLength(0)
+  })
+
+  it('asks for Spotify after MOWL, one thing at a time', async () => {
+    const world: World = { mowl: false, spotify: false }
+    sketch(world)
+    renderAt(PAGE)
+    await connectButton()
+    expect(screen.queryByTestId('music-connect')).toBeNull()
+    await signInToMowl()
+    expect(await screen.findByTestId('music-connect')).toHaveTextContent('Connect Spotify')
+    expect(screen.queryByRole('button', { name: 'Find songs' })).toBeNull()
+  })
+
+  it('asks about the music first, and for MOWL only when the playlists are wanted', async () => {
+    const api = sketch({ mowl: false }, { decision: { state: 'undecided', choice: null, playlists: 0 } })
+    renderAt(PAGE)
+    const question = await screen.findByTestId('music-question')
+    expect(screen.queryByRole('button', { name: 'Connect MOWL' })).toBeNull()
+    expect(screen.queryByText(/could not/i)).toBeNull() // nothing failed: there was nothing to read
+    expect(within(question).getByRole('button', { name: 'Continue without music' })).toBeEnabled()
+    fireEvent.click(within(question).getByRole('button', { name: 'Share playlists' }))
+    expect(await within(question).findByText('You can choose your own playlists once MOWL is connected.')).toBeInTheDocument()
+    expect(api.to('POST', FILL)).toHaveLength(0)
+  })
+
+  it('leaves a class begun with MOWL as it was: its search starts by itself', async () => {
+    const api = sketch({ mowl: 'connected' }, { begun: false })
+    renderAt(PAGE)
+    await waitFor(() => {
+      expect(api.to('POST', FILL)).toHaveLength(1)
+    })
+    expect(api.to('POST', FILL)[0]?.body).toEqual({ base_revision_id: REV1 })
+  })
+})
+
+describe('a class whose design needs MOWL', () => {
+  const NO_VERSION = { current_revision_id: null, current_revision_number: null, revision_count: 0 }
+  const reading = (extra: object = {}) => ({ interpret_job_id: JOB_ID, refusal: null, design_job: null, items: [], ...extra })
+  function unread(world: World, interpretation: object = reading()) {
+    return fakeApi({
+      ...SESSION_ROUTES,
+      ...classRoutes({ cls: NO_VERSION, revisions: [] }),
+      ...connections(world),
+      [`GET ${CLASS_PATH}/interpretation`]: interpretation,
+      [`POST ${DESIGN}`]: () => (world.mowl === 'connected' ? json({ job_id: JOB_ID }, 201) : reason(409, 'needs_mowl')),
+    })
+  }
+
+  it('asks after the confirmation, and goes on with that reading only on a press', async () => {
+    const api = unread({ mowl: false })
+    renderAt(PAGE)
+    fireEvent.click(await screen.findByRole('button', { name: 'Design this class' }))
+    expect(await screen.findByText(/^Designing this class needs your MOWL account/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /read the request again/i })).toBeNull() // no new class
+    await signInToMowl()
+    const go = await screen.findByRole('button', { name: 'Design this class' })
+    expect(screen.getByText('MOWL is connected.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByTestId('connect-mowl')).toHaveFocus()
+    })
+    await settle()
+    expect(api.to('POST', DESIGN)).toHaveLength(1)
+    fireEvent.click(go)
+    await waitFor(() => {
+      expect(api.to('POST', DESIGN).length).toBeGreaterThan(1)
+    })
+    expect(api.to('POST', DESIGN)[1]?.body).toEqual({ interpret_job_id: JOB_ID, retry: true })
+  })
+
+  it('says that the playlists come with MOWL only when the server says the words name one', async () => {
+    unread({ mowl: false }, reading({ playlists_need_mowl: true }))
+    const first = renderAt(PAGE)
+    expect(await screen.findByTestId('playlists-later')).toHaveTextContent('You can choose your own playlists once MOWL is connected.')
+    first.unmount()
+    unread({ mowl: false })
+    renderAt(PAGE)
+    await screen.findByRole('button', { name: 'Design this class' })
+    expect(screen.queryByTestId('playlists-later')).toBeNull()
+  })
+})

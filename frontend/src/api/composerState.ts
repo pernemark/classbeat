@@ -50,9 +50,11 @@ export interface ComposerState {
   /** The class answer's `composer`: the interpret job was admitted with the flag on (#1188). */
   composer: boolean
   musicDecision: MusicDecision | null
+  /** The class was begun with no MOWL connection (ADR 0043 section 6): its song search waits for a press. */
+  begunWithoutMowl: boolean
 }
 
-export const NO_COMPOSER_STATE: ComposerState = { fill: null, savePending: null, phase2: null, composer: false, musicDecision: null }
+export const NO_COMPOSER_STATE: ComposerState = { fill: null, savePending: null, phase2: null, composer: false, musicDecision: null, begunWithoutMowl: false }
 
 const CHOICES: readonly string[] = ['request', 'pick', 'playlists', 'describe']
 
@@ -91,5 +93,6 @@ export function decodeComposerState(item: JsonObject): ComposerState {
     phase2: phase2 === 'failed' || phase2 === 'differed' ? phase2 : null,
     composer: item.composer === true,
     musicDecision: musicDecisionOf(item.music_decision),
+    begunWithoutMowl: item.begun_without_mowl === true,
   }
 }

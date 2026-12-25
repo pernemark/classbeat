@@ -73,6 +73,9 @@ class InterpretationOut(BaseModel):
     questions: list[Question] = []
     refusal: RefusalOut | None = None
     design_job: DesignJobOut | None = None
+    # ADR 0043 section 6: read without MOWL, still not connected, and the words seem to name a
+    # playlist or a mix: the confirm screen says once that they come with the MOWL connection.
+    playlists_need_mowl: bool = False
 
 
 def _refuse(reason: str, counts: dict[str, Any] | None = None) -> JSONResponse:
@@ -120,6 +123,7 @@ async def get_interpretation(
         questions=list(row.questions),
         refusal=refusal,
         design_job=job,
+        playlists_need_mowl=found.playlists_need_mowl,
     )
 
 

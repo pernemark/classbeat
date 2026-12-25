@@ -18,6 +18,7 @@ from classbeat.design.kind import DesignDraftInput, NoMusicChoice, SpotifyMusicC
 from classbeat.design.music_hint_policy import MUSIC_UNANSWERED, has_hint
 from classbeat.jobs.inputs import JobInput
 from classbeat.jobs.kinds import JobKind
+from classbeat.jobs.without_mowl_policy import NEEDS_MOWL
 from classbeat.songs.inputs import DesignWithSongsInput
 from classbeat.songs.kind import DESIGN_WITH_SONGS
 
@@ -54,6 +55,9 @@ def design_input(
     *,
     song_picking: bool,
     composer: bool = False,
+    mowl: UUID | None = None,
+    spotify: UUID | None = None,
+    without_mowl: bool = False,
 ) -> tuple[JobKind, JobInput] | str:
     """The design kind and its unchanged input, or the reason there is none. ``song_picking``:
     the flag admits the user, so a playlist class may get its new playlist (Amendment 26).
@@ -68,7 +72,12 @@ def design_input(
     (Amendment 25). A song pick with no hint of what to play is refused ``music_unanswered``
     (``music_hint_policy``, #1536), after ``needs_spotify`` and only on the route that starts the
     pick now: never before a sketch. A reading of a request for both sports is ``two_sports``
-    before anything else (``two_sports_policy``, #1544): no design, no credit, a retry too."""
+    before anything else (``two_sports_policy``, #1544): no design, no credit, a retry too.
+
+    A reading made with **no MOWL connection** (ADR 0043 section 6, #1664) takes the user's current
+    ones (``mowl``, ``spotify``: from ``UserContext``); one that named a connection never does. Its
+    sketch needs none while ``without_mowl`` (``design.without_mowl.available``) holds; every other
+    design without one is ``needs_mowl``."""
     if two_sports_policy.ended(row.items):
         return two_sports_policy.TWO_SPORTS
     if row.music is None and not (composer and _undecided(row)):
@@ -78,27 +87,30 @@ def design_input(
     try:
         given = InterpretRequestInput.model_validate(job_input)
         brief = Brief.model_validate(row.brief)
+        mowl_id, spotify_id = given.mowl_connection_id, given.spotify_connection_id
+        if mowl_id is None:
+            mowl_id, spotify_id = mowl, spotify_id or spotify
         if composer and given.composer is True and _sketched(row, brief):
+            if mowl_id is None and not without_mowl:
+                return NEEDS_MOWL
             return DESIGN_DRAFT, DesignDraftInput(
                 class_id=class_id,
                 brief=brief,
                 music=NoMusicChoice(source=NO_MUSIC),
-                mowl_connection_id=given.mowl_connection_id,
+                mowl_connection_id=mowl_id,
                 mode="sketch",
             )
         if row.music is None:  # undecided, but not a sketch: the older route needs the music
             return _no_music(row)
+        if mowl_id is None:
+            return NEEDS_MOWL
         pick = row.music.get("source") == "pick"
         # Amendment 26: a class on the user's playlist gets a new one in class order, running as
         # cycling (ADR 0018 Amendment 7). One stored with no Spotify (only before Amendment 25)
         # keeps its write-free design_draft.
         own_playlist = row.music.get("source") == PLAYLIST
         own = own_playlist and song_picking
-        if (
-            given.composer is True
-            and given.spotify_connection_id is None
-            and (pick or own_playlist)
-        ):
+        if given.composer is True and spotify_id is None and (pick or own_playlist):
             # Read for the composer, which needs no Spotify until the song search; the older
             # route needs it now (the addendum's fallback): Amendment 25's refusal.
             return NEEDS_SPOTIFY
@@ -112,15 +124,15 @@ def design_input(
             # Only a song pick that starts now needs its hint here (#1536): a composer reading
             # reached its sketch above with the music left open, and ``PUT /music`` asks later.
             return MUSIC_UNANSWERED
-        if pick or (own and given.spotify_connection_id is not None):
-            if given.spotify_connection_id is None:
+        if pick or (own and spotify_id is not None):
+            if spotify_id is None:
                 return "not_connected"
             songs = DesignWithSongsInput(
                 class_id=class_id,
                 brief=brief,
                 source=None if pick else SpotifyMusicChoice.model_validate(row.music),
-                mowl_connection_id=given.mowl_connection_id,
-                spotify_connection_id=given.spotify_connection_id,
+                mowl_connection_id=mowl_id,
+                spotify_connection_id=spotify_id,
             )
             return DESIGN_WITH_SONGS, songs
         draft = DesignDraftInput.model_validate(
@@ -128,11 +140,9 @@ def design_input(
                 "class_id": class_id,
                 "brief": brief,
                 "music": row.music,
-                "mowl_connection_id": given.mowl_connection_id,
+                "mowl_connection_id": mowl_id,
                 # Stored before Amendment 25 with no Spotify: keeps its write-free design.
-                "spotify_optional": (
-                    True if own_playlist and given.spotify_connection_id is None else None
-                ),
+                "spotify_optional": (True if own_playlist and spotify_id is None else None),
             }
         )
         return DESIGN_DRAFT, draft

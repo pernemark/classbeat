@@ -11,8 +11,9 @@ or expired.
    playlists) and the reading's pinned songs; ``music_undecided`` while the class's music
    decision is ``undecided`` (ADR 0038 amendment of 2026-11-24, decision 5; never stored: the
    decision itself is the state, ``PUT .../music`` changes it); the user's current MOWL and
-   Spotify connections (``not_connected`` without them). The input is ``fill`` with
-   ``base_revision_id`` = the sketch, the favoured playlists the decision's
+   Spotify connections (``not_connected`` without them); ``press_needed`` for a class begun
+   without MOWL unless the user pressed (``press``, or ``retry``; ADR 0043 section 6). The input
+   is ``fill`` with ``base_revision_id`` = the sketch, the favoured playlists the decision's
    (``music_decision.fill_sources``) and its ``music_note``. Each of these refusals is answered
    before the create, so nothing is written: no job, no pool, no Spotify or MOWL call.
 2. The **key** = a hash of the class id, the sketch's revision id and ``attempt``
@@ -43,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from classbeat.agent.brief import Brief
 from classbeat.agent.stated_layer import applied
+from classbeat.classes.begun_without_mowl import PRESS_NEEDED, begun_without_mowl
 from classbeat.classes.interpretation import Handoff
 from classbeat.classes.song_fill_keys import fill_key
 from classbeat.context import UserContext, require_context
@@ -161,7 +163,7 @@ class _Hold:
 
 
 async def _plan(
-    factory: Factory, ctx: UserContext, class_id: UUID, retry: bool, base: UUID | None
+    factory: Factory, ctx: UserContext, class_id: UUID, retry: bool, base: UUID | None, press: bool
 ) -> tuple[_Plan, DesignWithSongsInput] | Handoff:
     owner = {"owner_id": ctx.user_id, "class_id": class_id}
     async with user_session(factory, ctx) as db:
@@ -177,6 +179,7 @@ async def _plan(
         first = (await db.execute(_INTERPRET_JOB, params)).scalar_one_or_none()
         # The sketch's nearest stated layer: the latest instruction, not the first design's brief.
         layer = await stated_layer(db, ctx.user_id, class_id, found.current_revision_id)
+        waits = not (retry or press) and await begun_without_mowl(db, ctx.user_id, class_id)
     sketch = found.current_revision_id
     if base is not None and base != sketch:
         return Handoff(reason="stale_base")  # the page shows an older sketch: it reads again
@@ -187,6 +190,8 @@ async def _plan(
     mowl, spotify = ctx.connection("mowl"), ctx.connection("spotify")
     if mowl is None or spotify is None:
         return Handoff(reason="not_connected")
+    if waits:  # never by itself: only the user's press (ADR 0043 section 6)
+        return Handoff(reason=PRESS_NEEDED)
     try:
         given = InterpretRequestInput.model_validate(first)
         parsed = DesignWithSongsInput(
@@ -217,6 +222,7 @@ async def start(
     *,
     retry: bool,
     base: UUID | None = None,
+    press: bool = False,
     ledger: CreditLedger,
     limit: JobLimitPolicy,
     enqueue: JobEnqueue,
@@ -225,7 +231,7 @@ async def start(
     refusal (stored on the class unless transient)."""
     require_context(ctx)
     for _ in range(2):  # a second plan only when the sketch or the attempt moved meanwhile
-        planned = await _plan(factory, ctx, class_id, retry, base)
+        planned = await _plan(factory, ctx, class_id, retry, base, press)
         if isinstance(planned, Handoff):
             return planned
         plan, parsed = planned

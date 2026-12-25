@@ -17,12 +17,15 @@ export interface FillRequest {
   sketchRevisionId: string
   /** True for "Find songs again": the next attempt. */
   retry: boolean
+  /** The user pressed "Find songs": a class begun without MOWL is not searched otherwise (409 `press_needed`). */
+  press?: boolean
 }
 
 export async function fillSongs(request: FillRequest): Promise<string> {
   const body = {
     base_revision_id: request.sketchRevisionId,
     ...(request.retry ? { retry: true } : {}),
+    ...(request.press === true ? { press: true } : {}),
   }
   const answer = object(await post(`/api/classes/${encodeURIComponent(request.classId)}/fill-songs`, body), 'fill job')
   return text(answer, 'job_id')

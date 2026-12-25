@@ -119,6 +119,11 @@ for m in \
 done
 expect_refused shared "$shared" '.services.migrate.environment.CLASSBEAT_COMPOSER_FLOW = "false"' "web and worker only"
 for m in \
+  '.services.web.environment.CLASSBEAT_SKETCH_WITHOUT_MOWL = "always"' \
+  'del(.services.web.environment.CLASSBEAT_SKETCH_WITHOUT_MOWL)'; do
+  expect_refused shared "$shared" "$m" "a class before MOWL is for invited users only by default"
+done
+for m in \
   '.services.web.environment.CLASSBEAT_MOWL_LISTING_LAG_SECONDS = "soon"' \
   '.services.worker.environment.CLASSBEAT_MOWL_LISTING_LAG_SECONDS = "30"' \
   '.services.worker.environment.CLASSBEAT_SPOTIFY_LISTING_LAG_SECONDS = "abc"' \

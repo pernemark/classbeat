@@ -115,4 +115,11 @@ export const workspaceSv: Catalogue = {
   'cw.music.consent.title': 'Innan låtsökningen',
   'cw.music.consent.body': 'classbeat håller en offentlig arbetsspellista i ditt Spotify-konto med kandidatlåtar och länkar den i MOWL, så att passet kan tidsättas efter den. classbeat analyserar låtarna. För varje låt använder den följande: titel, artister, längd, Spotifys flagga för explicit text och en kod som härleds från låtens id hos Spotify. Den analyserar samma inspelning från en annan källa än Spotify. Den slutliga spellistan och passet skapas först när du godkänner.',
   'composer.spotify.later': 'Låtar kräver Spotify. Du kan ansluta det efter skissen.',
+  // Before MOWL is connected (ADR 0043 section 6).
+  'start.mowl.later': 'Du behöver inte ansluta något än. Se passet först. Vi frågar efter MOWL när du vill ha låtar eller spara.',
+  'connect.mowl.songs': 'För att hitta låtar behövs ditt MOWL-konto. Passet väntar här medan du ansluter.',
+  'connect.mowl.design': 'För att designa passet behövs ditt MOWL-konto, för det är dit det färdiga passet sparas. Passet väntar här medan du ansluter.',
+  'connect.mowl.playlists': 'Du kan välja egna spellistor när MOWL är anslutet.',
+  'connect.mowl.press': 'Allt är anslutet. Passet är som du lämnade det.',
+  'connect.mowl.find': 'Hitta låtar',
 }

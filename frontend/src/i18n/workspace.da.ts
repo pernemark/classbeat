@@ -115,4 +115,11 @@ export const workspaceDa: Catalogue = {
   'cw.music.consent.title': 'Før sangsøgningen',
   'cw.music.consent.body': 'classbeat holder én offentlig arbejdsplaylist i din Spotify-konto med kandidatsange og linker den i MOWL, så holdet kan afstemmes efter den. classbeat analyserer sangene. For hver sang bruger den følgende: titel, kunstnere, længde, Spotifys markering af eksplicit tekst og en kode afledt af sangens id hos Spotify. Den analyserer den samme indspilning fra en anden kilde end Spotify. Den endelige playliste og holdet oprettes først, når du godkender.',
   'composer.spotify.later': 'Sange kræver Spotify. Du kan tilslutte det efter skitsen.',
+  // Before MOWL is connected (ADR 0043 section 6).
+  'start.mowl.later': 'Du behøver ikke tilslutte noget endnu. Se holdet først. Vi spørger efter MOWL, når du vil have sange eller gemme.',
+  'connect.mowl.songs': 'For at finde sange skal vi bruge din MOWL-konto. Holdet venter her, mens du tilslutter den.',
+  'connect.mowl.design': 'For at designe holdet skal vi bruge din MOWL-konto, for det er dér, det færdige hold gemmes. Holdet venter her, mens du tilslutter den.',
+  'connect.mowl.playlists': 'Du kan vælge dine egne playlister, når MOWL er tilsluttet.',
+  'connect.mowl.press': 'Alt er tilsluttet. Holdet er, som du forlod det.',
+  'connect.mowl.find': 'Find sange',
 }

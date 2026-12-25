@@ -33,6 +33,13 @@ import { composerSpotifyGate } from './composerSpotifyGate'
 import { spotifyConnectionId, type SpotifyGate } from './spotifyGate'
 import { pickSurprise } from './surprise'
 
+/** What the composer needs to know: with no MOWL connection (ADR 0043 section 6) there is no playlist or mix. */
+export type ComposerSource = Pick<ReadySource, 'playlists' | 'songs' | 'swedebeat'> & { connection: { id: string } | null }
+
+export function withoutMowlSource(songs: ReadySource['songs']): ComposerSource {
+  return { connection: null, playlists: [], songs, swedebeat: { kind: 'off' } }
+}
+
 /**
  * `/classes/new` with the `composer_flow` flag on (ADR 0038 section 10.1): the words in one card, then one row
  * with the sport select and the attached-music tags, then Start (#1655: it fits the first phone screen). The sport select (always: running is always available, #1544; it follows the words
@@ -40,7 +47,7 @@ import { pickSurprise } from './surprise'
  * `interpret_request` job and goes to the class. Nothing here is required but the words. The flag off keeps
  * `StartScreen`.
  */
-export function ComposerScreen({ source, handed = null }: { source: ReadySource; handed?: Handed | null }) {
+export function ComposerScreen({ source, handed = null }: { source: ComposerSource; handed?: Handed | null }) {
   const t = useT()
   const { locale } = useLocale()
   const { navigate } = useRouter()
@@ -95,7 +102,7 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
     setRefusedForSpotify(null)
     const sent: ComposerRequest = {
       words,
-      mowlConnectionId: source.connection.id,
+      mowlConnectionId: source.connection?.id ?? null,
       spotifyConnectionId: spotify,
       tags,
       sport,
@@ -187,6 +194,7 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
                 </select>
               }
               offered={offered}
+              none={source.connection === null ? 'connect.mowl.playlists' : undefined}
               tags={tags}
               noMusicOffered={noMusicOffered}
               onTogglePlaylist={(tag) => {
@@ -213,6 +221,8 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
               <SpotifyPrompt need={gate.need} soundless={noMusicOffered} />
             ) : refusedForSpotify !== null ? (
               <SpotifyPrompt need={refusedForSpotify} soundless={noMusicOffered} />
+            ) : source.connection === null ? (
+              <Notice>{t('start.mowl.later')}</Notice>
             ) : songsLater ? (
               <Notice>{t('composer.spotify.later')}</Notice>
             ) : null}

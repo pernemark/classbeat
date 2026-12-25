@@ -5,6 +5,7 @@ import { useT } from '../../i18n/I18n'
 import { recallRequest, rememberRequest, startAgainPath } from '../../lib/startRequest'
 import { Link, useRouter } from '../../router/Router'
 import { Notice, useAction } from '../forms'
+import { ConnectMowl } from '../connect/ConnectMowl'
 import { Button } from '../ui/button'
 import { refusalCopy, type RefusalAction } from '../../lib/handoffRefusal'
 import { PlanChoice } from '../plans/PlanChoice'
@@ -58,6 +59,22 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
         if (done !== undefined) retry()
       })
   }
+  if (phase === 'refused' && refusal === 'needs_mowl') {
+    // The class waits: once MOWL is there, only this button goes on, with the reading that was confirmed.
+    return (
+      <div className="flex flex-col gap-3" data-testid="handoff-stopped" data-kind="account">
+        <ConnectMowl
+          why="connect.mowl.design"
+          done={
+            <Button disabled={retrying.busy} onClick={retryRefusedNow}>
+              {t('interp.confirm.design')}
+            </Button>
+          }
+        />
+        {retrying.error ? <Notice kind="error">{retrying.error}</Notice> : null}
+      </div>
+    )
+  }
   const copy = phase === 'refused' ? refusalCopy(refusal) : null
   const message = copy !== null ? t(copy.text) : phase === 'failed' ? t('start.handoff.failed') : t('start.handoff.error')
   const actions: readonly RefusalAction[] = copy !== null ? copy.actions : phase === 'error' ? ['retry', 'startAgain'] : ['startAgain']
@@ -77,6 +94,7 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
     spotify: <Link key="spotify" to="/account/spotify">{t('music.connectSpotify')}</Link>,
     startAgain: <Link key="startAgain" to={startAgainPath(classId)}>{t('start.handoff.tryAgain')}</Link>,
     changeRequest: <Link key="changeRequest" to={startAgainPath(classId)}>{t('start.handoff.changeRequest')}</Link>,
+    connectMowl: null, // asked in place, above
     classes: <Link key="classes" to="/classes">{t('class.list.title')}</Link>,
   }
   return (

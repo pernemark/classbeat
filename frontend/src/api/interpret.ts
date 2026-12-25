@@ -29,7 +29,8 @@ export interface InterpretInput {
   /** At most 5 (ADR 0038 section 3); never together with `music_override`. */
   music_sources?: MusicSource[]
   sport_override?: 'cycling' | 'running'
-  mowl_connection_id: string
+  /** Left out by a user who has not connected MOWL yet (ADR 0043 section 6). */
+  mowl_connection_id?: string
   spotify_connection_id?: string
 }
 

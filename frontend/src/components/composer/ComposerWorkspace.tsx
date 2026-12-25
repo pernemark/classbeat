@@ -88,12 +88,20 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     currentOrigin === SKETCH &&
     (summary.composer.fill === null || summary.composer.fill.sketchRevisionId !== summary.currentRevisionId)
   const music = useMusicSetup(searchOpen)
-  const gate = musicGate(decision, music.songs, searchOpen)
+  // The sketch whose song search the user asked for (ADR 0043 section 6: a class begun without MOWL never starts it itself).
+  const [pressed, setPressed] = useState<string | null>(null)
+  const begunWithout = summary.composer.begunWithoutMowl
+  const gate = musicGate(decision, music.songs, searchOpen, {
+    missing: music.mowlMissing,
+    begunWithout,
+    pressed: pressed !== null && pressed === summary.currentRevisionId,
+  })
   const driver = useComposerDriver({
     summary,
     currentOrigin,
     messages: stored.messages,
     music: gate,
+    press: begunWithout,
     reload,
     changed: read.changed,
     refreshMessages: stored.refresh,
@@ -283,6 +291,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
                   words={request?.body ?? recallRequest(classId)?.request ?? null}
                   pinned={reading.extras.pinnedSongs.length}
                   reload={reload}
+                  onFind={() => {
+                    setPressed(summary.currentRevisionId)
+                  }}
                 />
               ) : null
             }

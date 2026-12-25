@@ -5,6 +5,7 @@ state, including rows the application would never write (a poison row).
 """
 
 import hashlib
+import json
 import secrets
 import uuid
 from collections.abc import Iterator
@@ -37,6 +38,23 @@ def new_class(conn: Connection, owner: uuid.UUID, title: str = "Tuesday climb") 
     ).scalar_one()
 
 
+# Kinds whose stored input names the MOWL connection, and one that does (any id: none is read here).
+NEEDS_MOWL = frozenset(
+    {
+        "interpret_request",
+        "design_draft",
+        "revise_draft",
+        "refit_draft",
+        "design_with_songs",
+        "revise_songs",
+        "save_workout",
+        "update_workout",
+        "swedebeat_verify_mix",
+    }
+)
+NAMED = '{"mowl_connection_id": "00000000-0000-4000-8000-000000000001"}'
+
+
 def new_job(
     conn: Connection,
     owner: uuid.UUID,
@@ -56,6 +74,8 @@ def new_job(
         "credit_state": "reserved",
         **columns,
     }
+    if values["kind"] in NEEDS_MOWL:  # the check ``jobs_mowl_connection`` (migration 0086)
+        values["input"] = json.dumps({**json.loads(NAMED), **json.loads(values["input"])})
     names = ", ".join(values)
     params = ", ".join(f"CAST(:{k} AS jsonb)" if k == "input" else f":{k}" for k in values)
     return conn.execute(
