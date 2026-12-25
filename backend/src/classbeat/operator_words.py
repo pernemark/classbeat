@@ -16,7 +16,8 @@ from typing import Any, Final, LiteralString, cast
 from pydantic import ValidationInfo
 
 VARIABLE_NAME: Final = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,99}")
-OBJECT_NAME: Final = re.compile(r"[A-Za-z0-9_.,()\[\] ]{1,300}")
+# Names, signatures, and the characters Postgres takes in the name of an operator.
+OBJECT_NAME: Final = re.compile(r"[A-Za-z0-9_.,()\[\] \"+*/<>=~!@#%^&|`?-]{1,300}")
 
 
 class OperatorWords(Exception):

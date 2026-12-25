@@ -281,3 +281,23 @@ def test_the_settings_modules_raise_no_other_value_error() -> None:
     not read which rule was broken."""
     for path in SRC.glob("config*.py"):
         assert "raise ValueError(" not in path.read_text("utf-8"), path.name
+
+
+@pytest.mark.parametrize(
+    ("made", "words"),
+    [
+        (operator_words.known_name("web", {"web"}, "a role"), "web"),
+        (operator_words.known_name("mk5d1c", {"web"}, "a role"), "a role"),
+        (operator_words.variable_name("CLASSBEAT_X"), "CLASSBEAT_X"),
+        (operator_words.variable_name("mk5d1c\nX"), "a variable"),
+        (operator_words.database_object("operator a.===(integer, text[])"), None),
+        (operator_words.database_object("built-in set_config in the default of a.b"), None),
+        (operator_words.database_object("a.b\nx"), "an object"),
+        (operator_words.database_object("postgresql://u:mk5d1c"), "an object"),
+        (operator_words.system_error(PermissionError(13, "no", "/mk5d1c")), "EACCES"),
+        (operator_words.system_error(OSError("mk5d1c")), "unknown error"),
+        (operator_words.error_type(ValueError("mk5d1c")), "ValueError"),
+    ],
+)
+def test_a_value_outside_its_kind_is_not_shown(made: str, words: str | None) -> None:
+    assert made not in ("an object", "a variable") if words is None else made == words
