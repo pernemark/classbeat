@@ -1,11 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DraftSegment } from '../../api/jobs'
 import type { Song } from '../../api/songs'
 import { heightShare } from '../../lib/profile'
+import { setWidth } from '../../test/layout'
+import { PLOT_H, classShape, plainShape } from './plotHeight_calc'
 import { ProfileChart } from './ProfileChart'
 import { ZoneTime } from './ZoneTime'
-import { flatten } from '../../lib/profile'
+import { flatten, type Bar } from '../../lib/profile'
 
 const SEGMENTS: DraftSegment[] = [
   {
@@ -140,5 +142,63 @@ describe('the class profile', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(7)
     expect(screen.getByText('Z6 Anaerobic').closest('li')).toHaveTextContent('10:00')
     expect(screen.getByText('Z1 Recovery').closest('li')).toHaveTextContent('0:00')
+  })
+})
+
+// Issue #1656: the class pages draw a taller plot on a phone by more units of height, never by scaling one
+// axis, and leave no empty room over the hardest zone's line.
+describe('the plot of a class page', () => {
+  const box = (px: number) => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+  const draw = (tall: boolean) => {
+    const { container, unmount } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} tall={tall} />)
+    const svg = container.querySelector('svg.profile-plot')!
+    const lines = [...svg.querySelectorAll('line')].filter((l) => l.getAttribute('x2') === '600').map((l) => Number(l.getAttribute('y1')))
+    const markers = [...svg.querySelectorAll('svg')]
+    const shape = {
+      width: Number(svg.getAttribute('viewBox')!.split(' ')[2]),
+      fonts: [...svg.querySelectorAll('text')].map((text) => text.getAttribute('font-size')),
+      markers: markers.map((m) => [m.getAttribute('width'), m.getAttribute('height')]),
+      ratio: svg.getAttribute('preserveAspectRatio'),
+    }
+    const highest = Math.min(...markers.map((m) => Number(m.getAttribute('y'))))
+    unmount()
+    return { ride: Math.max(...lines) - Math.min(...lines), highest, shape }
+  }
+
+  it.each([[256], [308], [334], [576]])('has its Z7 line at least 200 px over the time axis in a %i px wide box on a phone', (px) => {
+    setWidth(390)
+    box(px)
+    const { ride, highest, shape } = draw(true)
+    expect((ride * px) / 600).toBeGreaterThanOrEqual(200)
+    expect(highest).toBeGreaterThanOrEqual(0)
+    // The same width, text and markers in the drawing's own units as every other chart, and no stretching.
+    expect(shape).toEqual(draw(false).shape)
+    expect(shape.ratio).toBeNull()
+  })
+
+  it('is as before in every other chart', () => {
+    setWidth(390)
+    box(334)
+    expect(draw(false).ride).toBeCloseTo(PLOT_H * heightShare(7), 5)
+    expect(plainShape([])).toEqual({ plotH: PLOT_H, axisY: 156 })
+  })
+
+  const bar = (zone: number, game?: string) => ({ zone, game }) as unknown as Bar
+  it.each<[string, Bar[], number, number]>([
+    ['no marker', [bar(4)], 7, 0],
+    ['a flame, partly over the Z7 line', [bar(6)], 7, 20 - 0.105 * (PLOT_H / heightShare(7))],
+    ['a bolt', [bar(7)], 7, 20],
+    ['a game marker on a bolt', [bar(7, 'race')], 7, 40],
+    ['a game marker far below the line', [bar(2, 'race')], 7, 0],
+    ['a running class at its hardest zone', [bar(5)], 5, 0],
+  ])('has room over the hardest line only for %s', (_, bars, top, room) => {
+    const { axisY, plotH } = classShape(bars, top, 600, 0, true)
+    // The width is not known yet: the height it has on a wide screen.
+    expect(plotH * heightShare(top)).toBeCloseTo(PLOT_H, 5)
+    expect(axisY - PLOT_H - 6).toBeCloseTo(room, 5)
   })
 })

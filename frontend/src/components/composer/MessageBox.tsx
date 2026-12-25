@@ -6,22 +6,28 @@ import { Notice } from '../forms'
 /**
  * The message box of the chat (ADR 0038 section 10.2): the text, an add-music button that starts a
  * sentence about a song, and Send. A refused message's text comes back through `restore`, once per
- * message, and only into an empty box. On a phone the box is fixed above the bottom bar.
+ * message, and only into an empty box. On a phone the box is in the page's bottom bar (`ClassBar`).
  */
 export function MessageBox({
   onSend,
   busy,
   blocked,
+  blockedSaid = false,
   error,
   restore,
+  sent = null,
 }: {
   onSend: (text: string) => Promise<boolean>
   busy: boolean
   /** A sentence that says why nothing can be sent now, or null. */
   blocked: string | null
+  /** The next step beside it says why: it is not said twice. */
+  blockedSaid?: boolean
   error: string | null
   /** The text of a message that was refused and has not been put back yet. */
   restore: { id: string; text: string } | null
+  /** The last message stored: one sent again from the next step leaves the box, unless it was edited since. */
+  sent?: { id: string; text: string } | null
 }) {
   const t = useT()
   const [text, setText] = useState('')
@@ -33,6 +39,11 @@ export function MessageBox({
     // The text comes back only into an empty box: what the user is typing is never overwritten.
     setText((now) => (now.trim() === '' ? restore.text : now))
   }, [restore])
+  const [seen, setSeen] = useState(sent)
+  if (sent !== seen) {
+    setSeen(sent)
+    if (sent !== null && text.trim() === sent.text) setText('')
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -52,11 +63,11 @@ export function MessageBox({
       noValidate
       aria-label={t('cw.chat.form')}
       data-testid="message-box"
-      className="flex flex-col gap-2 border-line bg-surface max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(3.4rem+var(--cb-notice-h))] max-lg:z-20 max-lg:border-t max-lg:px-4 max-lg:py-2 lg:border-t lg:pt-4"
+      className="flex min-w-0 flex-1 flex-col gap-2 border-line bg-surface lg:border-t lg:pt-4"
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {blocked !== null ? <p className="m-0 text-sm text-muted">{blocked}</p> : null}
-      <div className="flex items-end gap-2">
+      {blocked !== null && !blockedSaid ? <p className="m-0 text-sm text-muted">{blocked}</p> : null}
+      <div className="flex flex-wrap items-end justify-end gap-2">
         <label htmlFor="cw-message" className="sr-only">
           {t('cw.chat.label')}
         </label>
@@ -69,7 +80,7 @@ export function MessageBox({
           onChange={(event) => {
             setText(event.target.value)
           }}
-          className="min-h-[3.25rem] min-w-0 flex-1 resize-none rounded-xl font-[inherit] border border-line bg-raised px-3 py-3 text-[0.9375rem] text-text"
+          className="min-h-[3.25rem] min-w-32 flex-1 resize-none rounded-xl border border-line bg-raised px-3 py-3 font-sans text-[0.9375rem] text-text"
         />
         <button
           type="button"

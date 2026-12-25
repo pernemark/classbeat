@@ -219,3 +219,9 @@ export async function answerWithPlaylist(page: Page): Promise<void> {
   await expect(reading.getByRole('radio', { name: 'Use one of my playlists' })).toHaveCount(0, { timeout: 90_000 })
   await expect(reading.getByRole('button', { name: 'Design this class' })).toBeEnabled()
 }
+
+/** Approve and save (ADR 0043 section 3): the page's button opens the sheet, and the sheet's button approves. */
+export async function approveInSheet(page: Page): Promise<void> {
+  await page.getByTestId('class-step').getByRole('button', { name: 'Approve and save' }).click()
+  await page.getByRole('dialog', { name: 'Approve and save' }).getByRole('button', { name: 'Approve and save' }).click()
+}

@@ -33,6 +33,15 @@ export class OutcomeUnknownError extends Error {
   }
 }
 
+/** Reads the answer of a write that went through. One that cannot be read says nothing, like a lost one. */
+export function readAnswer<T>(answer: unknown, decode: (answer: unknown) => T): T {
+  try {
+    return decode(answer)
+  } catch {
+    throw new OutcomeUnknownError()
+  }
+}
+
 /** Dropped by the page itself, because a newer sign-in or sign-out took its place (`sessionWrites.ts`): nothing to say. */
 export class SupersededError extends Error {
   constructor() {

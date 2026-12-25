@@ -216,7 +216,8 @@ describe('a password sign-in with no answer', () => {
         session = () => reason(500, 'boom')
         return reason(401, 'invalid_credentials')
       })
-      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(/we cannot tell whether you are signed in/)
+      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(/^That answer is about your last try\. An earlier one got no answer/)
+      expect(screen.getByText(en['error.reason.invalid_credentials'])).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
       session = SIGNED_IN
       await press('Check again')

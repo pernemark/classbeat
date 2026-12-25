@@ -5,6 +5,7 @@ import {
   startPlayerLink,
   type PlayerStatus,
 } from '../../../api/player'
+import { useCheckedWrite } from '../../../hooks/useCheckedWrite'
 import { useGuard } from '../../../auth/prompts'
 import type { CatalogueKey } from '../../../i18n/en'
 import { useT } from '../../../i18n/I18n'
@@ -14,6 +15,7 @@ import { failureOf, type ReadFailure } from '../../../lib/readState'
 import { ReadFailed } from '../../ReadFailed'
 import { Notice, useAction } from '../../forms'
 import { removal } from '../../player/operations'
+import { WriteUnknown } from '../../WriteUnknown'
 import { UncertainPlayer } from '../../player/UncertainPlayer'
 import { Button } from '../../ui/button'
 import { ConfirmDisconnect } from './ConfirmDisconnect'
@@ -52,6 +54,9 @@ export function PlayerConnection({
   const [confirming, setConfirming] = useState(false)
   const [version, setVersion] = useState(0)
   const action = useAction()
+  const off = useCheckedWrite({ read: getPlayerStatus, show: onStatus, sure: true })
+  const busy = action.busy || off.busy
+  const error = action.error ?? off.error
 
   // The read after a disconnect: the disconnect went through, so losing this read is not its error.
   const [unread, setUnread] = useState<ReadFailure | null>(null)
@@ -72,6 +77,7 @@ export function PlayerConnection({
 
   const connect = () => {
     setNote(null)
+    off.clear()
     void action.run(async () => {
       goToProvider(await guard(() => startPlayerLink()))
     })
@@ -79,10 +85,16 @@ export function PlayerConnection({
   const disconnect = () => {
     setConfirming(false)
     setNote(null)
-    void action.run(async () => {
-      const done = await guard(() => disconnectPlayer())
-      await reread()
-      setNote(t('player.disconnected') + (done.linkMayRemain ? ` ${t('player.linkMayRemain')}` : ''))
+    action.clear()
+    void off.send((listener) => guard(() => disconnectPlayer(listener)), {
+      went: (seen) => seen?.status === 'not_connected',
+      done: async (answer, seen) => {
+        if (seen === null) await reread()
+        else setUnread(null)
+        // Only the answer that ended the link says whether the player's site knows it.
+        const known = answer?.disconnected === true && !answer.linkMayRemain
+        setNote(t('player.disconnected') + (known ? '' : ` ${t('player.linkMayRemain')}`))
+      },
     })
   }
 
@@ -97,8 +109,8 @@ export function PlayerConnection({
           {query.get('note') === 'old_link_may_remain' ? ` ${t('player.linkMayRemain')}` : ''}
         </Notice>
       ) : null}
-      {note ? <Notice kind="success">{note}</Notice> : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={off}>{note ? <Notice kind="success">{note}</Notice> : null}</WriteUnknown>
+      {error ? <Notice kind="error">{error}</Notice> : null}
       <p>
         {connected
           ? t('player.dialog.connected')
@@ -108,14 +120,14 @@ export function PlayerConnection({
       </p>
       <p className="flex flex-wrap gap-3">
         {status.linkEnabled ? (
-          <Button disabled={action.busy} onClick={connect}>
+          <Button disabled={busy} onClick={connect}>
             {connected || needsReconnect ? t('player.reconnect') : t('player.connect')}
           </Button>
         ) : null}
         {connected || needsReconnect ? (
           <Button
             variant="secondary"
-            disabled={action.busy}
+            disabled={busy}
             onClick={() => {
               setConfirming(true)
             }}
@@ -139,7 +151,7 @@ export function PlayerConnection({
         title={t('player.disconnectTitle')}
         text={t('player.disconnectText')}
         yes={t('player.disconnectYes')}
-        busy={action.busy}
+        busy={busy}
         onYes={disconnect}
         onClose={() => {
           setConfirming(false)

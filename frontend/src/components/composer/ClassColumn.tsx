@@ -24,7 +24,11 @@ export interface ClassColumnProps {
   currentOrigin: string | null
   /** The More menu, in the title line. */
   menu: ReactNode
-  /** Everything under the segments: notices, the approve bar or the save buttons, the More panel. */
+  /** The class's next step, in the title line; null on a phone, where the bottom bar has it. */
+  step: ReactNode
+  /** Under the title line: the save's confirmation, progress and outcome. */
+  save: ReactNode
+  /** Everything under the segments: notices and the More panel. */
   below: ReactNode
   /** A job of the class is queued or running. */
   runningJob: boolean
@@ -57,8 +61,12 @@ export function ClassColumn(p: ClassColumnProps) {
             <StateChip state={p.chip.state} summary={p.summary} />
           </div>
         </div>
-        {p.menu}
+        <div className="flex items-start gap-3">
+          {p.step}
+          {p.menu}
+        </div>
       </div>
+      {p.save}
       {p.runningJob && job !== null ? (
         <JobStatusLine
           key={job.id}
@@ -81,7 +89,7 @@ export function ClassColumn(p: ClassColumnProps) {
       {p.actionError !== null ? <Notice kind="error">{p.actionError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
         <>
-          <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} />
+          <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall />
           <SegmentList
             segments={p.segments}
             songs={p.songs}

@@ -24,7 +24,7 @@ from classbeat.auth.oidc.event_subjects import event_subjects
 from classbeat.auth.oidc.provider import OidcConfigError, load_signer
 from classbeat.auth.oidc.signing import Signer
 from classbeat.config import Settings, secrets_dir
-from classbeat.operator_words import OperatorWords
+from classbeat.operator_words import OperatorWords, words_of
 from classbeat.player import outbox
 from classbeat.player.event_policy import LOGOUT_TYPE, EventKind, logout_claims
 
@@ -75,5 +75,5 @@ def load_event_signer(settings: Settings, directory: Path | None = None) -> Even
     try:
         signer = load_signer(directory or secrets_dir())
     except OidcConfigError as exc:
-        raise EventSignerRefused(str(exc)) from None
+        raise EventSignerRefused(words_of(exc)) from None
     return EventSigner(settings.public_base_url, client_id, signer)

@@ -3,10 +3,10 @@
 import asyncio
 
 from alembic import context
-from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 
-from classbeat.db import create_migrations_engine, event_loop_factory
+from classbeat.db import event_loop_factory
+from classbeat.db.migrations_connect import connect_as_owner
 from classbeat.settings_start import load_settings
 
 # Tables arrive with the milestones that need them; autogenerate gets a MetaData then.
@@ -31,12 +31,12 @@ def do_run_migrations(connection: Connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    engine = create_migrations_engine(load_settings(), poolclass=pool.NullPool)
+    connection = await connect_as_owner(load_settings())
     try:
-        async with engine.connect() as connection:
-            await connection.run_sync(do_run_migrations)
+        await connection.run_sync(do_run_migrations)
     finally:
-        await engine.dispose()
+        await connection.close()
+        await connection.engine.dispose()
 
 
 def run_migrations_online() -> None:

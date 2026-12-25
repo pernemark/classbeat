@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   disconnectMowl,
   disconnectSwedebeat,
   getConnectionsView,
   setSwedebeatPreference,
   type Connection,
-  type SwedebeatAccess,
 } from '../../../api/connections'
 import { useGuard } from '../../../auth/prompts'
+import { useCheckedWrite } from '../../../hooks/useCheckedWrite'
 import { useLayout } from '../../../hooks/useLayout'
 import { isPhoneDevice } from '../../../hooks/usePhoneDevice'
 import { useRouter } from '../../../router/Router'
 import type { SpotifyStatus } from '../../../api/spotify'
 import { useT } from '../../../i18n/I18n'
-import { Notice, useAction } from '../../forms'
+import { Notice } from '../../forms'
 import { Button } from '../../ui/button'
 import { forgetWarning } from '../mowlWarning'
 import { ConfirmDisconnect } from './ConfirmDisconnect'
@@ -25,18 +25,10 @@ import { PlayerRow } from './PlayerRow'
 import { SPOTIFY_PATH, SpotifyRow } from './SpotifyRow'
 import { SwedebeatDialog } from './SwedebeatDialog'
 import { ReadFailed } from '../../ReadFailed'
-import { failureOf, type ReadFailure } from '../../../lib/readState'
+import { WriteUnknown } from '../../WriteUnknown'
+import { useConnectionsView } from './useConnectionsView'
 
 type Open = { kind: 'connect' | 'disconnect'; which: Which } | null
-
-interface View {
-  mowl: Connection | null
-  swedebeat: Connection | null
-  access: SwedebeatAccess
-  qrEnabled: boolean
-  /** The providers the user has a connection row for: those they are known to be offered. */
-  held: string[]
-}
 
 /**
  * Account, Connections (ADR 0028 section 3): MOWL, Spotify and Swedebeat as three rows. Each has a
@@ -50,15 +42,9 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
   const { navigate } = useRouter()
   const guard = useGuard()
   const layout = useLayout()
-  const action = useAction()
-  const [view, setView] = useState<View | null>(null)
-  const [failure, setFailure] = useState<ReadFailure | null>(null)
-  const [reading, setReading] = useState(true)
-  const [attempt, setAttempt] = useState(0)
-  const retry = () => {
-    setReading(true)
-    setAttempt((n) => n + 1)
-  }
+  const { view, failure, reading, retry, show, load, patch } = useConnectionsView()
+  const off = useCheckedWrite({ read: getConnectionsView, show, sure: true })
+  const [leaving, setLeaving] = useState<Which | null>(null)
   const [open, setOpen] = useState<Open>(null)
   const [note, setNote] = useState<string | null>(null)
   // Spotify's row loads its own status; null when song picking is off, undefined while unknown.
@@ -68,75 +54,32 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     if (mowlLinked !== null && spotify !== undefined) onLinked?.((mowlLinked ? 1 : 0) + (spotify === 'connected' ? 1 : 0))
   }, [mowlLinked, spotify, onLinked])
 
-  const show = useCallback((all: Awaited<ReturnType<typeof getConnectionsView>>) => {
-    setView({
-      mowl: all.connections.find((item) => item.provider === 'mowl') ?? null,
-      swedebeat: all.connections.find((item) => item.provider === 'swedebeat') ?? null,
-      access: all.swedebeat,
-      qrEnabled: all.mowlQrEnabled,
-      held: all.connections.map((item) => item.provider),
-    })
-  }, [])
-  // Read after a change: the change went through, so a read that brings nothing is shown as stale.
-  const load = useCallback(async () => {
-    await getConnectionsView().then(
-      (all) => {
-        show(all)
-        setFailure(null)
-      },
-      (error: unknown) => {
-        setFailure(failureOf(error))
-      },
-    )
-  }, [show])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getConnectionsView().then(
-      (all) => {
-        if (controller.signal.aborted) return
-        show(all)
-        setFailure(null)
-        setReading(false)
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return
-        setFailure(failureOf(error))
-        setReading(false)
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [show, attempt])
-
   const close = () => {
     setOpen(null)
   }
   const connected = (which: Which) => (connection: Connection) => {
-    setView((was) =>
-      was === null
-        ? was
-        : {
-            ...was,
-            [which]: connection,
-            access: which === 'swedebeat' ? { ...was.access, usesSwedebeat: true } : was.access,
-          },
-    )
+    patch((was) => ({
+      [which]: connection,
+      ...(which === 'swedebeat' ? { access: { ...was.access, usesSwedebeat: true } } : {}),
+    }))
     setNote(t(which === 'mowl' ? 'mowl.connected' : 'swed.connected'))
-    close()
+    // A connect that was answered late closes its own dialog, never one that was opened since.
+    setOpen((was) => (was?.kind === 'connect' && was.which === which ? null : was))
   }
   const disconnect = (which: Which) => {
     close()
     setNote(null)
-    void action.run(async () => {
-      if (which === 'mowl') await guard(() => disconnectMowl())
-      else {
-        await guard(() => disconnectSwedebeat())
-        await setSwedebeatPreference(false).catch(() => undefined)
-      }
-      await load()
-      setNote(t(which === 'mowl' ? 'mowl.disconnected' : 'swed.disconnected'))
+    setLeaving(which)
+    const task = which === 'mowl' ? disconnectMowl : disconnectSwedebeat
+    void off.send((listener) => guard(() => task(listener)), {
+      about: which,
+      went: (seen) => !seen.connections.some((item) => item.provider === which),
+      done: async () => {
+        patch(() => ({ [which]: null }))
+        setNote(t(which === 'mowl' ? 'mowl.disconnected' : 'swed.disconnected'))
+        if (which === 'swedebeat') await setSwedebeatPreference(false).catch(() => undefined)
+        await load()
+      },
     })
   }
 
@@ -167,7 +110,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     <Button
       variant="secondary"
       aria-label={label}
-      disabled={action.busy}
+      disabled={off.busy}
       onClick={() => {
         setOpen({ kind: 'disconnect', which })
       }}
@@ -179,6 +122,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     <Button
       variant="secondary"
       aria-label={label}
+      disabled={off.busy && leaving === which} // a disconnect that arrives late would take it away again
       onClick={() => {
         setOpen({ kind: 'connect', which })
       }}
@@ -215,8 +159,8 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
       <h2 id="connections-title" className="m-0 font-display text-2xl font-extrabold">
         {t('conn.title')}
       </h2>
-      {note ? <Notice kind="success">{note}</Notice> : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={off}>{note ? <Notice kind="success">{note}</Notice> : null}</WriteUnknown>
+      {off.error ? <Notice kind="error">{off.error}</Notice> : null}
       {failure !== null ? <ReadFailed failure={failure} reading={reading} onRetry={retry} stale /> : null}
       <ul className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] gap-4 p-0">
         <ConnectionTile
@@ -256,14 +200,16 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
       <MowlDialog
         open={open?.kind === 'connect' && open.which === 'mowl'}
         qr={view.qrEnabled && layout !== 'phone' && !isPhoneDevice()}
-        again={mowl !== null}
+        before={mowl}
+        onSeen={show}
         onClose={close}
         onConnected={connected('mowl')}
       />
       <SwedebeatDialog
         open={open?.kind === 'connect' && open.which === 'swedebeat'}
         wasUsing={access.usesSwedebeat}
-        again={swedebeat !== null}
+        before={swedebeat}
+        onSeen={show}
         onClose={close}
         onConnected={connected('swedebeat')}
       />
@@ -272,7 +218,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
         title={t('conn.disconnectMowl')}
         text={forgetWarning()}
         yes={t('mowl.yesDisconnect')}
-        busy={action.busy}
+        busy={off.busy}
         onYes={() => {
           disconnect('mowl')
         }}
@@ -283,7 +229,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
         title={t('conn.disconnectSwedebeat')}
         text={t('swed.confirmText')}
         yes={t('swed.disconnectYes')}
-        busy={action.busy}
+        busy={off.busy}
         onYes={() => {
           disconnect('swedebeat')
         }}
