@@ -46,11 +46,13 @@ function Panel({
       setConfirming(false)
       if (next !== 'still_unsure') end()
     },
-    // The write itself may still be at work instead, or a check in another tab: then the buttons stay.
-    onSettled: async () => {
-      const now = await getOperation(operation.id).catch(() => undefined)
-      if (now === undefined || (now !== null && !isDecided(now))) return
+    // The write itself may still be at work instead, or a check in another tab: then the buttons stay, and
+    // nothing is called settled.
+    onSettled: async (say) => {
       setConfirming(false)
+      const now = await getOperation(operation.id).catch(() => undefined)
+      if (now === undefined) return say('songs.uncertain.notRead')
+      if (now !== null && !isDecided(now)) return say('songs.uncertain.notSettled')
       if (now?.state === 'succeeded') setOutcome('found')
       end()
     },

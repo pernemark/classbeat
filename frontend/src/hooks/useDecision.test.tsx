@@ -170,6 +170,39 @@ describe('a playlist card whose operation was settled in another way', () => {
     expect(over).not.toHaveBeenCalled()
   })
 
+  // The write is at work again, or a look in another tab ended first.
+  const NOT_YET = 'That did not count, and this is not settled yet. Wait a little, then press Check again.'
+  const UNREAD = 'That did not count, and we could not look whether this is settled by now. Press Check again.'
+  it.each([
+    ['is undecided still', 'uncertain', {}, NOT_YET],
+    ['is being written', 'pending', {}, NOT_YET],
+    ['cannot be read', 'uncertain', { [READ]: () => reason(503, 'x') }, UNREAD],
+  ])('does not call it settled when it was refused and %s, and asks to check again', async (_, state, routes, says) => {
+    const { server, sent } = await panel(PLAYLIST, {
+      [ANYWAY]: () => reason(409, 'not_uncertain'),
+      [CHECK]: () => json(row(PLAYLIST.kind, 'succeeded')),
+      ...routes,
+    })
+    server.state = state
+    await press('Do it anyway')
+    await press(PLAYLIST.yes)
+    expect(screen.getByRole('alert')).toHaveTextContent(says)
+    expect(document.body).not.toHaveTextContent('already settled')
+    expect(over).not.toHaveBeenCalled()
+    await press('Check again')
+    expect(sent()).toEqual(['do-it-anyway', 'check-again'])
+    expect(document.body).not.toHaveTextContent('That did not count')
+    shut()
+  })
+
+  it('does not call it settled when it seemed gone and then could not be read', async () => {
+    await panel(PLAYLIST, { [CHECK]: lost, [READ]: firstThen(() => reason(404, 'not_found'), () => reason(503, 'x')) })
+    await press('Check again')
+    expect(document.body).toHaveTextContent('we could not look whether this is settled by now. Press Check again.')
+    expect(document.body).not.toHaveTextContent('already settled')
+    expect(button('Check again')).toBeEnabled()
+  })
+
   it('counts two that are decided at the same time', async () => {
     const other = '99999999-9999-4999-8999-999999999999'
     const answers = [later(), later()]

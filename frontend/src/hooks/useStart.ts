@@ -41,6 +41,8 @@ interface Earlier {
   classId: string | null
 }
 
+/** How it ended is said: whoever takes a finished one for a failed one pays for a second. */
+const overText = ({ finished }: EndedStartError): CatalogueKey => (finished ? 'unknown.start.finished' : 'unknown.start.stopped')
 const isMismatch = (error: unknown) => error instanceof ApiError && error.reason === 'idempotency_mismatch'
 /** A read before the start failed: the server has not refused anything. */
 const isUnsent = (error: unknown) => error instanceof NoAnswerError || error instanceof TypeError
@@ -72,7 +74,7 @@ export function useStart() {
 
   const start = useCallback(
     <T, I = undefined>(options: StartOptions<T, I>): Promise<Sent> => {
-      const { scope, button, prepare, about = '', task, done, describe, unknown = 'unknown.start', ended = 'unknown.start.ended', unsent } = options
+      const { scope, button, prepare, about = '', task, done, describe, unknown = 'unknown.start', ended, unsent } = options
       let isPrepared = false
       return send(
         async (listener, turn) => {
@@ -96,7 +98,7 @@ export function useStart() {
             prepared.current = null
             if (isMismatch(error) || error instanceof EndedStartError) {
               dropActionKey(scope)
-              setEarlier(error instanceof EndedStartError ? { text: ended, classId: error.classId } : { text: 'unknown.start.other', classId: null })
+              setEarlier(error instanceof EndedStartError ? { text: ended ?? overText(error), classId: error.classId } : { text: 'unknown.start.other', classId: null })
               return null
             }
             if (isUnsent(error)) {

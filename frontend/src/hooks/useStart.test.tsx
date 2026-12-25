@@ -162,7 +162,7 @@ describe('the key', () => {
     await go()
     await tick(() => { calls[1]?.refuse(new ApiError(409, 'idempotency_mismatch', null, undefined)) })
     expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('An earlier try did start after all, with what you had chosen then.')
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('To start a new one, press Go again.')
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('To start a new one, press Go.')
     expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c1')
     expect(screen.queryByText('Refused.')).toBeNull()
     expect(done).not.toHaveBeenCalled()
@@ -173,7 +173,7 @@ describe('the key', () => {
 })
 
 describe('a job of an earlier press that is over by now', () => {
-  const ended = (nth: number, classId: string | null = null) => tick(() => { calls[nth]?.refuse(new EndedStartError(classId)) })
+  const ended = (nth: number, classId: string | null = null, finished = true) => tick(() => { calls[nth]?.refuse(new EndedStartError(classId, finished)) })
   const notice = () => screen.getByTestId('unknown-outcome')
 
   it('is not taken for this one, also after the page was left: says so, and only the next press starts another', async () => {
@@ -186,8 +186,8 @@ describe('a job of an earlier press that is over by now', () => {
     expect(calls[1]?.key).toBe(calls[0]?.key)
     await ended(1)
     expect(done).not.toHaveBeenCalled()
-    expect(notice()).toHaveTextContent('An earlier try did start after all, and it is over now. This time nothing was started.')
-    expect(notice()).toHaveTextContent('To start a new one, press Go again.')
+    expect(notice()).toHaveTextContent('An earlier try did start after all, and it finished. This time nothing was started.')
+    expect(notice()).toHaveTextContent('To start a new one, press Go.')
     expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c1')
     await go()
     expect(calls[2]?.key).not.toBe(calls[0]?.key)
@@ -217,7 +217,7 @@ describe('a job of an earlier press that is over by now', () => {
     await answerLate(0)
     await go()
     await ended(0)
-    expect(screen.queryByText(/it is over now/)).toBeNull()
+    expect(screen.queryByText(/An earlier try did start/)).toBeNull()
     await loseIt(1)
     await go()
     expect(calls[2]?.key).toBe(calls[0]?.key)

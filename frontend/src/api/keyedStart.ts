@@ -10,10 +10,13 @@ import { readAnswer, type Listener } from './deadline'
 export class EndedStartError extends Error {
   /** Where it can be seen; null when the answer does not say. */
   readonly classId: string | null
-  constructor(classId: string | null) {
+  /** It did what it was started for; else it failed, was stopped or ran out of time. */
+  readonly finished: boolean
+  constructor(classId: string | null, finished: boolean) {
     super('an earlier start has ended')
     this.name = 'EndedStartError'
     this.classId = classId
+    this.finished = finished
   }
 }
 

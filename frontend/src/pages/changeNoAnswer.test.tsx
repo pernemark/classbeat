@@ -314,25 +314,45 @@ describe('the check of the mix the user made', () => {
     expect(screen.getByText('Mix verified')).toBeInTheDocument()
   })
 
-  it('left, and back when it is over: shows what it found, says that nothing was checked now, and checks anew next', async () => {
+  /** Pressed, left before the answer, and pressed again when that check is `state` and the step holds `found`. */
+  const backWhenOver = async (state: string, found: object) => {
     const unchecked = handoff({ state: 'open', verdict: null, mix_id: null, candidates: [], checked_at: null })
     const before = await step(never, unchecked)
     await press('I made it')
     cleanup()
-
     // The page still shows the step from before that check; the read after the press brings its result.
-    const found = handoff({ verdict: 'not_found', mix_id: null, candidates: [] })
     const api = await step(firstThen(() => json({ job_id: JOB_ID, handoff: null }, 200), VERIFIED), firstThen(() => json(unchecked), () => json(found)), {
-      [`GET ${JOB}`]: jobBody('completed'),
+      [`GET ${JOB}`]: jobBody(state),
     })
     await press('I made it')
-    expect(notice()).toHaveTextContent('An earlier try did start after all, and it is over now. This time nothing was started.')
+    return { before, api }
+  }
+
+  it('left, and back when it is over: shows what it found, says that nothing was checked now, and checks anew next', async () => {
+    const { before, api } = await backWhenOver('completed', handoff({ verdict: 'not_found', mix_id: null, candidates: [] }))
+    expect(notice()).toHaveTextContent('An earlier try did start after all, and it finished. This time nothing was started.')
+    // The button has another name by now.
+    expect(notice()).toHaveTextContent('To start a new one, press Check again.')
     expect(screen.queryByText('Mix verified')).toBeNull()
     await press('Check again')
     const keys = api.to('POST', `${HANDOFF}/check`).map((c) => c.headers.get('Idempotency-Key'))
     expect(keys[0]).toBe(before.to('POST', `${HANDOFF}/check`)[0]?.headers.get('Idempotency-Key'))
     expect(keys[1]).not.toBe(keys[0])
     expect(screen.getByText('Mix verified')).toBeInTheDocument()
+  })
+
+  it('left, and back when it verified the mix: names no button, because there is none any more', async () => {
+    await backWhenOver('completed', handoff({ state: 'verified', verdict: 'ok', mix_id: 'mix-1' }))
+    expect(screen.getByText('Mix verified')).toBeInTheDocument()
+    expect(notice()).toHaveTextContent('and it finished. This time nothing was started.')
+    expect(notice()).not.toHaveTextContent('To start a new one')
+  })
+
+  it('left, and back when it failed: the button has its first name still', async () => {
+    const unchecked = handoff({ state: 'open', verdict: null, mix_id: null, candidates: [], checked_at: null })
+    await backWhenOver('failed', unchecked)
+    expect(notice()).toHaveTextContent('but it stopped. This time nothing was started.')
+    expect(notice()).toHaveTextContent('To start a new one, press I made it.')
   })
 
   it('drops the key of a step that has expired: the next step is another one', async () => {

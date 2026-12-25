@@ -1202,6 +1202,8 @@ const da: Catalogue = {
   'songs.uncertain.mayStillRunning':
     'Vi skriver måske stadig til Spotify, så det kan ikke afgøres endnu. Vent nogle minutter.',
   'songs.uncertain.alreadySettled': 'Det var allerede afgjort.',
+  'songs.uncertain.notSettled': 'Det talte ikke med, og det her er ikke afgjort endnu. Vent lidt, og tryk så på Tjek igen.',
+  'songs.uncertain.notRead': 'Det talte ikke med, og vi kunne ikke se, om det her er afgjort nu. Tryk på Tjek igen.',
   'songs.uncertain.waiting':
     'Vi sender måske stadig dette til Spotify, så Tjek igen og Gør det alligevel venter nogle minutter.',
   'songs.uncertain.confirm': 'Bekræft',
@@ -1659,8 +1661,9 @@ const da: Catalogue = {
   'unknown.write.went': 'Det gik igennem alligevel.',
   'unknown.start': 'Vi fik intet svar. Det kan være startet alligevel. Tryk på {button} igen: hvis det er, viser vi det, og intet startes to gange.',
   'unknown.start.other': 'Et tidligere forsøg gik faktisk i gang, med det, du havde valgt dengang.',
-  'unknown.start.ended': 'Et tidligere forsøg gik faktisk i gang, og det er slut nu. Denne gang blev intet startet.',
-  'unknown.start.more': 'Tryk på {button} igen, hvis du vil starte et nyt.',
+  'unknown.start.finished': 'Et tidligere forsøg gik faktisk i gang, og det blev færdigt. Denne gang blev intet startet.',
+  'unknown.start.stopped': 'Et tidligere forsøg gik faktisk i gang, men det blev afbrudt. Denne gang blev intet startet.',
+  'unknown.start.more': 'Tryk på {button}, hvis du vil starte et nyt.',
   'unknown.start.newPick': 'Vi fik intet svar. Disse sange kan allerede være stoppet, og den nye søgning kan være startet. Tryk på {button} igen: hvis den er, viser vi den, og intet startes to gange.',
   'unknown.start.outputs': 'Vi fik intet svar. Det, du valgte, kan allerede være på vej. Tryk på {button} igen: hvis det er, viser vi hvor, og intet laves to gange.',
   'unknown.start.check': 'Vi fik intet svar. Tjekket kan være startet alligevel. Tryk på {button} en gang til: hvis det er, får du resultatet af det.',
