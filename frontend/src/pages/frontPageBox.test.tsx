@@ -38,7 +38,7 @@ describe('the front page', () => {
     expect(screen.getByText('An example, not your class.')).toBeInTheDocument()
     write(WORDS)
     expect(await screen.findByText('A rough shape')).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('list', { name: 'We read' })).getByRole('button', { name: 'Change 2 climbs' }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'So far' })).getByRole('button', { name: 'Change 2 climbs' }))
     fireEvent.click(screen.getByRole('button', { name: '3 climbs' }))
     expect(box()).toHaveValue('30 minutes, 3 climbs, hard')
   })

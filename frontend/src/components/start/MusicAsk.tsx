@@ -35,7 +35,14 @@ export function MusicAsk({ edit, saidNone, onNone }: { edit: WordsEdit; saidNone
             </button>
           ))}
       {onNone === undefined ? null : (
-        <button type="button" className={CHOICE} onClick={onNone}>
+        <button
+          type="button"
+          className={CHOICE}
+          onClick={() => {
+            onNone()
+            edit.chose('music')
+          }}
+        >
           {t('music.none')}
         </button>
       )}

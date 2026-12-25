@@ -6,9 +6,11 @@ import { useAction } from '../components/forms'
 export interface WriteOptions {
   /**
    * The server makes a second send harmless, so the button works again while the outcome is unknown and a
-   * new send replaces the old one. Without it nothing more is sent until the answer comes.
+   * new send replaces the old one: at once, or (`'lost'`) only when no answer can come any more, so that a
+   * change is not sent again while the first may still be at work. Without it nothing more is sent until the
+   * answer comes.
    */
-  repeat?: boolean
+  repeat?: boolean | 'lost'
   /** Which failures say nothing about whether the write happened. */
   isUnknown?: (error: unknown) => boolean
 }
@@ -28,6 +30,12 @@ export interface SendOptions<T> {
   /** The text of a refusal; `doubt`: an earlier send of this form may have gone through. Null says nothing. */
   describe?: (error: unknown, doubt: boolean) => string | null
 }
+
+/**
+ * Ends a replaced send: throws when a newer one took its place or the page was left. A task that waits for
+ * something and then sends, or shows what it found, calls this in between.
+ */
+export type Turn = () => void
 
 /** `shut`: another send is open, nothing was sent. */
 export type Sent = 'done' | 'refused' | 'unknown' | 'stale' | 'shut'
@@ -67,7 +75,7 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
   }, [])
 
   const send = useCallback(
-    async <T,>(task: (listener: Listener) => Promise<T>, options: SendOptions<T> = {}): Promise<Sent> => {
+    async <T,>(task: (listener: Listener, turn: Turn) => Promise<T>, options: SendOptions<T> = {}): Promise<Sent> => {
       if (shut.current || !mounted.current) return 'shut'
       shut.current = true
       if (unsettled.current) doubt.current = true
@@ -81,7 +89,7 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
       }
       const doubtIt = (how: 'late' | 'lost') => {
         unsettled.current = true
-        if (repeat) shut.current = false
+        if (repeat === true || (repeat === 'lost' && how === 'lost')) shut.current = false
         setState(how)
         spend()
         options.unknown?.()
@@ -105,6 +113,8 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
               if (!current()) return
               if (late) doubtIt('late')
               else settled()
+            }, () => {
+              if (!current()) throw new SupersededError()
             })
           } catch (error) {
             const lost = lostBy.current(error)
@@ -143,13 +153,26 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
     [run, repeat],
   )
 
+  /** The page found out by itself what became of the write: it is over, and an answer that still comes is stale. */
+  const settle = useCallback(() => {
+    attempt.current += 1
+    shut.current = false
+    unsettled.current = false
+    setState('idle')
+    void run(() => Promise.resolve()) // the open one no longer keeps the form busy
+  }, [run])
+
+  const repeatable = repeat === true || (repeat === 'lost' && state === 'lost')
   return {
     ...action,
     /** A form that may be sent again is not busy while the outcome of the last send is unknown. */
-    busy: unknown ? !repeat : action.busy || state === 'waiting',
+    busy: unknown ? !repeatable : action.busy || state === 'waiting',
     /** Something was sent and has not been answered. */
     open: state !== 'idle',
     unknown,
+    /** No answer can come any more. */
+    lost: state === 'lost',
     send,
+    settle,
   }
 }

@@ -17,6 +17,7 @@ import { time } from '../../i18n/format'
 import { useT } from '../../i18n/I18n'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 function kindOf(operation: Operation): WriteKind | null {
   if (operation.kind === SAVE_OPERATION) return 'save'
@@ -133,7 +134,7 @@ function Panel({
       ) : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {!confirming ? (
-        <p>
+        <p className="flex flex-wrap gap-2">
           <Button
             
             disabled={action.busy || waiting}
@@ -154,26 +155,29 @@ function Panel({
           </Button>
         </p>
       ) : (
-        <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           <p>{kind === 'save' ? duplicateWarning() : overwriteWarning()}</p>
-          <Button
-            
-            disabled={action.busy || waiting}
-            onClick={() => {
-              decide('anyway')
-            }}
-          >
-            {kind === 'save' ? t('class.write.notSaved') : t('class.write.notUpdated')}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={action.busy}
-            onClick={() => {
-              setConfirming(false)
-            }}
-          >
-            {t('class.cancel')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              
+              disabled={action.busy || waiting}
+              onClick={() => {
+                decide('anyway')
+              }}
+            >
+              {kind === 'save' ? t('class.write.notSaved') : t('class.write.notUpdated')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={action.busy}
+              onClick={() => {
+                setConfirming(false)
+              }}
+            >
+              {t('class.cancel')}
+            </Button>
+          </div>
         </div>
       )}
     </div>

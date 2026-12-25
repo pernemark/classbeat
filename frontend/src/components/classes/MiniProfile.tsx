@@ -1,8 +1,9 @@
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
-import { rideShape } from '../../lib/rideShape'
+import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { isFaintZone, zoneFill } from './zoneClasses'
+import { clampZone } from '../../lib/profile'
 import { lengthLabel, profileSeconds } from '../../lib/classCards'
 
 /**
@@ -26,8 +27,8 @@ export function MiniProfile({
   className?: string
 }) {
   const t = useT() // renders again when the language changes: the length is looked up on each render
-  const total = profileSeconds(profile)
-  const bars = profile.filter(([, sec]) => sec > 0)
+  const bars = profile.filter(([, sec]) => Number.isFinite(sec) && sec > 0)
+  const total = profileSeconds(bars)
   const label =
     total > 0
       ? t('class.profile.label', { length: lengthLabel(total), count: bars.length })
@@ -41,33 +42,36 @@ export function MiniProfile({
       />
     )
   }
-  const zones = bars.map(([zone]) => Math.min(Math.max(zone, 1), 7))
+  const zones = bars.map(([zone]) => clampZone(zone))
   const shape = rideShape(
     bars.map(([, sec], i) => ({ length: sec, level: (6 + (zones[i] ?? 1) * 6.5) / 56 })),
-    { width: 200, total, base: 56, rise: 56, slant: 0.8 },
+    { width: 200, base: 56, rise: 56, slant: 0.8, narrowest: NARROWEST_PX.mini },
   )
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox="0 0 200 56"
-      preserveAspectRatio="none"
-      className={cn(
-        'block w-full rounded-md bg-ride-ground',
-        tall ? 'h-40' : 'h-14',
-        motion === 'play' && 'mini-profile--play draw-in',
-        motion === 'hover' && 'mini-profile--hover',
-        className,
-      )}
-    >
-      <RideDrawing shape={shape} line={tall ? 3 : 2} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
-      {motion ? (
-        <>
-          {/* what is still to come, and where the ride is now */}
-          <path className="mini-veil" d="M0 0H200V56H0Z" />
-          <line className="mini-playhead" x1="0" x2="0" y1="0" y2="56" />
-        </>
-      ) : null}
-    </svg>
+    // The container the outline is inked by (`RideDrawing`).
+    <div className="@container w-full">
+      <svg
+        role="img"
+        aria-label={label}
+        viewBox="0 0 200 56"
+        preserveAspectRatio="none"
+        className={cn(
+          'block w-full rounded-md bg-ride-ground',
+          tall ? 'h-40' : 'h-14',
+          motion === 'play' && 'mini-profile--play draw-in',
+          motion === 'hover' && 'mini-profile--hover',
+          className,
+        )}
+      >
+        <RideDrawing shape={shape} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
+        {motion ? (
+          <>
+            {/* what is still to come, and where the ride is now */}
+            <path className="mini-veil" d="M0 0H200V56H0Z" />
+            <line className="mini-playhead" x1="0" x2="0" y1="0" y2="56" />
+          </>
+        ) : null}
+      </svg>
+    </div>
   )
 }

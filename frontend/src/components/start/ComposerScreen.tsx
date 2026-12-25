@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { createInterpretJob } from '../../api/interpret'
 import { useLocale, useT } from '../../i18n/I18n'
-import { chooseSport, followText } from '../../lib/sportHint'
+import { AUTO_CYCLING, chooseSport, followText } from '../../lib/sportHint'
 import { newIdempotencyKey } from '../../lib/submittedInput'
 import { MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
 import { Link, useQuery, useRouter } from '../../router/Router'
@@ -118,23 +118,27 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
       },
     )
   }
-  // "Surprise me" starts at once, as if the words had been typed: they are shown in the box and sent as they are.
+  // "Surprise me" is offered only while the box is empty, so that it never hides or replaces words of the
+  // instructor's own (#1662). It starts at once, as if its words had been typed. The button goes away with
+  // the empty box; focus stays beside Start, not in the box, which would open a phone's keyboard.
+  const actions = useRef<HTMLDivElement>(null)
   const surprise = () => {
     const words = pickSurprise(locale, allowed?.maxMinutes ?? null, sport)
     setRequest(words)
+    actions.current?.focus({ preventScroll: true })
     start(words)
   }
   // While the instructor types, the select follows the words; a sport picked by hand stays (#1544).
   const typed = (text: string) => {
     setRequest(text)
-    const next = followText(toggle, text)
-    if (next === toggle) return
-    setToggle(next)
+    setToggle((held) => followText(held, text))
   }
 
   const maxMinutes = allowed?.maxMinutes ?? null
   const sketch = useSketch(request, sport, maxMinutes)
-  const edit = useWordsEdit(request, promptRef, typed)
+  const edit = useWordsEdit(request, promptRef, typed, () => {
+    setToggle(AUTO_CYCLING)
+  })
   // Asked while neither the words nor the tags name any music (#1662).
   const musicOpen =
     sketch !== null && sketch.music !== 'named' && tags.kind === 'playlists' && attachedPlaylists(tags).length === 0
@@ -219,15 +223,17 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
           </div>
           {shown ? <Notice kind="error">{shown}</Notice> : null}
           {problem === null && action.upgrade ? <UpgradeLink /> : null}
-          <div className="flex flex-wrap items-center gap-3">
+          <div ref={actions} tabIndex={-1} className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
               {t('composer.start')}
               <ArrowRight aria-hidden="true" size={16} />
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={surprise}>
-              <Shuffle aria-hidden="true" size={16} />
-              {t('composer.surprise')}
-            </Button>
+            {request.trim() === '' ? (
+              <Button variant="secondary" disabled={busy} onClick={surprise}>
+                <Shuffle aria-hidden="true" size={16} />
+                {t('composer.surprise')}
+              </Button>
+            ) : null}
           </div>
           </>
         }

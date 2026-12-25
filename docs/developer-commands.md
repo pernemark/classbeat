@@ -762,11 +762,16 @@ docker compose logs -f web worker
 docker compose down -v                   # stop and delete the volume
 ```
 
-**What a log line may hold** (#1648, ADR 0003 amendment of 2026-12-24). In a log call: name a request only
+**What a log line may hold** (#1648 and #1672, ADR 0003 amendments of 2026-12-24 and 2026-12-25). In a log call: name a request only
 with `**log_path_policy.request_fields(scope)`; give an error as `exc_info` or as a `%s` value (the
-formatter writes its type), never `str(error)`; raise `SettingRefused` in a settings check (its words
+formatter writes its type), never `str(error)`, an f-string or a list of texts made from it (`tests/log_scan.py` reads every log
+call); a value read from an object needs its pair (`failure.category`) in `tests/log_scan_names.py`, which
+lists kinds, states, ids and numbers. The scan does not see a text that comes from a parameter, another
+function's result or a name bound by `match`: it is written as it is, so look where it comes from. Raise `SettingRefused` in a settings check (its words
 reach the operator, a plain `ValueError`'s do not). A new class marked `OperatorWords` goes in the list
-of `tests/test_operator_words.py`. To see a library's own lines while debugging, run it in a test or a
+of `tests/test_operator_words.py`. Its text is a `LiteralString`, which pyright checks: fixed words, and
+values only through the kinds of `operator_words.py` (`number`, `known_name`, `variable_name`,
+`error_type` and so on), never a value by itself. To see a library's own lines while debugging, run it in a test or a
 shell: the app's log shows only their place.
 
 Every worktree gets its own project name, volume and ports (web `20000+<issue>`, Postgres

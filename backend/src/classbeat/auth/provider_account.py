@@ -4,6 +4,7 @@ table), shared by the callback (``oauth_outcomes``) and the hand-off confirmatio
 identity, and grants the invite's tier (ADR 0033, ``invite_tier``), or leaves nothing behind.
 """
 
+from typing import LiteralString
 from uuid import UUID
 
 from sqlalchemy import insert, update
@@ -17,9 +18,9 @@ from classbeat.config import Settings
 
 
 class Refused(Exception):
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: LiteralString) -> None:
         super().__init__(code)
-        self.code = code
+        self.code: LiteralString = code
 
 
 async def consume_invite(db: AsyncSession, invite_id: UUID | None) -> None:

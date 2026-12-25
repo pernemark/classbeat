@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { adminError, refundCredit, type LedgerRow } from '../../api/admin'
-import { Notice, Section, useAction } from '../../components/forms'
+import { getUser, type LedgerRow } from '../../api/admin'
+import { refundCredit } from '../../api/adminUserWrites'
+import { Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
+import { WriteUnknown } from '../../components/WriteUnknown'
 import { dayOf } from './format'
-import { useAdminWrite } from './StepUp'
+import { isReason } from './StepUp'
+import { useAdminChange } from './useAdminChange'
 
 const CELL = 'border-b border-line py-2 pr-4'
 
@@ -20,30 +23,36 @@ const STATES: Record<string, string> = {
  * credit offers it; the server refuses every other (409, shown in words).
  */
 export function Credits({ userId, ledger, onChanged }: { userId: string; ledger: LedgerRow[]; onChanged: () => void }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const action = useAdminChange({ read: () => getUser(userId) })
   const [confirming, setConfirming] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
   const refund = (ledgerId: string) => {
+    if (action.busy) return
     setDone(false)
-    const task = async () => {
-      await refundCredit(userId, ledgerId)
-      return true
-    }
-    void action.run(() => write(task), adminError).then((refunded) => {
-      setConfirming(null)
-      if (refunded === true) {
-        setDone(true)
-        onChanged()
-      }
-    })
+    void action
+      .send((listener) => refundCredit(userId, ledgerId, listener), {
+        about: ledgerId,
+        went: (seen) => seen.ledger.some((row) => row.id === ledgerId && row.state === 'refunded'),
+        // Refunded already: by the earlier send of this, for all the page knows.
+        already: (error, doubt) => doubt && isReason(error, 409, 'already_refunded'),
+        done: () => {
+          setConfirming(null)
+          setDone(true)
+          onChanged()
+        },
+      })
+      .then((sent) => {
+        if (sent === 'refused') setConfirming(null)
+      })
   }
 
   return (
     <Section title="Credits, last three months">
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
-      {done ? <Notice kind="success">Refunded. The class no longer counts this month.</Notice> : null}
+      <WriteUnknown write={action}>
+        {done ? <Notice kind="success">Refunded. The class no longer counts this month.</Notice> : null}
+      </WriteUnknown>
       {ledger.length === 0 ? (
         <p className="text-muted">No classes in these months.</p>
       ) : (

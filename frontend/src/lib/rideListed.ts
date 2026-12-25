@@ -3,7 +3,7 @@
 
 import type { RideSketch } from './rideSketch'
 import type { PartKind } from './rideWords'
-import type { Sport } from './sportHint'
+import type { Sport } from './sportWords'
 
 export type Field = 'length' | PartKind | 'finish' | 'build' | 'effort' | 'steady' | 'sport' | 'music'
 
@@ -22,7 +22,8 @@ const ORDER: readonly Field[] = ['sport', 'length', 'climbs', 'sprints', 'finish
 export function readList({ read }: RideSketch): Listed[] {
   return ORDER.flatMap((field) => {
     const value = read[field]
-    return value === undefined || value === 'some' || (field === 'sport' && value !== 'running') ? [] : [{ field, value }]
+    // typed "no music" is not read so by the server (#1137), so it is never listed as read
+    return value === undefined || value === 'some' || value === 'none' || (field === 'sport' && value !== 'running') ? [] : [{ field, value }]
   })
 }
 

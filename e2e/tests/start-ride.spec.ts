@@ -130,7 +130,7 @@ test("a tap changes the words, the browser's own undo takes it back, and only th
   await page.keyboard.press('ControlOrMeta+z')
   await expect(box(page)).toHaveValue('30 minutes, two climbs, hard')
   await page.getByTestId('music-ask').getByRole('button', { name: 'Rock' }).click()
-  await expect(box(page)).toHaveValue('30 minutes, two climbs, hard, rock music')
+  await expect(box(page)).toHaveValue('30 minutes, two climbs, hard. Make it rock music.')
   await expect(page.getByTestId('music-ask')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(box(page)).toHaveValue('30 minutes, two climbs, hard')
@@ -206,4 +206,38 @@ test('an open music panel lies over neither the button nor the ride', async ({ p
   const panel = (await page.getByRole('group', { name: 'Add music to your request' }).boundingBox())!
   expect((await start(page).boundingBox())!.y).toBeGreaterThanOrEqual(panel.y + panel.height)
   expect((await ride(page).boundingBox())!.y).toBeGreaterThanOrEqual(panel.y + panel.height)
+})
+
+test('"Surprise me" is there only while the box is empty, and the page holds with it and without it', async ({ page }) => {
+  await canned(page, true)
+  for (const code of CODES) {
+    for (const [width, height] of [[320, 640], [390, 844], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height })
+      await open(page, code)
+      const surprise = page.locator('form button', { has: page.locator('svg.lucide-shuffle') })
+      const holds = async () => {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+        const at = (await start(page).boundingBox())!
+        expect(at.x + at.width).toBeLessThanOrEqual(width)
+        expect((await ride(page).boundingBox())!.y).toBeGreaterThanOrEqual(at.y + at.height)
+        return at
+      }
+      await expect(surprise).toBeVisible()
+      const before = await holds()
+      const beside = (await surprise.boundingBox())!
+      expect(beside.x + beside.width).toBeLessThanOrEqual(width)
+      expect(beside.y >= before.y + before.height || beside.x >= before.x + before.width).toBe(true)
+      await box(page).fill(WORDS[code]!)
+      await expect(surprise).toHaveCount(0)
+      await holds()
+      await box(page).fill('')
+      await expect(surprise).toBeVisible()
+      // A tap by key: the button goes away with the empty box, and the next Tab is not at the page's top.
+      await surprise.focus()
+      await page.keyboard.press('Enter')
+      await expect(surprise).toHaveCount(0)
+      expect(await page.evaluate(() => document.activeElement?.contains(document.querySelector('form button[type="submit"]')) === true && document.activeElement !== document.body)).toBe(true)
+      await holds()
+    }
+  }
 })

@@ -1,11 +1,13 @@
 import { useId, useState, type FormEvent } from 'react'
-import { adminError, dollars } from '../../api/admin'
-import { updatePlan, type Bounds, type Plan, type PlanLimits as Limits } from '../../api/adminSettings'
-import { Field, Notice, Section, useAction } from '../../components/forms'
+import { dollars } from '../../api/admin'
+import { getSettings, updatePlan, type Bounds, type Plan, type PlanLimits as Limits } from '../../api/adminSettings'
+import { Field, Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Switch } from '../../components/ui/switch'
-import { useAdminWrite } from './StepUp'
+import { WriteUnknown } from '../../components/WriteUnknown'
+import { hasLimits } from './storedMatch'
 import { when } from './Table'
+import { useAdminChange } from './useAdminChange'
 import { SAVES_PER_DAY_RANGE, SAVES_PER_HOUR_RANGE, cap, capText, cents, centsText, micros, whole } from './planInput'
 
 function SwitchRow({
@@ -55,8 +57,7 @@ export function PlanLimits({
 }
 
 function PlanForm({ plan, bounds, onChanged }: { plan: Plan; bounds: Bounds; onChanged: () => void }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const action = useAdminChange({ read: getSettings, show: onChanged })
   const [classes, setClasses] = useState(String(plan.classesPerMonth))
   const [revisions, setRevisions] = useState(String(plan.revisionsPerClass))
   const [jobs, setJobs] = useState(String(plan.concurrentJobs))
@@ -130,11 +131,11 @@ function PlanForm({ plan, bounds, onChanged }: { plan: Plan; bounds: Bounds; onC
       setLocal('Nothing was changed.')
       return
     }
-    void action
-      .run(() => write(() => updatePlan(plan.id, changed)), adminError)
-      .then((saved) => {
-        if (saved !== undefined) onChanged()
-      })
+    void action.send((listener) => updatePlan(plan.id, changed, listener), {
+      about: JSON.stringify(changed),
+      went: (seen) => hasLimits(seen.plans.find((p) => p.id === plan.id), changed),
+      done: onChanged,
+    })
   }
 
   return (
@@ -142,6 +143,7 @@ function PlanForm({ plan, bounds, onChanged }: { plan: Plan; bounds: Bounds; onC
       <h3 className="m-0 font-display text-lg font-bold">{plan.name}</h3>
       {local !== null ? <Notice kind="error">{local}</Notice> : null}
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} />
       <div className="flex flex-wrap items-end gap-2">
         <Field
           label="Classes per month"

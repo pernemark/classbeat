@@ -1,5 +1,6 @@
 import type { ClassSummary } from '../../api/classes'
 import { Trans, useT } from '../../i18n/I18n'
+import { NoticeIcon } from '../NoticeIcon'
 
 /** The notice over an older version that is not the current one: use it, or go back. */
 export function NotCurrent({
@@ -22,6 +23,7 @@ export function NotCurrent({
   const t = useT()
   return (
     <div className="notice" data-kind="info" role="status" data-testid="not-current">
+      <NoticeIcon kind="info" />
       <p>{t('class.page.notCurrent', { viewing, current: current ?? '?' })}</p>
       <p>
         <button type="button" className="button" disabled={working || busy} onClick={onUse}>

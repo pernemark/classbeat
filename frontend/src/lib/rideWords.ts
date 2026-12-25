@@ -14,10 +14,10 @@ export type PartKind = 'climbs' | 'sprints' | 'intervals'
 /** The words that name a part, singular and plural. */
 export const PART_WORDS: Record<PartKind, ReadonlySet<string>> = {
   climbs: set(
-    'climb climbs climbing hill hills hilly backe backar backen backarna backig backigt bakke bakker bakken bakkerne bakket stigning stigningar stigninger klättring klättringar klatring klatringer',
+    'climb climbs climbing hill hills hilly backe backar backen backarna backig backigt bakke bakker bakken bakkerne bakket stigning stigningar stigninger klättring klättringar klättringen klättringarna klatring klatringer klatringen klatringerne stigningen stigningarna stigningerne',
   ),
-  sprints: set('sprint sprints sprintar sprinter sprinten spurt spurts spurter spurten spurterna spurterne'),
-  intervals: set('interval intervals intervall intervaller intervallen intervallerna intervallerne'),
+  sprints: set('sprint sprints sprintar sprinter sprinten sprintarna sprinterna sprinterne sprintene spurt spurts spurter spurten spurterna spurterne'),
+  intervals: set('interval intervals intervall intervaller intervallen intervallerna intervallet intervallerne'),
 }
 
 /** The starts of compound words that name a part ("backpass", "intervallpass", "bakketræning"). */
@@ -52,8 +52,18 @@ export const NUMBER_WORDS: ReadonlyMap<string, number> = (() => {
 
 /** "a", "an", "en": one, but only where one part or one hour can be meant. */
 export const ARTICLES = set('a an en ett et')
+/** da "fire" (four) is also English "fire": it is no number after these. */
+export const ENGLISH_BEFORE = set('on the with of and pure')
 /** da "to" (two) is also English "to": it is a number only before these. */
 export const DANISH_TWO_BEFORE = set('bakker stigninger klatringer spurter intervaller timer')
+
+/** "forty five", "fyrtio fem": the tens and the units one number is written in, of one language each. */
+export const TENS_AND_UNITS: readonly (readonly [tens: ReadonlySet<string>, units: ReadonlySet<string>])[] = [
+  [set('twenty thirty forty fifty sixty seventy eighty ninety'), set('one two three four five six seven eight nine')],
+  [set('tjugo trettio fyrtio femtio sextio sjuttio åttio nittio'), set('ett två tre fyra fem sex sju åtta nio')],
+]
+/** What stands between the two ends of a range, with the hyphen. */
+export const RANGE_LINKS = set('- to till til')
 
 export const HOUR_UNITS = set('hour hours hr hrs h timme timmes timmar time times timer timers')
 export const MINUTE_UNITS = set('min mins minute minutes minuter minuters minuterna minutter minutters minutterne')
@@ -78,6 +88,10 @@ export const IT = set('it det den')
 export const SINGULAR_PARTS = set('climb hill backe bakke stigning klättring klatring sprint spurt interval intervall')
 /** "45m" is minutes, "100m repeats" is metres. */
 export const REPEATS = set('repeats repeat reps rep')
+
+/** "half the 6 sprints": a share of a number is not the number. */
+export const SHARES = set('half halv halva hälften halvdelen third thirds quarter quarters fourth tredjedel tredjedelar fjärdedel tredjedele fjerdedel')
+export const SHARE_OF = set('the of as my our those these them that av af så de den mina mine')
 
 /** A length next to one of these is a part of the class, not the class. */
 export const PART_OF_CLASS = set(
@@ -110,8 +124,6 @@ export const ANY = set('any några nogen nogle')
 export const OR = set('or nor eller')
 /** What may follow a refusal's word; anything else ("no sprint finish") leaves it in doubt. */
 export const AFTER_REFUSAL = set('and och og or nor eller with med please thanks tack tak')
-/** A clause of only these, with a "no" among them, takes back the one before it ("sprints, no thanks"). */
-export const TAKE_BACK = set('no none nej nope not thanks tack tak inte ikke')
 
 /** What may stand between a count and its part ("three big climbs"). */
 export const ADJECTIVES = set(
@@ -133,6 +145,8 @@ export const STEADY_WORDS = set(
 
 export const BUILD_WORDS = set('progressive progressively progression progressiv progressivt progressiva builds stegrande stegring stegringar stigande stigende opbyggende uppbyggande')
 export const HARDER = set('harder tougher hårdare tuffare hårdere tungere tyngre')
+/** "a bit easier": which way, not how easy. ("Easier" by itself is read as easy.) */
+export const SOFTER = set('lighter gentler lättare lugnare mildare lettere blidere roligere')
 export const EACH = set('each every varje hver hvert')
 /** "each one harder", "varje gång hårdare". */
 export const EACH_OF = set('one time gång gang')

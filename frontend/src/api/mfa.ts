@@ -1,6 +1,7 @@
 import { request } from './client'
 import { count, flag, object, strings, text } from './decode'
-import { ANSWER_TIMEOUT_MS, OutcomeUnknownError, type Listener } from './deadline'
+import { ANSWER_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
+import { sessionWrite } from './sessionWrites'
 
 // Two-factor and "confirm it is you" (ADR 0003 sections 5 to 7; backend/src/classbeat/auth/mfa_routes.py
 // and /reauth in signin_routes.py). What may be done when an answer does not come differs per call
@@ -45,28 +46,33 @@ export async function startTotp(): Promise<Enrollment> {
 }
 
 // --- Never given up: these change the account or replace the session (the old cookie is dead at
-// once), so a lost answer is an unknown outcome and a late one is used. ---------------------------
+// once), so a lost answer is an unknown outcome and a late one is used, unless the user has signed in or
+// out since (`sessionWrites.ts`). ------------------------------------------------------------------
 
-function listenOn(method: 'POST' | 'DELETE', path: string, listener: Listener, body?: unknown): Promise<unknown> {
-  return request(method, path, { body, listener })
+function listenOn(path: string, listener: Listener, body: unknown, signal: AbortSignal): Promise<unknown> {
+  return request('POST', path, { body, listener, signal })
 }
 
 /** The same for a route whose 503 `busy` always comes before it acts: that one is an ordinary refusal. */
-function listenOnBusyFirst(method: 'POST' | 'DELETE', path: string, listener: Listener, body?: unknown) {
-  return request(method, path, { body, listener, busyIsRefusal: true })
+function listenOnBusyFirst(
+  method: 'POST' | 'DELETE',
+  path: string,
+  listener: Listener,
+  body?: unknown,
+  signal?: AbortSignal,
+) {
+  return request(method, path, { body, listener, refusals: ['busy'], signal })
 }
 
 /** The codes exist only in this answer: one that cannot be read is a lost one. */
 function recoveryCodes(body: unknown): string[] {
-  try {
-    return strings(object(body, 'recovery codes'), 'recovery_codes')
-  } catch {
-    throw new OutcomeUnknownError()
-  }
+  return readAnswer(body, (answer) => strings(object(answer, 'recovery codes'), 'recovery_codes'))
 }
 
 export async function confirmTotp(pending: string, code: string, listener: Listener): Promise<string[]> {
-  return recoveryCodes(await listenOn('POST', '/api/auth/mfa/totp/confirm', listener, { pending, code }))
+  return recoveryCodes(
+    await sessionWrite('rotate', (signal) => listenOn('/api/auth/mfa/totp/confirm', listener, { pending, code }, signal)),
+  )
 }
 
 export async function removeTotp(listener: Listener): Promise<void> {
@@ -79,19 +85,19 @@ export async function regenerateRecoveryCodes(listener: Listener): Promise<strin
 
 /** The second step after sign-in: a TOTP or recovery code. */
 export async function verifyMfa(code: string, listener: Listener): Promise<void> {
-  await listenOn('POST', '/api/auth/mfa/verify', listener, { code })
+  await sessionWrite('rotate', (signal) => listenOn('/api/auth/mfa/verify', listener, { code }, signal))
 }
 
 /** A TOTP or recovery code, good for five minutes. */
 export async function stepUp(code: string, listener: Listener): Promise<void> {
-  await listenOn('POST', '/api/auth/mfa/stepup', listener, { code })
+  await sessionWrite('rotate', (signal) => listenOn('/api/auth/mfa/stepup', listener, { code }, signal))
 }
 
 export async function reauthWithPassword(password: string, listener: Listener): Promise<void> {
-  await listenOnBusyFirst('POST', '/api/auth/reauth', listener, { password })
+  await sessionWrite('rotate', (signal) => listenOnBusyFirst('POST', '/api/auth/reauth', listener, { password }, signal))
 }
 
 /** Admins only (ADR 0003 section 6): one code is a re-authentication and a step-up. */
 export async function reauthWithTotp(code: string, listener: Listener): Promise<void> {
-  await listenOn('POST', '/api/auth/reauth/totp', listener, { code })
+  await sessionWrite('rotate', (signal) => listenOn('/api/auth/reauth/totp', listener, { code }, signal))
 }

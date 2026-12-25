@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { changePassword } from '../../api/auth'
 import { useGuard } from '../../auth/prompts'
+import { useWrite } from '../../hooks/useWrite'
 import { useT } from '../../i18n/I18n'
-import { Field, Notice, Section, useAction } from '../forms'
+import { Field, Notice, Section } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 
 export function ChangePassword() {
   const t = useT()
@@ -11,7 +13,7 @@ export function ChangePassword() {
   const [repeat, setRepeat] = useState('')
   const [saved, setSaved] = useState(false)
   const [mismatch, setMismatch] = useState(false)
-  const action = useAction()
+  const action = useWrite({ repeat: 'lost' })
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -21,11 +23,13 @@ export function ChangePassword() {
       return
     }
     setMismatch(false)
-    void action.run(async () => {
-      await guard(() => changePassword(password))
-      setSaved(true)
-      setPassword('')
-      setRepeat('')
+    const clear = (was: string) => (was === password ? '' : was) // what was typed since stays
+    void action.send((listener) => guard(() => changePassword(password, listener)), {
+      done: () => {
+        setSaved(true)
+        setPassword(clear)
+        setRepeat(clear)
+      },
     })
   }
 
@@ -34,6 +38,14 @@ export function ChangePassword() {
       {saved ? <Notice kind="success">{t('cred.password.saved')}</Notice> : null}
       {mismatch ? <Notice kind="error">{t('cred.password.mismatch')}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {action.unknown ? (
+        <UnknownNotice>
+          {[
+            t(action.lost ? 'unknown.password.lost' : 'unknown.password.late'),
+            t('unknown.password.devices'),
+          ]}
+        </UnknownNotice>
+      ) : null}
       <form onSubmit={submit}>
         <Field
           label={t('cred.password.newLabel')}

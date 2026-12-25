@@ -1,9 +1,10 @@
 """From request to ``UserContext`` (ADR 0003 section 2).
 
 ``current_context`` is the only way a web request gets a ``UserContext``, and this module is
-the only web issuer. A missing cookie and a token that matches no row are both anonymous, and
-neither clears the cookie (the token may have just been rotated). A known session that is
-expired, idle or belongs to a disabled user is deleted and the cookie is cleared.
+the only web issuer. A missing cookie, a token that matches no row and a known session that is
+expired, idle or belongs to a disabled user (its row is deleted) are all anonymous. None of them
+clears the cookie: the answer may arrive after a newer sign-in in the same browser, and would
+remove that one's cookie (``cookies.clear_session_cookie``, #1685).
 """
 
 from typing import Annotated, Any, Literal, NoReturn
@@ -46,8 +47,6 @@ async def resolve_request(request: Request) -> Resolution:
             request_client_mark(request, ip),
             ip=ip,
         )
-    if resolution.outcome == "refused":
-        request.state.clear_session_cookie = True
     setattr(request.state, _RESOLUTION, resolution)
     return resolution
 

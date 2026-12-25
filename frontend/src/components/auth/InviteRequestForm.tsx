@@ -107,9 +107,7 @@ export function InviteRequestForm() {
               }}
             />
             {missing ? (
-              <p className="field__hint" role="alert">
-                {t('inviteRequest.chooseInstructor')}
-              </p>
+              <Notice kind="error">{t('inviteRequest.chooseInstructor')}</Notice>
             ) : null}
           </div>
           {captcha.element}

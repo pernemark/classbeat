@@ -1,0 +1,22 @@
+{
+ "kind": "interpret",
+ "name": "interpret_correction_swedish",
+ "about": "A sentence added after the words corrects an earlier value: the later one is read, not asked about (#1662).",
+ "request": "Ett hårt pass på 90 minuter med tre klättringar till rockmusik. Gör det till 45 minuter.",
+ "expect": {
+  "values": {
+   "length_min": 45,
+   "intensity": "hard",
+   "climbs": 3
+  },
+  "origins": {
+   "length_min": "explicit",
+   "climbs": "explicit"
+  },
+  "not_asks": [
+   "music",
+   "length",
+   "intensity"
+  ]
+ }
+}
