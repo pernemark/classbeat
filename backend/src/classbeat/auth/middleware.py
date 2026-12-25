@@ -1,4 +1,4 @@
-"""Origin and CSRF checks, ``no-store``, cookie clearing and our own access log.
+"""Origin and CSRF checks, ``no-store`` and our own access log.
 
 ADR 0003 section 4: every ``POST``, ``PUT``, ``PATCH`` and ``DELETE`` passes two checks, and
 because this is a middleware no route can forget them.
@@ -32,7 +32,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from classbeat.auth.cookies import CSRF_COOKIE, SESSION_COOKIE, clear_session_cookie
+from classbeat.auth.cookies import CSRF_COOKIE
 from classbeat.auth.deps import request_ip, resolve_request
 from classbeat.auth.keys import Keys, hmac_digest
 from classbeat.auth.limit_writes import LimitBusy, is_lock_timeout
@@ -172,10 +172,6 @@ class AuthMiddleware(BaseHTTPMiddleware):
             response = database_error_response(exc)
         if response is None:
             response = await call_next(request)
-        if getattr(request.state, "clear_session_cookie", False) and not any(
-            SESSION_COOKIE in value for value in response.headers.getlist("set-cookie")
-        ):
-            clear_session_cookie(response)
         # An audition clip keeps its ``private, no-store`` (ADR 0042 section 6.5): no-store too.
         api = request.url.path.startswith("/api/") or request.url.path == "/api"
         if api and response.headers.get("Cache-Control") != "private, no-store":

@@ -3,7 +3,7 @@ import { ApiError } from '../api/client'
 import type { Listener } from '../api/deadline'
 import { useSession } from '../auth/SessionContext'
 import { useLook } from './useLook'
-import { useWrite, type SendOptions, type Sent } from './useWrite'
+import { useWrite, type SendOptions, type Sent, type Turn } from './useWrite'
 
 export interface CheckedOptions<S> {
   /** Reads the state the writes change. */
@@ -55,7 +55,7 @@ export function useCheckedWrite<S>({ read, show, sure = false }: CheckedOptions<
   const busy = write.busy || verdict === 'checking' || (sure && write.lost && verdict !== 'not')
 
   const send = async <T,>(
-    task: (listener: Listener) => Promise<T>,
+    task: (listener: Listener, turn: Turn) => Promise<T>,
     { about = '', went, already, done, spent, describe }: CheckedSend<T, S>,
   ): Promise<Sent> => {
     if (busy) return 'shut'
@@ -68,12 +68,12 @@ export function useCheckedWrite<S>({ read, show, sure = false }: CheckedOptions<
       return done(answer, seen)
     }
     const sent = await write.send(
-      async (listener): Promise<T | null> => {
+      async (listener, still): Promise<T | null> => {
         mine = ++turn.current
         forget()
         setWentLate(false)
         try {
-          return await task(listener)
+          return await task(listener, still)
         } catch (error) {
           if (already?.(error, doubted.current.has(about)) !== true) throw error
           return null

@@ -42,7 +42,6 @@ from pydantic import BaseModel
 from classbeat.auth.cookies import (
     PASSKEY_COOKIES,
     clear_passkey_cookie,
-    clear_session_cookie,
     set_passkey_cookie,
     set_session_cookie,
 )
@@ -191,10 +190,8 @@ async def reauth_finish(
     # Step 5: the one write transaction (``passkey_reauth_session``).
     try:
         outcome = await complete(request, info, found, asserted, ip)
-    except SessionGone:
-        gone = _answer(401, "not_authenticated")
-        clear_session_cookie(gone)
-        return gone
+    except SessionGone:  # the session cookie stays: it may be a newer one by now (#1685)
+        return _answer(401, "not_authenticated")
     queue(background, request, outcome.notice)
     if outcome.issued is None:
         return _answer(400, "passkey_failed")

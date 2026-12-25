@@ -1,4 +1,6 @@
-import { del, get, request } from './client'
+import { adminWrite } from './admin'
+import { get } from './client'
+import type { Listener } from './deadline'
 import { count, flag, isObject, list, object, optionalText, strings, text, type JsonObject } from './decode'
 
 // The admin area's Settings, flags and plan limits (ADR 0011 sections 4, 6 and 7;
@@ -178,14 +180,14 @@ function settingPath(key: string): string {
   return `${BASE}/settings/${encodeURIComponent(key)}`
 }
 
-/** Stores a flag (`PUT /settings/{key}` with `{value}`); the answer is the flag as now shown. */
-export async function setFlag(key: FlagKey, value: string | Trial | BannerValue): Promise<Flag> {
-  return decodeFlag(await request('PUT', settingPath(key), { body: { value } }))
+/** Stores a flag (`PUT /settings/{key}` with `{value}`). */
+export async function setFlag(key: FlagKey, value: string | Trial | BannerValue, listener: Listener): Promise<void> {
+  await adminWrite('PUT', settingPath(key), listener, { value })
 }
 
 /** Clears a flag (stored as JSON null): the environment's value applies again. */
-export async function clearFlag(key: FlagKey): Promise<Flag> {
-  return decodeFlag(await del(settingPath(key)))
+export async function clearFlag(key: FlagKey, listener: Listener): Promise<void> {
+  await adminWrite('DELETE', settingPath(key), listener)
 }
 
 export interface PlanLimits {
@@ -208,7 +210,7 @@ export interface PlanLimits {
 }
 
 /** Sends only the limits that changed (`PATCH /plans/{id}`). */
-export async function updatePlan(id: string, limits: PlanLimits): Promise<Plan> {
+export async function updatePlan(id: string, limits: PlanLimits, listener: Listener): Promise<void> {
   const body: JsonObject = {}
   if (limits.classesPerMonth !== undefined) body.classes_per_month = limits.classesPerMonth
   if (limits.revisionsPerClass !== undefined) body.revisions_per_class = limits.revisionsPerClass
@@ -224,7 +226,7 @@ export async function updatePlan(id: string, limits: PlanLimits): Promise<Plan> 
   if (limits.currency !== undefined) body.currency = limits.currency
   if (limits.savesPerHour !== undefined) body.saves_per_hour = limits.savesPerHour
   if (limits.savesPerDay !== undefined) body.saves_per_day = limits.savesPerDay
-  return decodePlan(await request('PATCH', `${BASE}/plans/${encodeURIComponent(id)}`, { body }))
+  await adminWrite('PATCH', `${BASE}/plans/${encodeURIComponent(id)}`, listener, body)
 }
 
 // --- reading the JSON values -------------------------------------------------------------------

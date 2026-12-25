@@ -20,9 +20,8 @@ import { SupersededError } from './deadline'
 // Not here: signing out another device. It clears the cookie only when it ends the session it was sent with
 // (`auth/routes.py`), and the page has no button for that one (`Devices.tsx`).
 //
-// Not guarded: a request sent with a session that ended by itself, by time, answers with a cleared cookie
-// whatever it was for (`auth/middleware.py`). One that is still open after a new sign-in could sign that one
-// out. It shows nobody else's data, and dropping every open request would lose writes that did act.
+// Not here either: every other request, also one sent with a session that has ended. Its answer leaves the cookie
+// alone (`auth/middleware.py`, #1685), so one that is still open after a new sign-in does not sign that one out.
 //
 // Dropping stops a cookie that has not arrived. One that came with the answer's first bytes is there
 // already, so whoever dropped a request must read the session before saying who is signed in (`sessionMark`).

@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { stepUp } from '../../api/mfa'
 import { adminError } from '../../api/admin'
 import { ApiError } from '../../api/client'
 import { OutcomeUnknownError, SupersededError } from '../../api/deadline'
 import { PromptCancelled } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
+import { useRouter } from '../../router/Router'
 import { UnknownOutcome } from '../../components/account/UnknownOutcome'
 import { Field, Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
@@ -16,8 +17,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../com
  * error. On 403 `mfa_required` (the 12-hour admin window ran out) the admin area goes back to its
  * two-factor check. The code lives only in the dialog's input while it is open: it is never kept
  * after the request, put in a URL or written to storage.
+ *
+ * `still` throws when the form that asked is gone: no code is asked for it. Only `useAdminSend` calls this.
  */
-export type AdminWrite = <T>(write: () => Promise<T>) => Promise<T>
+export type AdminWrite = <T>(write: () => Promise<T>, still: () => void) => Promise<T>
 
 const StepUpContext = createContext<AdminWrite | null>(null)
 const MfaContext = createContext<(() => void) | null>(null)
@@ -83,7 +86,7 @@ export function StepUpProvider({
   }, [onMfaRequired])
 
   const run = useCallback<AdminWrite>(
-    async (write) => {
+    async (write, still) => {
       try {
         return await write()
       } catch (error) {
@@ -93,6 +96,7 @@ export function StepUpProvider({
         }
         if (!isReason(error, 403, 'stepup_required')) throw error
       }
+      still()
       await ask()
       try {
         return await write() // once: a second stepup_required is reported, not prompted again
@@ -102,6 +106,21 @@ export function StepUpProvider({
       }
     },
     [ask, onMfaRequired],
+  )
+
+  // The page that asked was left (Back works behind a dialog): nobody waits for the code any more.
+  const { path } = useRouter()
+  const leave = useRef<() => void>(() => undefined)
+  useEffect(() => {
+    leave.current = () => {
+      if (open && !sending) finish('cancelled')
+    }
+  })
+  useEffect(
+    () => () => {
+      leave.current()
+    },
+    [path],
   )
 
   const value = useMemo(() => run, [run])
@@ -173,6 +192,7 @@ function StepUpDialog({
   return (
     <DialogContent
       aria-describedby="stepup-description"
+      lang="en"
       onCloseAutoFocus={(event) => {
         const target = openerRef.current
         if (target?.isConnected === true) {
