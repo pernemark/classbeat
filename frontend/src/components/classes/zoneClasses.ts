@@ -13,30 +13,11 @@ const FILL = [
   'fill-zone-7',
 ] as const
 
-const STOP_TOP = [
-  '[stop-color:var(--cb-zone-1)]',
-  '[stop-color:var(--cb-zone-2)]',
-  '[stop-color:var(--cb-zone-3)]',
-  '[stop-color:var(--cb-zone-4)]',
-  '[stop-color:var(--cb-zone-5)]',
-  '[stop-color:var(--cb-zone-6)]',
-  '[stop-color:var(--cb-zone-7)]',
-] as const
-
-const STOP_BOTTOM = [
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-1)_60%,var(--cb-paper))]',
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-2)_60%,var(--cb-paper))]',
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-3)_60%,var(--cb-paper))]',
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-4)_60%,var(--cb-paper))]',
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-5)_60%,var(--cb-paper))]',
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-6)_60%,var(--cb-paper))]',
-  '[stop-color:color-mix(in_srgb,var(--cb-zone-7)_60%,var(--cb-paper))]',
-] as const
+/** The zones under 3:1 against the light theme's ground (styles/rideContrast.test.ts). */
+export const isFaintZone = (zone: number) => zone <= 4
 
 function pick(list: readonly string[], zone: number): string {
   return list[Math.min(Math.max(Math.round(zone), 1), 7) - 1] ?? ''
 }
 
 export const zoneFill = (zone: number) => pick(FILL, zone)
-export const zoneStopTop = (zone: number) => pick(STOP_TOP, zone)
-export const zoneStopBottom = (zone: number) => pick(STOP_BOTTOM, zone)

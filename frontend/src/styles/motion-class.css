@@ -33,7 +33,7 @@
     display: block;
   }
   /* At rest until the chart is seen: the bars do not beat. */
-  .chart-ghost .ghost-bars rect {
+  .chart-ghost .ghost-bars .ride-drawing {
     animation: none;
   }
   /* One edge, left to right: the chart is uncovered exactly where the placeholder is taken away. */

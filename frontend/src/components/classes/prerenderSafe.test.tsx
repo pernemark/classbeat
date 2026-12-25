@@ -58,7 +58,7 @@ describe('prerender-safe components', () => {
       expect(out).not.toContain('style=')
       expect(out).toContain('<svg')
     }
-    expect(html(<ProfileChart segments={segments} title="Climb" songs={null} />)).toContain('stop-color:var(--cb-zone-2)')
+    expect(html(<ProfileChart segments={segments} title="Climb" songs={null} />)).toContain('class="ride-bar fill-zone-2"')
   })
 
   it('size the zone-time bar by an SVG width', () => {

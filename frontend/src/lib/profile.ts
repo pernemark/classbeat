@@ -20,8 +20,9 @@ export function zoneNames(): string[] {
   return ZONE_NAME_KEYS.map((key) => t(key))
 }
 
+/** 1 to 7; what is not a number is 1. */
 export function clampZone(zone: number): number {
-  return Math.min(Math.max(Math.round(zone), 1), 7)
+  return Number.isNaN(zone) ? 1 : Math.min(Math.max(Math.round(zone), 1), 7)
 }
 
 export function zoneName(zone: number): string {

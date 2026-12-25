@@ -78,7 +78,7 @@ describe('what an entrance may change', () => {
     // The plot is ProfileChart's outer <svg>, named so that no icon inside it is drawn in too.
     const chart = readFileSync(join(import.meta.dirname, '../components/classes/ProfileChart.tsx'), 'utf8')
     expect(chart.match(/profile-plot/g)).toHaveLength(1)
-    expect(chart).toMatch(/<svg viewBox=[^>]*className="profile-plot /)
+    expect(chart).toMatch(/<svg className="profile-plot /)
     // The example page asks for it by wrapping its chart.
     const page = readFileSync(join(import.meta.dirname, '../pages/ExamplePage.tsx'), 'utf8')
     expect(page).toMatch(/<div className="draw-in-plot">\s*<ProfileChart /)
@@ -172,7 +172,7 @@ describe('the arriving class', () => {
 
   it('wipes only a seen chart: before that the placeholder rests', () => {
     expect(sheet).not.toMatch(/\[data-arrival\] \.(profile-plot|chart-ghost) \{[^}]*wipe/)
-    expect(sheet).toMatch(/\.chart-ghost \.ghost-bars rect \{\s*animation: none;/)
+    expect(sheet).toMatch(/\.chart-ghost \.ghost-bars \.ride-drawing \{\s*animation: none;/)
   })
 
   it('prints the chart, not the placeholder', () => {

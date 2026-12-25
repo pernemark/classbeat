@@ -317,6 +317,10 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 >    covered. The one case short of rule 2's wording: a page left with only part of the card in
 >    view, less than two fifths of it above the fixed bars, shows that part as the placeholder until
 >    it is scrolled further or used.
+>
+> *2026-12-25 (#1658):* the placeholder and the chart are now the one drawing of a ride (ADR 0043
+> section 2). The placeholder no longer moves like an equaliser: its whole shape rises and falls from
+> its foot, so that its outline stays on its bars.
 
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.

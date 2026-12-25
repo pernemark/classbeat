@@ -69,7 +69,7 @@
   --cb-microsoft-blue: #00a4ef;
   --cb-microsoft-yellow: #ffb900;
 
-  /* The stage: class profiles always sit on charcoal */
+  /* The charcoal stage: only the MOWL code's panel stands on it. */
   --cb-stage: #26272b;
   --cb-stage-grid: #383a42;
   --cb-stage-text: #eceef2;
@@ -125,14 +125,17 @@
   --cb-highlight: var(--cb-brand);
   --cb-on-highlight: var(--cb-on-brand);
   --cb-highlight-lift: var(--cb-glow);
-  /* 13. The ride's drawing: ground, grid, ink (marks, outlines), labels, sketch bars, and the
-     placeholder that lies on the page. */
-  --cb-ride-ground: var(--cb-stage);
-  --cb-ride-grid: var(--cb-stage-grid);
-  --cb-ride-ink: var(--cb-stage-text);
-  --cb-ride-label: var(--cb-stage-muted);
-  --cb-ride-bar: var(--cb-stage-muted);
-  --cb-ride-ghost: var(--cb-brand);
+  /* 13. The ride's drawing (ADR 0043 section 2): it stands on the page's own colours. `bar` fills a
+     rough shape. The casing is a line of ground under the ink outline: in the dark the ink is as
+     light as yellow, so it never stands next to a zone colour; the light theme needs none. The hair is
+     the light theme's line down the side of a very short part whose colour is faint on white. */
+  --cb-ride-ground: var(--cb-surface);
+  --cb-ride-grid: var(--cb-line);
+  --cb-ride-ink: var(--cb-text);
+  --cb-ride-label: var(--cb-muted);
+  --cb-ride-bar: var(--cb-line);
+  --cb-ride-casing: var(--cb-ride-ground);
+  --cb-ride-hair: transparent;
   /* 14. Dark panel that is not a ride: the MOWL QR code's. */
   --cb-panel: var(--cb-stage);
   --cb-panel-ink: var(--cb-stage-text);
@@ -213,6 +216,8 @@
   --cb-shadow: 0 1px 2px rgb(21 18 28 / 0.06), 0 12px 32px -16px rgb(21 18 28 / 0.18);
   --cb-hero-scrim: 0.94;
   --cb-image-dim: 0;
+  --cb-ride-casing: transparent;
+  --cb-ride-hair: var(--cb-ride-ink);
 }
 
 @media (prefers-color-scheme: light) {
@@ -236,5 +241,7 @@
     --cb-shadow: 0 1px 2px rgb(21 18 28 / 0.06), 0 12px 32px -16px rgb(21 18 28 / 0.18);
     --cb-hero-scrim: 0.94;
     --cb-image-dim: 0;
+    --cb-ride-casing: transparent;
+    --cb-ride-hair: var(--cb-ride-ink);
   }
 }
