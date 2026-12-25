@@ -40,7 +40,7 @@ describe('Home', () => {
 
   it('greets a new user without "Welcome back", with the same heading before and after the class list arrives', async () => {
     let answer: (value: unknown) => void = () => undefined
-    home({
+    const api = home({
       'GET /api/classes': () =>
         new Promise((resolve) => {
           answer = resolve
@@ -51,6 +51,10 @@ describe('Home', () => {
     const before = title.parentElement?.textContent
     expect(before).toContain('Design a class in a minute.')
     expect(screen.getByText('Loading your classes')).toBeInTheDocument()
+    // The page can be drawn before its effects have asked: an answer given then would be lost.
+    await waitFor(() => {
+      expect(api.to('GET', '/api/classes')).toHaveLength(1)
+    })
     answer(json({ classes: [] }))
     expect(await screen.findByText('No classes yet. Your first one will show up here.')).toBeInTheDocument()
     expect(title.parentElement?.textContent).toBe(before)

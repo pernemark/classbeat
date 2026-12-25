@@ -1,4 +1,5 @@
-import { get, post } from './client'
+import { get, post, request } from './client'
+import { ANSWER_TIMEOUT_MS } from './deadline'
 import { list, object, optionalText, text } from './decode'
 
 // Pending chat messages (ADR 0038 section 8; backend `classes/pending_routes.py`, #1186). A
@@ -45,9 +46,12 @@ export async function listPending(classId: string, signal?: AbortSignal): Promis
   return list(body, 'messages').map(decodeMessage)
 }
 
-/** Stores a message as `pending`; the same id and body answers the same message (idempotent). */
+/**
+ * Stores a message as `pending`; the same id and body answers the same message (idempotent), so a send
+ * with no answer is given up at the deadline and may be repeated. It may have been stored all the same.
+ */
 export async function storePending(classId: string, messageId: string, body: string): Promise<PendingMessage> {
-  return decodeMessage(await post(base(classId), { message_id: messageId, body }))
+  return decodeMessage(await request('POST', base(classId), { body: { message_id: messageId, body }, timeoutMs: ANSWER_TIMEOUT_MS }))
 }
 
 /**

@@ -67,7 +67,7 @@ export function Toaster() {
   const t = useT()
   const toasts = useSyncExternalStore(subscribe, () => shown, () => shown)
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[max(5rem,calc(var(--cb-foot-h)+0.75rem))] z-50 flex flex-col items-center gap-2 px-4">
       {toasts.map((s) => (
         <div
           key={s.id}

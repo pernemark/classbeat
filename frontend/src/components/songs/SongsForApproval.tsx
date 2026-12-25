@@ -219,7 +219,7 @@ function Approval({
             </label>
             <textarea
               id="change-note"
-              className="min-h-20 rounded-md border border-line bg-raised p-3 text-text"
+              className="font-sans min-h-20 rounded-md border border-line bg-raised p-3 text-text"
               maxLength={500}
               value={note}
               onChange={(e) => {
