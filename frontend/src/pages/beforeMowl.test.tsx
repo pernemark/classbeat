@@ -193,6 +193,9 @@ describe('the sketch of a class begun without MOWL', () => {
     expect(screen.queryByTestId('music-connect')).toBeNull()
     await signInToMowl()
     expect(await screen.findByTestId('music-connect')).toHaveTextContent('Connect Spotify')
+    await waitFor(() => {
+      expect(screen.getByRole('link', { name: 'Connect Spotify' })).toHaveFocus() // the button that asked for MOWL is gone
+    })
     expect(screen.queryByRole('button', { name: 'Find songs' })).toBeNull()
   })
 
