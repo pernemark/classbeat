@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { mixSteps, type MorphStep } from '../../lib/rideMorph'
 
 const MOVE_MS = 300
@@ -11,7 +11,8 @@ export function useMorph(profile: readonly (readonly [number, number])[]): Morph
   const key = JSON.stringify(profile)
   const [shown, setShown] = useState(() => steps(profile))
   const at = useRef(shown)
-  useEffect(() => {
+  // Before the paint: the change is seen with the render that reads the key, not a frame later.
+  useLayoutEffect(() => {
     const target = steps(JSON.parse(key) as [number, number][])
     const put = (next: MorphStep[]) => {
       at.current = next
@@ -22,11 +23,12 @@ export function useMorph(profile: readonly (readonly [number, number])[]): Morph
       return
     }
     const from = at.current
+    const first = 16 / MOVE_MS
+    put(mixSteps(from, target, first))
     let start: number | null = null
     let frame = requestAnimationFrame(function move(now) {
       start ??= now
-      // The first frame already moves: a change is seen within one frame of the key.
-      const t = (now - start + 16) / MOVE_MS
+      const t = first + (now - start) / MOVE_MS
       put(mixSteps(from, target, t))
       if (t < 1) frame = requestAnimationFrame(move)
     })

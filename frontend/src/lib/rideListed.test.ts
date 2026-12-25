@@ -12,6 +12,12 @@ describe('what is listed', () => {
     expect(assumedList(sketch).map((i) => [i.field, i.value])).toEqual([['length', 45]])
   })
 
+  it('shows a part named without a number once, with the number chosen for it', () => {
+    const sketch = sketchRide('sprints and 2 climbs, hard')
+    expect(readList(sketch).map((i) => i.field)).toEqual(['climbs', 'effort'])
+    expect(assumedList(sketch)).toContainEqual({ field: 'sprints', value: 6 })
+  })
+
   it('names the sport only when the words say running', () => {
     expect(readList(sketchRide('a ride')).map((i) => i.field)).not.toContain('sport')
     expect(readList(sketchRide('a run'))[0]).toEqual({ field: 'sport', value: 'running' })
