@@ -24,6 +24,7 @@
 #   SONG_PICKING, COMPOSER_FLOW (true or false, default false: pre-production testing, runbook),
 #   MOWL_LISTING_LAG_SECONDS, SPOTIFY_LISTING_LAG_SECONDS (default empty: unset),
 #   WORKER_CONCURRENCY (1 to 16, default 2; worker only)                                  optional
+#   SKETCH_WITHOUT_MOWL (ADR 0043 section 6: invite_only, always or never; default invite_only)  optional
 #   MOWL_QR_ENABLED (ADR 0024, ADR 0028, default true; false turns the QR off)           optional
 #   LOCALES (ADR 0023, default en,sv,da: the languages offered; a subset of the build)    optional
 #   OAUTH_GOOGLE_CLIENT_ID, OAUTH_GITHUB_CLIENT_ID, OAUTH_MICROSOFT_CLIENT_ID (not secret),
@@ -201,6 +202,9 @@ services:
       CLASSBEAT_SPOTIFY_LISTING_LAG_SECONDS: ${SPOTIFY_LISTING_LAG_SECONDS:-}
       # ADR 0024 (#647): connect MOWL by QR code, web only; on by default (ADR 0028).
       CLASSBEAT_MOWL_QR_ENABLED: ${MOWL_QR_ENABLED:-true}
+      # Who may write and sketch a class before connecting MOWL (web only). invite_only: only while
+      # sign-up needs an invite, so opening sign-up does not open model calls to everyone.
+      CLASSBEAT_SKETCH_WITHOUT_MOWL: ${SKETCH_WITHOUT_MOWL:-invite_only}
       # ADR 0023 section 1 (ML2): the languages offered, a subset of the build's manifest (`en` is
       # always on). Web only; today the manifest holds English alone, so this changes nothing yet.
       CLASSBEAT_LOCALES: ${LOCALES:-en,sv,da}

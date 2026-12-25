@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
+import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { AddMusicMenu } from './AddMusicMenu'
 import { attachedPlaylists, type MusicTags, type PlaylistTag } from './musicTags'
@@ -11,6 +12,7 @@ import { attachedPlaylists, type MusicTags, type PlaylistTag } from './musicTags
 export function MusicTagRow({
   lead,
   offered,
+  none,
   tags,
   noMusicOffered,
   onTogglePlaylist,
@@ -18,6 +20,8 @@ export function MusicTagRow({
 }: {
   lead?: ReactNode
   offered: readonly PlaylistTag[]
+  /** Said in the menu when `offered` is empty for another reason than that the list is (`AddMusicMenu`). */
+  none?: CatalogueKey
   tags: MusicTags
   noMusicOffered: boolean
   onTogglePlaylist: (tag: PlaylistTag) => void
@@ -50,6 +54,7 @@ export function MusicTagRow({
       </ul>
       <AddMusicMenu
         offered={offered}
+        none={none}
         tags={tags}
         noMusicOffered={noMusicOffered}
         onTogglePlaylist={onTogglePlaylist}

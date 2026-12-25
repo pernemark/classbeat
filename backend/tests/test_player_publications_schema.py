@@ -24,7 +24,8 @@ from jobtools import digest, engine_for, new_class, new_job, new_user
 NUMBER_LIMIT = 2**62
 JOB = (
     "INSERT INTO jobs (id, owner_id, kind, state, class_id, input, idempotency_key, request_hash, "
-    "credit_state) VALUES (:id, :o, :k, 'queued', :c, '{}'::jsonb, :key, :h, 'none') RETURNING id"
+    "credit_state) VALUES (:id, :o, :k, 'queued', :c, "
+    "jsonb_build_object('mowl_connection_id', 'x'), :key, :h, 'none') RETURNING id"
 )
 OPERATION = (
     "INSERT INTO external_operations (owner_id, job_id, class_id, kind, idempotency_key, "

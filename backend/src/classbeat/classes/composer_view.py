@@ -32,6 +32,9 @@
   playlists}`` of a composer class (``music_answer.decision_out``: a count, never an id or the
   note; a row stored before reads ``decided`` / ``request``). Null for every other class.
 
+- ``begun_without_mowl`` (ADR 0043 section 6): a reading of the class had no MOWL connection, so its
+  song search starts only on a press. False for a class of the older flow.
+
 Every read filters on ``owner_id`` and runs in the caller's ``user_session``. Codes only.
 """
 
@@ -43,6 +46,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from classbeat.classes.begun_without_mowl import begun_without_mowl
 from classbeat.classes.music_answer import MusicDecisionOut, decision_out
 from classbeat.classes.song_fill_keys import fill_key
 from classbeat.design import interpretation_row
@@ -116,14 +120,30 @@ class ComposerState:
     save_pending: SavePendingOut | None = None
     phase2: Phase2Out | None = None
     music_decision: MusicDecisionOut | None = None
+    begun_without_mowl: bool = False
 
     def fields(self) -> dict[str, Any]:
         """The class answer's composer fields (``ClassDetailOut``)."""
-        names = ("composer", "fill_songs", "save_pending", "phase2", "music_decision")
+        names = (
+            "composer",
+            "fill_songs",
+            "save_pending",
+            "phase2",
+            "music_decision",
+            "begun_without_mowl",
+        )
         return {name: getattr(self, name) for name in names}
 
 
 async def composer_state(db: AsyncSession, owner_id: UUID, class_id: UUID) -> ComposerState:
+    state = await _state(db, owner_id, class_id)
+    if not state.composer:
+        return state
+    begun = await begun_without_mowl(db, owner_id, class_id)
+    return ComposerState(**{**state.fields(), "begun_without_mowl": begun})
+
+
+async def _state(db: AsyncSession, owner_id: UUID, class_id: UUID) -> ComposerState:
     row = await interpretation_row.read(db, owner_id, class_id)
     ids = {"owner_id": owner_id, "class_id": class_id}
     if row is None:  # no reading stored yet; ``save_pending`` follows its own rule

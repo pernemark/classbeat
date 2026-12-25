@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { MusicDecision } from '../../api/composerState'
 import type { MusicSetup as Setup } from '../../hooks/composer/useMusicSetup'
-import { Trans, useT } from '../../i18n/I18n'
-import type { MusicGate } from '../../lib/composer/musicGate'
-import { Link, useRouter } from '../../router/Router'
+import { useT } from '../../i18n/I18n'
+import { askOf, type MusicGate } from '../../lib/composer/musicGate'
+import { useRouter } from '../../router/Router'
 import { Notice, useAction } from '../forms'
 import { createError } from '../newclass/createError'
 import { MusicConsentCard } from './MusicConsentCard'
@@ -14,9 +14,9 @@ import { ReadFailed } from '../ReadFailed'
 /**
  * What the composer workspace shows about the music while the song search waits (ADR 0038 amendment of
  * 2026-11-24, decisions 5 to 8): the question while it is undecided (also after closing and reopening, until it
- * is answered; "Decide later" only closes it for now), then, once it is decided, the way on to the search:
- * connect Spotify, or allow the working playlist. Nothing here starts the search; the driver does, once the gate
- * is `ready`.
+ * is answered; "Decide later" only closes it for now), then, once it is decided, the consent for the working
+ * playlist. A missing connection, and the press a class begun without MOWL waits for, are the class's next
+ * step (ADR 0043 section 6, `StepAction`). Nothing here starts the search; the driver does, once the gate is `ready`.
  */
 export function MusicSetup({
   classId,
@@ -59,14 +59,16 @@ export function MusicSetup({
           offered={setup.offered}
           connected={setup.songs.kind !== 'needs_spotify'}
           canPick={pinned > 0}
-          canStartWithout={words !== null && mowl !== null}
+          canStartWithout={words !== null && (mowl !== null || setup.withoutMowl)}
+          mowlMissing={setup.mowl === 'missing'}
+          onMowl={setup.refresh}
           onAnswered={reload}
           onLater={() => {
             setLater(true)
             reload()
           }}
           onWithoutMusic={() => {
-            if (words === null || mowl === null) return
+            if (words === null || (mowl === null && !setup.withoutMowl)) return
             void without.run(
               async () => {
                 navigate(`/classes/${await startWithoutMusic(words, mowl)}`)
@@ -80,15 +82,7 @@ export function MusicSetup({
       </>
     )
   }
-  if (gate === 'not_connected') {
-    return (
-      <Notice>
-        <span data-testid="music-connect">
-          <Trans id="music.needsSpotify" slots={{ link: <Link to="/account/spotify">{t('music.connectSpotify')}</Link> }} />
-        </span>
-      </Notice>
-    )
-  }
+  if (askOf(gate) !== null) return unread // the class's next step asks (`StepAction`)
   if (gate === 'consent_missing') {
     // The card's own place is kept while the status loads, so the page does not jump when it arrives.
     if (setup.status === null) {

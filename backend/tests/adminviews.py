@@ -94,7 +94,7 @@ def new_job(
             "k": kind,
             "s": state,
             "c": class_id or new_class(conn, owner),
-            "i": json.dumps({"x": job_input}),
+            "i": json.dumps({"x": job_input, "mowl_connection_id": "planted"}),
             "key": secrets.token_urlsafe(18),
             "h": secrets.token_bytes(32),
             "cs": credit_state,

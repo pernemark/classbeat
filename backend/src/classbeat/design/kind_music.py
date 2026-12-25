@@ -26,7 +26,7 @@ async def admit_music_choice(
     soundless: bool,
     mix_id: str | None,
     class_id: UUID | None,
-    mowl_connection_id: UUID,
+    mowl_connection_id: UUID | None,
     spotify_playlist: bool = False,
     spotify_optional: bool = False,
     sketch: bool = False,
@@ -46,6 +46,8 @@ async def admit_music_choice(
         # No model call and no credit; with song picking off there is nothing to connect.
         return Refused(no_music_reason(await song_picking(db, ctx)))
     if mix_id is not None:
+        if mowl_connection_id is None:
+            return Refused("not_connected")
         return await mixadmit.admit_mix(db, ctx, mix_id, mowl_connection_id)
     return None
 

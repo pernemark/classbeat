@@ -34,6 +34,7 @@ KIND = "test_kind"
 class KindInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     note: str = "fine"
+    mowl_connection_id: str | None = None  # ``jobtools.new_job`` names one for a MOWL kind
 
 
 @dataclass

@@ -107,6 +107,9 @@ class ConnectionsOut(BaseModel):
     # switch pair and the user's plan covering the sketch, #1484), so the web shows the composer
     # only when it would be admitted.
     composer_flow: bool = False
+    # ADR 0043 section 6 (#1664): whether this user may write and sketch a class with no MOWL
+    # connection (``design.without_mowl``, the same answer as the admission's).
+    sketch_without_mowl: bool = False
 
 
 def failure_response(failure: ConnectionFailure) -> JSONResponse:
@@ -139,10 +142,11 @@ async def get_connections(
     email = await swedebeat_email(factory, ctx) if held else None
     # Imported here: ``classbeat.design`` imports this package (its music step opens the MOWL
     # connection), so the routes module must not import it at its own import time.
-    from classbeat.design import composer
+    from classbeat.design import composer, without_mowl
 
     async with user_session(factory, ctx) as db:  # the plan is read under the user's own context
         composing = await composer.composer_available(db, ctx)
+        alone = await without_mowl.available(db, ctx)
     return ConnectionsOut(
         connections=[
             ConnectionOut.of(row, email if row.provider == "swedebeat" else None) for row in rows
@@ -154,6 +158,7 @@ async def get_connections(
         ),
         mowl_qr_enabled=request.app.state.settings.mowl_qr_enabled,
         composer_flow=composing,
+        sketch_without_mowl=alone,
     )
 
 

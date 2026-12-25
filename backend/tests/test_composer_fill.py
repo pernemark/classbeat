@@ -173,7 +173,7 @@ async def test_a_transient_class_busy_leaves_no_fill_on_the_class_answer(
     cenv.sql(
         "INSERT INTO jobs (id, owner_id, kind, state, class_id, input, idempotency_key, "
         "request_hash, credit_state) VALUES (:j, :o, 'revise_draft', 'queued', :c, "
-        "CAST('{}' AS jsonb), :k, :h, 'none')",
+        """CAST('{"mowl_connection_id": "x"}' AS jsonb), :k, :h, 'none')""",
         j=other,
         o=rider.user_id,
         c=class_id,

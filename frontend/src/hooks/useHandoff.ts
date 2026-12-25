@@ -21,6 +21,8 @@ export interface Confirmation {
   onReread: (body: RereadBody) => Promise<unknown>
   /** The last re-read ended without a new reading: the earlier one is kept. */
   rereadFailed: boolean
+  /** Read without MOWL and the words seem to name a playlist or a mix (ADR 0043 section 6): said once. */
+  playlistsLater?: boolean
 }
 
 export interface Handoff {
@@ -227,7 +229,7 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
   )
   const confirmation =
     active && phase === 'confirm' && interpretJobId !== null
-      ? { interpretJobId, onDesign: () => { confirm(interpretJobId) }, onReread: reread, rereadFailed }
+      ? { interpretJobId, onDesign: () => { confirm(interpretJobId) }, onReread: reread, rereadFailed, playlistsLater: extras.playlistsLater === true }
       : null
   return { phase: active ? phase : 'idle', items, extras, interpretJobId, refusal, held, designWithinPlan, confirmation, retry }
 }

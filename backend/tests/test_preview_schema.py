@@ -16,7 +16,8 @@ from test_migrations import alembic_config
 
 _JOB = text(
     "INSERT INTO jobs (owner_id, kind, state, class_id, preview_class_id, input, "
-    "idempotency_key, request_hash) VALUES (:o, :k, 'queued', :c, :p, '{}'::jsonb, :key, :h) "
+    "idempotency_key, request_hash) VALUES (:o, :k, 'queued', :c, :p, "
+    "jsonb_build_object('mowl_connection_id', 'x'), :key, :h) "
     "RETURNING id"
 )
 _SESSION = text(

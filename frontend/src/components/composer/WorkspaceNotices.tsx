@@ -38,12 +38,14 @@ export function WorkspaceNotices(p: {
   stored: StoredMessages
   /** The next step says that the stored messages could not be read. */
   stepSaysCheck: boolean
+  /** The next step asks for what the hand-off stopped on (MOWL), so it is not said here as well. */
+  stepAsks: boolean
 }) {
   const t = useT()
   const { viewing, shown, unreadList, stored } = p
   return (
     <>
-      <HandoffStatus classId={p.classId} handoff={p.handoff} />
+      {p.stepAsks ? null : <HandoffStatus classId={p.classId} handoff={p.handoff} />}
       {p.driver.error !== null ? <Failure>{p.driver.error}</Failure> : null}
       {p.driver.unread !== null ? <ReadFailed {...p.driver.unread} /> : null}
       {viewing !== undefined && !viewing.isCurrent ? (

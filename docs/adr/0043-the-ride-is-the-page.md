@@ -108,6 +108,9 @@ yes; that is not adopted, since the browser's reading and the model's can differ
   browser could see it, so the page says that the text is kept on this device and offers to clear it. The privacy page gets the entry.
 - **MOWL later, for three kinds of work only:** `interpret_request`, `design_draft` in mode `sketch`, and `revise_draft` on a sketch. Their input
   may leave out `mowl_connection_id`. If it names one, that connection is checked exactly as today.
+  *(2026-12-25, #1664: of the three only the reading used the connection, to list the names of the user's playlists and mixes so
+  that one named in the words could be matched. Without a connection it is made without those names. Who may start without
+  one is a setting, `CLASSBEAT_SKETCH_WITHOUT_MOWL`: `invite_only` by default. See the notes at the end.)*
 - Everything else keeps "MOWL stays required" and fails closed without it: `design_with_songs` in every mode, a design on a MOWL
   playlist, a class with no music (its first design is the class itself), phase 2, saving and updating. The page asks for MOWL and Spotify
   before the song search, and the sketch is kept meanwhile.
@@ -213,3 +216,39 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   (ADR 0013 section 11 allowed 250). The build fails when the reader is in the first load or in two chunks.
 - **No API client**, checked for the Landing on everything it imports, directly or not. The walk stops at the session that the router shares
   with the shell.
+
+## Notes of 2026-12-25 (a class before MOWL, #1664)
+
+- **The reading's one use of MOWL** was the list of the user's playlist and mix names. With no connection it gets an empty list, as a
+  user with no playlists does. The reader's instructions already say that a playlist it cannot find in the list is no hint, so the music is
+  asked about and never guessed. If the words seem to name a playlist or a mix, the confirm screen says once that the user's
+  own playlists come with MOWL. The sketch and its change made no call to MOWL.
+- **Fixed at admission.** A job admitted without a connection stays without one, also if the user connects before it is claimed.
+- **Who may.** `CLASSBEAT_SKETCH_WITHOUT_MOWL`, checked at every admission together with "the composer is available to the user" (without it
+  there is no sketch): `invite_only` (the default) while the effective sign-up mode needs an invite, `always`, `never`. A MOWL account was a
+  barrier in front of every model call without being counted as one. So opening sign-up does not open model calls to everyone; that is
+  the owner's decision. Credits, plan gates, the cost cap and the job, revise and chat limits do not depend on the connection.
+- **The allowlist** is `jobs.without_mowl_policy`, used by the input models and by the one check every create passes, and the database's
+  `jobs_mowl_connection` (migration 0086). The check also accepts a discarded first creation, whose input ADR 0039 empties.
+- **The class waits.** A design that needs MOWL (no music, or running, which has no sketch) is refused `needs_mowl` after the confirmation.
+  That is never stored. The hand-off then uses the user's current connection, only where the reading had none. A reading that named a
+  connection that is gone keeps today's `not_connected`.
+- **The song search of such a class** starts only on a press (`press_needed`), also after a reload. Every other class starts it as before.
+- **The connect step** is the class's next step (section 3): one line why and "Connect MOWL", in the bottom bar on a phone and in the title line
+  on a wide screen, then "Find songs" (or "Design this class") in the same place. A missing Spotify connection uses the same place. The
+  consent for the working playlist stays a card in the chat, since its text must be read. The dialog is the account page's own, opened
+  on the class page, so nothing on the page is lost.
+- **Never two next steps.** A list that waits for approval comes first. Then nothing is asked while a job runs, or while a message is being
+  sent, waits or is not yet known: the message may change the sketch. Then the missing connection or the press, and else Save or Update.
+- **On the start page** a user with no MOWL is asked for nothing before the reading, running included: the server does not need it. One muted
+  line by Start says what is connected later and for what: for the songs (cycling with music) or for the design (running, or "No music",
+  which have no sketch), with Spotify named only when it is missing and needed. No line while something stops Start. A user with MOWL
+  and no Spotify is still asked for it before a running class, since that reading would be refused for good at its design.
+- **The focus follows once**, for the change that the sign-in itself made, and never out of a field, a selection or an open dialog
+  (`useFocusAnswer`). A step that gets a new meaning is a new button, so a key meant for the old one never does the new thing.
+- **A MOWL sign-in that has expired** counts as none for a class begun without MOWL: the step says so and offers to connect again. A
+  design on it would fail, and a failed first design discards its class (ADR 0039). Reading the request again treats it the same way.
+- **MOWL disconnected halfway:** a sketch stays, and can be changed while the setting allows it. A running song search ends `not_connected`, asks MOWL for nothing more and leaves the sketch; "Find
+  songs again" works after connecting. It may still finish writing to the Spotify working playlist, which has its own consent. A list
+  waiting for approval stays, and its approval is refused `not_connected`, also after connecting again: that is another connection, so the
+  user sends a change or searches again.

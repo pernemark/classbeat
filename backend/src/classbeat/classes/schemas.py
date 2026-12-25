@@ -190,6 +190,7 @@ class ClassDetailOut(ClassOut):
     save_pending: SavePendingOut | None = None  # ADR 0038 section 7 (#1189)
     phase2: Phase2Out | None = None
     music_decision: MusicDecisionOut | None = None  # #1495: a composer class's music decision
+    begun_without_mowl: bool = False  # ADR 0043 section 6: its song search needs a press
     # The history's ``can_change`` (#1484): whether a chat change is offered now.
     can_change: bool = False
 

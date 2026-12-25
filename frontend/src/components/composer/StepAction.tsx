@@ -1,9 +1,26 @@
-import { useId, type Ref } from 'react'
+import { useId, useRef, type Ref } from 'react'
+import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
-import type { ClassStep } from '../../lib/composer/classStep_policy'
+import { useFocusAnswer } from '../../hooks/composer/useFocusAnswer'
+import type { ClassStep, StepAsk } from '../../lib/composer/classStep_policy'
+import { Link } from '../../router/Router'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
+
+const PLACE = 'flex min-w-0 flex-col gap-2 sm:max-lg:max-w-[45%] sm:max-lg:shrink-0 lg:max-w-72'
+
+/** Why the class waits, in one line, and the button that goes on (ADR 0043 section 6). */
+const ASKS: Record<StepAsk, { said: CatalogueKey; label: CatalogueKey }> = {
+  mowl: { said: 'connect.mowl.songs', label: 'mowl.connectButton' },
+  mowlForDesign: { said: 'connect.mowl.designShort', label: 'mowl.connectButton' },
+  spotify: { said: 'connect.spotify.songs', label: 'music.connectSpotify' },
+  find: { said: 'connect.mowl.press', label: 'connect.mowl.find' },
+  design: { said: 'mowl.connected', label: 'interp.confirm.design' },
+  mowlAgain: { said: 'connect.mowl.again', label: 'mowl.connectAgainButton' },
+  spotifyForDesign: { said: 'connect.spotify.design', label: 'music.connectSpotify' },
+  designReady: { said: 'connect.mowl.press', label: 'interp.confirm.design' },
+}
 
 /**
  * The class's next step (ADR 0043 section 3): one primary button, in the bottom bar or in the title
@@ -17,6 +34,7 @@ export function StepAction({
   ways,
   error,
   buttonRef,
+  answer = 0,
 }: {
   step: ClassStep
   /** The last update was undecided and then settled: "Update again". */
@@ -26,10 +44,39 @@ export function StepAction({
   /** An approval that failed after its sheet was closed. */
   error: string | null
   buttonRef: Ref<HTMLButtonElement>
+  /** How many times MOWL was connected from this button (`useFocusAnswer`). */
+  answer?: number
 }) {
   const t = useT()
   const why = useId()
+  const section = useRef<HTMLElement>(null)
+  const ask = step.kind === 'ask' ? step.ask : null
+  useFocusAnswer(section, ask, answer)
   if (step.kind === 'none') return null
+  if (step.kind === 'ask') {
+    const { said, label } = ASKS[step.ask]
+    const spotify = step.ask === 'spotify' || step.ask === 'spotifyForDesign'
+    const dialog = step.ask === 'mowl' || step.ask === 'mowlForDesign' || step.ask === 'mowlAgain'
+    return (
+      <section ref={section} aria-label={t('cw.step.region')} data-testid="class-step" data-ask={step.ask} className={PLACE}>
+        <div className="flex min-w-0 flex-col gap-2" data-testid={spotify ? 'music-connect' : undefined}>
+          <p id={why} role="status" className="m-0 text-sm text-muted">
+            {t(said)}
+          </p>
+          {spotify ? (
+            <Button asChild aria-describedby={why}>
+              <Link to="/account/spotify">{t(label)}</Link>
+            </Button>
+          ) : (
+            // A new meaning is a new button: a press meant for the old one never does the new thing.
+            <Button key={step.ask} ref={buttonRef} aria-describedby={why} aria-haspopup={dialog ? 'dialog' : undefined} onClick={onPress}>
+              {t(label)}
+            </Button>
+          )}
+        </div>
+      </section>
+    )
+  }
   const label =
     step.kind === 'approve'
       ? t('cw.approve.button')
@@ -40,7 +87,7 @@ export function StepAction({
     <section
       aria-label={t('cw.step.region')}
       data-testid="class-step"
-      className="flex min-w-0 flex-col gap-2 sm:max-lg:max-w-[45%] sm:max-lg:shrink-0 lg:max-w-72"
+      className={PLACE}
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       <StepWaitNotice id={why} step={step} ways={ways} />

@@ -40,6 +40,7 @@ export function useComposerDriver({
   refreshMessages,
   changed = reload,
   paused = false,
+  press = false,
 }: {
   summary: ClassSummary
   currentOrigin: string | null
@@ -53,6 +54,8 @@ export function useComposerDriver({
   changed?: () => void
   /** The operator has turned the composer off: no step is started (the server would answer `feature_off`). */
   paused?: boolean
+  /** The class was begun without MOWL: `music` is `ready` only after the user's press, and the server is told so. */
+  press?: boolean
 }): { error: string | null; unread: UnreadStep | null } {
   const [error, setError] = useState<string | null>(null)
   const [unread, setUnread] = useState<{ at: string; step: Omit<UnreadStep, 'onRetry'> } | null>(null)
@@ -84,7 +87,7 @@ export function useComposerDriver({
     if (step.kind === 'none') return
     // A submit replaces the waiting list, so what the page holds is old before any read says so.
     const after = step.kind === 'submit' ? changedRef : reloadRef
-    void run(summary.id, summary.currentRevisionId, step).then(
+    void run(summary.id, summary.currentRevisionId, step, press).then(
       (outcome) => {
         if (outcome === 'busy') {
           last.current = '' // the job is still running: the next reload tries again
@@ -118,11 +121,11 @@ export function useComposerDriver({
   return { error, unread: unread !== null && unread.at === key ? { ...unread.step, onRetry } : null }
 }
 
-async function run(classId: string, current: string | null, step: DriverStep): Promise<'done' | 'busy'> {
+async function run(classId: string, current: string | null, step: DriverStep, press: boolean): Promise<'done' | 'busy'> {
   if (step.kind === 'fill') {
     if (current === null) return 'done'
     try {
-      await fillSongs({ classId, sketchRevisionId: current, retry: false })
+      await fillSongs({ classId, sketchRevisionId: current, retry: false, press })
     } catch (error) {
       // `class_busy` is the one refusal the server does not store: try again at the next reload.
       if (error instanceof ApiError && error.reason === 'class_busy') return 'busy'

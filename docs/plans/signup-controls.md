@@ -61,6 +61,11 @@ Public sign-up stays **off**: opening it is the owner's step (M7b-real).
 `compose.prod.yaml` does not pass `CLASSBEAT_PUBLIC_SIGNUP` yet, so prod cannot open sign-up
 without a reviewed compose change; that belongs to the owner's M7b-real step.
 
+**Since #1664** (ADR 0043 section 6) an invited user may read a request, sketch and change the sketch before
+connecting MOWL, so a MOWL account is no longer in front of the first model call for them. `CLASSBEAT_SKETCH_WITHOUT_MOWL`
+(`invite_only` by default) ties that to the effective sign-up mode: with sign-up `open` it is off
+unless the owner sets `always`. Every cap is the same with and without MOWL.
+
 **The front page's words change with it.** The Landing makes no request, so it does not know the sign-up
 mode and always says that a new account needs an invite (`landing.box.join`, `landing.box.note` in en, sv
 and da, #1663). Opening sign-up needs a release that changes them; until then the page says too little,

@@ -29,9 +29,17 @@ import { useSketch } from './useSketch'
 import { useWordsEdit } from './useWordsEdit'
 import { attachedPlaylists, forSport, toggleNone, togglePlaylist, type PlaylistTag } from './musicTags'
 import { SpotifyPrompt } from './SpotifyPrompt'
+import { connectLater } from './connectLater'
 import { composerSpotifyGate } from './composerSpotifyGate'
 import { spotifyConnectionId, type SpotifyGate } from './spotifyGate'
 import { pickSurprise } from './surprise'
+
+/** What the composer needs to know: with no MOWL connection (ADR 0043 section 6) there is no playlist or mix. */
+export type ComposerSource = Pick<ReadySource, 'playlists' | 'songs' | 'swedebeat'> & { connection: { id: string } | null }
+
+export function withoutMowlSource(songs: ReadySource['songs']): ComposerSource {
+  return { connection: null, playlists: [], songs, swedebeat: { kind: 'off' } }
+}
 
 /**
  * `/classes/new` with the `composer_flow` flag on (ADR 0038 section 10.1): the words in one card, then one row
@@ -40,7 +48,7 @@ import { pickSurprise } from './surprise'
  * `interpret_request` job and goes to the class. Nothing here is required but the words. The flag off keeps
  * `StartScreen`.
  */
-export function ComposerScreen({ source, handed = null }: { source: ReadySource; handed?: Handed | null }) {
+export function ComposerScreen({ source, handed = null }: { source: ComposerSource; handed?: Handed | null }) {
   const t = useT()
   const { locale } = useLocale()
   const { navigate } = useRouter()
@@ -80,7 +88,7 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
   const spotify = spotifyConnectionId(source.songs)
   // Songs need Spotify, but the composer asks about the music after the sketch (ADR 0038 amendment of
   // 2026-11-24): a request with the music left open is not blocked, it only says so. Attached playlists still are.
-  const { gate, songsLater } = composerSpotifyGate(source.songs, source.swedebeat, tags, running)
+  const { gate, songsLater } = composerSpotifyGate(source.songs, source.swedebeat, tags, running, source.connection === null)
 
   useHanded(used, promptRef, gate?.blocking === true)
 
@@ -95,7 +103,7 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
     setRefusedForSpotify(null)
     const sent: ComposerRequest = {
       words,
-      mowlConnectionId: source.connection.id,
+      mowlConnectionId: source.connection?.id ?? null,
       spotifyConnectionId: spotify,
       tags,
       sport,
@@ -144,6 +152,13 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
     sketch !== null && sketch.music !== 'named' && tags.kind === 'playlists' && attachedPlaylists(tags).length === 0
 
   const shown = problem ?? (refusedForSpotify !== null ? null : action.error)
+  const later = connectLater({
+    mowl: source.connection !== null,
+    songs: source.songs,
+    running,
+    noMusic: tags.kind === 'none',
+    stopped: gate !== null || refusedForSpotify !== null,
+  })
   const busy = action.busy || gate?.blocking === true
   return (
     <form
@@ -191,6 +206,7 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
                 </select>
               }
               offered={offered}
+              none={source.connection === null ? 'connect.mowl.playlists' : undefined}
               tags={tags}
               noMusicOffered={noMusicOffered}
               onTogglePlaylist={(tag) => {
@@ -234,6 +250,8 @@ export function ComposerScreen({ source, handed = null }: { source: ReadySource;
                 {t('composer.surprise')}
               </Button>
             ) : null}
+            {/* Under Start on a phone and beside it on a wide screen: the ride stays on the first screen. */}
+            {later === null ? null : <p className="-my-1.5 basis-full text-[0.8125rem] leading-tight text-muted lg:my-0 lg:min-w-0 lg:flex-1 lg:basis-0">{t(later)}</p>}
           </div>
           </>
         }
