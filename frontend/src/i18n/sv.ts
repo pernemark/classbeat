@@ -2115,6 +2115,7 @@ const sv: Catalogue = {
   'place.rehearsing': 'Passet repeteras',
   'place.of': '{time} av {total}',
   'place.turns': 'varv i minuten',
+  'place.turnsFixed': '{value} varv i minuten',
   'place.turnsSaid': '{low} till {high} varv i minuten',
   'place.onBeat': 'På takten',
   'place.incline': 'löpband',

@@ -41,6 +41,9 @@ export function ClassHeaderMenu({
   const t = useT()
   const trigger = useRef<HTMLButtonElement>(null)
   const [duplicating, setDuplicating] = useState(false)
+  // The send's confirmation takes the focus, and this item is gone once it is asked: the closing
+  // menu must not take the focus back.
+  const asking = useRef(false)
   const status = player.player?.status
   const send = folded && !early && player.offered && !player.confirming
   return (
@@ -53,10 +56,11 @@ export function ClassHeaderMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
-          // Delete class moves focus to its confirmation card, and Duplicate into its dialog; the
-          // menu must not take it back.
+          // Delete class moves focus to its confirmation card, Duplicate into its dialog and Send to
+          // player to its confirmation; the menu must not take it back.
           onCloseAutoFocus={(event) => {
-            if (deleting || duplicating) event.preventDefault()
+            if (deleting || duplicating || asking.current) event.preventDefault()
+            asking.current = false
           }}
         >
           {send && (status === 'not_connected' || status === 'needs_reconnect') ? (
@@ -67,6 +71,7 @@ export function ClassHeaderMenu({
             <DropdownMenuItem
               disabled={!player.canSend}
               onSelect={() => {
+                asking.current = true
                 player.setConfirming(true)
               }}
             >

@@ -71,6 +71,7 @@ export function ProfileChart({
     zone: hardest,
   })
   const move = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const last = bars.length - 1
     let next: number | null
     if (event.key === 'ArrowRight') next = selected === null ? 0 : Math.min(selected + 1, last)

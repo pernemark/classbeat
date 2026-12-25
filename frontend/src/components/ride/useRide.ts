@@ -3,8 +3,7 @@ import type { DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
 import { clampAt, keptPlace, rideOf } from '../../lib/ride/place_calc'
 import { STEP_MS, TICK_MS, advance, startFrom, stepOn } from '../../lib/ride/rehearse_calc'
-
-const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+import { reducedMotion } from './reducedMotion'
 
 /**
  * The one place of a ride, and the rehearsal that runs it past. Another `version` stops the

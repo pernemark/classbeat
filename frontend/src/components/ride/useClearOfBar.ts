@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react'
+import { reducedMotion } from './reducedMotion'
 
 /** Air between the message and the bar. */
 const GAP_PX = 8
@@ -26,7 +27,6 @@ export function useClearOfBar(ref: RefObject<HTMLElement | null>, said: string |
     if (said === null || node === null) return
     const covered = node.getBoundingClientRect().bottom + GAP_PX - freeBottom()
     if (covered <= 0) return
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    window.scrollBy({ top: covered, behavior: still ? 'auto' : 'smooth' })
+    window.scrollBy({ top: covered, behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [ref, said])
 }

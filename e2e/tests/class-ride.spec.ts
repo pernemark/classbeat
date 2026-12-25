@@ -164,7 +164,6 @@ test("on a phone the classic header is short: its actions are in the menu, and t
   const tabBar = (await page.getByRole('group', { name: 'Save' }).boundingBox())!
   const ride = (await page.getByTestId('profile').boundingBox())!
   const stage = (await light(page).boundingBox())!
-  console.log(`classic 390: light ${stage.y}-${stage.y + stage.height}, ride from ${ride.y}, save bar at ${tabBar.y}`)
   expect(stage.y + stage.height).toBeLessThanOrEqual(tabBar.y)
   expect(ride.y + 100).toBeLessThanOrEqual(tabBar.y)
   await header.getByRole('button', { name: 'More actions' }).click()
@@ -200,3 +199,56 @@ test('on a phone a long title gets smaller before it wraps, and a long cue is cu
   })
   expect((await cue.boundingBox())!.height).toBeLessThanOrEqual(short * 2 + 1)
 })
+
+for (const composer of [true, false]) {
+  test(`the send's confirmation keeps the focus it takes from the menu (${composer ? 'composer' : 'classic'} class page)`, async ({ page }) => {
+    await page.setViewportSize(PHONE)
+    // The composer page's send is offered once no job is open: the song list is left out.
+    await cannedClass(page, { composer, player: true, asksMusic: composer })
+    await page.goto(`/en/classes/${CLASS_ID}`)
+    await expect(light(page)).toBeVisible()
+    const menu = page.getByRole('button', { name: composer ? 'More' : 'More actions', exact: true })
+    const confirmation = page.getByRole('group', { name: 'Send to classbeat-player' })
+    // The first time the confirmation's code is still loading, so the second is the one that counts.
+    for (let round = 0; round < 3; round += 1) {
+      await menu.click()
+      await page.getByRole('menuitem', { name: /^Send to / }).click()
+      await expect(confirmation).toBeVisible()
+      await page.waitForTimeout(300)
+      await expect(confirmation, `round ${String(round)}`).toBeFocused()
+      await confirmation.getByRole('button', { name: 'Cancel' }).click()
+      await expect(confirmation).toHaveCount(0)
+    }
+  })
+}
+
+test('with reduced motion a part name jumps to the ride', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await cannedClass(page)
+  await open(page)
+  await page.getByRole('button', { name: 'Part 8' }).scrollIntoViewIfNeeded()
+  const before = await page.evaluate(() => window.scrollY)
+  // Read in the same task as the press: a glide would not have moved yet.
+  const after = await page.getByRole('button', { name: 'Part 8' }).evaluate((button: HTMLElement) => {
+    button.click()
+    return new Promise<number>((done) => requestAnimationFrame(() => done(window.scrollY)))
+  })
+  expect(before - after).toBeGreaterThan(200)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => window.scrollY)).toBe(after)
+})
+
+for (const tab of ['Class', 'Chat']) {
+  test(`Change songs from the menu puts the focus in its panel, from the ${tab} tab`, async ({ page }) => {
+    await page.setViewportSize(PHONE)
+    await cannedClass(page, { composer: false, songs: true })
+    await page.goto(`/en/classes/${CLASS_ID}`)
+    await expect(light(page)).toBeVisible()
+    await page.getByRole('tab', { name: tab }).click()
+    await page.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Change songs' }).click()
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => document.activeElement?.closest('#change-songs') !== null)).toBe(true)
+  })
+}

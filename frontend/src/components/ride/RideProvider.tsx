@@ -3,6 +3,7 @@ import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
 import { placeAt } from '../../lib/ride/place_calc'
 import { RideGhostContext, RidePartContext, RideSeekContext, RideStateContext } from './rideContext'
+import { reducedMotion } from './reducedMotion'
 import { RideSeek } from './RideSeek'
 import { useRide } from './useRide'
 
@@ -36,7 +37,8 @@ export function RideProvider({
       const start = ride.partStarts[index]
       if (start === undefined) return
       take(start)
-      stage.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+      // The call's own `behavior` would win over the reduced-motion rule of the style sheet.
+      stage.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
     },
     [ride, take],
   )

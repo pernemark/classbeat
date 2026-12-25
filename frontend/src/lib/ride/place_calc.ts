@@ -94,11 +94,12 @@ export function keyTarget(ride: Ride, at: number, key: string): number | null {
   const place = placeAt(ride, at)
   if (place === null) return null
   const interval = (i: number) => ride.bars[Math.min(Math.max(i, 0), ride.bars.length - 1)]?.start ?? 0
-  const part = (i: number) => ride.partStarts[Math.min(Math.max(i, 0), ride.partStarts.length - 1)] ?? 0
+  // By start, not by number: a part with no interval starts where the next one does.
+  const here = ride.partStarts[place.part] ?? 0
   if (key === 'ArrowRight' || key === 'ArrowUp') return interval(place.index + 1)
   if (key === 'ArrowLeft' || key === 'ArrowDown') return interval(place.index - 1)
-  if (key === 'PageUp') return part(place.part + 1)
-  if (key === 'PageDown') return part(place.part - 1)
+  if (key === 'PageUp') return ride.partStarts.find((start) => start > here && start < ride.total) ?? here
+  if (key === 'PageDown') return ride.partStarts.findLast((start) => start < here) ?? 0
   if (key === 'Home') return 0
   if (key === 'End') return interval(ride.bars.length - 1)
   return null

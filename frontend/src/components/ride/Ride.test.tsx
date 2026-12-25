@@ -18,13 +18,13 @@ const SONGS: Song[] = [
   { position: 1, title: 'Low Tide', artist: 'Marlo', role: 'warm_up', bpm: 118, lengthSec: 1200, startSec: 0, isNew: false, cover: null, openSpotify: null },
 ]
 
-function Page({ version = 'v1', songs = SONGS }: { version?: string; songs?: Song[] | null }) {
+function Page({ version = 'v1', songs = SONGS, segments = SEGMENTS }: { version?: string; songs?: Song[] | null; segments?: DraftSegment[] }) {
   return (
-    <RideProvider version={version} segments={SEGMENTS} songs={songs} title="Hills">
+    <RideProvider version={version} segments={segments} songs={songs} title="Hills">
       <RideStage>
-        <ProfileChart segments={SEGMENTS} title="Hills" songs={null} />
+        <ProfileChart segments={segments} title="Hills" songs={null} />
       </RideStage>
-      {SEGMENTS.map((s, i) => (
+      {segments.map((s, i) => (
         <PartName key={s.name} index={i} name={s.name} className="" />
       ))}
     </RideProvider>
@@ -126,6 +126,10 @@ describe('the place on the ride', () => {
     expect(slider()).toHaveValue('600')
     at('pointerMove', 550, 0, 'mouse')
     expect(slider()).toHaveValue('900')
+    // Past the end of the plot is the class's last second.
+    at('pointerMove', 2000, 0, 'mouse')
+    expect(light()).toHaveTextContent('0:01')
+    at('pointerMove', 550, 0, 'mouse')
     at('pointerUp', 550, 0, 'mouse')
 
     // Up and down: the page scrolls and the place stays.
@@ -151,6 +155,56 @@ describe('the place on the ride', () => {
     expect(light()).toHaveTextContent('Cool down')
     expect(screen.getByRole('button', { name: 'Cool down' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: 'Warm up' })).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('the keys and the moves around them', () => {
+  it.each(['altKey', 'ctrlKey', 'metaKey'])('leaves an arrow with %s to the browser', (modifier) => {
+    render(<Page />)
+    expect(fireEvent.keyDown(slider(), { key: 'ArrowRight', [modifier]: true })).toBe(true)
+    expect(slider()).toHaveValue('0')
+  })
+
+  it.each<[boolean, string]>([
+    [false, 'smooth'],
+    [true, 'auto'],
+  ])('scrolls to the ride for a part, with reduced motion %s as %s', (reduced, behavior) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduced && query.includes('reduced-motion'), addEventListener: () => undefined, removeEventListener: () => undefined }))
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+    render(<Page />)
+    press('Climb')
+    expect(scrolled).toHaveBeenCalledWith({ block: 'nearest', behavior })
+  })
+
+  it('keeps the place inside a new version that is shorter', () => {
+    const view = render(<Page />)
+    press('Cool down')
+    const short: DraftSegment[] = [{ name: 'Short', kind: 'main', intervals: [interval(100, 3, 'Done')] }]
+    view.rerender(<Page version="v2" segments={short} />)
+    expect(light()).toHaveTextContent('0:01')
+    expect(slider()).toHaveValue('99')
+  })
+})
+
+describe("the light's colour", () => {
+  it('changes at most three times a second while the place moves fast', async () => {
+    const zones = [1, 5, 3, 7, 2, 4]
+    const sprints: DraftSegment[] = [{ name: 'Sprints', kind: 'main', intervals: Array.from({ length: 120 }, (_, i) => interval(10, zones[i % zones.length]!, 'Go')) }]
+    render(<Page segments={sprints} />)
+    const colour = () => light().getAttribute('data-zone')
+    let shown = colour()
+    const changes: number[] = []
+    for (let step = 0; step < 100; step += 1) {
+      fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+      await pass(20)
+      if (colour() !== shown) changes.push(performance.now())
+      shown = colour()
+    }
+    expect(changes.length).toBeGreaterThan(3)
+    for (const from of changes) expect(changes.filter((at) => at >= from && at < from + 1000).length).toBeLessThanOrEqual(3)
+    // Once the place rests, the colour is its zone's.
+    await pass(500)
+    expect(colour()).toBe(String(zones[100 % zones.length]))
   })
 })
 
@@ -277,6 +331,25 @@ describe('Hear the beat', () => {
     expect(beat()).toHaveAttribute('aria-pressed', 'false')
     expect(FakeAudio.made[0]!.closed).toBe(true)
     expect(FakeAudio.made[0]!.clicks).toEqual([])
+  })
+
+  it('says so when the browser never answers', async () => {
+    vi.spyOn(FakeAudio.prototype, 'resume').mockReturnValue(new Promise(() => undefined))
+    render(<Page />)
+    press('Hear the beat')
+    await pass(1100)
+    expect(beat()).toHaveTextContent('Sound is blocked')
+    expect(FakeAudio.made[0]!.closed).toBe(true)
+  })
+
+  it('is off again when the system takes the sound away', async () => {
+    render(<Page />)
+    press('Hear the beat')
+    await pass(500)
+    FakeAudio.made[0]!.state = 'interrupted'
+    await pass(100)
+    expect(beat()).toHaveAttribute('aria-pressed', 'false')
+    expect(FakeAudio.made[0]!.closed).toBe(true)
   })
 
   it('says so when there is no Web Audio', () => {

@@ -58,6 +58,8 @@ export function RideSeek({ title }: { title: string }) {
     finger.current = null
   }
   const keys = (event: KeyboardEvent) => {
+    // With Alt, Ctrl or Meta the key is the browser's (Alt and Left goes back).
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const next = keyTarget(ride, at, event.key)
     if (next === null) return
     event.preventDefault()
