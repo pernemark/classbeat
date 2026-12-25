@@ -67,6 +67,20 @@ describe("the front page's words (#1663)", () => {
     expect(recallWords()).toBeNull()
   })
 
+  it('go when the browser is found signed out by another read, with the deletion still in doubt', async () => {
+    keepWords('two climbs')
+    await show(later().handler, { 'POST /api/auth/logout-all': () => reason(401, 'not_authenticated') })
+    await remove()
+    await pass(ANSWER_TIMEOUT_MS)
+    await settle()
+    expect(recallWords()).toBe('two climbs')
+    session = ANON
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Sign-in and security' }), { button: 0 })
+    await settle()
+    await press('Sign out everywhere')
+    expect(recallWords()).toBeNull()
+  })
+
   it('go when a second try finds nobody signed in', async () => {
     keepWords('two climbs')
     await show(firstThen(lost, () => {

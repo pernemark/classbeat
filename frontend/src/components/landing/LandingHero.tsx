@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useT } from '../../i18n/I18n'
+import { FRONT_BOX } from '../../lib/frontBox'
 import { MAX_REQUEST } from '../../lib/startRequest'
 import { Link } from '../../router/Router'
 import { TextArea } from '../newclass/inputs'
@@ -9,7 +10,7 @@ import { StartRide } from '../start/StartRide'
 import { useSketchWith } from '../start/useSketchWith'
 import { useWordsEditWith } from '../start/useWordsEditWith'
 import { Button } from '../ui/button'
-import { FRONT_BOX, useFrontBox } from './useFrontBox'
+import { useFrontBox } from './useFrontBox'
 import { useReader } from './useReader'
 
 /**

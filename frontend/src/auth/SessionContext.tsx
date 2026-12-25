@@ -9,8 +9,10 @@ import {
   type ReactNode,
 } from 'react'
 import { getSession, type SessionState } from '../api/auth'
+import { frontBoxWords } from '../lib/frontBox'
 import { failureOf, type ReadFailure } from '../lib/readState'
 import { clearSubmittedInputs } from '../lib/submittedInput'
+import { keepForSignedIn } from '../lib/waitingWords'
 import { setPhoneSignIn } from './phoneSignIn'
 
 type Status = 'loading' | 'ready' | 'error'
@@ -35,6 +37,12 @@ interface SessionValue {
 function signedOut(): void {
   clearSubmittedInputs()
   setPhoneSignIn(false)
+}
+
+/** Before the page changes over: the front page gives way to Home, and what was written in its box waits (#1663). */
+function arrived(session: SessionState): void {
+  if (session.authenticated) keepForSignedIn(frontBoxWords())
+  else signedOut()
 }
 
 const SessionContext = createContext<SessionValue | null>(null)
@@ -64,7 +72,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const next = await getSession()
       if (mine === started.current) {
-        if (!next.authenticated) signedOut()
+        arrived(next)
         setSession(next)
         setStatus('ready')
       }
@@ -85,7 +93,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     getSession().then(
       (next) => {
         if (!current || mine !== started.current) return
-        if (!next.authenticated) signedOut()
+        arrived(next)
         setSession(next)
         setStatus('ready')
       },

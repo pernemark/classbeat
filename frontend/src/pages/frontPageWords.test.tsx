@@ -193,22 +193,22 @@ describe('deleting the account', () => {
 describe('the privacy page', () => {
   const PROMISES = {
     en: [
-      'open sign-in or sign-up, or change the language there', 'used for 24 hours', 'removed the next time this site is opened in that browser; until then they stay there',
+      'open sign-in or sign-up, or change the language there, or turn out to be signed in already', 'when the page has to load again because a part of it did not arrive', 'used for 24 hours', 'removed the next time this site is opened in that browser; until then they stay there',
       'not sent to us before you start a class yourself', 'when the class screen has used them', 'when you sign out', 'when you delete your account', 'when you delete them on the front page',
       'go back into the box, or give way to what you have already written in the new page, and are no longer kept',
-      'not open within a minute, they wait like other kept words: for 24 hours, and the front page says so and lets you delete them', 'Words you had kept earlier stay as they were',
+      'not open within a minute, they wait like other kept words: for 24 hours, and the front page says so and lets you delete them, and they take the place of words you had kept earlier. Otherwise those stay as they were',
     ],
     sv: [
-      'öppnar inloggningen eller registreringen, eller byter språk där', 'användas i 24 timmar', 'tas bort nästa gång webbplatsen öppnas i den webbläsaren; fram till dess finns de kvar där',
+      'öppnar inloggningen eller registreringen, eller byter språk där, eller visar dig vara inloggad redan', 'när sidan måste laddas om för att en del av den inte kom fram', 'användas i 24 timmar', 'tas bort nästa gång webbplatsen öppnas i den webbläsaren; fram till dess finns de kvar där',
       'skickas inte till oss förrän du själv startar ett pass', 'när passskärmen har använt dem', 'när du loggar ut', 'när du raderar ditt konto', 'när du tar bort dem på förstasidan',
       'läggs de tillbaka i rutan, eller ger plats för det du redan har skrivit på den nya sidan, och sparas inte längre',
-      'inte öppnas inom en minut väntar de som andra sparade ord: i 24 timmar, och förstasidan säger det och låter dig ta bort dem', 'Ord som sparats tidigare är kvar som de var',
+      'inte öppnas inom en minut väntar de som andra sparade ord: i 24 timmar, och förstasidan säger det och låter dig ta bort dem, och de ersätter ord som sparats tidigare. Annars är de tidigare orden kvar som de var',
     ],
     da: [
-      'åbner login eller oprettelse, eller skifter sprog der', 'bruges i 24 timer', 'fjernes, næste gang webstedet åbnes i den browser; indtil da ligger de der stadig',
+      'åbner login eller oprettelse, eller skifter sprog der, eller viser dig at være logget ind allerede', 'når siden må indlæses igen, fordi en del af den ikke nåede frem', 'bruges i 24 timer', 'fjernes, næste gang webstedet åbnes i den browser; indtil da ligger de der stadig',
       'sendes ikke til os, før du selv starter et hold', 'når holdskærmen har brugt dem', 'når du logger ud', 'når du sletter din konto', 'når du sletter dem på forsiden',
       'sættes de tilbage i feltet, eller viger for det, du allerede har skrevet på den nye side, og gemmes ikke længere',
-      'ikke åbner inden for et minut, venter de som andre gemte ord: i 24 timer, og forsiden siger det og lader dig slette dem', 'Ord, der er gemt tidligere, bliver, som de var',
+      'ikke åbner inden for et minut, venter de som andre gemte ord: i 24 timer, og forsiden siger det og lader dig slette dem, og de erstatter ord, der er gemt tidligere. Ellers bliver de tidligere ord, som de var',
     ],
   }
   const TEXTS = { en: legalEn, sv: legalSv, da: legalDa }

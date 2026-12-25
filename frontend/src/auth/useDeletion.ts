@@ -44,6 +44,11 @@ export function useDeletionFlow() {
     if (over && user !== null) forget() // signed in since
   }, [over, user, forget])
 
+  // In doubt, and signed out as found by any other read: the account may be gone, so its browser's words go too.
+  useEffect(() => {
+    if (waited && user === null) forgetWords()
+  }, [waited, user])
+
   const remove = useCallback(
     (task: (listener: Listener) => Promise<void>) => {
       const mine = current.current

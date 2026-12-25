@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DAY_MS } from './dayStore'
 import { MAX_REQUEST } from './startRequest'
-import { forgetWords, hasWaitingWords, keepWords, recallWords, returnToWords, sweepWords } from './waitingWords'
+import { CARRY_MS, carriedWords, carryWords, forgetWords, hasWaitingWords, keepForSignedIn, keepWords, recallWords, returnToWords, sweepWords } from './waitingWords'
 
 // ADR 0043 section 6 (#1663): the front page's words, in this browser only and for at most 24 hours.
 
@@ -90,6 +90,37 @@ describe('the waiting words', () => {
       sweepWords()
       forgetWords()
     }).not.toThrow()
+  })
+})
+
+describe('a change of language whose new page never opens', () => {
+  it('leaves the newer words, and the earlier ones are not kept inside them past the next visit', () => {
+    keepWords('earlier', 1000)
+    carryWords('newer', 5000)
+    sweepWords(5000 + CARRY_MS - 1)
+    expect(raw()).toContain('earlier') // the new page may still be on its way
+    sweepWords(5000 + CARRY_MS)
+    expect(raw()).not.toContain('earlier')
+    expect(recallWords(5000 + DAY_MS - 1)).toBe('newer')
+    expect(recallWords(5000 + DAY_MS)).toBeNull()
+    window.sessionStorage.clear()
+  })
+
+  it('and a second one keeps what was kept before the first', () => {
+    keepWords('earlier', 1000)
+    carryWords('newer', 5000)
+    carryWords('newest', 6000)
+    expect(carriedWords(6001)).toEqual({ words: 'newest', before: { words: 'earlier', at: 1000 } })
+    window.sessionStorage.clear()
+  })
+})
+
+describe('the visitor who is signed in already', () => {
+  it('finds the words of the box on the start page; an empty box changes nothing', () => {
+    keepForSignedIn('two climbs')
+    expect(recallWords()).toBe('two climbs')
+    keepForSignedIn('')
+    expect(recallWords()).toBe('two climbs')
   })
 })
 

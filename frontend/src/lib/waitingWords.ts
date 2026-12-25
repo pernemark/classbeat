@@ -44,14 +44,16 @@ function carryMark(): number | null {
 }
 
 /**
- * Keeps the words over a change of language, for the next front page of this tab. Words that a press on a
+ * Keeps the words over a change of language, or a reload for a chunk that did not load, for the next front page of this tab. Words that a press on a
  * sign-in link kept before (sign-up may be open in another tab) go along in the same entry, with their time.
  */
 export function carryWords(text: string, now = Date.now()): void {
   if (text.trim() === '') return
-  const earlier = keptToday(WORDS_KEY, now)
+  const own = carriedWords(now) // a second new document before the first was there: what was kept before it stays that
   const words = recallWords(now)
-  const before = words === null || earlier === null ? {} : { before: { words, at: earlier.at } }
+  const at = keptToday(WORDS_KEY, now)?.at
+  const earlier = own !== null ? own.before : words !== null ? { words, at } : null
+  const before = earlier === null ? {} : { before: earlier }
   try {
     // The mark first: without it the words would only be left behind.
     window.sessionStorage.setItem(CARRIED_KEY, String(now))
@@ -105,7 +107,16 @@ function dropCarryMark(): void {
 
 /** Run on every page load: what can no longer be used does not stay in the browser. */
 export function sweepWords(now = Date.now()): void {
-  if (!hasWaitingWords(now)) forgetWords()
+  const words = recallWords(now)
+  const entry = keptToday(WORDS_KEY, now)
+  if (words === null || entry === null) forgetWords()
+  // A change of language whose new page never came: the words it brought along took the place of the earlier ones.
+  else if (typeof entry.at === 'number' && 'before' in entry && now - entry.at >= CARRY_MS) keepForADay(WORDS_KEY, { words }, entry.at)
+}
+
+/** The visitor of the front page turns out to be signed in: what is in its box waits for the start page. */
+export function keepForSignedIn(text: string): void {
+  if (text !== recallWords()) keepWords(text)
 }
 
 /** Where a sign-in goes: what the link asked for, else the start page when words wait there. The path only. */

@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-import { MAX_RELOADS, RELOAD_KEY, RELOAD_WINDOW_MS, installChunkReload } from './chunkReload'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_RELOADS, RELOAD_KEY, RELOAD_WINDOW_MS, installChunkReload, isChunkFailure, isReloading, ownChunk, resetChunkReload } from './chunkReload'
 
 // A failed page chunk (`vite:preloadError`) reloads the page once instead of leaving it blank; a
-// second failure inside the window, or no session storage, surfaces the error instead.
+// second failure inside the window, or no session storage, surfaces the error instead (`ChunkBoundary` shows it).
 
 function memoryStore() {
   const items = new Map<string, string>()
@@ -14,7 +14,7 @@ function memoryStore() {
   }
 }
 
-function setup(storage: () => ReturnType<typeof memoryStore> | null, hold?: () => boolean) {
+function setup(storage: () => ReturnType<typeof memoryStore> | null, save?: () => () => void) {
   const target = new EventTarget()
   const reload = vi.fn()
   let clock = 1_000_000
@@ -23,15 +23,28 @@ function setup(storage: () => ReturnType<typeof memoryStore> | null, hold?: () =
     storage,
     reload,
     now: () => clock,
-    hold,
+    save,
   })
-  const fail = () => {
-    const event = new Event('vite:preloadError', { cancelable: true })
-    target.dispatchEvent(event)
-    return event.defaultPrevented
+  /** What Vite does with a chunk that does not load: it announces the error, then throws it to the importer. */
+  const chunk = (): Promise<never> => {
+    const error = new TypeError('Failed to fetch dynamically imported module')
+    target.dispatchEvent(Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: error }))
+    return Promise.reject(error)
+  }
+  /** Whether the page was reloaded for a failed chunk that its importer does not handle. */
+  const fail = async () => {
+    const before = reload.mock.calls.length
+    const error: unknown = await chunk().catch((e: unknown) => e)
+    expect(isChunkFailure(error)).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
+    const reloaded = reload.mock.calls.length > before
+    expect(isReloading()).toBe(reloaded)
+    resetChunkReload()
+    return reloaded
   }
   return {
     reload,
+    chunk,
     fail,
     advance: (ms: number) => {
       clock += ms
@@ -39,39 +52,76 @@ function setup(storage: () => ReturnType<typeof memoryStore> | null, hold?: () =
   }
 }
 
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  resetChunkReload()
+  vi.useRealTimers()
+})
+
 describe('installChunkReload', () => {
-  it('reloads once on a failed chunk and handles the error', () => {
+  it('reloads once on a failed chunk', async () => {
     const store = memoryStore()
     const page = setup(() => store)
-    expect(page.fail()).toBe(true)
+    expect(await page.fail()).toBe(true)
     expect(page.reload).toHaveBeenCalledTimes(1)
     expect(store.getItem(RELOAD_KEY)).toBe('1000000')
   })
 
-  it('lets a second failure inside the window surface, and reloads again after it', () => {
+  it('reloads once for two chunks that fail together', async () => {
     const store = memoryStore()
     const page = setup(() => store)
-    page.fail()
+    await Promise.allSettled([page.chunk(), page.chunk()])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a second failure inside the window surface, and reloads again after it', async () => {
+    const store = memoryStore()
+    const page = setup(() => store)
+    await page.fail()
     page.advance(RELOAD_WINDOW_MS - 1)
-    expect(page.fail()).toBe(false)
+    expect(await page.fail()).toBe(false)
     expect(page.reload).toHaveBeenCalledTimes(1)
     page.advance(1)
-    expect(page.fail()).toBe(true)
+    expect(await page.fail()).toBe(true)
     expect(page.reload).toHaveBeenCalledTimes(2)
   })
 
-  it('leaves the page alone while a reload would lose what is being written, and does not count it (#1663)', () => {
+  it('does not reload for a chunk its importer does without, nor count it, and still does for another at the same time (#1663)', async () => {
     const store = memoryStore()
-    let writing = true
-    const page = setup(() => store, () => writing)
-    expect(page.fail()).toBe(false)
+    const page = setup(() => store)
+    await expect(ownChunk(page.chunk)).rejects.toThrow('Failed to fetch')
+    await vi.advanceTimersByTimeAsync(0)
     expect(page.reload).not.toHaveBeenCalled()
     expect(store.getItem(RELOAD_KEY)).toBeNull()
-    writing = false
-    expect(page.fail()).toBe(true)
+    await Promise.allSettled([ownChunk(page.chunk), page.chunk()])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(page.reload).toHaveBeenCalledTimes(1)
   })
 
-  it('never reloads without session storage', () => {
+  it('looks at the page when the chunk fails, and saves only before a reload', async () => {
+    const store = memoryStore()
+    const saved: string[] = []
+    let box = 'two climbs'
+    const page = setup(() => store, () => {
+      const seen = box
+      return () => saved.push(seen)
+    })
+    await expect(ownChunk(page.chunk)).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(saved).toEqual([])
+    const failing = page.fail()
+    box = '' // the page has changed over by the time it reloads
+    await failing
+    expect(saved).toEqual(['two climbs'])
+    box = 'more'
+    await page.fail() // inside the window: no reload
+    expect(saved).toEqual(['two climbs'])
+  })
+
+  it('never reloads without session storage', async () => {
     for (const storage of [
       () => null,
       () => {
@@ -79,19 +129,19 @@ describe('installChunkReload', () => {
       },
     ]) {
       const page = setup(storage)
-      expect(page.fail()).toBe(false)
+      expect(await page.fail()).toBe(false)
       expect(page.reload).not.toHaveBeenCalled()
     }
   })
 
-  it('stops reloading after MAX_RELOADS in one session, however far apart the failures are', () => {
+  it('stops reloading after MAX_RELOADS in one session, however far apart the failures are', async () => {
     const store = memoryStore()
     const page = setup(() => store)
     for (let i = 0; i < MAX_RELOADS; i += 1) {
-      expect(page.fail()).toBe(true)
+      expect(await page.fail()).toBe(true)
       page.advance(RELOAD_WINDOW_MS)
     }
-    expect(page.fail()).toBe(false)
+    expect(await page.fail()).toBe(false)
     expect(page.reload).toHaveBeenCalledTimes(MAX_RELOADS)
   })
 })

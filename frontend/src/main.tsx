@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/archivo/wdth.css'
 import { App } from './App'
-import { FRONT_BOX } from './components/landing/useFrontBox'
 import { I18nProvider } from './i18n/I18n'
 import { installChunkReload } from './lib/chunkReload'
-import { sweepWords } from './lib/waitingWords'
+import { frontBoxWords } from './lib/frontBox'
+import { carryWords, sweepWords } from './lib/waitingWords'
 import { awaitCatalogue } from './takeover'
 import { applyTheme, readTheme } from './theme/theme'
 import './styles/tokens.css'
@@ -36,8 +36,13 @@ installChunkReload({
     window.location.reload()
   },
   now: () => Date.now(),
-  // The front page's box is on the page: its own chunk, the reader, is the only one it loads (useReader.ts).
-  hold: () => document.querySelector(`[${FRONT_BOX}]`) !== null,
+  // The one reload that can meet the front page's box is a language that did not load: the words go along.
+  save: () => {
+    const words = frontBoxWords()
+    return () => {
+      carryWords(words)
+    }
+  },
 })
 
 const root = document.getElementById('root')
