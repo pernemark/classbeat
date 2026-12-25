@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { casingPx } from './rideInk'
 import { NARROWEST_PX, WIDER_PX, rideShape } from './rideShape'
 
 // What a sprint shows of its zone colour, for each kind of drawing at every width it is inked for and in
@@ -11,11 +12,10 @@ const SPRINTS = [
   ['10 s in 30 min', 10, 30],
 ] as const
 
-/** The line of each kind (the small profiles are 2 px, the tall ones and the class chart 3). */
+/** The line of each kind: 3 px on the class chart, 2 px on the small drawings. */
 const KINDS = [
   ['chart', NARROWEST_PX.chart, 3],
   ['mini', NARROWEST_PX.mini, 2],
-  ['mini, tall', NARROWEST_PX.mini, 3],
   ['editor', NARROWEST_PX.editor, 2],
   ['timeline', NARROWEST_PX.timeline, 2],
 ] as const
@@ -24,7 +24,6 @@ const KINDS = [
 const INKED_FROM: Record<string, (number | null)[]> = {
   chart: [832, null, null, null],
   mini: [544, 832, null, null],
-  'mini, tall': [832, null, null, null],
   editor: [544, 832, null, null],
   timeline: [544, 832, null, null],
 }
@@ -47,8 +46,8 @@ describe.each(KINDS)('a sprint on the %s', (kind, narrowest, line) => {
       // A side without ink is in `sides`; the sprint has two.
       const inked = outline.sides.length === 0
       const part = (sec / (minutes * 60)) * px
-      for (const casing of [2, 0]) {
-        const colour = inked ? part - (line + casing) : part
+      for (const cover of [casingPx(line), line]) {
+        const colour = inked ? part - cover : part
         if (inked) expect(colour, `${String(px)} px`).toBeGreaterThanOrEqual(Math.max(part / 2, 3))
         else expect(colour).toBe(part)
       }

@@ -14,7 +14,7 @@ const SHAPE = rideShape(
   { width: 100, base: 100, rise: 80, slant: 2, narrowest: 100, line: 3 },
 )
 
-const draw = (props: { faint?: (i: number) => boolean; seams?: boolean }) =>
+const draw = (props: { faint?: (i: number) => boolean }) =>
   render(
     <svg>
       <RideDrawing shape={SHAPE} line={3} fill={(i) => `fill-${String(i)}`} {...props} />
@@ -37,20 +37,20 @@ describe('RideDrawing', () => {
   })
 
   it('draws a hairline beside each bare side of a faint part, and none beside a strong one', () => {
-    const narrow = (container: HTMLElement) => [...container.querySelector('.ride-drawing > g')!.querySelectorAll('.ride-hair')]
+    const narrow = (container: HTMLElement) => [...(container.querySelector('.ride-hair')?.parentElement?.querySelectorAll('.ride-hair') ?? [])]
     const hairs = narrow(draw({ faint: (i) => i === 1 }))
     expect(hairs).toHaveLength(2)
     for (const hair of hairs) {
       expect(hair).toHaveClass('stroke-ride-hair')
-      expect(hair).toHaveAttribute('stroke-width', '1')
+      // 2 px on the side, under the bars: a px of it shows, outside the part.
+      expect(hair).toHaveAttribute('stroke-width', '2')
     }
     expect(narrow(draw({ faint: () => false }))).toHaveLength(0)
   })
 
-  it('draws the seam between neighbours of one zone only where asked', () => {
-    expect(draw({ seams: true }).querySelector('.ride-seam')).toHaveClass('stroke-ride-ground')
-    expect(draw({ seams: true }).querySelector('.ride-seam')).toHaveAttribute('stroke-width', '1')
-    expect(draw({}).querySelector('.ride-seam')).toBeNull()
+  it('draws the seam between neighbours of one zone in the ground’s colour', () => {
+    expect(draw({}).querySelector('.ride-seam')).toHaveClass('stroke-ride-ground')
+    expect(draw({}).querySelector('.ride-seam')).toHaveAttribute('stroke-width', '1')
   })
 
   it('shows each outline for its own widths', () => {

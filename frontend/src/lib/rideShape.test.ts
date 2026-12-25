@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { rideShape, takesInk, type RideStep } from './rideShape'
+import { takes } from './rideInk'
+import { rideShape, type RideStep } from './rideShape'
 
 // A plot of 100 units that is never narrower than 100 px, so that a unit is a px at the narrowest.
 const BOX = { width: 100, base: 100, rise: 80, slant: 2, narrowest: 100, line: 2 }
 const steps = (...of: [number, number, number?][]): RideStep[] => of.map(([length, level, zone]) => ({ length, level, zone }))
 const first = (input: RideStep[], box = BOX) => rideShape(input, box).outlines[0]!
 
-describe('takesInk', () => {
+describe('what a part has room for down its sides', () => {
   it.each([
-    [3, 9.9, false],
-    [3, 10, true],
-    [2, 7.9, false],
-    [2, 8, true],
-  ])('a %i px line: a part of %f px keeps half its width, and 3 px, in colour: %s', (line, px, ink) => {
-    expect(takesInk(px, line)).toBe(ink)
+    [3, 10, 'all'],
+    [3, 9.9, 'seams'],
+    [2, 8, 'all'],
+    [2, 7.9, 'seams'],
+    [2, 4, 'seams'],
+    [2, 3.9, 'none'],
+    [3, 0.5, 'none'],
+  ])('a %i px line, a part of %f px: %s', (line, px, room) => {
+    expect(takes(px, line)).toBe(room)
   })
 })
 
@@ -47,19 +51,18 @@ describe('rideShape', () => {
 
   it('draws one path along the whole top, with a slanted shoulder across each boundary', () => {
     const shape = rideShape(steps([50, 0.25], [50, 1]), BOX)
-    expect(shape.outlines).toEqual([{ from: 0, to: 4, d: 'M0 80H48L50 50L52 20H100', sides: [] }])
+    expect(shape.outlines).toEqual([{ from: 0, to: 4, d: 'M0 80H48L50 50L52 20H100', sides: [], seams: '', edge: '' }])
     expect(shape.bars.map((b) => b.d)).toEqual(['M0 100V80L0 80H48L50 50V100Z', 'M50 100V50L52 20H100L100 20V100Z'])
-    expect(shape.seams).toBe('')
   })
 
-  it('inks only the tops beside a part too short, and keeps its sides upright and just outside its colour', () => {
+  it('inks only the tops beside a part too short, and keeps its sides upright', () => {
     // 3 px of a 100 px plot: under 10 at every width up to 544, over it from 832 (25 px).
     const shape = rideShape(steps([48, 0.25], [3, 1], [49, 0.25]), BOX)
     const narrow = shape.outlines[0]!
     expect(narrow.d).toBe('M0 80H48M48 20H51M51 80H100')
     expect(narrow.sides).toEqual([
-      { step: 1, d: 'M47.5 80V20' },
-      { step: 1, d: 'M51.5 20V80' },
+      { step: 1, d: 'M48 80V20' },
+      { step: 1, d: 'M51 20V80' },
     ])
     // From 352 px the part is 10.6 px, which takes a 2 px line: the sides are inked again.
     expect(shape.outlines.map((o) => [o.from, o.to])).toEqual([[0, 1], [1, 4]])
@@ -79,7 +82,7 @@ describe('rideShape', () => {
 
   it('puts a seam between neighbours of one zone, from the ground to under the ink', () => {
     const shape = rideShape(steps([25, 0.5, 3], [25, 0.5, 3], [25, 1, 5], [25, 0.5, 3]), BOX)
-    expect(shape.seams).toBe('M25 100V61')
+    expect(shape.outlines.map((o) => o.seams)).toEqual(['M25 100V61'])
   })
 
   it('can stand beside a margin and reach past the last step', () => {
@@ -89,6 +92,30 @@ describe('rideShape', () => {
   })
 
   it('is empty without time', () => {
-    expect(rideShape(steps([0, 1]), BOX)).toEqual({ bars: [], outlines: [], seams: '' })
+    expect(rideShape(steps([0, 1]), BOX)).toEqual({ bars: [], outlines: [] })
+  })
+
+  it('leaves the seam out at the widths where either neighbour is under 4 px', () => {
+    // 1 % of 352 px is 3.5 px and of 544 px 5.4.
+    const shape = rideShape(steps([50, 0.5, 3], [1, 0.5, 3], [49, 0.5, 5]), BOX)
+    const seamsAt = (tier: number) => shape.outlines.find((o) => o.from <= tier && tier < o.to)!.seams
+    expect([0, 1, 2, 3].map(seamsAt)).toEqual(['', '', 'M50 100V61', 'M50 100V61'])
+  })
+
+  it('counts the widths of the container, not of the drawing, where the drawing is less than all of it', () => {
+    // Half of 352 px: a part of 5 % is 8.8 px there, not 17.6, so a 3 px line has no room until 544.
+    const input = steps([50, 0.25], [5, 1], [45, 0.25])
+    const inkedFrom = (view?: number) => rideShape(input, { ...BOX, line: 3, view }).outlines.find((o) => o.sides.length === 0)!.from
+    expect(inkedFrom()).toBe(1)
+    expect(inkedFrom(200)).toBe(2)
+  })
+
+  it('edges the chosen step all round where it has room, else along its top and foot only', () => {
+    const edges = (chosen: number | null) => rideShape(steps([48, 0.25], [3, 1], [49, 0.25]), { ...BOX, chosen }).outlines.map((o) => o.edge)
+    expect(edges(null).join('')).toBe('')
+    expect(edges(1)[0]).toBe('M48 20H51M48 100H51')
+    expect(edges(1).at(-1)).toBe(rideShape(steps([48, 0.25], [3, 1], [49, 0.25]), BOX).bars[1]!.d)
+    // Its long neighbour has none beside it either, so that the short one stays clear.
+    expect(edges(0)[0]).toMatch(/^M0 100V80L0 80H4[78][.\d]*M0 100H48$/)
   })
 })

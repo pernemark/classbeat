@@ -3,7 +3,7 @@ import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, type Bar } from '../../lib/profile'
 import { gameLabel } from '../../lib/games'
-import { clock, totalSeconds } from '../../lib/workout'
+import { clock } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
@@ -39,12 +39,13 @@ export function ProfileChart({
   tall?: boolean
 }) {
   const t = useT()
-  const bars = flatten(segments)
+  // An interval without a finite length above 0 is no interval: it is left out of everything drawn.
+  const bars = flatten(segments.map((s) => ({ ...s, intervals: s.intervals.filter((i) => Number.isFinite(i.sec) && i.sec > 0) })))
   // A running class (intervals with an incline and no cadence): five zones, an incline instead of
   // cadence and position, and no flame or bolt (those mark the bike-only zones 6 and 7).
   const running = isRunningDraft(segments)
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
-  const total = totalSeconds(segments)
+  const total = bars.reduce((sum, bar) => sum + bar.sec, 0)
   const [selected, setSelected] = useState<number | null>(null)
   if (total <= 0) return null
   const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
@@ -53,7 +54,7 @@ export function ProfileChart({
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
   const shape = rideShape(
     bars.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone), zone: bar.zone })),
-    { width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3 },
+    { width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3, chosen: selected },
   )
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {
@@ -94,14 +95,11 @@ export function ProfileChart({
                 <RideDrawing
                   shape={shape}
                   line={3}
-                  seams
                   faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
-                  fill={(i) => `${zoneFill(bars[i]?.zone ?? 1)} ${selected === i ? 'stroke-ride-ink' : ''}`}
+                  fill={(i) => zoneFill(bars[i]?.zone ?? 1)}
                   barProps={(i) => ({
                     'data-bar': i,
                     'data-zone': bars[i]?.zone,
-                    strokeWidth: 3,
-                    vectorEffect: 'non-scaling-stroke',
                     onMouseEnter: () => {
                       setSelected(i)
                     },

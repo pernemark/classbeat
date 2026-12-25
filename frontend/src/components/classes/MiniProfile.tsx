@@ -3,6 +3,7 @@ import { cn } from '../../lib/cn'
 import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { isFaintZone, zoneFill } from './zoneClasses'
+import { clampZone } from '../../lib/profile'
 import { lengthLabel, profileSeconds } from '../../lib/classCards'
 
 /**
@@ -26,8 +27,8 @@ export function MiniProfile({
   className?: string
 }) {
   const t = useT() // renders again when the language changes: the length is looked up on each render
-  const total = profileSeconds(profile)
-  const bars = profile.filter(([, sec]) => sec > 0)
+  const bars = profile.filter(([, sec]) => Number.isFinite(sec) && sec > 0)
+  const total = profileSeconds(bars)
   const label =
     total > 0
       ? t('class.profile.label', { length: lengthLabel(total), count: bars.length })
@@ -41,10 +42,10 @@ export function MiniProfile({
       />
     )
   }
-  const zones = bars.map(([zone]) => Math.min(Math.max(zone, 1), 7))
+  const zones = bars.map(([zone]) => clampZone(zone))
   const shape = rideShape(
     bars.map(([, sec], i) => ({ length: sec, level: (6 + (zones[i] ?? 1) * 6.5) / 56 })),
-    { width: 200, total, base: 56, rise: 56, slant: 0.8, narrowest: NARROWEST_PX.mini, line: tall ? 3 : 2 },
+    { width: 200, base: 56, rise: 56, slant: 0.8, narrowest: NARROWEST_PX.mini },
   )
   return (
     // The container the outline is inked by (`RideDrawing`).
@@ -62,7 +63,7 @@ export function MiniProfile({
           className,
         )}
       >
-        <RideDrawing shape={shape} line={tall ? 3 : 2} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
+        <RideDrawing shape={shape} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
         {motion ? (
           <>
             {/* what is still to come, and where the ride is now */}

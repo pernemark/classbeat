@@ -102,6 +102,29 @@ test.describe('with a finger at 320 px', () => {
   })
 })
 
+test.describe('with a pen and a finger', () => {
+  test.use({ viewport: { width: 390, height: 900 }, hasTouch: true })
+
+  test('a tap with the finger on another grip leaves the pen its drag', async ({ page }) => {
+    const sent = await openEditor(page, [600, 600, 600])
+    const all = sliders(page)
+    await expect(all).toHaveCount(2)
+    await all.first().scrollIntoViewIfNeeded()
+    const [one, other] = [await centre(all.nth(0).locator('[data-grip]')), await centre(all.nth(1).locator('[data-grip]'))]
+    const cdp = await page.context().newCDPSession(page)
+    const pen = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', dx: number) =>
+      cdp.send('Input.dispatchMouseEvent', { type, x: one.x + dx, y: one.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' })
+    await pen('mousePressed', 0)
+    await pen('mouseMoved', 15)
+    await page.touchscreen.tap(other.x, other.y)
+    await pen('mouseMoved', 30)
+    await pen('mouseReleased', 30)
+    await expect.poll(() => sent.length).toBe(1)
+    expect(sent[0]).toMatchObject({ op: 'drag', block: 0 })
+    expect(sent[0]!.delta_sec).toBeGreaterThan(100)
+  })
+})
+
 test.describe('boundaries under 1 px apart, at 320 px', () => {
   test.use({ viewport: { width: 320, height: 900 } })
 
