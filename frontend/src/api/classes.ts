@@ -1,4 +1,4 @@
-import { del, get, post, request } from './client'
+import { get } from './client'
 import {
   count,
   isObject,
@@ -75,6 +75,8 @@ export function decodeClassPlayer(value: unknown): ClassPlayer | null {
 export interface Deleted {
   mowlWorkoutsKept: number
   playerRemovalJobId: string | null
+  /** Only without the server's answer: the class was on the player, and what became of that is not known. */
+  playerUnread?: boolean
 }
 
 export function decodeDeleted(value: unknown): Deleted {
@@ -253,30 +255,4 @@ export async function listMessages(
       createdAt: text(item, 'created_at'),
     }
   })
-}
-
-/** Makes `revisionId` the current revision. `contentHash` is the hash of the content shown. */
-export async function pickCurrent(
-  classId: string,
-  revisionId: string,
-  contentHash: string,
-): Promise<ClassSummary> {
-  return decodeClass(
-    await post(`${base(classId)}/current`, { revision_id: revisionId, content_hash: contentHash }),
-  )
-}
-
-export async function deleteClass(classId: string, confirmUncertain: boolean): Promise<Deleted> {
-  const query = confirmUncertain ? '?confirm_uncertain=true' : ''
-  return decodeDeleted(await del(`${base(classId)}${query}`))
-}
-
-/** Dismiss a pattern note for this class (ADR 0017 section 4); idempotent. */
-export async function dismissRule(classId: string, ruleId: string): Promise<void> {
-  await request('PUT', `${base(classId)}/dismissed-rules/${encodeURIComponent(ruleId)}`)
-}
-
-/** Undo a dismissal ("Show again"); idempotent. */
-export async function showRuleAgain(classId: string, ruleId: string): Promise<void> {
-  await del(`${base(classId)}/dismissed-rules/${encodeURIComponent(ruleId)}`)
 }

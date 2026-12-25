@@ -3,6 +3,7 @@ import { getSpotifyStatus, type SpotifyStatus } from '../../api/spotify'
 import {
   auditionPiece,
   clearCorrection,
+  failureOf,
   pausePlayer,
   readAlignment,
   readPlayerState,
@@ -10,6 +11,7 @@ import {
   type Alignment,
   type PreviewFailure,
 } from '../../api/spotifyPreview'
+import { useCheckedWrite, type CheckedWrite } from '../useCheckedWrite'
 import { modelOf } from '../../preview/spotifyAlignmentModel'
 import { SpotifyConnectTransport, type SpotifyPlayerApi, type SpotifyView } from '../../preview/spotifyConnectTransport'
 import { pollDelayMs } from '../../preview/spotifyObservation'
@@ -18,7 +20,8 @@ import type { SpotifyModel } from '../../preview/timeModel'
 // The Spotify listening preview's state (ADR 0042 section 7). The transport owns the cursor; this hook
 // only schedules its reads: about every second while a play is starting or playing, never while the
 // page is hidden, and not before a 429's Retry-After. Nothing here starts a play: `play` is called by
-// a click. A correction is one write at a time, and the next one waits for the answer.
+// a click. A correction is one write at a time, and the next one waits for the answer; without one the
+// alignment is read, and says whether it was stored.
 
 export type PreviewLoad =
   | { status: 'loading' }
@@ -35,7 +38,8 @@ export interface SpotifyPreview {
   pause: () => void
   /** Sets song `song`'s correction (1-based) to `offsetMs`, or clears it for `null`. */
   correct: (song: number, offsetMs: number | null) => void
-  saving: boolean
+  /** The last correction write: whether it is open, and what is known when its answer is late or lost. */
+  correction: CheckedWrite & { busy: boolean }
   /** The last correction write's failure, or null. */
   correctionFailure: PreviewFailure | null
   retry: () => void
@@ -60,11 +64,9 @@ export function useSpotifyPreview(classId: string): SpotifyPreview {
   const [load, setLoad] = useState<PreviewLoad>({ status: 'loading' })
   const [view, setView] = useState<SpotifyView | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [saving, setSaving] = useState(false)
   const [correctionFailure, setCorrectionFailure] = useState<PreviewFailure | null>(null)
   const transport = useRef<SpotifyConnectTransport | null>(null)
   const alignment = useRef<Alignment | null>(null)
-  const writing = useRef(false)
   const kick = useRef<() => void>(() => undefined)
   // The view is read from the transport when something may have changed (never during render).
   const bump = useCallback(() => setView(transport.current?.view() ?? null), [])
@@ -163,36 +165,45 @@ export function useSpotifyPreview(classId: string): SpotifyPreview {
     void transport.current?.pause().then(bump)
   }, [bump])
 
-  const correct = useCallback(
-    (song: number, offsetMs: number | null) => {
-      const held = alignment.current
-      if (held === null || writing.current) return // one write at a time, on the draft that was read
-      writing.current = true
-      setSaving(true)
-      setCorrectionFailure(null)
-      // Async, so a call that throws is a rejection the `catch` below turns into a sentence: `writing` never sticks.
-      const write = async () => (offsetMs === null ? clearCorrection(classId, song, held.revisionId) : setCorrection(classId, song, held.revisionId, offsetMs))
-      void write()
-        .then((answer) => {
-          if (!answer.ok) {
-            setCorrectionFailure(answer.failure)
-            // A stale draft: read it again so the next write names the right one.
-            if (answer.failure.reason === 'stale_base') reload()
-            return
-          }
-          const model = modelOf(answer.value)
-          alignment.current = answer.value
-          transport.current?.setModel(model)
-          setLoad((was) => (was.status === 'ready' ? { ...was, alignment: answer.value, model } : was))
-        })
-        .catch(() => setCorrectionFailure({ reason: 'unknown', status: 0, retryAfterS: null }))
-        .finally(() => {
-          writing.current = false
-          setSaving(false)
-        })
+  const adopt = useCallback((answer: Alignment) => {
+    const model = modelOf(answer)
+    alignment.current = answer
+    transport.current?.setModel(model)
+    setLoad((was) => (was.status === 'ready' ? { ...was, alignment: answer, model } : was))
+  }, [])
+  const correction = useCheckedWrite<Alignment>({
+    read: async () => {
+      const answer = await readAlignment(classId)
+      if (!answer.ok) throw new Error(answer.failure.reason)
+      return answer.value
     },
-    [classId, reload],
-  )
+    show: adopt,
+  })
+  const correct = (song: number, offsetMs: number | null) => {
+    const held = alignment.current
+    if (held === null) return
+    const { revisionId } = held // the draft that was read
+    void correction.send(
+      (listener) => {
+        setCorrectionFailure(null)
+        return offsetMs === null ? clearCorrection(classId, song, revisionId, listener) : setCorrection(classId, song, revisionId, offsetMs, listener)
+      },
+      {
+        about: `${String(song)}=${String(offsetMs)}`,
+        went: (seen) => seen.revisionId === revisionId && (seen.songs.find((s) => s.song === song)?.correction?.offsetMs ?? null) === offsetMs,
+        done: (answer) => {
+          if (answer !== null) adopt(answer)
+        },
+        describe: (error) => {
+          const failure = failureOf(error)
+          setCorrectionFailure(failure)
+          // A stale draft: read it again so the next write names the right one.
+          if (failure.reason === 'stale_base') reload()
+          return null
+        },
+      },
+    )
+  }
 
-  return { load, view: ready ? view : null, play, pause, correct, saving, correctionFailure, retry: reload }
+  return { load, view: ready ? view : null, play, pause, correct, correction, correctionFailure, retry: reload }
 }

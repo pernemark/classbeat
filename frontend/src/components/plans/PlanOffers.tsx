@@ -94,12 +94,13 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
     const { key } = attempt.current
     setCharging(chargedBeforeShown(chosen, sub))
     void action.send(
-      async (listener) => {
+      async (listener, turn) => {
         try {
           return chosen.kind === 'buy' || chosen.kind === 'upgrade'
             ? await checkout(chosen.plan, amount, key, listener)
             : await changePlan(chosen.plan, key, listener)
         } catch (error) {
+          turn() // another order was chosen meanwhile: its key and its choice stay
           if (error instanceof ApiError) attempt.current = null
           if (isQuoteChanged(error)) {
             // The amount moved: show the new quote and ask again, never charge the old one.
@@ -111,6 +112,7 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
       },
       {
         about: of,
+        whileShown: true, // its key goes with this part: coming back and ordering again would be a second order
         went: (seen) => carriedOut(seen, chosen, sub),
         done: (answer) => {
           attempt.current = null

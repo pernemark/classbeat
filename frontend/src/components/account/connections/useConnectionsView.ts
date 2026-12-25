@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   getConnectionsView,
   type Connection,
@@ -40,11 +40,20 @@ export function useConnectionsView() {
     })
     setFailure(null)
   }, [])
-  // Read after a change: the change went through, so a read that brings nothing is shown as stale.
+  // Only the read that was sent last may say what is there: an older, slow one does not know of a change since.
+  const newest = useRef(0)
+  // After a change: it went through, so a read that brings nothing is shown as stale.
   const load = useCallback(async () => {
-    await getConnectionsView().then(show, (error: unknown) => {
-      setFailure(failureOf(error))
-    })
+    const mine = ++newest.current
+    const last = () => mine === newest.current
+    await getConnectionsView().then(
+      (all) => {
+        if (last()) show(all)
+      },
+      (error: unknown) => {
+        if (last()) setFailure(failureOf(error))
+      },
+    )
   }, [show])
   /** What a change of this page did, before it is read again. */
   const patch = useCallback((change: (was: ConnectionsView) => Partial<ConnectionsView>) => {
@@ -52,23 +61,14 @@ export function useConnectionsView() {
   }, [])
 
   useEffect(() => {
-    const controller = new AbortController()
-    getConnectionsView().then(
-      (all) => {
-        if (controller.signal.aborted) return
-        show(all)
-        setReading(false)
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return
-        setFailure(failureOf(error))
-        setReading(false)
-      },
-    )
+    let current = true
+    void load().then(() => {
+      if (current) setReading(false)
+    })
     return () => {
-      controller.abort()
+      current = false
     }
-  }, [show, attempt])
+  }, [load, attempt])
 
   return { view, failure, reading, retry, show, load, patch }
 }

@@ -4,7 +4,9 @@ import { designFromInterpretation, interpretAgain } from '../../api/interpret'
 import { useT } from '../../i18n/I18n'
 import { recallRequest, rememberRequest, startAgainPath } from '../../lib/startRequest'
 import { Link, useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { useWrite } from '../../hooks/useWrite'
+import { Notice } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 import { Button } from '../ui/button'
 import { refusalCopy, type RefusalAction } from '../../lib/handoffRefusal'
 import { PlanChoice } from '../plans/PlanChoice'
@@ -19,47 +21,47 @@ import { PlanChoice } from '../plans/PlanChoice'
 export function HandoffStatus({ classId, handoff }: { classId: string; handoff: Handoff }) {
   const t = useT()
   const { navigate } = useRouter()
-  const again = useAction()
-  const retrying = useAction()
+  // Both get the same job back when they are sent twice (`classes/interpret_again.py`, `classes/interpretation.py`).
+  const again = useWrite({ repeat: true })
+  const retrying = useWrite({ repeat: true })
   const { phase, refusal, retry } = handoff
   const sad = phase === 'refused' || phase === 'failed' || phase === 'error'
   if (phase === 'idle' || phase === 'confirm') return null // the reading's own questions ask for the confirmation
   if (phase === 'choose' && handoff.held !== null) return <PlanChoice need={handoff.held} onWithin={handoff.designWithinPlan} />
   if (!sad) {
-    return <Notice>{phase === 'reading' ? t('start.handoff.waiting') : t('start.handoff.starting')}</Notice>
+    return (
+      <p className="m-0 text-muted" role="status">
+        {phase === 'reading' ? t('start.handoff.waiting') : t('start.handoff.starting')}
+      </p>
+    )
   }
   const interpretAgainNow = () => {
-    void again
-      .run(async () => {
-        const made = await interpretAgain(classId)
+    void again.send((listener) => interpretAgain(classId, listener), {
+      done: (made) => {
         const kept = recallRequest(classId)
         if (kept !== null) rememberRequest(made.classId, kept)
-        return made.classId
-      })
-      .then((id) => {
-        if (id !== undefined) navigate(`/classes/${id}`)
-      })
+        navigate(`/classes/${made.classId}`)
+      },
+    })
   }
   const retryRefusedNow = () => {
     // The stored refusal is answered as it is until a retry clears it (ADR 0038 amendment 2026-11-24):
-    // ask the server once more, then read the hand-off again, whichever way it answered.
-    void retrying
-      .run(async () => {
+    // ask the server once more, then read the hand-off again, whichever way it answered (or did not).
+    void retrying.send(
+      async (listener) => {
         try {
-          await designFromInterpretation(classId, handoff.interpretJobId, true)
+          await designFromInterpretation(classId, handoff.interpretJobId, true, listener)
         } catch (error) {
           // Whatever the server answered (409 "already designed", 429 busy ...), the stored refusal
           // may have changed: read the hand-off again. Anything that is not an API answer is a real error.
           if (!(error instanceof ApiError)) throw error
         }
-        return true
-      })
-      .then((done) => {
-        if (done !== undefined) retry()
-      })
+      },
+      { done: retry, unknown: retry },
+    )
   }
   const copy = phase === 'refused' ? refusalCopy(refusal) : null
-  const message = copy !== null ? t(copy.text) : phase === 'failed' ? t('start.handoff.failed') : t('start.handoff.error')
+  const message = copy !== null ? t(copy.text) : t(phase === 'failed' ? 'start.handoff.failed' : 'start.handoff.error')
   const actions: readonly RefusalAction[] = copy !== null ? copy.actions : phase === 'error' ? ['retry', 'startAgain'] : ['startAgain']
   const act = {
     interpretAgain: (
@@ -81,7 +83,14 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
   }
   return (
     <div className="flex flex-col gap-3" data-testid="handoff-stopped" data-kind={copy?.kind ?? 'other'}>
-      <Notice kind="error">{message}</Notice>
+      {phase === 'error' && handoff.unanswered === true ? (
+        <UnknownNotice>{[t('start.handoff.unanswered', { button: t('ws.tryAgainNow') })]}</UnknownNotice>
+      ) : (
+        <Notice kind="error">{message}</Notice>
+      )}
+      {again.unknown || retrying.unknown ? (
+        <UnknownNotice>{[t('unknown.start', { button: t(again.unknown ? 'ws.interpretAgain' : 'ws.tryAgainNow') })]}</UnknownNotice>
+      ) : null}
       {again.error ? <Notice kind="error">{again.error}</Notice> : null}
       {retrying.error ? <Notice kind="error">{retrying.error}</Notice> : null}
       {actions.length > 0 ? <p className="m-0 flex flex-wrap items-center gap-3">{actions.map((a) => act[a])}</p> : null}

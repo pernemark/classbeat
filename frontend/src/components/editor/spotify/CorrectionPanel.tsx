@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import type { Alignment, AlignmentSong, PreviewFailure } from '../../../api/spotifyPreview'
+import type { CheckedWrite } from '../../../hooks/useCheckedWrite'
 import { decimal, plain } from '../../../i18n/format'
 import { useT } from '../../../i18n/I18n'
 import { NUDGE_STEPS_MS, nudged, provenanceOf } from '../../../preview/spotifyAlignmentModel'
 import { describeFailure } from '../../../preview/spotifyErrorModel'
 import { Notice } from '../../forms'
 import { Button } from '../../ui/button'
+import { WriteUnknown } from '../../WriteUnknown'
 
 interface Props {
   alignment: Alignment
   /** The song shown first: the one playing, when one is. */
   initialPiece: number | null
-  saving: boolean
+  write: CheckedWrite & { busy: boolean }
   failure: PreviewFailure | null
   onCorrect: (song: number, offsetMs: number | null) => void
 }
@@ -54,8 +56,9 @@ function Provenance({ song, mapVersion }: { song: AlignmentSong; mapVersion: num
  * since the correction was set ("listen again": shown, not used until confirmed), and a clear. It
  * only moves the cursor here; the class and its saved programs do not change.
  */
-export function CorrectionPanel({ alignment, initialPiece, saving, failure, onCorrect }: Props) {
+export function CorrectionPanel({ alignment, initialPiece, write, failure, onCorrect }: Props) {
   const t = useT()
+  const saving = write.busy
   const [piece, setPiece] = useState(initialPiece ?? alignment.songs[0]?.piece ?? 0)
   const song = alignment.songs.find((s) => s.piece === piece) ?? alignment.songs[0]
   if (song === undefined) return null
@@ -104,7 +107,8 @@ export function CorrectionPanel({ alignment, initialPiece, saving, failure, onCo
           </Button>
         )}
       </div>
-      {saving ? <p className="m-0 text-muted" role="status">{t('preview.corr.saving')}</p> : null}
+      <WriteUnknown write={write} />
+      {saving && !write.unknown ? <p className="m-0 text-muted" role="status">{t('preview.corr.saving')}</p> : null}
       {failure === null ? null : <Notice kind="error">{t(describeFailure(failure).key)}</Notice>}
       <Provenance song={song} mapVersion={alignment.mapVersion} />
     </section>

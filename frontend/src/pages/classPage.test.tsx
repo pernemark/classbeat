@@ -178,7 +178,7 @@ describe('the class page', () => {
       expect(api.to('POST', `${CLASS_PATH}/current`)).toHaveLength(1)
     })
     const call = api.to('POST', `${CLASS_PATH}/current`)[0]!
-    expect(call.body).toEqual({ revision_id: REV2, content_hash: await contentHash(CONTENT_V2) })
+    expect(call.body).toEqual({ revision_id: REV2, expected_current_id: REV1, content_hash: await contentHash(CONTENT_V2) })
     expect(call.headers.get('X-CSRF-Token')).toBe('csrf-session')
     await waitFor(() => {
       expect(api.to('GET', CLASS_PATH).length).toBeGreaterThanOrEqual(2)

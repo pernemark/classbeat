@@ -1,6 +1,7 @@
-import { ApiError, post } from './client'
+import { ApiError, postGivingUp } from './client'
+import type { Listener } from './deadline'
 import { count, isObject, list, object, optionalText, text } from './decode'
-import { decodeJob, type Job } from './jobs'
+import { startJob, type Job } from './jobs'
 
 // The DJ mix choices of a studio draft (ADR 0036 amendment B; backend `classes/mix_preview.py`,
 // `swedebeat_studio/apply_kind.py`): the read-only preview, the `apply_mix_choices` job and the
@@ -118,24 +119,22 @@ export async function previewMix(
   input: { revisionId: string; contentHash: string; choices: MixChoicesBody },
 ): Promise<MixPreview> {
   const body = { revision_id: input.revisionId, content_hash: input.contentHash, choices: input.choices }
-  return decodePreview(await post(`${classBase(classId)}/mix-choices/preview`, body))
+  return decodePreview(await postGivingUp(`${classBase(classId)}/mix-choices/preview`, body))
 }
 
 /** `apply_mix_choices`: the choices as a new draft (no model, no credit). */
-export async function createApplyJob(
+export function createApplyJob(
   input: { classId: string; revisionId: string; contentHash: string; choices: MixChoicesBody },
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Job> {
   const body = {
-    kind: 'apply_mix_choices',
-    input: {
-      class_id: input.classId,
-      base_revision_id: input.revisionId,
-      base_content_hash: input.contentHash,
-      choices: input.choices,
-    },
+    class_id: input.classId,
+    base_revision_id: input.revisionId,
+    base_content_hash: input.contentHash,
+    choices: input.choices,
   }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+  return startJob('apply_mix_choices', body, idempotencyKey, listener)
 }
 
 /**
@@ -143,21 +142,19 @@ export async function createApplyJob(
  * `apply_mix_choices`, checked against the approved list), so the model keeps what the user fixed and
  * designs the rest again. A new proposal, never applied.
  */
-export async function createReplanJob(
+export function createReplanJob(
   input: { classId: string; revisionId: string; connectionId: string; request: string; choices: MixChoicesBody },
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Job> {
   const body = {
-    kind: 'studio_revise',
-    input: {
-      class_id: input.classId,
-      base_revision_id: input.revisionId,
-      request: input.request,
-      swedebeat_connection_id: input.connectionId,
-      choices: input.choices,
-    },
+    class_id: input.classId,
+    base_revision_id: input.revisionId,
+    request: input.request,
+    swedebeat_connection_id: input.connectionId,
+    choices: input.choices,
   }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+  return startJob('studio_revise', body, idempotencyKey, listener)
 }
 
 /** The recorded choices of an applied draft, read for pre-filling; anything unreadable is dropped. */

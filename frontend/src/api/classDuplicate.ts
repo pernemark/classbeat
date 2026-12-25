@@ -1,5 +1,7 @@
-import { ApiError, post } from './client'
+import { ApiError } from './client'
+import type { Listener } from './deadline'
 import { object, text } from './decode'
+import { EndedStartError, keyedStart } from './keyedStart'
 import { errorMessage } from './messages'
 import { planRefusalText } from './planMessages'
 import type { CatalogueKey } from '../i18n/en'
@@ -20,25 +22,24 @@ export async function duplicateClass(
   revisionId: string,
   contentHash: string,
   title: string,
-  /** Made once per dialog: a retried request makes no second class and takes no second credit. */
+  /** Kept until a copy is known to be made: a retried request makes no second class and takes no second credit. */
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Duplicated> {
-  const body = object(
-    await post(
-      `/api/classes/${encodeURIComponent(classId)}/duplicate`,
-      {
-        revision_id: revisionId,
-        content_hash: contentHash,
-        title,
-      },
-      { 'Idempotency-Key': idempotencyKey },
-    ),
-    'duplicated',
-  )
-  return {
-    classId: text(body, 'class_id'),
-    revisionId: text(body, 'revision_id'),
+  const sent = {
+    body: { revision_id: revisionId, content_hash: contentHash, title },
+    key: idempotencyKey,
+    // A 500 the route gives by name: the stored version cannot be read, and nothing was made.
+    refusals: ['internal'],
   }
+  const decode = (value: unknown): Duplicated => {
+    const body = object(value, 'duplicated')
+    return { classId: text(body, 'class_id'), revisionId: text(body, 'revision_id') }
+  }
+  return keyedStart(`/api/classes/${encodeURIComponent(classId)}/duplicate`, sent, listener, decode, (made, repeated) => {
+    // A copy is made at once, so one the server had already is an earlier press's.
+    if (repeated) throw new EndedStartError(made.classId, true)
+  })
 }
 
 /** The name the dialog proposes: the title with " (copy)" (in the active language), cut to the server's limit. */

@@ -16,6 +16,12 @@ const CONFIRMS: [string, string[]][] = [
   ['components/account/ConsentSwitch.tsx', ['consent.yesRevoke']],
   ['components/account/DeleteAccount.tsx', ['delete.button', 'delete.confirm']],
   ['components/account/connections/ConfirmDisconnect.tsx', ['{yes}']],
+  // Not a deletion, but it may leave the user with two of something, or write over what they changed.
+  ['components/classes/UncertainAttach.tsx', ['class.attach.addAgain']],
+  ['components/classes/UncertainWrite.tsx', ['class.write.notSaved']],
+  ['components/player/UncertainPlayer.tsx', ['player.write.yes.']],
+  ['components/songs/UncertainPlaylist.tsx', ['songs.uncertain.confirmYes']],
+  ['components/studio/StudioOutputStates.tsx', ['studio.os.createAnotherConfirm']],
   ['components/editor/EditorToolbar.tsx', ['editor.clear.yes']],
   ['components/editor/BlockStructure.tsx', ['editor.timing.mergeYes']],
 ]
@@ -43,6 +49,12 @@ describe('a destructive confirmation', () => {
     const found = buttons(file, key)
     expect(found.length).toBeGreaterThan(0)
     expect(found.every((variant) => variant === 'danger'), found.join()).toBe(true)
+  })
+
+  it('replacing what was changed in MOWL is a danger button', () => {
+    const source = (file: string) => readFileSync(join(srcDir, 'components/classes', file), 'utf8')
+    expect(source('SavePanel.tsx')).toMatch(/<ConfirmButtons\s+danger\s+label=\{t\('class\.save\.replace'\)\}/)
+    expect(source('SaveProgress.tsx')).toContain("variant={danger ? 'danger' : 'primary'}")
   })
 
   it('the class deletion is a warning, not an error', () => {

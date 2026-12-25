@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import type { AttributeField, EditOp } from '../../api/classEdits'
+import { useTyped } from '../../hooks/editor/useTyped'
 import { useT } from '../../i18n/I18n'
 import type { EditorBlock } from '../../lib/editor/blocks'
 import type { BlockMarks } from '../../lib/editor/overlayMarks'
@@ -46,9 +46,12 @@ function Badge({ field, marks, enabled, onEdit, block }: { field: AttributeField
 /** The block's zone, cadence, standing, cue and game: each is one edit, and never the timing or the music. */
 export function BlockAttributes({ block, marks, enabled, onEdit }: Props) {
   const t = useT()
-  const [from, setFrom] = useState(block.rpm === 'beat' ? '' : String(block.rpm[0]))
-  const [to, setTo] = useState(block.rpm === 'beat' ? '' : String(block.rpm[1]))
-  const [cue, setCue] = useState(block.cue)
+  const fromInput = useTyped(block.rpm === 'beat' ? '' : String(block.rpm[0]))
+  const toInput = useTyped(block.rpm === 'beat' ? '' : String(block.rpm[1]))
+  const cueInput = useTyped(block.cue)
+  const from = fromInput.text
+  const to = toInput.text
+  const cue = cueInput.text
   const set = (field: AttributeField, value: unknown) => {
     onEdit({ op: 'set', block: block.index, field, value })
   }
@@ -74,12 +77,12 @@ export function BlockAttributes({ block, marks, enabled, onEdit }: Props) {
       </SelectInput>
       {badge('zone')}
       <div className="flex flex-wrap items-end gap-2">
-        <TextInput label={t('editor.rpm.from')} type="number" inputMode="numeric" min={0} max={200} value={from} onChange={(event) => { setFrom(event.target.value) }} className="w-28" />
-        <TextInput label={t('editor.rpm.to')} type="number" inputMode="numeric" min={0} max={200} value={to} onChange={(event) => { setTo(event.target.value) }} className="w-28" />
-        <Button variant="secondary" disabled={!rpmOk} onClick={() => { set('rpm', [lo, hi]) }}>
+        <TextInput label={t('editor.rpm.from')} type="number" inputMode="numeric" min={0} max={200} value={from} onChange={(event) => { fromInput.type(event.target.value) }} className="w-28" />
+        <TextInput label={t('editor.rpm.to')} type="number" inputMode="numeric" min={0} max={200} value={to} onChange={(event) => { toInput.type(event.target.value) }} className="w-28" />
+        <Button variant="secondary" disabled={!rpmOk} onClick={() => { fromInput.sent(); toInput.sent(); set('rpm', [lo, hi]) }}>
           {t('editor.rpm.set')}
         </Button>
-        <Button variant="secondary" disabled={block.rpm === 'beat'} onClick={() => { set('rpm', 'beat') }}>
+        <Button variant="secondary" disabled={block.rpm === 'beat'} onClick={() => { fromInput.sent(); toInput.sent(); set('rpm', 'beat') }}>
           {t('editor.rpm.beat')}
         </Button>
       </div>
@@ -105,8 +108,8 @@ export function BlockAttributes({ block, marks, enabled, onEdit }: Props) {
       </SelectInput>
       {badge('game')}
       <div className="flex flex-wrap items-end gap-2">
-        <TextInput label={t('editor.field.cue')} maxLength={120} value={cue} onChange={(event) => { setCue(event.target.value) }} className="min-w-56" />
-        <Button variant="secondary" disabled={cue === block.cue} onClick={() => { set('cue', cue) }}>
+        <TextInput label={t('editor.field.cue')} maxLength={120} value={cue} onChange={(event) => { cueInput.type(event.target.value) }} className="min-w-56" />
+        <Button variant="secondary" disabled={cue === block.cue} onClick={() => { cueInput.sent(); set('cue', cue) }}>
           {t('editor.cue.set')}
         </Button>
       </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { ConfirmButtons, Outcome, WriteRun } from './SaveProgress'
@@ -94,7 +95,8 @@ export function SaveNotices({
           }}
         />
       ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {/* Once a run or its end shows, that says what became of the press. */}
+      {flow.run === null && flow.finished === null ? <StartNotice start={action} classId={summary.id} /> : null}
       {action.upgrade ? <UpgradeLink /> : null}
       {flow.lost ? <Notice>{t('class.save.lost')}</Notice> : null}
       {flow.run ? (
@@ -107,7 +109,8 @@ export function SaveNotices({
         />
       ) : null}
       {flow.busy && !flow.writing && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
-      {mode !== null ? (
+      {/* A job that shows after a press with no answer is most likely its own: nothing to confirm meanwhile. */}
+      {mode !== null && !(action.unknown && flow.run !== null) ? (
         <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
           <NoticeIcon kind="warning" />
           {before}
@@ -153,6 +156,7 @@ export function SaveNotices({
                 {t('class.save.overwriteText', { number: String(number ?? '?') })}
               </p>
               <ConfirmButtons
+                danger
                 label={t('class.save.replace')}
                 busy={action.busy}
                 onConfirm={() => {

@@ -14,7 +14,7 @@ export interface CheckedOptions<S> {
   sure?: boolean
 }
 
-export interface CheckedSend<T, S> extends Pick<SendOptions<T>, 'spent' | 'describe'> {
+export interface CheckedSend<T, S> extends Pick<SendOptions<T>, 'spent' | 'describe' | 'whileShown'> {
   /** What is sent, for a repeat of the same: the id, the code. */
   about?: string
   /** Whether the state that was read shows that the write went through. */
@@ -56,7 +56,7 @@ export function useCheckedWrite<S>({ read, show, sure = false }: CheckedOptions<
 
   const send = async <T,>(
     task: (listener: Listener, turn: Turn) => Promise<T>,
-    { about = '', went, already, done, spent, describe }: CheckedSend<T, S>,
+    { about = '', went, already, done, spent, describe, whileShown }: CheckedSend<T, S>,
   ): Promise<Sent> => {
     if (busy) return 'shut'
     let mine = 0
@@ -97,6 +97,7 @@ export function useCheckedWrite<S>({ read, show, sure = false }: CheckedOptions<
         },
         spent,
         describe,
+        whileShown,
       },
     )
     if (mine === turn.current && (sent === 'refused' || sent === 'stale')) forget()

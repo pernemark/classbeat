@@ -91,8 +91,10 @@ describe('DuplicateClass keys and requests in flight', () => {
 
   const keyOf = (call: number): string => (mocks.duplicateClass.mock.calls[call] as string[])[4]!
 
-  it('makes a new key on each opening and sends the same key on a retry within one', async () => {
-    mocks.duplicateClass.mockRejectedValue(refusal(409, { reason: 'not_ready' }))
+  it('keeps the key until a copy is made, also over a new opening', async () => {
+    mocks.duplicateClass.mockRejectedValueOnce(refusal(409, { reason: 'not_ready' }))
+    mocks.duplicateClass.mockRejectedValueOnce(refusal(409, { reason: 'not_ready' }))
+    mocks.duplicateClass.mockResolvedValue({ classId: 'c9', revisionId: 'r9' })
     open()
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
     await screen.findByRole('alert')
@@ -110,7 +112,16 @@ describe('DuplicateClass keys and requests in flight', () => {
     await waitFor(() => {
       expect(mocks.duplicateClass).toHaveBeenCalledTimes(3)
     })
-    expect(keyOf(2)).not.toBe(keyOf(0)) // a new opening is a new request
+    expect(keyOf(2)).toBe(keyOf(0)) // nothing was made, so it is still the same request
+    await waitFor(() => {
+      expect(mocks.navigate).toHaveBeenCalledWith('/classes/c9')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Tuesday climb' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }))
+    await waitFor(() => {
+      expect(mocks.duplicateClass).toHaveBeenCalledTimes(4)
+    })
+    expect(keyOf(3)).not.toBe(keyOf(0)) // a copy was made: the next one is a new request
   })
 
   it('sends once on a double click and stays open while the request is in flight', async () => {

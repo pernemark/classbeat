@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnknownNotice } from './UnknownNotice'
 
@@ -45,17 +45,19 @@ describe('what a form says about a write with no answer', () => {
       if (had) Object.defineProperty(Element.prototype, 'scrollIntoView', had)
       else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
     })
-    /** The notice comes while `field` holds the focus. */
-    const comes = (field: string) => {
+    /** The notice comes, in a card or in the page frame, while `field` holds the focus. */
+    const comes = (field: string, frame = false) => {
       Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scroll, configurable: true, writable: true })
       const cards = (notice: boolean) => (
         <main>
+          {notice && frame ? <UnknownNotice>{['Not known.']}</UnknownNotice> : null}
           <section>
             <input aria-label="same card" />
-            {notice ? <UnknownNotice>{['Not known.']}</UnknownNotice> : null}
+            {notice && !frame ? <UnknownNotice>{['Not known.']}</UnknownNotice> : null}
           </section>
           <section>
             <input aria-label="another card" />
+            <button aria-label="another button" />
           </section>
         </main>
       )
@@ -71,9 +73,38 @@ describe('what a form says about a write with no answer', () => {
       expect(scroll.mock.contexts[0]).toBe(screen.getByTestId('unknown-outcome'))
     })
 
-    it('does not move the page of someone typing in another card', () => {
-      comes('another card')
+    it.each(['another card', 'another button'])('does not move the page of someone at %s', (field) => {
+      comes(field)
       expect(scroll).not.toHaveBeenCalled()
+    })
+
+    it('in the page frame, does not move the page of someone typing', () => {
+      comes('another card', true)
+      expect(scroll).not.toHaveBeenCalled()
+    })
+
+    it('in the page frame, is brought into view for someone still on a button', () => {
+      comes('another button', true)
+      expect(scroll).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('behind an open dialog', () => {
+    const behind = (inert: boolean) => (
+      <div inert={inert}>
+        <UnknownNotice>{['Not known.']}</UnknownNotice>
+      </div>
+    )
+
+    it('is announced again and takes the free focus when the dialog closes', async () => {
+      const { rerender } = render(behind(true))
+      const hidden = screen.getByText('Not known.').closest('[role="alert"]')
+      expect(screen.getByTestId('unknown-outcome')).not.toHaveFocus()
+      rerender(behind(false))
+      await waitFor(() => {
+        expect(screen.getByTestId('unknown-outcome')).toHaveFocus()
+      })
+      expect(screen.getByRole('alert')).not.toBe(hidden)
     })
   })
 })

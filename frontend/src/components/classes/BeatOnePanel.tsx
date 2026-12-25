@@ -1,24 +1,29 @@
-import { useRef, useState } from 'react'
-import { ApiError } from '../../api/client'
+import { useState } from 'react'
 import { classReasonText, isStale } from '../../api/classMessages'
 import {
   clearAllBeatOne,
   clearBeatOne,
   clearBeatOneRow,
+  getClass,
   setBeatOne,
   type BeatOne,
   type BeatOneSong,
   type ClassSummary,
 } from '../../api/classes'
-import { getConnections } from '../../api/connections'
+import { connectedId } from '../../api/connections'
+import type { Listener } from '../../api/deadline'
 import { createRefitJob } from '../../api/jobs'
+import { isGone, useCheckedWrite } from '../../hooks/useCheckedWrite'
+import { useDoubtReload } from '../../hooks/useDoubtReload'
+import { useStart } from '../../hooks/useStart'
 import { useT } from '../../i18n/I18n'
 import { t as translate, type TFunction } from '../../i18n/t'
-import { newIdempotencyKey } from '../../lib/submittedInput'
 import { clock } from '../../lib/workout'
 import { Button } from '../ui/button'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
 import { NoticeIcon } from '../NoticeIcon'
+import { StartNotice } from '../StartNotice'
+import { WriteUnknown } from '../WriteUnknown'
 
 // Beat-one corrections (ADR 0007 amendment "beat-one corrections", BC5): per song of the current
 // version, move beat 1 earlier or later by whole beats. A change is stored at once; the version
@@ -54,77 +59,65 @@ export function BeatOnePanel({
     setLoaded(summary.beatOne)
     setView(summary.beatOne)
   }
-  const change = useAction()
-  const apply = useAction()
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
+  // Every change sets or clears a value (`api/beatOneCalls.ts`). With no answer the class is read, and shown.
+  const change = useCheckedWrite<BeatOne>({ read: async () => (await getClass(summary.id)).beatOne, show: setView })
+  const apply = useStart()
+  useDoubtReload(apply, onReload)
   const revisionId = view.revisionId
 
+  const refused = (error: unknown) => {
+    if (isStale(error)) onReload()
+    return classReasonText(error)
+  }
+  const run = (about: string, task: (listener: Listener) => Promise<BeatOne>, went: (seen: BeatOne) => boolean, already?: (error: unknown, doubt: boolean) => boolean) => {
+    void change.send(task, {
+      about,
+      went,
+      already,
+      done: (answer) => {
+        if (answer !== null) setView(answer)
+        else onReload()
+      },
+      describe: refused,
+    })
+  }
   const setTo = (song: BeatOneSong, beats: number) => {
     if (revisionId === null) return
-    void change
-      .run(
-        () =>
-          beats === 0
-            ? clearBeatOne(summary.id, song.song, revisionId)
-            : setBeatOne(summary.id, song.song, beats, revisionId),
-        (error) => {
-          if (isStale(error)) onReload()
-          return classReasonText(error)
-        },
-      )
-      .then((next) => {
-        if (next !== undefined) setView(next)
-      })
-  }
-
-  const run = (task: () => Promise<BeatOne>) => {
-    void change
-      .run(task, (error) => {
-        if (isStale(error)) onReload()
-        return classReasonText(error)
-      })
-      .then((next) => {
-        if (next !== undefined) setView(next)
-      })
+    run(
+      `${String(song.song)}=${String(beats)}`,
+      (listener) =>
+        beats === 0
+          ? clearBeatOne(summary.id, song.song, revisionId, listener)
+          : setBeatOne(summary.id, song.song, beats, revisionId, listener),
+      (seen) => seen.revisionId === revisionId && seen.songs.some((s) => s.song === song.song && s.beats === beats),
+    )
   }
   const clearRow = (rowId: string) => {
-    run(() => clearBeatOneRow(summary.id, rowId))
+    run(
+      rowId,
+      (listener) => clearBeatOneRow(summary.id, rowId, listener),
+      (seen) => !seen.stale.some((row) => row.id === rowId),
+      (error, doubt) => doubt && isGone(error),
+    )
   }
   const clearAll = () => {
-    run(() => clearAllBeatOne(summary.id))
+    run('all', (listener) => clearAllBeatOne(summary.id, listener), (seen) => seen.stale.length === 0 && seen.songs.every((s) => s.beats === 0))
   }
 
   const applyFixes = () => {
     if (revisionId === null) return
-    const fingerprint = JSON.stringify([summary.id, revisionId, view.songs.map((s) => s.beats)])
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: newIdempotencyKey() }
-    }
-    const key = attempt.current.key
-    void apply
-      .run(
-        async () => {
-          const connection = (await getConnections()).find((c) => c.provider === 'mowl')
-          if (connection === undefined || connection.status !== 'connected') {
-            throw new ApiError(409, 'not_connected', null, undefined)
-          }
-          await createRefitJob(
-            { class_id: summary.id, base_revision_id: revisionId, mowl_connection_id: connection.id },
-            key,
-          )
-          return true
-        },
-        (error) => {
-          if (isStale(error)) onReload()
-          return classReasonText(error)
-        },
-      )
-      .then((sent) => {
-        if (sent === true) {
-          attempt.current = null
-          onReload()
-        }
-      })
+    void apply.start({
+      scope: `refit.${summary.id}`,
+      button: t('class.beat.apply'),
+      about: revisionId,
+      prepare: () => connectedId('mowl'),
+      task: (key, listener, connection) =>
+        createRefitJob({ class_id: summary.id, base_revision_id: revisionId, mowl_connection_id: connection }, key, listener),
+      done: () => {
+        onReload()
+      },
+      describe: refused,
+    })
   }
 
   return (
@@ -203,6 +196,7 @@ export function BeatOnePanel({
           )
         })}
       </ol>
+      <WriteUnknown write={change} />
       {change.error ? <Notice kind="error">{change.error}</Notice> : null}
       {view.stale.length > 0 ? (
         <div className="flex flex-col gap-2" data-testid="beat-one-stale">
@@ -249,7 +243,7 @@ export function BeatOnePanel({
           {busy ? <p className="muted">{t('class.waitRunning')}</p> : null}
         </div>
       ) : null}
-      {apply.error ? <Notice kind="error">{apply.error}</Notice> : null}
+      {busy && apply.unknown ? null : <StartNotice start={apply} classId={summary.id} />}
     </section>
   )
 }

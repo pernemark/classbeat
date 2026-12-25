@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeApi, json, reason } from '../test/fakeApi'
-import { ApiError, del, fetchSessionJson, get, post, rememberCsrfToken } from './client'
+import { SIGNED_IN, fakeApi, json, reason } from '../test/fakeApi'
+import { ApiError, del, fetchSessionJson, get, listening, post, postListening, rememberCsrfToken } from './client'
 import { errorMessage } from './messages'
 
 describe('API client', () => {
@@ -268,6 +268,71 @@ describe('API client', () => {
       })
       await expect(get('/api/x')).rejects.toMatchObject({ status: 401, reason: 'not_authenticated' })
       expect(api.to('GET', '/api/x')).toHaveLength(1)
+    })
+  })
+
+  // Nearly every write reads the session first, and it can come long after the press.
+  describe('a press, when the session read before it says who is signed in by now', () => {
+    const ANN = SIGNED_IN
+    const BO = { ...SIGNED_IN, csrf_token: 'csrf-bo', user: { ...SIGNED_IN.user, id: 'u2' } }
+    const NOBODY = { authenticated: false, csrf_token: 'csrf-anon', user: null }
+    const GONE = { status: 401, reason: 'not_authenticated' }
+    const heard = () => undefined
+    const start = async (before: object, session: { now: object }, write: Parameters<typeof fakeApi>[0]) => {
+      session.now = before
+      const api = fakeApi({ 'GET /api/auth/session': () => session.now, ...write })
+      await fetchSessionJson()
+      return api
+    }
+
+    it.each([
+      ['somebody else', BO, 0],
+      ['nobody', NOBODY, 0],
+      ['the same one, with a new session', { ...ANN, csrf_token: 'csrf-new' }, 1],
+    ])('%s', async (_, now, times) => {
+      const session = { now: ANN as object }
+      const api = await start(ANN, session, { 'DELETE /api/x': { ok: true } })
+      rememberCsrfToken(null)
+      session.now = now
+      const press = listening('DELETE', '/api/x', heard)
+      if (times === 0) await expect(press).rejects.toMatchObject(GONE)
+      else await press
+      expect(api.to('DELETE', '/api/x')).toHaveLength(times)
+    })
+
+    it('the same one, who signed out and in again meanwhile', async () => {
+      const session = { now: ANN as object }
+      let answer: (session: object) => void = () => undefined
+      const api = await start(ANN, session, { 'POST /api/x': { ok: true } })
+      rememberCsrfToken(null)
+      session.now = new Promise((resolve) => { answer = resolve })
+      const press = postListening('/api/x', {}, heard)
+      for (const now of [NOBODY, ANN]) {
+        session.now = now
+        await fetchSessionJson()
+      }
+      answer(ANN)
+      await expect(press).rejects.toMatchObject(GONE)
+      expect(api.to('POST', '/api/x')).toHaveLength(0)
+    })
+
+    it('somebody else, found only when the remembered token is refused: not sent again', async () => {
+      const session = { now: ANN as object }
+      const api = await start(ANN, session, { 'POST /api/x': reason(403, 'csrf_token_invalid') })
+      session.now = BO
+      await expect(postListening('/api/x', {}, heard)).rejects.toMatchObject(GONE)
+      expect(api.to('POST', '/api/x')).toHaveLength(1)
+    })
+
+    it('does not keep back a sign-in or a sign-out, nor what nobody signed in had sent', async () => {
+      const session = { now: ANN as object }
+      const api = await start(ANN, session, { 'POST /api/auth/login': { ok: true }, 'POST /api/x': { ok: true } })
+      rememberCsrfToken(null)
+      session.now = NOBODY
+      await postListening('/api/auth/login', {}, heard)
+      session.now = BO
+      await postListening('/api/x', {}, heard)
+      expect(api.calls.filter((c) => c.method === 'POST')).toHaveLength(2)
     })
   })
 

@@ -437,11 +437,11 @@ describe('timing corrections', () => {
     expect(screen.getByTestId('correction-value')).toHaveTextContent('No correction.')
   })
 
-  it('an answer that cannot be read is a sentence, and the correction stays as it was', async () => {
+  it('an answer that cannot be read is looked up, and the correction stays as it was', async () => {
     fakeApi(routes({ [PUT]: { revision_id: 'r1' } }))
     await open()
     fireEvent.click(screen.getByTestId('nudge-plus-100'))
-    expect(await screen.findByText(/answer that could not be used/)).toBeInTheDocument()
+    expect(await screen.findByText(/the change had not gone through/)).toBeInTheDocument()
     expect(screen.getByTestId('correction-value')).toHaveTextContent('No correction.')
     expect(screen.getByTestId('nudge-plus-100')).toBeEnabled() // the write is over: another can be sent
   })

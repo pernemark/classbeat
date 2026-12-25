@@ -57,6 +57,7 @@ export const previewDa: Catalogue = {
   'preview.err.rate_limited_for': 'Spotify beder dig vente. Prøv igen om {seconds} sekunder.',
   'preview.err.upstream_unavailable': 'Spotify svarer ikke lige nu. Prøv igen om lidt.',
   'preview.err.invalid_response': 'Spotify gav et svar, der ikke kunne bruges. Prøv igen om lidt.',
+  'preview.err.no_answer': 'Vi fik intet svar. Det kan have virket alligevel: hvad din Spotify-app gør, vises her om lidt.',
   'preview.err.network': 'Forbindelsen blev afbrudt. Tjek din internetforbindelse, og prøv igen.',
   'preview.err.unauthorized': 'Du blev logget ud. Log ind igen for at lytte.',
   'preview.err.no_draft': 'Holdet har ingen version med Spotify-sange at lytte til. Genindlæs siden.',

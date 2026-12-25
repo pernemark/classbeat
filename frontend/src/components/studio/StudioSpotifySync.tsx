@@ -4,8 +4,10 @@ import { getSpotifySync, syncAgain, type SyncStatus, type SyncTarget } from '../
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { failureOf, type ReadFailure } from '../../lib/readState'
-import { Notice, useAction } from '../forms'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
+import { Notice } from '../forms'
 import { ReadFailed } from '../ReadFailed'
+import { WriteUnknown } from '../WriteUnknown'
 import { Button } from '../ui/button'
 
 // How often a pending sync is read again (a sync is a few Spotify requests).
@@ -42,8 +44,13 @@ export function StudioSpotifySync({ classId, revisionId, target }: { classId: st
   const [round, setRound] = useState(0)
   /** The round whose read has ended, either way. */
   const [ended, setEnded] = useState(-1)
-  const again = useAction()
   const key = `${classId}/${revisionId}/${target}`
+  const show = (value: SyncStatus | null) => { setStatus({ key, value }) }
+  // Only a failed sync can be started again (`studio_sync.py`), so a repeat never starts two.
+  const again = useCheckedWrite<SyncStatus | null>({
+    read: async () => (await getSpotifySync(classId, revisionId))?.[target] ?? null,
+    show,
+  })
   const shown = status?.key === key ? status.value : null
 
   useEffect(() => {
@@ -84,19 +91,16 @@ export function StudioSpotifySync({ classId, revisionId, target }: { classId: st
   if (shown === null) return null
 
   const press = () => {
-    void again.run(
-      async () => {
-        try {
-          await syncAgain(classId, revisionId, target)
-        } catch (error) {
-          // Already started (a second press, another tab): read the state as it is.
-          if (!(error instanceof ApiError && error.reason === 'not_failed')) throw error
-        }
-        setStatus({ key, value: { state: 'pending', detail: null } })
+    void again.send((listener) => syncAgain(classId, revisionId, target, listener), {
+      went: (seen) => seen?.state !== 'failed',
+      // Already started (a second press, another tab): read the state as it is.
+      already: (error) => error instanceof ApiError && error.reason === 'not_failed',
+      done: (_, seen) => {
+        if (seen === null) show({ state: 'pending', detail: null })
         setRound((n) => n + 1)
       },
-      () => t('studio.sync.againFailed'),
-    )
+      describe: () => t('studio.sync.againFailed'),
+    })
   }
 
   const detail =
@@ -121,6 +125,7 @@ export function StudioSpotifySync({ classId, revisionId, target }: { classId: st
           </div>
         </>
       ) : null}
+      <WriteUnknown write={again} />
       {again.error ? <Notice kind="error">{again.error}</Notice> : null}
     </div>
   )

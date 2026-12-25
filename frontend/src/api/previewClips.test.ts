@@ -123,3 +123,17 @@ describe('createPreviewSession', () => {
     await expect(createPreviewSession('c1')).rejects.toBeInstanceOf(PreviewError)
   })
 })
+
+describe('createPreviewSession with no answer', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('gives up at the limit, so Play can be pressed again', async () => {
+    vi.useFakeTimers()
+    fakeApi({ 'POST /api/classes/c1/preview/sessions': () => new Promise(() => undefined) })
+    const failed = expect(createPreviewSession('c1')).rejects.toMatchObject({ reason: 'network' })
+    await vi.advanceTimersByTimeAsync(ANSWER_TIMEOUT_MS)
+    await failed
+  })
+})

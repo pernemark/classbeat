@@ -37,6 +37,7 @@ import { BeatOnePanel } from './BeatOnePanel'
 import { RevisionView } from './RevisionView'
 import { SwedebeatSection } from '../swedebeat/SwedebeatSection'
 import { Notice } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { Link } from '../../router/Router'
 import { useT } from '../../i18n/I18n'
@@ -94,7 +95,7 @@ export function ClassBody({
   // The first design finished in front of the instructor: its chart takes the placeholder's place, once.
   const arriving = useArriving(summary)
   const goTo = useGoToPanel(tab, setTab)
-  const { use, error: useError, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
+  const { use, error: useError, doubt, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
     setChosen(null)
   })
 
@@ -225,7 +226,7 @@ export function ClassBody({
               {job !== null && design === null && job.kind !== 'revise_draft' && job.kind !== 'interpret_request' ? (
                 <JobNotice job={job} />
               ) : null}
-              {useError ? <Notice kind="error">{useError}</Notice> : null}
+              {useError ? doubt !== null ? <UnknownNotice checking={doubt === 'checking'}>{[useError]}</UnknownNotice> : <Notice kind="error">{useError}</Notice> : null}
               {useUpgrade ? <UpgradeLink /> : null}
               {viewing !== undefined && !viewing.isCurrent ? (
                 <NotCurrent

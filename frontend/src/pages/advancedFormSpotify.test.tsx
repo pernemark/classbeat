@@ -91,9 +91,9 @@ describe('the Advanced form on an own Spotify playlist', () => {
     const draft = calls[1]?.body as Posted
     expect(draft.input).toMatchObject({ title: 'Hill day', music: SOURCE, mowl_connection_id: MOWL_ID })
     expect(draft.input.spotify_connection_id).toBeUndefined()
-    // Two requests, two keys: the refused song job's key is never reused for another body.
+    // One key for both, so that only one of them can start (#1652). A refusal stores nothing under it.
     const keys = calls.map((c) => c.headers.get('Idempotency-Key'))
-    expect(keys[0]).not.toBe(keys[1])
+    expect(keys[0]).toBe(keys[1])
   })
 
   const refusals: [string, RegExp][] = [

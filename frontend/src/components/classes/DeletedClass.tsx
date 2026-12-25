@@ -37,6 +37,7 @@ export default function DeletedClass({ deleted }: { deleted: Deleted }) {
       {deleted.playerRemovalJobId !== null ? (
         <PlayerRemoval jobId={deleted.playerRemovalJobId} />
       ) : null}
+      {deleted.playerUnread === true ? <Notice>{t('player.remove.unread')}</Notice> : null}
       <p>
         <Link className="button" to="/classes">
           {t('class.list.title')}

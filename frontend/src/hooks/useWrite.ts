@@ -29,6 +29,12 @@ export interface SendOptions<T> {
   unknown?: () => void
   /** The text of a refusal; `doubt`: an earlier send of this form may have gone through. Null says nothing. */
   describe?: (error: unknown, doubt: boolean) => string | null
+  /**
+   * Not sent any more when the part of the page it was pressed in went away while it waited for the session read
+   * before it. Only for a write that the user, back on the page, could do a second time by pressing again: its key
+   * went with the part, or the server cannot tell the late one from a decision about something newer.
+   */
+  whileShown?: boolean
 }
 
 /**
@@ -49,6 +55,10 @@ const isLost = (error: unknown) => error instanceof OutcomeUnknownError
  * (`RequestOptions.listener`). It is never given up: the deadline ends the waiting, `unknown` says so,
  * and an answer that still comes is used unless a newer send or another page has taken over. The page
  * says what may have happened (`UnknownNotice`); what is safe to do next is the caller's to know.
+ *
+ * Nearly every write waits for a session read before its request goes out (`api/client.ts` `send`). A press is
+ * sent after it also when the page was left meanwhile, since the user did ask for it (but see `whileShown`), and
+ * not when a newer one took its place (`Listener.still`).
  */
 export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = {}) {
   const action = useAction()
@@ -70,7 +80,6 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
     mounted.current = true
     return () => {
       mounted.current = false
-      attempt.current += 1
     }
   }, [])
 
@@ -81,7 +90,13 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
       if (unsettled.current) doubt.current = true
       unsettled.current = false
       const mine = ++attempt.current
-      const current = () => mine === attempt.current
+      const current = () => mine === attempt.current && mounted.current
+      const turn = () => {
+        if (!current()) throw new SupersededError()
+      }
+      const still = () => {
+        if (options.whileShown === true || mine !== attempt.current) turn()
+      }
       let told = false
       const spend = () => {
         if (!told) options.spent?.()
@@ -109,13 +124,13 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
         async () => {
           let answer: T
           try {
-            answer = await task((late) => {
+            const listener: Listener = (late) => {
               if (!current()) return
               if (late) doubtIt('late')
               else settled()
-            }, () => {
-              if (!current()) throw new SupersededError()
-            })
+            }
+            listener.still = still
+            answer = await task(listener, turn)
           } catch (error) {
             const lost = lostBy.current(error)
             if (!current()) {

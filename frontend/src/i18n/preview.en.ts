@@ -62,6 +62,7 @@ export const previewEn = {
   'preview.err.rate_limited_for': 'Spotify asks to wait. Try again in {seconds} seconds.',
   'preview.err.upstream_unavailable': 'Spotify is not answering right now. Try again in a moment.',
   'preview.err.invalid_response': 'Spotify gave an answer that could not be used. Try again in a moment.',
+  'preview.err.no_answer': 'We got no answer. It may have worked anyway: what your Spotify app is doing shows here in a moment.',
   'preview.err.network': 'The connection was lost. Check your internet and try again.',
   'preview.err.unauthorized': 'You were signed out. Sign in again to listen.',
   'preview.err.no_draft': 'This class has no version with Spotify songs to listen to. Reload the page.',
