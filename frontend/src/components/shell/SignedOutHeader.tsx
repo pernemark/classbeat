@@ -59,7 +59,7 @@ export function SignedOutHeader({ ready, offered }: { ready: boolean; offered: r
 }
 
 function PickerRoom() {
-  return <span aria-hidden="true" data-testid="picker-placeholder" className="inline-block h-11 w-[6.5rem] rounded-md" />
+  return <span aria-hidden="true" data-testid="picker-placeholder" className="inline-block h-11 w-[6.75rem] rounded-md" />
 }
 
 /**

@@ -43,7 +43,7 @@ function Tile({ label, children, testId }: { label: string; children: ReactNode;
 }
 
 /**
- * The Account page's profile card (ADR 0013 Afterburn A3): a heat line on top, the avatar in a heat
+ * The Account page's profile card (ADR 0013 Afterburn A3, ADR 0043): the avatar in an ink
  * ring, the address as the page's one `h1` (the sign-up asks for an email only, so there is no
  * other name), and three tiles (plan, classes this month,
  * required connections linked). A tile whose figure is not known (loading, or it could not be

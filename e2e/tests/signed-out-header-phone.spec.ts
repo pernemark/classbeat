@@ -74,7 +74,7 @@ for (const scheme of ['light', 'dark'] as const) {
           expect(box.height, `${box.name} is at least 44 px high`).toBeGreaterThanOrEqual(44)
         }
         // the language choice is at the foot of the page
-        await expect(page.getByRole('contentinfo').getByLabel(WORDS[code].language)).toBeVisible()
+        await expect(page.locator('footer').getByLabel(WORDS[code].language)).toBeVisible()
       })
     }
   }
