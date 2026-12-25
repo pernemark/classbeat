@@ -1,0 +1,45 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// ADR 0043 section 4: to stay clear of a class-performance mode, Rehearse and the class page get no
+// full screen, no wake lock and no real-time run. ADR 0042's editor keeps its transports
+// (components/editor and preview are not read here).
+const root = join(import.meta.dirname, '..', '..')
+const WHERE = ['components/ride', 'components/classes', 'components/composer', 'lib/ride']
+const files = WHERE.flatMap((dir) =>
+  readdirSync(join(root, dir))
+    .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map((name) => join(root, dir, name)),
+).map((path) => [relative(root, path), readFileSync(path, 'utf8')] as const)
+
+const FORBIDDEN: Record<string, RegExp> = {
+  'full screen': /requestFullscreen|webkitRequestFullScreen|fullscreenElement|display-mode: *fullscreen/i,
+  'wake lock': /wakeLock/i,
+  "a real-time run (the editor's clock and transports)": /useSilentCursor|SilentTransport|components\/editor\/|\.\.\/editor\/|\/preview\//,
+}
+
+describe('no class-performance mode on the class pages', () => {
+  it('reads the ride and the class pages', () => {
+    expect(files.length).toBeGreaterThan(50)
+    expect(files.map(([name]) => name)).toEqual(expect.arrayContaining(['components/ride/useRide.ts', 'components/classes/ClassBody.tsx']))
+  })
+
+  it('the checker finds each of them', () => {
+    const planted = [
+      'document.documentElement.requestFullscreen()',
+      "navigator.wakeLock.request('screen')",
+      "import { useSilentCursor } from '../editor/useSilentCursor'",
+    ]
+    Object.values(FORBIDDEN).forEach((pattern, i) => expect(planted[i]).toMatch(pattern))
+  })
+
+  it.each(Object.entries(FORBIDDEN))('has no %s', (_, pattern) => {
+    expect(files.filter(([, source]) => pattern.test(source)).map(([name]) => name)).toEqual([])
+  })
+
+  it('the ride asks the server for nothing', () => {
+    const ride = files.filter(([name]) => name.includes('ride'))
+    expect(ride.filter(([, source]) => /\bfetch\(|XMLHttpRequest|sendBeacon|EventSource|api\/client|new Audio\(|<audio/.test(source)).map(([name]) => name)).toEqual([])
+  })
+})

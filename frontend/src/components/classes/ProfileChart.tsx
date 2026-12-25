@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, type Bar } from '../../lib/profile'
@@ -7,6 +7,7 @@ import { clock, totalSeconds } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import { rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
+import { RideSeekContext } from '../ride/rideContext'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
 import { ChartMarkers, MarkerList } from './ChartMarkers'
 import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
@@ -18,6 +19,9 @@ import { isFaintZone, zoneFill } from './zoneClasses'
 // zone 6 and a bolt above zone 7. A zone is never told by colour alone: height, the markers, the Z
 // labels, the detail bar and the "Song by song" list under it all carry it. The chart is in CSS
 // pixels and its x in percent, so it needs no measuring and its text is never scaled down.
+//
+// Inside a `RideProvider` (the class pages, ADR 0043 section 4) the ride's place drives it: the
+// plot gets the place's slider, and the detail bar gives way to the light above the ride.
 
 /** The plot's own width in drawing units, and half a shoulder's run in them. */
 const UNITS = 1000
@@ -46,6 +50,8 @@ export function ProfileChart({
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
   const total = totalSeconds(segments)
   const [selected, setSelected] = useState<number | null>(null)
+  const seek = useContext(RideSeekContext)
+  const driven = seek !== null
   if (total <= 0) return null
   const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
   const { plotH, axisY } = geometry
@@ -78,11 +84,8 @@ export function ProfileChart({
   return (
     <figure className="m-0 flex flex-col gap-3">
       <div
-        tabIndex={0}
-        role="group"
-        aria-label={t('class.chart.keys', { title })}
-        onKeyDown={move}
-        className="rounded-lg bg-ride-ground px-2 py-3 text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        {...(driven ? {} : { tabIndex: 0, role: 'group', 'aria-label': t('class.chart.keys', { title }), onKeyDown: move })}
+        className={`rounded-lg bg-ride-ground px-2 ${driven ? 'py-0 sm:py-3' : 'py-3'} text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus`}
         data-testid="profile"
       >
         <div className="flex">
@@ -123,6 +126,7 @@ export function ProfileChart({
                 />
               )}
             </svg>
+            {seek}
             {overlay}
           </div>
         </div>
@@ -133,33 +137,35 @@ export function ProfileChart({
           </div>
         ) : null}
       </div>
-      <figcaption className="m-0 rounded-md bg-raised px-3 py-2 text-[0.9375rem] text-text" data-testid="profile-detail" aria-live="polite">
-        {chosen === undefined ? (
-          <span className="text-muted">
-            {t('class.chart.select')}
-          </span>
-        ) : (
-          <>
-            <strong>
-              {t('class.chart.zoneName', { zone: chosen.zone, name: zoneName(chosen.zone) })}
-            </strong>
-            {', '}
-            {t('class.chart.range', { from: clock(chosen.start), to: clock(chosen.start + chosen.sec) })}
-            {', '}
-            {running ? (
-              inclineText(chosen.gradient).toLowerCase()
-            ) : (
-              <>
-                {cadenceText(chosen.rpm)}
-                {', '}
-                {chosen.standing ? t('class.position.standingLower') : t('class.position.seatedLower')}
-              </>
-            )}
-            {chosen.game !== undefined ? <>{', '}{gameLabel(chosen.game)}</> : null}
-            {chosen.cue ? <>{': '}{chosen.cue}</> : null}
-          </>
-        )}
-      </figcaption>
+      {driven ? null : (
+        <figcaption className="m-0 rounded-md bg-raised px-3 py-2 text-[0.9375rem] text-text" data-testid="profile-detail" aria-live="polite">
+          {chosen === undefined ? (
+            <span className="text-muted">
+              {t('class.chart.select')}
+            </span>
+          ) : (
+            <>
+              <strong>
+                {t('class.chart.zoneName', { zone: chosen.zone, name: zoneName(chosen.zone) })}
+              </strong>
+              {', '}
+              {t('class.chart.range', { from: clock(chosen.start), to: clock(chosen.start + chosen.sec) })}
+              {', '}
+              {running ? (
+                inclineText(chosen.gradient).toLowerCase()
+              ) : (
+                <>
+                  {cadenceText(chosen.rpm)}
+                  {', '}
+                  {chosen.standing ? t('class.position.standingLower') : t('class.position.seatedLower')}
+                </>
+              )}
+              {chosen.game !== undefined ? <>{', '}{gameLabel(chosen.game)}</> : null}
+              {chosen.cue ? <>{': '}{chosen.cue}</> : null}
+            </>
+          )}
+        </figcaption>
+      )}
     </figure>
   )
 }
