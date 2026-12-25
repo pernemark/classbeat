@@ -193,7 +193,6 @@ export function UncertainAttach({
       {first !== undefined && !confirming ? (
         <p>
           <Button
-            
             disabled={action.busy}
             onClick={() => {
               decide('check', first)
@@ -210,7 +209,7 @@ export function UncertainAttach({
           >
             {t('class.doItAnyway')}
           </Button>
-          </p>
+        </p>
       ) : null}
       {first !== undefined && confirming ? (
         <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
@@ -218,7 +217,6 @@ export function UncertainAttach({
           <p>{t('class.attach.warning')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
-              
               disabled={action.busy}
               onClick={() => {
                 decide('anyway', first)

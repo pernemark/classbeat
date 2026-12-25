@@ -165,7 +165,7 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
                 const next: Sport = e.target.value === 'running' ? 'running' : 'cycling'
                 setToggle(chooseSport(next))
               }}
-              className="min-h-11 cursor-pointer edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="min-h-11 cursor-pointer edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               <option value="cycling">{t('newclass.sport.cycling')}</option>
               <option value="running">{t('newclass.sport.running')}</option>

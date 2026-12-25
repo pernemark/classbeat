@@ -231,6 +231,11 @@ select {
   left: var(--cb-space-3);
 }
 
+/* A notice's buttons take its whole width, not only the column beside the icon. */
+.notice > :is(div, p):has(> button) {
+  margin-left: calc(var(--cb-space-3) - 2.75rem);
+}
+
 /* A warning, a confirmation among them. */
 .notice[data-kind='warning'] {
   border: 2px solid var(--cb-text);

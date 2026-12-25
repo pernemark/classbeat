@@ -98,7 +98,7 @@ export function SegmentedControl<T extends string>({
           className={cn(
             'relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent px-4 text-[0.9375rem] font-medium text-text transition-colors duration-150',
             'not-aria-checked:hover:bg-raised aria-checked:bg-selected aria-checked:font-semibold aria-checked:text-on-selected',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+            'focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
         >

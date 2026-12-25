@@ -9,6 +9,7 @@ import {
   type PlaylistOutcome,
 } from '../../api/songMessages'
 import { useT } from '../../i18n/I18n'
+import { NoticeIcon } from '../NoticeIcon'
 import { Notice, useAction } from '../forms'
 import { Button } from '../ui/button'
 
@@ -73,8 +74,9 @@ function Panel({
       ) : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {confirming ? (
-        <div className="flex flex-col gap-3" role="group" aria-label={t('songs.uncertain.confirm')}>
-          <p className="m-0 text-text">{playlistOverwriteWarning()}</p>
+        <div className="notice notice--flush" data-kind="warning" role="group" aria-label={t('songs.uncertain.confirm')}>
+          <NoticeIcon kind="warning" />
+          <p className="mt-0 text-text">{playlistOverwriteWarning()}</p>
           <div className="flex flex-wrap gap-3">
             <Button
               disabled={action.busy || waiting}

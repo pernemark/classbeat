@@ -83,7 +83,7 @@ export function ProfileChart({
         role="group"
         aria-label={t('class.chart.keys', { title })}
         onKeyDown={move}
-        className="rounded-lg bg-ride-ground px-2 py-3 text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="rounded-lg bg-ride-ground px-2 py-3 text-ride-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
         data-testid="profile"
       >
         <div className="flex">

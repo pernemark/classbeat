@@ -99,7 +99,7 @@ export function AddMusicMenu({
               onChange={(e) => {
                 setQuery(e.target.value)
               }}
-              className="min-h-11 w-full edge-control rounded-md bg-bg px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="min-h-11 w-full edge-control rounded-md bg-bg px-3 text-base text-text placeholder:text-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
             />
             <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
               {noMusicOffered ? <Option checked={tags.kind === 'none'} label={t('music.none')} onSelect={onToggleNone} /> : null}

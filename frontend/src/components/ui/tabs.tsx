@@ -14,7 +14,7 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
       className={cn(
         'min-h-11 cursor-pointer rounded-sm border-0 bg-transparent px-4 text-[0.9375rem] font-medium whitespace-nowrap text-text',
         'data-[state=inactive]:hover:bg-raised data-[state=active]:bg-selected data-[state=active]:font-semibold data-[state=active]:text-on-selected',
-        'focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-focus data-[state=active]:focus-visible:outline-on-selected',
+        'focus-visible:outline-3 focus-visible:-outline-offset-4 focus-visible:outline-focus data-[state=active]:focus-visible:outline-on-selected',
         className,
       )}
       {...props}

@@ -120,7 +120,7 @@ export function DialogContent({
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn('m-0 mb-2 font-display text-xl font-bold', className)} {...props} />
+  return <DialogPrimitive.Title className={cn('m-0 mb-2 pr-10 font-display text-xl font-bold', className)} {...props} />
 }
 
 export function DialogDescription({ className, ...props }: ComponentProps<typeof DialogPrimitive.Description>) {
