@@ -98,7 +98,7 @@ export const en = {
   'auth.backToSignIn': 'Back to sign in',
   'signup.sent': 'If we can use this address, we sent a link. Open it and retype your password to finish. It works for 24 hours.',
 
-  // Request an invite (ADR 0033, PB-8 #986). English only until the translation PR.
+  // Request an invite (ADR 0033, PB-8 #986).
   'inviteRequest.link': 'No invite code? Request an invite',
   'signup.modeFailed': 'We could not check whether you can request an invite.',
   'inviteRequest.title': 'Request an invite',
