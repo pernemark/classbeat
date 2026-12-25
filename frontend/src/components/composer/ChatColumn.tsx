@@ -16,7 +16,7 @@ function Bubble({ who, mine, children }: { who: string; mine: boolean; children:
   return (
     <li
       className={`m-0 flex max-w-[94%] flex-col gap-1 rounded-2xl px-4 py-3 text-[0.9375rem] ${
-        mine ? 'self-end rounded-br-sm bg-brand text-on-brand' : 'rounded-bl-sm bg-raised'
+        mine ? 'self-end rounded-br-sm bg-own text-on-own' : 'rounded-bl-sm bg-raised'
       }`}
     >
       <span className={`text-xs font-semibold ${mine ? 'opacity-80' : 'text-muted'}`}>{who}</span>
@@ -31,7 +31,7 @@ function Request({ classId, body }: { classId: string; body: string }) {
   const lists = recallRequest(classId)?.playlists?.length ?? 0
   return (
     <section aria-label={t('cw.request')} data-testid="request-block" className="flex max-w-[94%] flex-col gap-2 self-end">
-      <p className="m-0 whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-brand px-4 py-3 text-[0.9375rem] text-on-brand">
+      <p className="m-0 whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-own px-4 py-3 text-[0.9375rem] text-on-own">
         {body}
       </p>
       {lists > 0 ? (

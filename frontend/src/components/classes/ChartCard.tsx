@@ -50,7 +50,7 @@ export function ChartCard({
       onPointerDown={pointed}
       onPointerMove={pointed}
     >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-heat" />
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-mark" />
       <ProfileChart
         segments={segments}
         title={title}

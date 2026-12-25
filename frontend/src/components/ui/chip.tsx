@@ -43,7 +43,7 @@ export function ChipButton({
       aria-pressed={pressed}
       className={cn(
         'inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border px-4 text-[0.9375rem] font-medium transition-colors duration-150',
-        pressed ? 'border-brand bg-brand text-on-brand' : 'border-line bg-raised text-text hover:bg-line',
+        pressed ? 'border-selected bg-selected text-on-selected' : 'border-line bg-raised text-text hover:bg-line',
         className,
       )}
       {...props}

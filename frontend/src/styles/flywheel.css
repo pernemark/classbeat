@@ -29,7 +29,7 @@
 }
 .flywheel__ring {
   fill: none;
-  stroke: var(--cb-brand);
+  stroke: var(--cb-highlight);
   stroke-width: 1;
   opacity: 0.45;
 }
@@ -39,8 +39,8 @@
   transform-origin: 150px 150px;
 }
 .flywheel__marker {
-  fill: var(--cb-brand);
-  stroke: var(--cb-brand);
+  fill: var(--cb-highlight);
+  stroke: var(--cb-highlight);
 }
 .flywheel__marker path {
   fill: none;

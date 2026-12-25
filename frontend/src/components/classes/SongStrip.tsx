@@ -25,10 +25,10 @@ export function SongStrip({ songs, total, left }: { songs: Song[]; total: number
             key={song.position}
             data-start={song.startSec}
             title={t('class.songStrip.title', { title: song.title, bpm: song.bpm })}
-            className={`absolute top-0 bottom-0 min-w-0 overflow-hidden whitespace-nowrap px-1 py-1 text-ellipsis ${i % 2 === 0 ? 'bg-stage-grid' : 'bg-stage'} border border-stage-grid text-stage-text`}
+            className={`absolute top-0 bottom-0 min-w-0 overflow-hidden whitespace-nowrap px-1 py-1 text-ellipsis ${i % 2 === 0 ? 'bg-ride-grid' : 'bg-ride-ground'} border border-ride-grid text-ride-ink`}
             style={{ left: `${String(from * 100)}%`, width: `${String((to - from) * 100)}%` }}
           >
-            {song.title} <span className="text-stage-muted">{String(song.bpm)}</span>
+            {song.title} <span className="text-ride-label">{String(song.bpm)}</span>
           </li>
         )
       })}

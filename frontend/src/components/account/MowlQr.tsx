@@ -172,19 +172,19 @@ export function MowlQr({
   return (
     <div
       data-testid="mowl-qr"
-      className="flex flex-col items-center justify-center gap-5 rounded-xl bg-stage p-6 text-stage-text [&_.notice]:w-full"
+      className="flex flex-col items-center justify-center gap-5 rounded-xl bg-panel p-6 text-panel-ink [&_.notice]:w-full"
     >
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {ticket ? (
         <>
-          <div className="rounded-2xl bg-heat p-[3px] shadow-glow">
+          <div className="rounded-2xl bg-mark p-[3px] shadow-lift-mark">
             <div className="rounded-[calc(var(--cb-radius-lg)-0.25rem)] bg-[var(--cb-paper)] p-3.5">
               <img className="qr" src={ticket.image} alt={t('mowlqr.alt')} />
             </div>
           </div>
           <div className="flex items-center gap-3">
             <CountdownRing remaining={Math.max(0, new Date(ticket.expiresAt).getTime() - now)} span={span} />
-            <p className="m-0 text-stage-muted" aria-live="polite" data-testid="mowl-qr-countdown">
+            <p className="m-0 text-panel-label" aria-live="polite" data-testid="mowl-qr-countdown">
               {t('mowlqr.countdown', { time: left(ticket.expiresAt, now) })}
             </p>
           </div>

@@ -13,7 +13,7 @@ export function ZoneLegend() {
   return (
     <ul
       aria-label={t('class.list.zones')}
-      className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-xs text-stage-muted"
+      className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-xs text-ride-label"
     >
       {BANDS.map((band) => (
         <li key={band.label} className="inline-flex items-center gap-1.5">

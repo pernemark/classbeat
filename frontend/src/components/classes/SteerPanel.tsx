@@ -52,9 +52,9 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
           {messages.map((m) => (
             <li
               key={m.messageId}
-              className={`flex flex-col gap-0.5 rounded-xl px-3.5 py-3 ${m.status === 'pending' ? 'border border-brand bg-raised' : 'bg-raised'}`}
+              className={`flex flex-col gap-0.5 rounded-xl px-3.5 py-3 ${m.status === 'pending' ? 'border border-highlight bg-raised' : 'bg-raised'}`}
             >
-              <span className={`text-[0.8125rem] font-semibold ${m.status === 'failed' ? 'text-bad' : m.status === 'pending' ? 'text-brand' : 'text-ok'}`}>
+              <span className={`text-[0.8125rem] font-semibold ${m.status === 'failed' ? 'text-bad' : m.status === 'pending' ? 'text-highlight' : 'text-ok'}`}>
                 {m.status === 'pending' ? t('steer.waiting') : m.status === 'submitted' ? t('steer.started') : t('steer.failed')}
               </span>
               <span className="whitespace-pre-wrap break-words text-[0.9375rem]">{m.body}</span>

@@ -68,7 +68,7 @@ describe('Stepper', () => {
     const button = screen.getByRole('button', { name: 'More climbs' })
     expect(button.className).toContain('bg-raised')
     expect(button.className).toContain('border-line')
-    expect(button.className).toContain('focus-visible:outline-brand')
+    expect(button.className).toContain('focus-visible:outline-focus')
     expect(container.innerHTML).not.toMatch(/style=|#[0-9a-f]{3,8}\b|rgb\(/i)
   })
 })

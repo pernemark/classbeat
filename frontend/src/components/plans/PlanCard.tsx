@@ -34,7 +34,7 @@ export function PlanCard({
       className={cn(
         'flex flex-col gap-3 rounded-lg border-2 p-5',
         current
-          ? 'border-heat shadow-glow'
+          ? 'border-plan shadow-lift-plan'
           : 'border-line bg-surface',
       )}
       data-testid={`plan-card-${plan.id}`}
@@ -43,7 +43,7 @@ export function PlanCard({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="m-0 font-display text-lg font-bold">{plan.name}</h3>
         {current ? (
-          <span className="rounded-full bg-heat px-3 py-0.5 text-xs font-bold text-on-heat">
+          <span className="rounded-full bg-plan px-3 py-0.5 text-xs font-bold text-on-plan">
             {t('plan.options.current')}
           </span>
         ) : null}

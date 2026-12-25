@@ -40,7 +40,7 @@ function Frame({ top, mainClass, alert, bottom, children }: FrameProps) {
     <div ref={root}>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-heat focus:px-5 focus:py-3 focus:font-medium focus:text-on-heat focus:no-underline"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-action focus:px-5 focus:py-3 focus:font-medium focus:text-on-action focus:no-underline"
       >
         {t('shell.skip')}
       </a>

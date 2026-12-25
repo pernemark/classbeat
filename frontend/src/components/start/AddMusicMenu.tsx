@@ -76,7 +76,7 @@ export function AddMusicMenu({
           if (open) buttonRef.current?.focus()
           setOpen((o) => !o)
         }}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-brand bg-surface px-4 text-[0.9375rem] font-semibold text-brand"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-action-outline bg-surface px-4 text-[0.9375rem] font-semibold text-action-outline"
       >
         <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
         {t('composer.music.add')}
@@ -99,7 +99,7 @@ export function AddMusicMenu({
               onChange={(e) => {
                 setQuery(e.target.value)
               }}
-              className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             />
             <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
               {noMusicOffered ? <Option checked={tags.kind === 'none'} label={t('music.none')} onSelect={onToggleNone} /> : null}
@@ -154,7 +154,7 @@ function Option({
         aria-hidden="true"
         className={cn(
           'inline-flex size-5 shrink-0 items-center justify-center rounded-sm border-[1.5px]',
-          checked ? 'border-brand bg-brand text-on-brand' : 'border-muted bg-transparent',
+          checked ? 'border-selected bg-selected text-on-selected' : 'border-muted bg-transparent',
         )}
       >
         {checked ? <Check size={12} strokeWidth={3} /> : null}

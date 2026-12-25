@@ -57,7 +57,7 @@ export function ProviderButton({
       type="button"
       className={cn(
         'inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full border px-5 text-[0.9375rem] font-medium transition-opacity duration-150 hover:opacity-90',
-        'disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+        'disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
         look?.className ?? 'border-line bg-raised text-text',
         className,
       )}
