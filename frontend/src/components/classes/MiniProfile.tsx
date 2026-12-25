@@ -17,11 +17,8 @@ export function MiniProfile({
 }: {
   profile: [number, number][]
   tall?: boolean
-  /**
-   * How the profile moves (motion.css, CSS only): `play` draws it in on scroll and runs a playhead
-   * across it all the time; `hover` runs the playhead while the pointer is on its card or row.
-   */
-  motion?: 'play' | 'hover'
+  /** `hover` runs a playhead while the pointer is on its card or row (motion.css, CSS only). */
+  motion?: 'hover'
   /** Extra classes on the picture (a taller stage on the feature card). */
   className?: string
 }) {
@@ -55,7 +52,6 @@ export function MiniProfile({
       className={cn(
         'block w-full rounded-md bg-ride-ground',
         tall ? 'h-40' : 'h-14',
-        motion === 'play' && 'mini-profile--play draw-in',
         motion === 'hover' && 'mini-profile--hover',
         className,
       )}

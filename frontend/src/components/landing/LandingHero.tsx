@@ -28,8 +28,8 @@ export function LandingHero() {
           </Button>
         </p>
       </div>
-      {/* A picture of the ride: the example class below says the same, with its name and its songs. */}
-      <div className="hero__ride @container" aria-hidden="true">
+      {/* The example class's ride: its label says how long it is and how many parts it has; the songs are below. */}
+      <div className="hero__ride @container">
         <MiniProfile profile={EXAMPLE_PROFILE} tall className="absolute inset-0 h-full rounded-none" />
       </div>
     </section>

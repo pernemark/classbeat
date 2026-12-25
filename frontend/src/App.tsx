@@ -4,7 +4,7 @@ import { GuardProvider } from './auth/GuardProvider'
 import { SessionProvider, useSession } from './auth/SessionContext'
 import { Banner } from './components/Banner'
 import { CookieNotice } from './components/CookieNotice'
-import { Card } from './components/forms'
+import { Card, Notice } from './components/forms'
 import { RequireAuth } from './components/RequireAuth'
 import { AppShell } from './components/shell/AppShell'
 import { Toaster } from './components/ui/toast'
@@ -87,9 +87,7 @@ function Admin() {
         </Suspense>
       ) : (
         <Card title={t('shell.admin')}>
-          <p role="alert" className="notice" data-kind="error">
-            {t('shell.notAdmin')}
-          </p>
+          <Notice kind="error">{t('shell.notAdmin')}</Notice>
         </Card>
       )}
     </RequireAuth>

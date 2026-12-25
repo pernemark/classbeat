@@ -1,9 +1,10 @@
 import { Anchor, Lock, Pencil } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useElementWidth } from '../../hooks/useElementWidth'
 import { useT } from '../../i18n/I18n'
 import type { EditorBlock } from '../../lib/editor/blocks'
 import { actionsFor, dragRange } from '../../lib/editor/blockActions'
-import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, widthOf, xOf } from '../../lib/editor/geometry'
+import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, songLane, widthOf, xOf } from '../../lib/editor/geometry'
 import type { BlockMarks } from '../../lib/editor/overlayMarks'
 import { heightShare } from '../../lib/profile'
 import { rideShape } from '../../lib/rideShape'
@@ -21,8 +22,6 @@ const PLOT_H = 110
 const TOP = 22
 const AXIS_Y = TOP + PLOT_H
 const LANE_Y = AXIS_Y + 8
-const LANE_H = 26
-const H = LANE_Y + LANE_H + 8
 
 export interface EditorTimelineProps {
   blocks: EditorBlock[]
@@ -53,6 +52,8 @@ export function EditorTimeline(props: EditorTimelineProps) {
   const svg = useRef<SVGSVGElement>(null)
   const start = useRef(0)
   const [drag, setDrag] = useState<Drag | null>(null)
+  const lane = songLane(useElementWidth(svg))
+  const H = LANE_Y + lane.height + 8
   const totalSec = totalMs / 1000
   const clamp = (index: number, deltaSec: number) => {
     const { earlier, later } = dragRange(blocks, index)
@@ -186,7 +187,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
             x={xOf(totalMs, clip.startMs)}
             y={LANE_Y + (clip.piece % 2 === 0 ? 0 : 3)}
             width={Math.max(widthOf(totalMs, clip.endMs - clip.startMs), 1)}
-            height={LANE_H - 3}
+            height={lane.height - 3}
             rx={3}
             className={`${focusPiece === clip.piece ? 'fill-ride-label' : 'fill-ride-grid'} stroke-ride-label`}
             strokeWidth={1}
@@ -213,7 +214,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
               }
             }}
           />
-          <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + 16} fontSize={11} className="pointer-events-none fill-ride-ink">
+          <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + (lane.height - 3) / 2 + lane.fontSize * 0.36 + (clip.piece % 2 === 0 ? 0 : 3)} fontSize={lane.fontSize} className="pointer-events-none fill-ride-ink">
             {clip.piece + 1}
           </text>
         </g>
@@ -225,7 +226,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
           x1={xOf(totalMs, cursorMs)}
           x2={xOf(totalMs, cursorMs)}
           y1={TOP - 8}
-          y2={LANE_Y + LANE_H}
+          y2={LANE_Y + lane.height}
           className="stroke-ride-ink"
           strokeWidth={2}
         />

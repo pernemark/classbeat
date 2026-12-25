@@ -201,10 +201,15 @@
 .notice {
   position: relative;
   margin: 0 0 var(--cb-space-4);
-  padding: var(--cb-space-3) var(--cb-space-3) var(--cb-space-3) 2.75rem;
+  padding: var(--cb-space-3);
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-md);
   background: var(--cb-raised);
+}
+
+/* Room for the icon only where there is one. */
+.notice:has(> .notice__icon) {
+  padding-left: 2.75rem;
 }
 
 .notice__icon {
@@ -238,6 +243,10 @@
   display: grid;
   gap: var(--cb-space-2);
   margin-bottom: var(--cb-space-4);
+}
+
+.card__links + .auth__social {
+  margin-top: var(--cb-space-4);
 }
 
 .auth__social .button--block {
@@ -278,6 +287,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* On a narrow screen a row's buttons go under its name, not squeezed beside it. */
+  flex-wrap: wrap;
   gap: var(--cb-space-3);
 }
 

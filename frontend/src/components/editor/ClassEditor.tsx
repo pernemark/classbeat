@@ -59,13 +59,13 @@ export function ClassEditor({ data, editor }: { data: EditorData; editor: Editor
   return (
     <div ref={root} className="flex flex-col gap-5" data-testid="class-editor">
       {cursor.rendered || spotify ? null : <p className="m-0 text-muted">{t('editor.noAudio')}</p>}
-      {/* Outside the toolbar, which is made afresh for each new length: this one stays and rolls. */}
-      <p className="m-0 flex items-baseline gap-2" data-testid="class-length">
-        <span className="text-muted">{t('class.revision.length')}</span>
-        <RollingNumber value={workoutMs / 1000} format={clock} className="font-display text-2xl font-bold" />
-      </p>
       <EditorToolbar
-        key={workoutMs}
+        length={
+          <p className="m-0 flex items-baseline gap-2" data-testid="class-length">
+            <span className="text-muted">{t('class.revision.length')}</span>
+            <RollingNumber value={workoutMs / 1000} format={clock} className="font-display text-2xl font-bold" />
+          </p>
+        }
         canUndo={overlay.undo !== null}
         canRedo={overlay.redo !== null}
         hasOverlay={overlay.records.length > 0}

@@ -106,10 +106,10 @@ export function Plan({ onChanged }: { onChanged?: () => void }) {
     <Section title={t('plan.title')}>
       {/* A phone: the ring beside the badge, name and classes line, the nudge and budget full width
           below, so the ring never sits alone in a tall row (issue 1277). From sm the ring is
-          centred against the whole text column, as before. */}
+          centred against the whole text column, as before. Below 360 px the ring is on a row of its own. */}
       <div
         data-testid="plan-card"
-        className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-xl bg-raised p-4 sm:gap-x-6 sm:p-5"
+        className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 rounded-xl bg-raised p-4 max-[22.5rem]:flex max-[22.5rem]:flex-col max-[22.5rem]:items-start sm:gap-x-6 sm:p-5"
       >
         <UsageRing held={plan.classesHeld} limit={plan.limits.classesPerMonth} />
         <div className="flex min-w-0 flex-col gap-2 sm:col-start-2 sm:row-start-1 sm:gap-3">
