@@ -4,7 +4,9 @@ import { confirmUnsubscribe } from '../api/mailPrefs'
 import { AuthCard as Card } from '../components/auth/AuthCard'
 import { errorMessage } from '../api/messages'
 import { useT } from '../i18n/I18n'
-import { Notice, useAction } from '../components/forms'
+import { Notice } from '../components/forms'
+import { UnknownNotice } from '../components/UnknownNotice'
+import { useWrite } from '../hooks/useWrite'
 import { stripFragment } from '../router/Router'
 import { Button } from '../components/ui/button'
 
@@ -31,7 +33,8 @@ export function UnsubscribePage() {
     return read
   })
   const [done, setDone] = useState<'category' | 'all' | null>(null)
-  const action = useAction()
+  // The link stays valid and only ever turns mail off (`auth/mailprefs.py`), so either button may follow either.
+  const write = useWrite({ repeat: true })
 
   if (tokens.category === null && tokens.all === null) {
     return (
@@ -50,26 +53,26 @@ export function UnsubscribePage() {
   }
 
   const choose = (kind: 'category' | 'all', token: string) => {
-    void action.run(
-      async () => {
-        await confirmUnsubscribe(token)
+    void write.send((listener) => confirmUnsubscribe(token, listener), {
+      done: () => {
         setDone(kind)
       },
-      (error) =>
+      describe: (error) =>
         error instanceof ApiError && error.reason === 'link_invalid'
           ? t('unsub.linkInvalid')
           : errorMessage(error),
-    )
+    })
   }
   return (
     <Card title={t('unsub.title')}>
       <p>{t('unsub.intro')}</p>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {write.error ? <Notice kind="error">{write.error}</Notice> : null}
+      {write.unknown ? <UnknownNotice>{[t('unknown.unsubscribe')]}</UnknownNotice> : null}
       <p className="flex flex-wrap gap-2">
         {tokens.category !== null ? (
           <Button
             type="button"
-            disabled={action.busy}
+            disabled={write.busy}
             onClick={() => {
               if (tokens.category !== null) choose('category', tokens.category)
             }}
@@ -80,7 +83,7 @@ export function UnsubscribePage() {
         {tokens.all !== null ? (
           <Button
             type="button"
-            disabled={action.busy}
+            disabled={write.busy}
             onClick={() => {
               if (tokens.all !== null) choose('all', tokens.all)
             }}

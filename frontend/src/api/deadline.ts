@@ -33,6 +33,14 @@ export class OutcomeUnknownError extends Error {
   }
 }
 
+/** Dropped by the page itself, because a newer sign-in or sign-out took its place (`sessionWrites.ts`): nothing to say. */
+export class SupersededError extends Error {
+  constructor() {
+    super('superseded')
+    this.name = 'SupersededError'
+  }
+}
+
 /** Told `true` when an answer is late, and `false` if it then comes. */
 export type Listener = (late: boolean) => void
 

@@ -1,6 +1,7 @@
 import { resolveBrowserLocale } from '../i18n/locales'
 import { captchaField } from './captcha'
-import { get, post } from './client'
+import { get, postListening } from './client'
+import type { Listener } from './deadline'
 import { isObject } from './decode'
 
 // The public side of invite requests (ADR 0033, backend/src/classbeat/auth/invite_request_routes.py).
@@ -21,12 +22,12 @@ export interface InviteRequestInput {
   captchaToken?: string | null
 }
 
-export async function requestInvite(input: InviteRequestInput): Promise<void> {
-  await post('/api/auth/invite-request', {
+export async function requestInvite(input: InviteRequestInput, listener: Listener): Promise<void> {
+  await postListening('/api/auth/invite-request', {
     email: input.email,
     heard_from: input.heardFrom.trim() === '' ? null : input.heardFrom.trim(),
     instructor: input.instructor,
     locale: resolveBrowserLocale(),
     ...captchaField(input.captchaToken),
-  })
+  }, listener)
 }
