@@ -5,7 +5,7 @@ import { Field, Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
 import { WriteUnknown } from '../../components/WriteUnknown'
-import { CELL, newestIds, rowOf, stateTone, useList } from './codesList'
+import { CELL, findRow, newestIds, stateTone, useList } from './codesList'
 import { dayOf, endOfDay, FEATURES, PLANS } from './format'
 import { OneTimeUnknown, type TraceTexts } from './OneTimeUnknown'
 import { Pager } from './Pager'
@@ -29,8 +29,9 @@ export function RedeemCodes({ onCreated }: { onCreated: (code: string) => void }
     list.reload()
   }
   const creating = useOneTimeWrite({ read: () => loadCodes(0), show: newest, guard: true })
-  const target = useRef('')
-  const disabling = useAdminChange({ read: async () => rowOf((await loadCodes(list.offset)).items, target.current) })
+  const target = useRef({ id: '', offset: 0 })
+  const made = useRef(new Set<string>())
+  const disabling = useAdminChange({ read: () => findRow(loadCodes, target.current.offset, target.current.id) })
   const [label, setLabel] = useState('')
   const [plan, setPlan] = useState<string>(PLANS[0].id)
   const [features, setFeatures] = useState<string[]>([])
@@ -57,7 +58,7 @@ export function RedeemCodes({ onCreated }: { onCreated: (code: string) => void }
       maxRedemptions: Number(uses),
       expiresAt,
     }
-    const known = newestIds(list)
+    const known = newestIds(list, made.current)
     void creating.send({
       task: (listener) => createCode(input, listener),
       judge: (page) =>
@@ -66,10 +67,11 @@ export function RedeemCodes({ onCreated }: { onCreated: (code: string) => void }
           : page.items.some((item) => !known.has(item.id) && item.label === input.label)
             ? 'there'
             : 'not',
-      done: (made) => {
+      done: (answer) => {
+        made.current.add(answer.item.id)
         // Only the label that was sent: one typed since is kept.
         setLabel((now) => (now.trim() === input.label ? '' : now))
-        onCreated(made.code)
+        onCreated(answer.code)
         list.reload()
       },
     })
@@ -77,7 +79,7 @@ export function RedeemCodes({ onCreated }: { onCreated: (code: string) => void }
 
   const disable = (id: string) => {
     if (disabling.busy) return
-    target.current = id
+    target.current = { id, offset: list.shown }
     void disabling
       .send((listener) => disableCode(id, listener), {
         about: id,

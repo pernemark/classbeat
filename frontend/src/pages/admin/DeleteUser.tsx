@@ -10,7 +10,10 @@ import { adminText } from './noAnswerTexts'
 import { isReason } from './StepUp'
 import { useAdminChange } from './useAdminChange'
 
-const TEXTS = { lost: () => adminText('unknown.admin.deleteUser.lost') }
+const TEXTS = {
+  late: (params: Record<string, string>) => adminText('unknown.admin.deleteUser.late', params),
+  lost: () => adminText('unknown.admin.deleteUser.lost'),
+}
 
 async function accountIsThere(userId: string): Promise<boolean> {
   try {

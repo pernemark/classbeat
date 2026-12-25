@@ -56,7 +56,8 @@ export function InviteRequests() {
   const [state, setState] = useState<RequestState>('pending')
   const [offset, setOffset] = useState(0)
   const [approving, setApproving] = useState<InviteRequest | null>(null)
-  const [issued, setIssued] = useState<Issued | null>(null)
+  // Each one until it is closed: an answer that comes late must not take another code off the screen.
+  const [issued, setIssued] = useState<Issued[]>([])
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirming, setConfirming] = useState<InviteRequest[] | null>(null)
   const [note, setNote] = useState<DeclineNote | null>(null)
@@ -88,7 +89,7 @@ export function InviteRequests() {
     },
     onIssued: (made) => {
       closeForm(made.request.id)
-      setIssued(made)
+      setIssued((now) => [made, ...now])
       refresh()
     },
   })
@@ -103,16 +104,17 @@ export function InviteRequests() {
   const chosen = (rows ?? []).filter((r) => selected.has(r.id)).slice(0, DECLINE_MAX)
   return (
     <div className="flex flex-col gap-4">
-      {issued !== null ? (
+      {issued.map((made) => (
         <OneTimeCode
-          shown={{ what: 'invite', code: issued.code }}
+          key={made.code}
+          shown={{ what: 'invite', code: made.code }}
           onDone={() => {
-            setIssued(null)
+            setIssued((now) => now.filter((other) => other.code !== made.code))
           }}
         >
-          <p className="m-0 mb-3">{deliveryNote(issued)}</p>
+          <p className="m-0 mb-3">{deliveryNote(made)}</p>
         </OneTimeCode>
-      ) : null}
+      ))}
       <OneTimeUnknown write={approval} texts={APPROVAL_TEXTS} params={approval.params} />
       {approving !== null ? (
         <ApproveRequest

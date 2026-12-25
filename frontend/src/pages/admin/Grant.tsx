@@ -5,15 +5,20 @@ import { SelectField } from '../../components/classes/fields'
 import { Field, Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { WriteUnknown } from '../../components/WriteUnknown'
-import { useT } from '../../i18n/I18n'
 import { adminText } from './noAnswerTexts'
 import { endOfDay, FEATURES, PLANS } from './format'
 import { isSameGrant } from './grantMatch'
 import { useAdminChange } from './useAdminChange'
 
+interface Sent {
+  input: GrantInput
+  /** The entitlements there were before it. */
+  before: Set<string>
+}
+
 /**
- * Grants a plan or features. Every send makes another entitlement, so one with no answer is looked for
- * before the same may be sent again, and looked for once more when it is (`backend/.../admin/users.py`).
+ * Grants a plan or features. Every send makes another entitlement, so after one with no answer the page
+ * looks for it before it sends any grant (`backend/.../admin/users.py`).
  */
 export function Grant({
   userId,
@@ -28,15 +33,16 @@ export function Grant({
 }) {
   const read = () => getUser(userId)
   const action = useAdminChange({ read, show: onSeen, sure: true })
-  /** What was sent with no answer yet or none at all, and the entitlements there were before it. */
-  const open = useRef(new Map<string, ReadonlySet<string>>())
+  /** Sent, and not known to have arrived. */
+  const doubted = useRef(new Set<Sent>())
+  /** Entitlements seen after a grant: the list on screen may not hold them yet. */
+  const known = useRef(new Set<string>())
   const [plan, setPlan] = useState<string>(PLANS[0].id)
   const [features, setFeatures] = useState<string[]>([])
   const [ends, setEnds] = useState('')
   const [note, setNote] = useState('')
-  /** A second try found the first one there and sent nothing. */
+  /** An earlier one was found there, so this one was not sent. */
   const [found, setFound] = useState(false)
-  const t = useT()
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -48,35 +54,46 @@ export function Grant({
       endsAt: ends === '' ? null : endOfDay(ends),
       note: note.trim() === '' ? null : note.trim(),
     }
-    const about = JSON.stringify(input)
-    const again = open.current.has(about)
-    const before = open.current.get(about) ?? new Set(entitlements.map((item) => item.id))
-    open.current.set(about, before)
+    const mine: Sent = { input, before: new Set([...entitlements.map((item) => item.id), ...known.current]) }
+    let earlier: Sent | undefined
+    let looked: Entitlement[] = []
     setFound(false)
-    const went = (seen: UserDetail) => isSameGrant(seen.entitlements, input, before)
     void action
       .send(
         async (listener) => {
-          // The earlier one may have arrived after it was looked for.
-          if (again && went(await read())) return null
+          // Any grant waits for a look at those with no answer, whatever was edited since.
+          if (doubted.current.size > 0) {
+            looked = (await read()).entitlements
+            earlier = [...doubted.current].find((one) => isSameGrant(looked, one.input, one.before))
+            if (earlier !== undefined) return null
+          }
+          doubted.current.add(mine)
           return grantEntitlement(userId, input, listener)
         },
         {
-          about,
-          went,
-          done: (answer) => {
-            setFound(again && answer === null)
-            open.current.delete(about)
-            // Only what was sent is cleared: what was typed since is kept.
-            setNote((now) => (now.trim() === (input.note ?? '') ? '' : now))
-            setEnds((now) => (now === ends ? '' : now))
-            setFeatures((now) => (now === features ? [] : now))
+          about: JSON.stringify(input),
+          went: (seen) => isSameGrant(seen.entitlements, input, mine.before),
+          done: (answer, seen) => {
+            setFound(earlier !== undefined)
+            doubted.current.delete(mine)
+            if (earlier !== undefined) doubted.current.delete(earlier)
+            for (const item of seen?.entitlements ?? looked) known.current.add(item.id)
+            if (answer !== null) {
+              known.current.add(answer.id)
+              for (const one of doubted.current) one.before.add(answer.id)
+            }
+            // Only what is there is cleared: another grant in the form, or what was typed since, is kept.
+            if (earlier === undefined || JSON.stringify(earlier.input) === JSON.stringify(input)) {
+              setNote((now) => (now.trim() === (input.note ?? '') ? '' : now))
+              setEnds((now) => (now === ends ? '' : now))
+              setFeatures((now) => (now === features ? [] : now))
+            }
             onGranted()
           },
         },
       )
       .then((sent) => {
-        if (sent === 'refused' && !again) open.current.delete(about)
+        if (sent === 'refused') doubted.current.delete(mine)
       })
   }
 
@@ -84,7 +101,7 @@ export function Grant({
     <form onSubmit={submit} className="mb-4 flex flex-col gap-2" aria-label="Grant">
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
       <WriteUnknown write={action} texts={{ lost: () => adminText('unknown.admin.grant.lost') }}>
-        {found ? <Notice kind="success">{t('unknown.write.went')}</Notice> : null}
+        {found ? <Notice kind="success">{adminText('unknown.admin.grant.there')}</Notice> : null}
       </WriteUnknown>
       <SelectField
         label="Plan"

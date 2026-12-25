@@ -20,7 +20,8 @@ export function stateTone(state: string): 'ok' | 'neutral' | 'bad' {
 
 export function useList<T>(load: (offset: number, signal?: AbortSignal) => Promise<{ items: T[]; nextOffset: number | null }>) {
   const onMfaRequired = useMfaRequired()
-  const [items, setItems] = useState<T[] | null>(null)
+  // With the offset the server answered for: while another page loads, they are still of the old one.
+  const [page, setPage] = useState<{ items: T[] | null; offset: number }>({ items: null, offset: 0 })
   const [nextOffset, setNextOffset] = useState<number | null>(null)
   const [offset, setOffset] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -31,7 +32,7 @@ export function useList<T>(load: (offset: number, signal?: AbortSignal) => Promi
     load(offset, controller.signal).then(
       (found) => {
         setError(null)
-        setItems(found.items)
+        setPage({ items: found.items, offset })
         setNextOffset(found.nextOffset)
       },
       (caught: unknown) => {
@@ -48,17 +49,26 @@ export function useList<T>(load: (offset: number, signal?: AbortSignal) => Promi
   const reload = useCallback(() => {
     setRound((n) => n + 1)
   }, [])
-  return { items, nextOffset, offset, setOffset, error, reload }
+  return { items: page.items, shown: page.offset, nextOffset, offset, setOffset, error, reload }
 }
 
-/** The ids on screen, when they are the newest ones: what a new row is told apart from. */
-export function newestIds(list: { items: { id: string }[] | null; offset: number }): ReadonlySet<string> | null {
-  return list.offset === 0 && list.items !== null ? new Set(list.items.map((item) => item.id)) : null
+/** The ids a new row is told apart from: the newest page as the server answered it, and those made here. */
+export function newestIds(list: { items: { id: string }[] | null; shown: number }, made: ReadonlySet<string>): ReadonlySet<string> | null {
+  return list.shown === 0 && list.items !== null ? new Set([...list.items.map((item) => item.id), ...made]) : null
 }
 
-/** The row on the page shown; one that is not there any more says nothing about it, so that is a failed read. */
-export function rowOf<T extends { id: string }>(items: readonly T[], id: string): T {
-  const row = items.find((item) => item.id === id)
-  if (row === undefined) throw new Error('row not on this page')
-  return row
+/** The row, on the page it was on or a later one: newer rows push it down, never up. */
+export async function findRow<T extends { id: string }>(
+  load: (offset: number) => Promise<{ items: T[]; nextOffset: number | null }>,
+  from: number,
+  id: string,
+): Promise<T> {
+  let offset: number | null = from
+  while (offset !== null) {
+    const page: { items: T[]; nextOffset: number | null } = await load(offset)
+    const row = page.items.find((item) => item.id === id)
+    if (row !== undefined) return row
+    offset = page.nextOffset
+  }
+  throw new Error('row not found')
 }

@@ -273,7 +273,7 @@ describe('grant an entitlement, with no answer', () => {
     rows = [older, granted]
     await click('Grant')
     expect(sent()).toBe(1)
-    expect(screen.getByText(en['unknown.write.went'])).toBeInTheDocument()
+    expect(screen.getByText(ADMIN_TEXTS['unknown.admin.grant.there'])).toBeInTheDocument()
     quiet()
   })
 
@@ -344,7 +344,7 @@ describe('delete an account, with no answer', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     await late()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(said()).toHaveTextContent('had not gone through')
+    expect(said()).toHaveTextContent(text('unknown.admin.deleteUser.late', { check: 'Check again' }))
   })
 })
 
