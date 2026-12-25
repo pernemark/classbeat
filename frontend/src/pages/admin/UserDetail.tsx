@@ -1,24 +1,18 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import {
-  adminError,
-  deleteUser,
-  disableUser,
-  dollars,
-  enableUser,
-  getUser,
-  grantEntitlement,
-  revokeEntitlement,
-  type UserDetail as Detail,
-} from '../../api/admin'
-import { SelectField } from '../../components/classes/fields'
-import { Field, Notice, Section, useAction } from '../../components/forms'
+import { useCallback, useEffect, useState } from 'react'
+import { adminError, dollars, getUser, type UserDetail as Detail } from '../../api/admin'
+import { disableUser, enableUser, revokeEntitlement } from '../../api/adminUserWrites'
+import type { Listener } from '../../api/deadline'
+import { Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
-import { Link, useRouter } from '../../router/Router'
-import { dayOf, endOfDay, FEATURES, PLANS, sourceLabel } from './format'
+import { WriteUnknown } from '../../components/WriteUnknown'
+import { Link } from '../../router/Router'
+import { dayOf, sourceLabel } from './format'
 import { Credits } from './Credits'
-import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
+import { DeleteUser } from './DeleteUser'
+import { Grant } from './Grant'
+import { isReason, useMfaRequired } from './StepUp'
+import { useAdminChange } from './useAdminChange'
 
 /**
  * One user (ADR 0011 section 6): plan and usage, entitlements with grant and revoke, the credit
@@ -28,12 +22,13 @@ import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
  */
 export function UserDetail({ userId }: { userId: string }) {
   const onMfaRequired = useMfaRequired()
-  const write = useAdminWrite()
-  const action = useAction()
   const [user, setUser] = useState<Detail | null>(null)
   const [missing, setMissing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [round, setRound] = useState(0)
+  const readUser = () => getUser(userId)
+  const status = useAdminChange({ read: readUser, show: setUser })
+  const revoke = useAdminChange({ read: readUser, show: setUser })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,8 +53,16 @@ export function UserDetail({ userId }: { userId: string }) {
     setRound((n) => n + 1)
   }, [])
 
-  const change = (task: () => Promise<unknown>) => {
-    void action.run(() => write(task), adminError).then(reload)
+  const change = (
+    action: typeof status,
+    about: string,
+    task: (listener: Listener) => Promise<void>,
+    went: (seen: Detail) => boolean,
+    already?: (error: unknown, doubt: boolean) => boolean,
+  ) => {
+    void action.send(task, { about, went, already, done: reload }).then((sent) => {
+      if (sent === 'refused') reload() // the page may be out of date
+    })
   }
 
   if (missing) {
@@ -92,7 +95,8 @@ export function UserDetail({ userId }: { userId: string }) {
           {user.classesHeld} of {user.classesLimit} classes this month, {dollars(user.costMicros)} model cost. Joined{' '}
           {dayOf(user.createdAt)}.
         </p>
-        {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+        {status.error !== null ? <Notice kind="error">{status.error}</Notice> : null}
+        <WriteUnknown write={status} />
         {isAdmin ? (
           <p className="text-muted">Admins can only be disabled or deleted from the command line.</p>
         ) : (
@@ -100,9 +104,9 @@ export function UserDetail({ userId }: { userId: string }) {
             {user.disabledAt === null ? (
               <Button
                 variant="secondary"
-                disabled={action.busy}
+                disabled={status.busy}
                 onClick={() => {
-                  change(() => disableUser(user.id))
+                  change(status, 'disable', (l) => disableUser(user.id, l), (seen) => seen.disabledAt !== null)
                 }}
               >
                 Disable account
@@ -110,9 +114,9 @@ export function UserDetail({ userId }: { userId: string }) {
             ) : (
               <Button
                 variant="secondary"
-                disabled={action.busy}
+                disabled={status.busy}
                 onClick={() => {
-                  change(() => enableUser(user.id))
+                  change(status, 'enable', (l) => enableUser(user.id, l), (seen) => seen.disabledAt === null)
                 }}
               >
                 Enable account
@@ -123,7 +127,9 @@ export function UserDetail({ userId }: { userId: string }) {
         )}
       </Section>
       <Section title="Entitlements">
-        <Grant userId={user.id} onGranted={reload} />
+        <Grant userId={user.id} entitlements={user.entitlements} onGranted={reload} onSeen={setUser} />
+        {revoke.error !== null ? <Notice kind="error">{revoke.error}</Notice> : null}
+        <WriteUnknown write={revoke} />
         {user.entitlements.length === 0 ? <p className="text-muted">None.</p> : null}
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {user.entitlements.map((item) => (
@@ -139,9 +145,16 @@ export function UserDetail({ userId }: { userId: string }) {
               {item.revokedAt === null ? (
                 <Button
                   variant="ghost"
-                  disabled={action.busy}
+                  disabled={revoke.busy}
                   onClick={() => {
-                    change(() => revokeEntitlement(user.id, item.id))
+                    change(
+                      revoke,
+                      item.id,
+                      (l) => revokeEntitlement(user.id, item.id, l),
+                      (seen) => seen.entitlements.some((e) => e.id === item.id && e.revokedAt !== null),
+                      // Revoked already: by the earlier send of this, for all the page knows.
+                      (error, doubt) => doubt && isReason(error, 409, 'already_revoked'),
+                    )
                   }}
                 >
                   Revoke
@@ -164,157 +177,5 @@ export function UserDetail({ userId }: { userId: string }) {
         </ul>
       </Section>
     </div>
-  )
-}
-
-function Grant({ userId, onGranted }: { userId: string; onGranted: () => void }) {
-  const write = useAdminWrite()
-  const action = useAction()
-  const [plan, setPlan] = useState<string>(PLANS[0].id)
-  const [features, setFeatures] = useState<string[]>([])
-  const [ends, setEnds] = useState('')
-  const [note, setNote] = useState('')
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    const planId = plan === '' ? null : plan
-    if (planId === null && features.length === 0) return
-    const endsAt = ends === '' ? null : endOfDay(ends)
-    void action
-      .run(
-        () =>
-          write(() =>
-            grantEntitlement(userId, { planId, features, endsAt, note: note.trim() === '' ? null : note.trim() }),
-          ),
-        adminError,
-      )
-      .then((granted) => {
-        if (granted !== undefined) {
-          setNote('')
-          setEnds('')
-          setFeatures([])
-          onGranted()
-        }
-      })
-  }
-
-  return (
-    <form onSubmit={submit} className="mb-4 flex flex-col gap-2" aria-label="Grant">
-      {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
-      <SelectField
-        label="Plan"
-        value={plan}
-        onChange={(e) => {
-          setPlan(e.target.value)
-        }}
-      >
-        {PLANS.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.name}
-          </option>
-        ))}
-        <option value="">No plan (features only)</option>
-      </SelectField>
-      {FEATURES.map((item) => (
-        <label key={item.id} className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={features.includes(item.id)}
-            onChange={(e) => {
-              const on = e.target.checked
-              setFeatures((now) => (on ? [...now, item.id] : now.filter((f) => f !== item.id)))
-            }}
-          />
-          {item.name}
-        </label>
-      ))}
-      <Field
-        label="Ends on (optional)"
-        type="date"
-        value={ends}
-        onChange={(e) => {
-          setEnds(e.target.value)
-        }}
-      />
-      <Field
-        label="Note (optional, admins only)"
-        maxLength={200}
-        value={note}
-        onChange={(e) => {
-          setNote(e.target.value)
-        }}
-      />
-      <div>
-        <Button type="submit" disabled={action.busy || (plan === '' && features.length === 0)}>
-          Grant
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-/** Delete with the account's email typed to confirm. The typed text goes only in the request body. */
-function DeleteUser({ userId, email }: { userId: string; email: string }) {
-  const write = useAdminWrite()
-  const action = useAction()
-  const { navigate } = useRouter()
-  const [open, setOpen] = useState(false)
-  const [typed, setTyped] = useState('')
-  const matches = typed.trim().toLowerCase() === email.trim().toLowerCase()
-
-  const close = (next: boolean) => {
-    setOpen(next)
-    if (!next) {
-      setTyped('')
-      action.clear()
-    }
-  }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!matches) return
-    const confirmation = typed
-    setTyped('')
-    void action
-      .run(async () => {
-        await write(() => deleteUser(userId, confirmation))
-        return true
-      }, adminError)
-      .then((deleted) => {
-        if (deleted === true) navigate('/admin/users')
-      })
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogTrigger asChild>
-        <Button variant="danger">Delete account</Button>
-      </DialogTrigger>
-      {open ? (
-        <DialogContent aria-describedby="delete-user-description">
-          <DialogTitle>Delete this account?</DialogTitle>
-          <DialogDescription id="delete-user-description">
-            This deletes the account and everything it owns: classes, plans and connections. It cannot be undone.
-            Type the account&rsquo;s email to confirm.
-          </DialogDescription>
-          {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
-          <form onSubmit={submit}>
-            <Field
-              label="Email"
-              type="email"
-              autoComplete="off"
-              spellCheck={false}
-              value={typed}
-              onChange={(e) => {
-                setTyped(e.target.value)
-              }}
-            />
-            <Button type="submit" variant="danger" disabled={!matches || action.busy}>
-              Delete for good
-            </Button>
-          </form>
-        </DialogContent>
-      ) : null}
-    </Dialog>
   )
 }
