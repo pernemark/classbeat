@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 
 from classbeat.auth.accounts import grant_admin_if_listed
 from classbeat.auth.captcha import require_captcha
-from classbeat.auth.cookies import clear_session_cookie, set_device_cookie, set_session_cookie
+from classbeat.auth.cookies import set_device_cookie, set_session_cookie
 from classbeat.auth.deps import (
     current_session,
     request_client_mark,
@@ -205,8 +205,7 @@ async def reauthenticate(
                 mark=request_client_mark(request, ip),
             )
             await record_event(db, "reauth", user_id=ctx.user_id, ip=ip)
-    except SessionGone:
-        clear_session_cookie(response)
+    except SessionGone:  # the cookie stays: a parallel rotation may have set a newer one (#1685)
         raise HTTPException(status_code=401, detail={"reason": "not_authenticated"}) from None
     set_session_cookie(response, issued)
     return Done()

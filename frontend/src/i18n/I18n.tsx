@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -12,6 +13,7 @@ import type { CatalogueKey } from './en'
 import {
   clearStoredLocale,
   DEFAULT_LOCALE,
+  holdEnglish,
   initialLocale,
   isLocale,
   resolveBrowserLocale,
@@ -85,6 +87,25 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
     [ready, setLocale, showLocale],
   )
   return <Context value={value}>{children}</Context>
+}
+
+const english: TFunction = (key, params) => translate(DEFAULT_LOCALE, key, params)
+
+/**
+ * A part of the page that is English for every user: `useT`, `t` and `format` inside it. The user's
+ * language is neither changed nor saved, so links and the URL follow it as before. A dialog is drawn
+ * outside this element and needs its own `lang="en"`.
+ */
+export function EnglishOnly({ children }: { children: ReactNode }) {
+  const parent = useContext(Context)
+  const value = useMemo<I18n>(() => ({ ...parent, t: english }), [parent])
+  // Before any effect of the children, so before anything they read or send can be answered.
+  useLayoutEffect(holdEnglish, [])
+  return (
+    <Context value={value}>
+      <div lang="en">{children}</div>
+    </Context>
+  )
 }
 
 export function useT(): TFunction {

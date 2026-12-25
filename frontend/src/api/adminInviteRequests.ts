@@ -1,4 +1,6 @@
-import { get, post } from './client'
+import { adminWrite } from './admin'
+import { get } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { count, flag, list, object, optionalText, strings, text, optionalCount, type JsonObject } from './decode'
 
 // The admin Invite requests screen (ADR 0033; backend/src/classbeat/admin/invite_requests.py,
@@ -94,7 +96,7 @@ export interface ApproveInput {
   sendEmail: boolean
 }
 
-export async function approveInviteRequest(id: string, input: ApproveInput): Promise<Issued> {
+export async function approveInviteRequest(id: string, input: ApproveInput, listener: Listener): Promise<Issued> {
   const body: JsonObject = {
     expires_days: input.expiresDays,
     send_email: input.sendEmail,
@@ -103,17 +105,20 @@ export async function approveInviteRequest(id: string, input: ApproveInput): Pro
     body.plan_id = input.planId
     body.grant_days = input.grantDays
   }
-  const answer = object(await post(`${BASE}/${encodeURIComponent(id)}/approve`, body), 'issued')
-  const email = answer.email
-  return {
-    code: text(answer, 'code'),
-    request: decodeRequest(answer.request),
-    email: email === 'queued' || email === 'mail_off' ? email : 'not_requested',
-  }
+  const sent = await adminWrite('POST', `${BASE}/${encodeURIComponent(id)}/approve`, listener, body)
+  return readAnswer(sent, (value) => {
+    const answer = object(value, 'issued')
+    const email = answer.email
+    return {
+      code: text(answer, 'code'),
+      request: decodeRequest(answer.request),
+      email: email === 'queued' || email === 'mail_off' ? email : 'not_requested',
+    }
+  })
 }
 
-export async function declineInviteRequest(id: string): Promise<InviteRequest> {
-  return decodeRequest(await post(`${BASE}/${encodeURIComponent(id)}/decline`))
+export async function declineInviteRequest(id: string, listener: Listener): Promise<InviteRequest> {
+  return readAnswer(await adminWrite('POST', `${BASE}/${encodeURIComponent(id)}/decline`, listener), decodeRequest)
 }
 
 export interface Declined {
@@ -123,7 +128,21 @@ export interface Declined {
 }
 
 /** Declines up to `DECLINE_MAX` requests at once (one audited transaction each on the server). */
-export async function declineInviteRequests(ids: string[]): Promise<Declined> {
-  const answer = object(await post(`${BASE}/decline`, { ids }), 'declined')
-  return { declined: strings(answer, 'declined'), skipped: strings(answer, 'skipped') }
+export async function declineInviteRequests(ids: string[], listener: Listener): Promise<Declined> {
+  return readAnswer(await adminWrite('POST', `${BASE}/decline`, listener, { ids }), (value) => {
+    const answer = object(value, 'declined')
+    return { declined: strings(answer, 'declined'), skipped: strings(answer, 'skipped') }
+  })
+}
+
+/** Which of these requests are still waiting, over every page of the pending queue. */
+export async function stillPending(ids: readonly string[]): Promise<Set<string>> {
+  const found = new Set<string>()
+  let offset: number | null = 0
+  while (offset !== null) {
+    const page: RequestPage = await listInviteRequests('pending', offset, DECLINE_MAX)
+    for (const request of page.requests) if (ids.includes(request.id)) found.add(request.id)
+    offset = page.nextOffset
+  }
+  return found
 }
