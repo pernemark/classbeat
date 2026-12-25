@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { getClass, type ClassSummary } from '../api/classes'
-import { OutcomeUnknownError, untilLate } from '../api/deadline'
+import { OutcomeUnknownError, SupersededError, untilLate, type Listener } from '../api/deadline'
 import { designFromInterpretation, getInterpretation, rereadClass, type RereadBody } from '../api/interpret'
 import type { InterpretationItem } from '../api/interpretationItems'
 import { getJob } from '../api/jobs'
@@ -9,6 +9,7 @@ import { NO_EXTRAS, type ReadingExtras } from '../api/readingExtras'
 import { heldNeed, type Need } from '../lib/planUpgrade'
 import { recallRequest } from '../lib/startRequest'
 import { slowPollGate } from '../lib/readState'
+import { usePageLeft } from './usePageLeft'
 
 export type HandoffPhase = 'idle' | 'reading' | 'confirm' | 'choose' | 'starting' | 'refused' | 'failed' | 'error'
 
@@ -100,6 +101,7 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
   // Read inside the polling loop: the page reloads the class while it waits, and the loop must not restart.
   const stillReading = useRef(interpreting)
   const reloadRef = useRef(reload)
+  const leaving = usePageLeft()
   useEffect(() => {
     stillReading.current = interpreting
     reloadRef.current = reload
@@ -111,6 +113,11 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
     let timer: ReturnType<typeof setTimeout> | undefined
     const slow = slowPollGate()
     let lost = false
+    // Kept back when the page was left, not when only this effect runs again: the instructor still wants it.
+    const left = leaving()
+    const still = () => {
+      if (left()) throw new SupersededError()
+    }
     const step = async () => {
       try {
         const found = await getInterpretation(classId, abort.signal)
@@ -170,7 +177,7 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
         } else {
           setPhase('starting')
           setUnanswered(false)
-          await untilLate((listener) => designFromInterpretation(classId, confirmed.current, false, listener))
+          await untilLate((listener) => designFromInterpretation(classId, confirmed.current, false, listener), still)
           if (abort.signal.aborted) return
           setPhase('idle')
           reloadRef.current()
@@ -211,7 +218,7 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
       abort.abort()
       clearTimeout(timer)
     }
-  }, [active, classId, round])
+  }, [active, classId, round, leaving])
 
   const retry = useCallback(() => {
     setPhase('reading')
@@ -232,6 +239,7 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
   const reread = useCallback(
     (body: RereadBody, refused: (error: unknown) => void): Promise<unknown> => {
       const mine = ++rereads.current
+      const left = leaving()
       return new Promise((resolve) => {
         let taken = false
         let unanswered = false
@@ -257,16 +265,20 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
           if (!taken) unanswered = true
           resolve(new OutcomeUnknownError())
         }
-        rereadClass(classId, body, (late) => {
+        const listener: Listener = (late) => {
           if (late) void look()
-        }).then(take, (error: unknown) => {
+        }
+        listener.still = () => {
+          if (left() || mine !== rereads.current) throw new SupersededError()
+        }
+        rereadClass(classId, body, listener).then(take, (error: unknown) => {
           if (error instanceof OutcomeUnknownError) void look()
           else if (!unanswered) resolve(error)
           else if (!taken && mine === rereads.current) refused(error)
         })
       })
     },
-    [classId],
+    [classId, leaving],
   )
   const confirmation =
     active && phase === 'confirm' && interpretJobId !== null

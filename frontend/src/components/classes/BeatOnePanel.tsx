@@ -59,7 +59,7 @@ export function BeatOnePanel({
     setView(summary.beatOne)
   }
   // Every change sets or clears a value (`api/beatOneCalls.ts`). With no answer the class is read, and shown.
-  const change = useCheckedWrite<BeatOne>({ read: async () => (await getClass(summary.id)).beatOne, show: setView })
+  const change = useCheckedWrite<BeatOne>({ read: async () => (await getClass(summary.id)).beatOne, show: setView, holdBack: 'left' })
   const apply = useStart()
   useDoubtReload(apply, onReload)
   const revisionId = view.revisionId

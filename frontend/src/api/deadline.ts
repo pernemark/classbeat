@@ -92,12 +92,15 @@ export async function withDeadline<T>(
 /**
  * For a page that asks again by itself what became of a write (a poll): runs `task` with a listener and
  * rejects with `OutcomeUnknownError` as soon as the answer is late. The request goes on; its answer is dropped.
+ * `still`: see `Listener`.
  */
-export function untilLate<T>(task: (listener: Listener) => Promise<T>): Promise<T> {
+export function untilLate<T>(task: (listener: Listener) => Promise<T>, still?: () => void): Promise<T> {
   return new Promise((resolve, reject) => {
-    task((late) => {
+    const listener: Listener = (late) => {
       if (late) reject(new OutcomeUnknownError())
-    }).then(resolve, reject)
+    }
+    listener.still = still
+    task(listener).then(resolve, reject)
   })
 }
 

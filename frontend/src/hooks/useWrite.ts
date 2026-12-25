@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../api/messages'
 import { OutcomeUnknownError, SupersededError, type Listener } from '../api/deadline'
 import { useAction } from '../components/forms'
-import { splitPath } from '../router/paths'
+import { usePageLeft } from './usePageLeft'
 
 export interface WriteOptions {
   /**
@@ -50,9 +50,6 @@ export type Sent = 'done' | 'refused' | 'unknown' | 'stale' | 'shut'
 
 type State = 'idle' | 'waiting' | 'late' | 'lost'
 
-/** The page in the address, whatever its language. */
-const pageNow = () => splitPath(window.location.pathname).path
-
 const isLost = (error: unknown) => error instanceof OutcomeUnknownError
 
 /**
@@ -68,8 +65,7 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
   const shut = useRef(false)
   const attempt = useRef(0)
   const mounted = useRef(true)
-  /** The page that was in the address when this part went away. */
-  const goneTo = useRef('')
+  const leaving = usePageLeft()
   /** The outcome of the last send is unknown now; and whether that was ever so when another was sent. */
   const unsettled = useRef(false)
   const doubt = useRef(false)
@@ -83,7 +79,6 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
     mounted.current = true
     return () => {
       mounted.current = false
-      goneTo.current = pageNow()
     }
   }, [])
 
@@ -95,8 +90,7 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
       unsettled.current = false
       const mine = ++attempt.current
       const current = () => mine === attempt.current && mounted.current
-      const page = pageNow()
-      const left = () => !mounted.current && (goneTo.current !== page || pageNow() !== page)
+      const left = leaving()
       const turn = () => {
         if (!current()) throw new SupersededError()
       }
@@ -171,7 +165,7 @@ export function useWrite({ repeat = false, isUnknown = isLost, holdBack }: Write
       )
       return result
     },
-    [run, repeat, holdBack],
+    [run, repeat, holdBack, leaving],
   )
 
   /** The page found out by itself what became of the write: it is over, and an answer that still comes is stale. */

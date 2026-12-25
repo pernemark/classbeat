@@ -17,7 +17,7 @@ const isMoved = (error: unknown) => error instanceof ApiError && error.reason ==
  * `error` holds the text of an unknown outcome too, for the pages that show nothing else of this hook.
  */
 export function useUseRevision(classId: string, reload: () => void, onDone: () => void) {
-  const write = useWrite({ repeat: true })
+  const write = useWrite({ repeat: true, holdBack: 'left' })
   const { verdict, look, forget } = useLook<string | null, 'not'>(async () => (await getClass(classId)).currentRevisionId)
   const use = (revision: RevisionSummary) => {
     const picked = () => {
