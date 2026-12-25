@@ -1,4 +1,5 @@
-import { del, get, post, request } from './client'
+import { get, listening, postGivingUp, request } from './client'
+import { ANSWER_TIMEOUT_MS, PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
 import { DecodeError, flag, list, object, optionalText, text } from './decode'
 
 // Provider connections (ADR 0004, backend/src/classbeat/connections/routes.py). Statuses and
@@ -47,13 +48,18 @@ export async function getConnections(): Promise<Connection[]> {
   return list(body, 'connections').map(decodeConnection)
 }
 
+/** What a connect answers with a 5xx when the sign-in was not stored (`failure_response`, connections/routes.py). */
+const NOT_STORED = ['upstream_unavailable', 'key_unavailable', 'unknown'] as const
+
 /** Sends the MOWL email and password once, in the JSON body (never the URL). */
-export async function connectMowl(email: string, password: string): Promise<Connection> {
-  return decodeConnection(await post('/api/connections/mowl', { email, password }))
+export async function connectMowl(email: string, password: string, listener: Listener): Promise<Connection> {
+  const body = { email, password }
+  const answer = await listening('POST', '/api/connections/mowl', listener, { body, refusals: NOT_STORED })
+  return readAnswer(answer, decodeConnection)
 }
 
-export async function disconnectMowl(): Promise<void> {
-  await del('/api/connections/mowl')
+export async function disconnectMowl(listener: Listener): Promise<void> {
+  await listening('DELETE', '/api/connections/mowl', listener)
 }
 
 // Connect MOWL by scanning a QR code with the MOWL phone app (ADR 0024). The ticket id is
@@ -79,9 +85,12 @@ export interface MowlQrStatus {
 const QR = '/api/connections/mowl/qr'
 const QR_STATES: readonly MowlQrState[] = ['waiting', 'connected', 'expired', 'failed', 'cancelled']
 
-/** A new code. Its image must be our own QR route for that ticket: nothing else is ever shown. */
+/**
+ * A new code. Its image must be our own QR route for that ticket: nothing else is ever shown. The server
+ * asks MOWL for it. One that never arrives is no use to anybody, and ends by itself (`mowl_qr.py`).
+ */
 export async function startMowlQr(): Promise<MowlQrTicket> {
-  const body = object(await post(QR), 'qr ticket')
+  const body = object(await postGivingUp(QR, {}, undefined, PROVIDER_READ_TIMEOUT_MS), 'qr ticket')
   const ticketId = text(body, 'ticket_id')
   const image = text(body, 'image')
   if (!/^[A-Za-z0-9_-]+$/.test(ticketId) || image !== `${QR}/${ticketId}/image`) {
@@ -103,18 +112,20 @@ export async function mowlQrStatus(ticketId: string): Promise<MowlQrStatus> {
 }
 
 export async function cancelMowlQr(ticketId: string): Promise<void> {
-  await del(`${QR}/${encodeURIComponent(ticketId)}`)
+  await request('DELETE', `${QR}/${encodeURIComponent(ticketId)}`, { timeoutMs: ANSWER_TIMEOUT_MS })
 }
 
-/** The connections and the Swedebeat access block; an answer without the block means off. */
-export async function getConnectionsView(): Promise<{
+export interface ConnectionsAnswer {
   connections: Connection[]
   swedebeat: SwedebeatAccess
   /** Whether the page may offer "Scan with the MOWL app" (ADR 0024); an answer without it means off. */
   mowlQrEnabled: boolean
   /** The effective `composer_flow` flag (ADR 0038 section 2); an answer without it means off. */
   composerFlow: boolean
-}> {
+}
+
+/** The connections and the Swedebeat access block; an answer without the block means off. */
+export async function getConnectionsView(): Promise<ConnectionsAnswer> {
   const body = object(await get('/api/connections'), 'connections')
   const access = body.swedebeat === undefined ? null : object(body.swedebeat, 'swedebeat')
   return {
@@ -140,18 +151,28 @@ export async function connectSwedebeat(
   email: string,
   password: string,
   force: boolean,
+  listener: Listener,
 ): Promise<Connection> {
-  return decodeConnection(await post('/api/connections/swedebeat', { email, password, force }))
+  const body = { email, password, force }
+  const refusals = [...NOT_STORED, 'app_key_unavailable']
+  const answer = await listening('POST', '/api/connections/swedebeat', listener, { body, refusals })
+  return readAnswer(answer, decodeConnection)
 }
 
-export async function disconnectSwedebeat(): Promise<void> {
-  await del('/api/connections/swedebeat')
+export async function disconnectSwedebeat(listener: Listener): Promise<void> {
+  await listening('DELETE', '/api/connections/swedebeat', listener)
 }
 
-/** Stores the user's "I use Swedebeat" preference (#525); returns what the server stored. */
+/**
+ * Stores the user's "I use Swedebeat" preference (#525); returns what the server stored. It only says
+ * whether Swedebeat is offered, and storing it twice is the same: given up at the deadline.
+ */
 export async function setSwedebeatPreference(usesSwedebeat: boolean): Promise<boolean> {
   const body = object(
-    await request('PUT', '/api/connections/swedebeat/preference', { body: { uses_swedebeat: usesSwedebeat } }),
+    await request('PUT', '/api/connections/swedebeat/preference', {
+      body: { uses_swedebeat: usesSwedebeat },
+      timeoutMs: ANSWER_TIMEOUT_MS,
+    }),
     'preference',
   )
   return flag(body, 'uses_swedebeat')

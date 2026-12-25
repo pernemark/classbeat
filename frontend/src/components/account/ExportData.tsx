@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { exportMyData } from '../../api/auth'
+import { exportMyData } from '../../api/accountData'
 import { useGuard } from '../../auth/prompts'
 import { useT } from '../../i18n/I18n'
 import { Notice, useAction } from '../forms'

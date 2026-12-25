@@ -12,7 +12,7 @@ from typing import Final, Protocol
 
 from pydantic import SecretStr
 
-from classbeat.operator_words import SettingRefused
+from classbeat.operator_words import SettingRefused, number
 
 KEY_MIN: Final = 16
 KEY_MAX: Final = 256
@@ -29,8 +29,8 @@ def check_key(value: SecretStr | None) -> SecretStr | None:
     visible = all("\x21" <= c <= "\x7e" for c in key)
     if not (KEY_MIN <= len(key) <= KEY_MAX and visible):
         raise SettingRefused(
-            f"{FILE_NAME} must be {KEY_MIN} to {KEY_MAX} printable ASCII characters without"
-            " whitespace"
+            f"{FILE_NAME} must be {number(KEY_MIN)} to {number(KEY_MAX)} printable ASCII"
+            " characters without whitespace"
         )
     return value
 

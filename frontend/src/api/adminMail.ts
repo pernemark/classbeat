@@ -1,4 +1,6 @@
-import { del, get, request } from './client'
+import { adminWrite } from './admin'
+import { get } from './client'
+import type { Listener } from './deadline'
 import { decodeFlag, type Flag } from './adminSettings'
 import { flag, list, object, text } from './decode'
 
@@ -46,12 +48,12 @@ function settingPath(key: MailKey): string {
   return `${BASE}/settings/${encodeURIComponent(key)}`
 }
 
-export async function setMailSetting(key: MailKey, value: string | string[]): Promise<Flag> {
-  return decodeFlag(await request('PUT', settingPath(key), { body: { value } }))
+export async function setMailSetting(key: MailKey, value: string | string[], listener: Listener): Promise<void> {
+  await adminWrite('PUT', settingPath(key), listener, { value })
 }
 
-export async function clearMailSetting(key: MailKey): Promise<Flag> {
-  return decodeFlag(await del(settingPath(key)))
+export async function clearMailSetting(key: MailKey, listener: Listener): Promise<void> {
+  await adminWrite('DELETE', settingPath(key), listener)
 }
 
 /** The path the sandboxed preview iframe loads (`part` is `html` or `text`). */
@@ -59,7 +61,7 @@ export function previewUrl(kind: string, part: 'html' | 'text'): string {
   return `${BASE}/mail/${encodeURIComponent(kind)}/preview?part=${part}`
 }
 
-/** Sends the kind's sample to the admin's own address (10 an hour). */
-export async function sendTest(kind: string): Promise<void> {
-  await request('POST', `${BASE}/mail/${encodeURIComponent(kind)}/test`, {})
+/** Sends the kind's sample to the admin's own address (10 an hour). 502 `send_failed`: the mail server refused it. */
+export async function sendTest(kind: string, listener: Listener): Promise<void> {
+  await adminWrite('POST', `${BASE}/mail/${encodeURIComponent(kind)}/test`, listener, {}, ['send_failed'])
 }

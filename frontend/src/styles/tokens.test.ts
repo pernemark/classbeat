@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
+import { KEYWORDS } from '../test/cssColourNames'
 import { withoutComments } from '../test/withoutComments'
 
 // Vitest hands back an empty string for ?raw CSS imports, so the sources are read from disk.
@@ -52,10 +53,6 @@ describe('colour literals', () => {
 // colour keyword in a colour property or a style object, and a Tailwind palette utility. The
 // palette is reset in tailwind.css (`--color-*: initial`), so such a utility would not even paint;
 // the guard keeps it from being written. `transparent`, `currentColor` and `inherit` are not colours.
-const KEYWORDS =
-  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen'.split(
-    ' ',
-  )
 const KEYWORD = String.raw`\b(?:${KEYWORDS.join('|')})\b`
 // CSS: a keyword in the value of a property that takes a colour.
 const CSS_PROPERTY = String.raw`(?:color|background(?:-color|-image)?|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-color)?|outline(?:-color)?|fill|stroke|stop-color|flood-color|caret-color|accent-color|text-decoration(?:-color)?|box-shadow|text-shadow|column-rule(?:-color)?)`
@@ -153,6 +150,10 @@ describe('contrast', () => {
 
     it.each(GROUNDS)('text, muted and ink-as-text (links, outlined buttons) on %s', (bg) => {
       for (const fg of ['text', 'muted', 'brand']) expect(ratio(fg, bg), fg).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it.each(GROUNDS)('a placeholder, which is muted (notice.test.ts), has 4.5:1 on %s', (bg) => {
+      expect(ratio('muted', bg)).toBeGreaterThanOrEqual(4.5)
     })
 
     it('ground text on ink: primary and selected, also under the pointer', () => {

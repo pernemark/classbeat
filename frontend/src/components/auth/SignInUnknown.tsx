@@ -12,7 +12,7 @@ export function SignInUnknown({ signIn }: { signIn: SignIn }) {
   if (verdict === 'unread') {
     return (
       <UnknownNotice actions={<Button variant="secondary" onClick={signIn.lookAgain}>{check}</Button>}>
-        {[t('unknown.signIn.unread', { check })]}
+        {[t(signIn.error ? 'unknown.signIn.unreadRefused' : 'unknown.signIn.unread', { check })]}
       </UnknownNotice>
     )
   }

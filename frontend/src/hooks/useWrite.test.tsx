@@ -160,4 +160,34 @@ describe('useWrite', () => {
     expect(how.describe).not.toHaveBeenCalled()
     expect(now()).toMatchObject({ busy: false, unknown: false, error: null })
   })
+
+  it("with repeat 'lost' may be sent again only when no answer can come any more", async () => {
+    const { send, now } = setUp({ repeat: 'lost' })
+    const [first, second] = [request(), request()]
+    await send(first.task)
+    await first.late()
+    expect(now()).toMatchObject({ busy: true, unknown: true, lost: false })
+    expect(await (await send(second.task))()).toBe('shut')
+    await first.fail(new OutcomeUnknownError())
+    expect(now()).toMatchObject({ busy: false, unknown: true, lost: true })
+    await send(second.task)
+    expect(second.task).toHaveBeenCalledOnce()
+    expect(now()).toMatchObject({ busy: true, unknown: false, lost: false })
+  })
+
+  it('once settled by the page it is over, and an answer that still comes is not used', async () => {
+    const { hook, send, now } = setUp({ repeat: 'lost' })
+    const [first, second] = [request(), request()]
+    const how = spies()
+    await send(first.task, how)
+    await first.late()
+    await act(async () => { hook.result.current.settle(); await Promise.resolve() })
+    expect(now()).toMatchObject({ busy: false, open: false, unknown: false })
+    await send(second.task)
+    await first.answer('late')
+    expect(how.done).not.toHaveBeenCalled()
+    expect(now().busy).toBe(true)
+    await second.answer()
+    expect(now()).toMatchObject({ busy: false, open: false, error: null })
+  })
 })

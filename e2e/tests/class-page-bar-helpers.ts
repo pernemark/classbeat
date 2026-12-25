@@ -13,7 +13,7 @@ export const HASH = 'ab'.repeat(32)
 const T = '2026-12-22T10:00:00Z'
 const ROLES = ['warm_up', 'climb', 'recovery', 'climb', 'recovery', 'climb', 'sprint', 'cool_down']
 
-const interval = (sec: number, zone: number) => ({ sec, zone, rpm: [70, 90], standing: false, cue: 'Breathe' })
+export const interval = (sec: number, zone: number) => ({ sec, zone, rpm: [70, 90], standing: false, cue: 'Breathe' })
 const SEGMENTS = ROLES.map((role, i) => ({
   name: `Part ${String(i + 1)}`,
   kind: i === 0 ? 'warmup' : i === 7 ? 'cooldown' : 'main',
@@ -30,14 +30,18 @@ export interface Canned {
   approvals: unknown[]
   /** The music question is open: a sketch with no songs yet, and Spotify playlists to choose from. */
   asksMusic: boolean
+  /** The class's parts, instead of the usual eight. */
+  segments?: { name: string; kind: string; intervals: ReturnType<typeof interval>[] }[]
 }
 
 export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promise<Canned> {
   const state: Canned = { composer: true, pending: false, approvals: [], asksMusic: false, ...over }
   const base = `/api/classes/${CLASS_ID}`
+  const parts = state.segments ?? SEGMENTS
+  const content = { ...CONTENT, segments: parts }
   const revision = {
     id: SKETCH, number: 1, parent_id: null, parent_number: null, origin: state.composer ? 'sketch' : 'design_draft', created_at: T, is_current: true,
-    summary: { segments: SEGMENTS.length, intervals: SEGMENTS.length * 2, total_sec: TOTAL }, cost_micros: 0,
+    summary: { segments: parts.length, intervals: parts.flatMap((s) => s.intervals).length, total_sec: TOTAL }, cost_micros: 0,
   }
   const answers: Record<string, () => unknown> = {
     '/api/auth/session': () => ({
@@ -60,7 +64,7 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
     [base]: () => ({
       id: CLASS_ID, title: CONTENT.name, created_at: T, updated_at: T, current_revision_id: SKETCH, current_revision_number: 1, revision_count: 1,
       saved: { count: 0, latest_revision_number: null, latest_saved_at: null, latest_up_to_date: null },
-      profile: SEGMENTS.flatMap((s) => s.intervals.map((i) => [i.zone, i.sec])), sport: 'cycling', spotify: false, composer: state.composer,
+      profile: parts.flatMap((s) => s.intervals.map((i) => [i.zone, i.sec])), sport: 'cycling', spotify: false, composer: state.composer,
       ...(state.asksMusic
         ? { open_job_id: null, open_job: null, fill_songs: null, music_decision: { state: 'undecided', choice: null, playlists: 0 } }
         : state.composer
@@ -75,7 +79,7 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
     [`${base}/messages`]: () => ({
       messages: [{ seq: 1, role: 'user', body: 'Three climbs that build.', job_id: JOB, base_revision_id: null, result_revision_id: null, change: null, created_at: T }],
     }),
-    [`${base}/revisions/${SKETCH}`]: () => ({ ...revision, kind: 'draft', content: CONTENT, unknown_bpm: [], provenance: { origin: revision.origin } }),
+    [`${base}/revisions/${SKETCH}`]: () => ({ ...revision, kind: 'draft', content, unknown_bpm: [], provenance: { origin: revision.origin } }),
     [`${base}/interpretation`]: () => ({ interpret_job_id: JOB, items: [], questions: [] }),
     [`${base}/pending-messages`]: () => ({
       messages: state.pending ? [{ message_id: 'd1111111-1111-4111-8111-111111111111', body: 'Shorter', status: 'pending', reason: null, job_id: null, created_at: T }] : [],
@@ -84,7 +88,7 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       id: LIST, number: 2, kind: 'song_list', created_at: T, parent_id: null, parent_number: null, status: 'waiting', job_id: JOB, expires_at: '2100-01-01T00:00:00Z',
       approved_at: null, content_hash: HASH, mode: 'fill', target_sec: TOTAL, total_sec: TOTAL, crossfade_sec: 0, omitted_no_bpm: 0, note: null,
       songs: ROLES.map((role, i) => ({ position: i + 1, title: `Invented song ${String(i + 1)}`, artist: 'The Invented Band', role, bpm: 100, length_sec: 300, new: false })),
-      preview: { content: CONTENT, songs: ROLES.map((_, i) => ({ start: i * 300, end: (i + 1) * 300 })) },
+      preview: { content, songs: ROLES.map((_, i) => ({ start: i * 300, end: (i + 1) * 300 })) },
     }),
   }
   const answer = async (route: Route) => {

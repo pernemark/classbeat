@@ -2,22 +2,34 @@ import { useRef, useState } from 'react'
 import { changePlan, checkout, type Billing } from '../../api/billing'
 import { billingError, isQuoteChanged } from '../../api/billingMessages'
 import { ApiError } from '../../api/client'
+import { NoAnswerError } from '../../api/deadline'
 import type { Plan } from '../../api/plan'
 import { dayText } from '../../api/planMessages'
 import { useBilling } from '../../hooks/useBilling'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useCheckoutWait } from '../../hooks/useCheckoutWait'
 import { useCatalogueResult } from '../../hooks/usePlanView'
 import { useT } from '../../i18n/I18n'
-import { ACTION_LABEL, canCancel, doneKey, stillOffered, type Choice, type ChoiceKind } from '../../lib/billingChoice'
+import {
+  ACTION_LABEL,
+  canCancel,
+  carriedOut,
+  chargedBeforeShown,
+  doneKey,
+  stillOffered,
+  type Choice,
+  type ChoiceKind,
+} from '../../lib/billingChoice'
 import { deferred, safeCheckoutUrl } from '../../lib/checkoutWait'
 import { goToProvider } from '../../lib/navigation'
 import { newIdempotencyKey } from '../../lib/submittedInput'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { CheckoutStatus } from './CheckoutStatus'
 import { OfferConfirm } from './OfferConfirm'
 import { PlanCard } from './PlanCard'
 import { ReadFailed } from '../ReadFailed'
+import { WriteUnknown } from '../WriteUnknown'
 
 /**
  * The three plans on Account, Plan (M7a-5). Everyone sees what each plan includes. Only a tester or an
@@ -30,13 +42,22 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
   const options = useCatalogueResult()
   const { catalogue, failed: catalogueFailed } = options
   const { state, reload, retry, replace } = useBilling()
-  const action = useAction()
+  const action = useCheckedWrite({
+    read: async () => {
+      const seen = await reload()
+      if (seen === null) throw new NoAnswerError()
+      return seen
+    },
+    sure: true,
+  })
   const [choice, setChoice] = useState<Choice | null>(null)
   // The plan id, not its text: the name is looked up when the note renders, so a payment that lands
   // before the catalogue or the billing has loaded still names the plan (not its id).
   const [done, setDone] = useState<Choice | null>(null)
   // One key per attempt: a retry after a lost answer is the same request, a refusal starts a new one.
-  const attempt = useRef<string | null>(null)
+  const attempt = useRef<{ key: string; of: string } | null>(null)
+  // The open or unanswered order was charged at once, if it arrived.
+  const [charging, setCharging] = useState(false)
 
   const billing: Billing | null = state.status === 'ready' ? state.billing : null
   const sub = billing?.subscription ?? null
@@ -51,27 +72,33 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
   })
   const away = wait.status === 'redirecting' || wait.status === 'waiting'
 
-  const choose = (kind: ChoiceKind, id: string) => {
+  /** Away from an order that the last look did not find; the same one chosen again keeps its key. */
+  const leave = () => {
     action.clear()
+    if (action.unknown) action.drop()
+  }
+
+  const choose = (kind: ChoiceKind, id: string) => {
+    leave()
     setDone(null)
     if (wait.status === 'failed' || wait.status === 'slow') wait.dismiss()
-    attempt.current = null
     setChoice({ kind, plan: id })
   }
 
   const confirm = () => {
     if (choice === null || billing === null) return
     const chosen = choice
-    const key = (attempt.current ??= newIdempotencyKey())
-    void action
-      .run(async () => {
+    const amount = offerOf(chosen.plan)?.chargeMinor ?? 0
+    const of = `${chosen.kind} ${chosen.plan} ${String(amount)}`
+    if (attempt.current?.of !== of) attempt.current = { key: newIdempotencyKey(), of }
+    const { key } = attempt.current
+    setCharging(chargedBeforeShown(chosen, sub))
+    void action.send(
+      async (listener) => {
         try {
-          const next =
-            chosen.kind === 'buy' || chosen.kind === 'upgrade'
-              ? await checkout(chosen.plan, offerOf(chosen.plan)?.chargeMinor ?? 0, key)
-              : await changePlan(chosen.plan, key)
-          attempt.current = null
-          return next
+          return chosen.kind === 'buy' || chosen.kind === 'upgrade'
+            ? await checkout(chosen.plan, amount, key, listener)
+            : await changePlan(chosen.plan, key, listener)
         } catch (error) {
           if (error instanceof ApiError) attempt.current = null
           if (isQuoteChanged(error)) {
@@ -81,32 +108,41 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
           }
           throw error
         }
-      }, billingError)
-      .then((next) => {
-        if (next === undefined) return
-        if (chosen.kind === 'buy' || chosen.kind === 'upgrade') {
-          const paying = { plan: chosen.plan, kind: chosen.kind }
-          const url = safeCheckoutUrl(next.checkoutUrl, window.location.href)
-          if (url !== null) {
-            setChoice(null)
-            wait.leave(paying)
-            goToProvider(url)
-            return
+      },
+      {
+        about: of,
+        went: (seen) => carriedOut(seen, chosen, sub),
+        done: (answer) => {
+          attempt.current = null
+          if (answer !== null && (chosen.kind === 'buy' || chosen.kind === 'upgrade')) {
+            const paying = { plan: chosen.plan, kind: chosen.kind }
+            const url = safeCheckoutUrl(answer.checkoutUrl, window.location.href)
+            if (url !== null) {
+              setChoice(null)
+              wait.leave(paying)
+              goToProvider(url)
+              return
+            }
+            if (deferred(answer, paying)) {
+              replace(answer)
+              setChoice(null)
+              wait.begin(paying)
+              return
+            }
           }
-          if (deferred(next, paying)) {
-            replace(next)
-            setChoice(null)
-            wait.begin(paying)
-            return
-          }
-        }
-        replace(next)
-        setChoice(null)
-        setDone(chosen)
-        onChanged()
-      })
+          if (answer !== null) replace(answer)
+          setChoice(null)
+          setDone(chosen)
+          onChanged()
+        },
+        describe: billingError,
+      },
+    )
   }
 
+  // Unanswered, and perhaps paid for: nothing else is ordered until the plan shows it.
+  const closed = action.unknown && charging
+  const busy = action.busy || away
   const loading = !catalogueFailed && (catalogue === null || state.status === 'loading')
   const open = choice !== null && billing !== null && stillOffered(billing, choice) ? choice : null
   return (
@@ -130,9 +166,12 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
           })}
         </p>
       ) : null}
-      {done !== null ? (
-        <Notice kind="success">{t(doneKey(done.kind), { name: nameOf(done.plan) })}</Notice>
-      ) : null}
+      <WriteUnknown
+        write={action}
+        texts={charging ? { late: 'unknown.plan.charged', lost: 'unknown.plan.charged' } : { lost: 'unknown.plan.lost' }}
+      >
+        {done !== null ? <Notice kind="success">{t(doneKey(done.kind), { name: nameOf(done.plan) })}</Notice> : away ? <></> : null}
+      </WriteUnknown>
       <CheckoutStatus status={wait.status} onAgain={wait.again} onDismiss={wait.dismiss} />
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {open === null ? null : (
@@ -141,11 +180,12 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
           offer={offerOf(open.plan)}
           name={nameOf(open.kind === 'cancel' ? (sub?.plan ?? '') : open.plan)}
           sub={sub}
-          busy={action.busy || away}
+          busy={busy}
+          closed={closed}
           onConfirm={confirm}
           onBack={() => {
             setChoice(null)
-            action.clear()
+            leave()
           }}
         />
       )}
@@ -157,7 +197,7 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
             current={cat.id === plan.plan}
             offer={offerOf(cat.id)}
             sub={sub}
-            busy={action.busy || away}
+            busy={busy || closed}
             onChoose={(kind) => {
               choose(kind, cat.id)
             }}
@@ -168,7 +208,7 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
         <p className="m-0">
           <Button
             variant="secondary"
-            disabled={action.busy || away}
+            disabled={busy || closed}
             onClick={() => {
               choose('cancel', 'free')
             }}

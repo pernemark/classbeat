@@ -158,13 +158,13 @@ body {
 /*
  * Cookie notice (#715, #1273): never a modal and never over a primary action.
  * Wide screen: a small card in the bottom-left corner.
- * Phone (the same 40rem breakpoint as the Landing hero in imagery.css): a compact bar at the foot of the
+ * Phone (the same 40rem breakpoint as the Landing hero in hero.css): a compact bar at the foot of the
  * viewport, above the tab bar when there is one. A fixed bar that only floats over the page can cover
  * the hero's sign-up button, so this one takes room instead. CookieNotice.tsx publishes its height as
  * --cb-notice-measured and the phone rules below turn that into --cb-notice-h (0 when no notice shows,
  * and always 0 on a wide screen), which the page leaves free:
  *   - the body gets that much bottom padding, so the end of every page, the footer included, scrolls clear;
- *   - the Landing hero is shortened by it (imagery.css);
+ *   - the Landing hero is shortened by it (hero.css);
  *   - the other fixed bottom bars sit above it: SavePanel, MessageBox, StickyActionBar.
  * The tab bar publishes --cb-tabbar-h (TabBar.tsx), so the notice sits right above it.
  */

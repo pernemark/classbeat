@@ -91,9 +91,9 @@ def _within(moment: datetime | None, now: datetime, window: timedelta) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class Resolution:
-    """``anonymous``: no cookie or an unknown token (the cookie is left alone); ``refused``: a
-    known session that expired, idled out or whose user is disabled (deleted; clear the cookie);
-    ``ok``: ``info`` is set."""
+    """``anonymous``: no cookie or an unknown token; ``refused``: a known session that expired,
+    idled out or whose user is disabled (its row is deleted); ``ok``: ``info`` is set. Neither of
+    the first two clears the cookie (``cookies.clear_session_cookie``)."""
 
     outcome: Literal["anonymous", "refused", "ok"]
     info: SessionInfo | None = None
