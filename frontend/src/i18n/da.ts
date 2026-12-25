@@ -625,6 +625,7 @@ const da: Catalogue = {
   'class.duplicate.descriptionThis':
     'Denne version bliver version 1 af et nyt hold, ikke gemt i MOWL, uden godkendte sange eller samtale. Det tæller som ét hold denne måned.',
   'class.duplicate.name': 'Kopiens navn',
+  'class.duplicate.ended': 'Et tidligere forsøg lavede faktisk en kopi. Denne gang blev intet kopieret.',
   'class.duplicate.sending': 'Duplikerer…',
 
   // Words the class-page helpers return (lib/profile.ts, lib/classCards.ts, api/classHistory.ts, api/classDuplicate.ts; ML5e).

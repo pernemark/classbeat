@@ -1,8 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { CLASS_PATH, MOWL_CONNECTION, REV1, REV2, REVISE_JOB, classBody, classRoutes, revisionBody, summaryBody } from '../test/classFixtures'
 import { json, reason, type Handler } from '../test/fakeApi'
+import { DRAFT_MIX, PREVIEW_PATH, previewBody } from '../test/mixFixtures'
 import { CLASS_ID, jobBody, openStream } from '../test/jobFixtures'
 import { firstThen, later, lost, never, open, pass, press, settle } from '../test/openApp'
 
@@ -20,6 +21,8 @@ const MOWL = {
 const gone = () => json({ detail: 'Not Found' }, 404)
 const page = (more: Routes, cls: Record<string, unknown> = {}) => open(PAGE, { ...classRoutes({ cls }), 'GET /api/connections': MOWL, ...more })
 const unknown = () => screen.queryByTestId('unknown-outcome')
+const ENDED = 'An earlier try did start after all, and it is over now. This time nothing was started.'
+const OVER = ['completed', 'failed', 'cancelled', 'expired']
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -143,8 +146,41 @@ describe('Duplicate', () => {
     await pass(ANSWER_TIMEOUT_MS)
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
     await settle()
-    await answer.give(MADE)
+    await answer.give(json(MADE, 201))
     expect(window.location.pathname).toBe(PAGE)
+  })
+
+  it('after the page was left: says that a copy was made then, shows it, and only the next press makes another', async () => {
+    const before = await page({ [DUP]: never })
+    await open1()
+    await send()
+    cleanup()
+    const api = await page({ [DUP]: firstThen(() => json(MADE, 200), () => json({ ...MADE, class_id: CLASS_ID.replace(/^2/, '9') }, 201)) })
+    await open1()
+    await send()
+    expect(keys(api)).toEqual(keys(before))
+    expect(window.location.pathname).toBe(PAGE)
+    expect(unknown()).toHaveTextContent('An earlier try did make a copy after all. This time nothing was copied.')
+    expect(within(unknown()!).getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', `/en/classes/${COPY}`)
+    await send()
+    expect(keys(api)[1]).not.toBe(keys(api)[0])
+    expect(window.location.pathname).toBe(`/en/classes/${CLASS_ID.replace(/^2/, '9')}`)
+  })
+
+  it('a copy that was there already, answered after the dialog was closed, is told at the next press', async () => {
+    const answer = later()
+    const api = await page({ [DUP]: firstThen(lost, answer.handler, () => json(MADE, 200)) })
+    await open1()
+    await send()
+    await send()
+    await pass(ANSWER_TIMEOUT_MS)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+    await settle()
+    await answer.give(json(MADE, 200))
+    await open1()
+    await send()
+    expect(new Set(keys(api)).size).toBe(1)
+    expect(unknown()).toHaveTextContent('An earlier try did make a copy after all.')
   })
 })
 
@@ -258,6 +294,25 @@ describe('Beat 1', () => {
     expect(b?.headers.get('Idempotency-Key')).toBe(a?.headers.get('Idempotency-Key'))
     expect(b?.body).toEqual(a?.body)
   })
+
+  it.each(OVER)('after the page was left, and its fixes are %s: says so, and only the next press applies them anew', async (state) => {
+    const fix = async () => {
+      fireEvent.click(within(screen.getByTestId('beat-one-pending')).getByRole('button'))
+      await settle()
+    }
+    const before = await beat(() => block(1), { 'POST /api/jobs': never })
+    await fix()
+    cleanup()
+    const job = (now: string) => jobBody(now, { id: REVISE_JOB, kind: 'refit_draft' })
+    const api = await beat(() => block(1), { 'POST /api/jobs': firstThen(() => json(job(state), 200), () => json(job('queued'), 201)) })
+    await fix()
+    expect(unknown()).toHaveTextContent(ENDED)
+    await fix()
+    const keys = api.to('POST', '/api/jobs').map((c) => c.headers.get('Idempotency-Key'))
+    expect(keys[0]).toBe(before.to('POST', '/api/jobs')[0]?.headers.get('Idempotency-Key'))
+    expect(keys[1]).not.toBe(keys[0])
+    expect(unknown()).toBeNull()
+  })
 })
 
 describe('Change it', () => {
@@ -306,5 +361,32 @@ describe('Change it', () => {
     await answer.give(json(jobBody('queued', { id: REVISE_JOB, kind: 'revise_draft' }), 201))
     expect(unknown()).toBeNull()
     expect(box()).toHaveValue('And a longer cool down')
+  })
+  const SWEDEBEAT = { connections: [...MOWL.connections, { ...MOWL.connections[0], id: 'c0000000-0000-4000-8000-000000000003', provider: 'swedebeat' }], swedebeat: { enabled: true, available: true, uses_swedebeat: true } }
+  const STUDIO: Routes = {
+    [`GET ${CLASS_PATH}/timeline`]: { revision_id: REV1, content_hash: 'a'.repeat(64), ...DRAFT_MIX, duration_sec: 1320, workout_sec: 1200, tracks: [], crossfades: [], intervals: [] },
+    [`GET ${CLASS_PATH}/spotify-sync/${REV1}`]: { working_copy: null, final: null },
+    [`GET ${CLASS_PATH}/outputs`]: { enabled_outputs: ['mowl'], outputs: [] },
+    [`POST ${PREVIEW_PATH}`]: previewBody(),
+  }
+  it.each([
+    ...OVER.map((state) => ({ state, kind: 'revise_draft', cls: {} })),
+    ...OVER.map((state) => ({ state, kind: 'studio_revise', cls: { studio: true } })),
+  ])('$kind, after the page was left and the change is $state: says so, keeps the text, and only the next press asks anew', async ({ state, kind, cls }) => {
+    const job = (now: string) => jobBody(now, { id: REVISE_JOB, kind })
+    const visit = (answer: Handler) => page({ ...RUN, ...STUDIO, 'GET /api/connections': SWEDEBEAT, 'POST /api/jobs': answer }, cls)
+    const before = await visit(never)
+    await ask('More climbing')
+    cleanup()
+    const api = await visit(firstThen(() => json(job(state), 200), () => json(job('queued'), 201)))
+    await ask('More climbing')
+    expect(unknown()).toHaveTextContent(ENDED)
+    expect(box()).toHaveValue('More climbing')
+    await ask('More climbing')
+    const calls = api.to('POST', '/api/jobs')
+    expect(calls[0]?.body).toMatchObject({ kind })
+    expect(calls[0]?.headers.get('Idempotency-Key')).toBe(before.to('POST', '/api/jobs')[0]?.headers.get('Idempotency-Key'))
+    expect(calls[1]?.headers.get('Idempotency-Key')).not.toBe(calls[0]?.headers.get('Idempotency-Key'))
+    expect(box()).toHaveValue('')
   })
 })

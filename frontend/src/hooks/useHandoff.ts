@@ -18,8 +18,8 @@ export interface Confirmation {
   interpretJobId: string
   /** "Design this class": agrees to the reading as it is; only then is anything designed or fetched. */
   onDesign: () => void
-  /** "Update the reading": answers that change it read the request again (no class credit); resolves with the refusal, null when the new reading is on its way. */
-  onReread: (body: RereadBody) => Promise<unknown>
+  /** "Update the reading": answers that change it read the request again (no class credit); resolves with the refusal, null when the new reading is on its way. `refused` hears of a refusal that comes after it resolved with no answer. */
+  onReread: (body: RereadBody, refused: (error: unknown) => void) => Promise<unknown>
   /** The last re-read ended without a new reading: the earlier one is kept. */
   rereadFailed: boolean
 }
@@ -230,10 +230,11 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
     setRound((n) => n + 1)
   }, [])
   const reread = useCallback(
-    (body: RereadBody): Promise<unknown> => {
+    (body: RereadBody, refused: (error: unknown) => void): Promise<unknown> => {
       const mine = ++rereads.current
       return new Promise((resolve) => {
         let taken = false
+        let unanswered = false
         const take = (job: string) => {
           if (taken || mine !== rereads.current) return
           taken = true
@@ -253,13 +254,15 @@ export function useHandoff(summary: ClassSummary, reload: () => void): Handoff {
         const look = async () => {
           const found = await rereadOf(classId, body.interpretJobId).catch(() => null)
           if (found !== null) take(found)
+          if (!taken) unanswered = true
           resolve(new OutcomeUnknownError())
         }
         rereadClass(classId, body, (late) => {
           if (late) void look()
         }).then(take, (error: unknown) => {
           if (error instanceof OutcomeUnknownError) void look()
-          else resolve(error)
+          else if (!unanswered) resolve(error)
+          else if (!taken && mine === rereads.current) refused(error)
         })
       })
     },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { getRevision, type ClassSummary } from '../../api/classes'
 import type { Job } from '../../api/jobs'
@@ -52,8 +52,6 @@ export function useSendToPlayer(summary: ClassSummary, onReload: () => void) {
   const [version, setVersion] = useState(0)
   const t = useT()
   const action = useStart()
-  /** The jobs this page has followed to their end. */
-  const over = useRef(new Set<string>())
   const player = usePlayerStatus()
 
   const { openJob } = summary
@@ -79,12 +77,7 @@ export function useSendToPlayer(summary: ClassSummary, onReload: () => void) {
         const full = await getRevision(summary.id, current)
         return { class_id: summary.id, revision_id: current, content_hash: await contentHash(full.raw) }
       },
-      task: async (key, listener, input) => {
-        const job = await createSendToPlayerJob(input, key, listener)
-        // An earlier press with no answer made this job, and the page has shown its end: this press started nothing.
-        if (over.current.has(job.id)) throw new ApiError(409, 'idempotency_mismatch', null, undefined)
-        return job
-      },
+      task: (key, listener, input) => createSendToPlayerJob(input, key, listener),
       done: (job) => {
         setConfirming(false)
         setEnded(null)
@@ -102,7 +95,6 @@ export function useSendToPlayer(summary: ClassSummary, onReload: () => void) {
   useDoubtReload(action, onReload)
 
   const onRunFinished = (done: SendEnded) => {
-    over.current.add(done.job.id)
     if (action.unknown) setConfirming(false)
     setEnded(done)
     setStarted(null)

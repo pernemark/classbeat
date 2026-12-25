@@ -61,14 +61,10 @@ describe.each([
 // or that #1652 has still to replace.
 const OTHERS = [
   'api/billing.ts', // no job: the key makes one order
-  'api/classDuplicate.ts',
   'api/interpret.ts', // `createInterpretJob`: a new key per press
-  'api/jobs.ts', // revise and refit
-  'api/playerSend.ts',
   'api/resumePlaylist.ts',
-  'api/saving.ts',
+  'api/saving.ts', // `createSaveJob`: one save per phase-2 job, for ever (`savePendingKey`)
   'api/studioOutputStates.ts', // answers with the output as it stands; a new key per press
-  'api/studioOutputs.ts', // `createStudioReviseJob`
   'api/swapSong.ts', // the swap stops the list it is about
 ]
 it('is how a key is sent, with known exceptions', () => {

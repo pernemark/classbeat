@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import { getClass, getRevision, type ClassSummary } from '../../api/classes'
 import { connectedId } from '../../api/connections'
@@ -52,8 +52,6 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
   const [version, setVersion] = useState(0)
   const t = useT()
   const action = useStart()
-  /** The jobs this page has followed to their end. */
-  const over = useRef(new Set<string>())
 
   const { saved, openJob } = summary
   const current = summary.currentRevisionId
@@ -95,14 +93,8 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
           mowl_connection_id: connection,
         }
       },
-      task: async (key, listener, base) => {
-        const job = await (kind === 'save'
-          ? startSave(base, key, listener)
-          : startUpdate({ ...base, saved_workout_id: savedId!, overwrite }, key, listener))
-        // An earlier press with no answer made this job, and the page has shown its end: this press started nothing.
-        if (over.current.has(job.id)) throw new ApiError(409, 'idempotency_mismatch', null, undefined)
-        return job
-      },
+      task: (key, listener, base) =>
+        kind === 'save' ? startSave(base, key, listener) : startUpdate({ ...base, saved_workout_id: savedId!, overwrite }, key, listener),
       done: (job) => {
         setMode(null)
         setFinished(null)
@@ -142,7 +134,6 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
   const onRunFinished = (ended: { kind: WriteKind; job: Job }) => {
     const needsRead = ended.kind === 'update' && ended.job.state === 'completed'
     const done: Finished = { ...ended, verified: needsRead ? 'checking' : true }
-    over.current.add(ended.job.id)
     // Still asking after a press with no answer: this was its job, so there is nothing left to confirm.
     if (action.unknown) setMode(null)
     setFinished(done)

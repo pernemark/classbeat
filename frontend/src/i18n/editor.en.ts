@@ -184,7 +184,7 @@ export const editorEn = {
 
   // After an edit.
   'editor.outcome.failed': 'The edit could not be made. Nothing changed. Try again in a moment.',
-  'editor.unknown.not': 'We got no answer. When we looked just now, your change was not in the class. You can make it again: it is made only once.',
+  'editor.unknown.not': 'We got no answer. When we looked just now, your change was not in the class. You can make it again.',
   'editor.unknown.moved': 'We got no answer, but the class has changed since. See whether your change is in it before you make it again.',
   'editor.unknown.unread': 'We got no answer, and we could not look either, so your change may have been made. What you have typed is still here. Check your internet connection, then press {check}.',
   'editor.stale.reloaded': 'This class changed somewhere else, for example in another tab. It has been reloaded.',

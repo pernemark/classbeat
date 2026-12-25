@@ -633,6 +633,7 @@ const sv: Catalogue = {
   'class.duplicate.descriptionThis':
     'Versionen blir version 1 av ett nytt pass, inte sparat i MOWL och utan godkända låtar eller konversation. Det räknas som ett pass denna månad.',
   'class.duplicate.name': 'Kopians namn',
+  'class.duplicate.ended': 'Ett tidigare försök gjorde faktiskt en kopia. Den här gången kopierades inget.',
   'class.duplicate.sending': 'Duplicerar…',
 
   // Words the class-page helpers return (lib/profile.ts, lib/classCards.ts, api/classHistory.ts, api/classDuplicate.ts; ML5e).

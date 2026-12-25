@@ -4,7 +4,8 @@ import type { Listener } from './deadline'
 
 // The editor's writes, told when their answer is late or lost. Both name the draft they were made on, and
 // the server refuses them when it is not the current one any more (`classes/user_edit.py`,
-// `classes/service.py`: `stale_revision`), so of two sends made on one draft at most one is carried out.
+// `classes/service.py`: `stale_revision`), so of two sends made on one draft the later one is refused once the
+// other was made. Only if that one has been undone by then does the draft count as current again.
 
 const base = (classId: string) => `/api/classes/${encodeURIComponent(classId)}`
 

@@ -28,7 +28,7 @@ export type Outcome =
   | { kind: 'failed' }
   /**
    * No answer: the class was read to find out. `not`: it is as it was, and the edit, when there is one, can be
-   * applied again (at most one of the two is ever carried out). `moved`: it is another draft now, and only the
+   * applied again: both name the same draft (`api/classEditWrites.ts`). `moved`: it is another draft now, and only the
    * instructor can tell whose change that was, so the edit is not offered again.
    */
   | { kind: 'unknown'; seen: 'checking' | 'not' | 'moved' | 'unread'; pending: PendingEdit | null }
@@ -53,7 +53,7 @@ export interface ClassEditor {
  * and every undo or redo the current draft as `expected_current_id`; on a 409 `stale_revision`
  * the page reloads, keeps the unsent edit and offers it again (only when it still means the same
  * block). The new content is never taken from an edit's answer: it is read again. With no answer the
- * page reads the class too, and works again at once: the draft each change names keeps it from being made twice.
+ * page reads the class too, and works again at once: each change names its draft, so it is refused once another was made on it.
  */
 export function useClassEditor(classId: string): ClassEditor {
   const [state, setState] = useState<EditorState>({ status: 'loading' })
@@ -65,8 +65,8 @@ export function useClassEditor(classId: string): ClassEditor {
   const current = useRef<EditorData | null>(null)
   /** The read that finds out what became of a change: when it fails the page keeps what it shows, and what was typed. */
   const gentle = useRef(0)
-  /** The last change with no answer, and the draft it was made on. */
-  const doubt = useRef<{ base: string; what: string } | null>(null)
+  /** The changes with no answer, and the draft they were made on. */
+  const doubt = useRef<{ base: string; whats: string[] } | null>(null)
 
   useEffect(() => {
     const abort = new AbortController()
@@ -110,10 +110,15 @@ export function useClassEditor(classId: string): ClassEditor {
       // Nothing is sent from a page that is still reading the draft its last edit made: it would be a stale edit.
       if (data === null || loadedRound.current < roundRef.current) return
       const base = data.revisionId
-      const unknown = () => {
-        doubt.current = { base, what }
+      /** The changes made on this draft before of which nobody knows whether they went through. */
+      const open = () => (doubt.current?.base === base ? doubt.current.whats : [])
+      const ask = () => {
         setOutcome({ kind: 'unknown', pending, base, afterRound: roundRef.current + 1, unread: false })
         lookAgain()
+      }
+      const unknown = () => {
+        doubt.current = { base, whats: [...open(), what] }
+        ask()
       }
       void send(
         (listener) => {
@@ -131,12 +136,13 @@ export function useClassEditor(classId: string): ClassEditor {
             const reason = refusalReason(error)
             if (isStale(error)) {
               // The same change sent before on this draft may be what moved the class: then it is not "not made".
-              if (doubt.current?.base === base && doubt.current.what === what) {
-                unknown()
+              if (open().includes(what)) {
+                ask()
                 return null
               }
               setOutcome({ kind: 'stale', pending, afterRound: roundRef.current + 1 })
             } else if (reason !== null) setOutcome({ kind: 'refused', reason })
+            else if (open().length > 0) ask() // this one was not made, but one before it may have been
             else setOutcome({ kind: 'failed' })
             // A refusal that says the draft can no longer be edited, and a stale answer, need the new truth.
             if (reason !== null && ['stale_revision', 'music_changed', 'mix_not_applied', 'class_busy', 'hash_mismatch'].includes(reason)) reload()

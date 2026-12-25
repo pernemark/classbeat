@@ -184,6 +184,31 @@ describe('Update the reading with no answer', () => {
     expect(screen.queryByText('Reading your request.')).toBeNull()
   })
 
+  const refusedLate = async () => {
+    const answer = later()
+    await page({ [INTERPRETATION]: reading({ questions: [LENGTH_Q] }), [`POST ${REREAD}`]: firstThen(answer.handler, never) })
+    await choose()
+    await pass(ANSWER_TIMEOUT_MS)
+    await settle()
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('Your answers are kept here')
+    return answer
+  }
+
+  it('a refusal that comes late is said as one, in place of asking for another press', async () => {
+    const answer = await refusedLate()
+    await answer.give(reason(409, 'class_busy'))
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0)
+    expect(screen.getByRole('radio', { name: /60 minutes/ })).toBeChecked()
+  })
+
+  it('a refusal of a press that a newer one replaced says nothing', async () => {
+    const answer = await refusedLate()
+    await press('Update the reading')
+    await answer.give(reason(409, 'class_busy'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('a refusal is still said as one', async () => {
     await page({ [INTERPRETATION]: reading({ questions: [LENGTH_Q] }), [`POST ${REREAD}`]: () => reason(409, 'class_busy') })
     await choose()

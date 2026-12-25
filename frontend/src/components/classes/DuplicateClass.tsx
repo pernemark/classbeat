@@ -2,6 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react'
 import { getRevision } from '../../api/classes'
 import { SupersededError } from '../../api/deadline'
 import { TITLE_MAX, copyTitle, duplicateClass, duplicateReasonText } from '../../api/classDuplicate'
+import { EndedStartError } from '../../api/keyedStart'
 import { useStart } from '../../hooks/useStart'
 import { useT } from '../../i18n/I18n'
 import { contentHash } from '../../lib/canonical'
@@ -45,17 +46,22 @@ export function DuplicateClass({
     event.preventDefault()
     const copyName = name.trim()
     void start.start({
-      // One key until a copy is known to be made: the same press again gets that copy, and one with
-      // another name or version is refused instead of making a second class (and taking a second credit).
+      // One key until a copy is known to be made: the same press again is told of that copy, and one with
+      // another name or version is refused, instead of making a second class (and taking a second credit).
       scope: `duplicate.${classId}`,
       button: t('class.duplicate.label'),
+      ended: 'class.duplicate.ended',
       about: revisionId,
       // The hash of the content the server holds for this version: the copy goes through only
       // if the version is the one named (as Use this version does).
       prepare: async () => contentHash((await getRevision(classId, revisionId)).raw),
       task: async (key, listener, hash) => {
-        const made = await duplicateClass(classId, revisionId, hash, copyName, key, listener)
-        if (closed.current) throw new SupersededError() // the key is kept: the next press gets this copy
+        // Closed meanwhile: nobody sees what is said here, so the key is kept and the next press is told.
+        const made = await duplicateClass(classId, revisionId, hash, copyName, key, listener).catch((error: unknown) => {
+          if (closed.current && error instanceof EndedStartError) throw new SupersededError()
+          throw error
+        })
+        if (closed.current) throw new SupersededError()
         return made
       },
       done: (made) => {
@@ -75,7 +81,7 @@ export function DuplicateClass({
         if (!next && start.busy) return
         closed.current = !next
         setOpen(next)
-        // After a press with no answer the name is kept: the same one gets the copy that was made.
+        // After a press with no answer the name is kept: the same one is told of the copy that was made.
         if (next && !start.unknown) {
           setName(copyTitle(title))
           start.clear()

@@ -587,6 +587,7 @@ export const en = {
   'class.duplicate.descriptionThis':
     'This version becomes version 1 of a new class, not saved to MOWL, without approved songs or conversation. It counts as one class this month.',
   'class.duplicate.name': 'Name of the copy',
+  'class.duplicate.ended': 'An earlier try did make a copy after all. This time nothing was copied.',
   'class.duplicate.sending': 'Duplicating…',
 
   // Words the class-page helpers return (lib/profile.ts, lib/classCards.ts, api/classHistory.ts, api/classDuplicate.ts; ML5e).

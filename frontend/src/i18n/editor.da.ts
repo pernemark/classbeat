@@ -176,7 +176,7 @@ export const editorDa: Catalogue = {
   'editor.prov.missing': 'ikke registreret',
 
   'editor.outcome.failed': 'Ændringen kunne ikke gennemføres. Intet er ændret. Prøv igen om lidt.',
-  'editor.unknown.not': 'Vi fik intet svar. Da vi kiggede lige nu, var din ændring ikke på holdet. Du kan gøre den igen: den bliver kun gjort én gang.',
+  'editor.unknown.not': 'Vi fik intet svar. Da vi kiggede lige nu, var din ændring ikke på holdet. Du kan gøre den igen.',
   'editor.unknown.moved': 'Vi fik intet svar, men holdet er ændret siden. Se efter, om din ændring er med, før du gør den igen.',
   'editor.unknown.unread': 'Vi fik intet svar, og vi kunne heller ikke kigge, så din ændring kan være gjort. Det, du har skrevet, er her stadig. Tjek din internetforbindelse, og tryk så på {check}.',
   'editor.stale.reloaded': 'Holdet blev ændret et andet sted, for eksempel i en anden fane. Det er indlæst igen.',

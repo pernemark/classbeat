@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { CLASS_PATH, MOWL_CONNECTION, REV1, REV2, classBody, classRoutes, revisionBody, summaryBody } from '../test/classFixtures'
@@ -162,28 +162,87 @@ describe.each(CASES)('$name with no answer', (one) => {
   })
 })
 
-describe('a save with no answer whose job this page has followed to its end', () => {
-  it('is not taken for the next press: that one says so, and only the one after it saves again', async () => {
-    const save = CASES[0]!
+const ENDED = 'An earlier try did start after all, and it is over now. This time nothing was started.'
+const CLAIMS = /Saved to MOWL as|Updated|Sent to classbeat-player|was not saved|failed/i
+/** The server's answer to a key it has already: the job of the first press, as it is now. */
+const earlier = (one: Case, state: string) => () => json(jobBody(state, { id: JOB, kind: one.kind }), 200)
+
+describe.each(CASES)('$name after its page was left before the answer', (one) => {
+  /** Presses once and leaves; the server made the job. */
+  const pressAndLeave = async () => {
+    const api = await page(one, never)
+    await one.ask()
+    await confirm(one)
+    const [call] = api.to('POST', '/api/jobs')
+    cleanup()
+    return { key: keys(api)[0], body: call?.body }
+  }
+
+  it.each(['completed', 'failed', 'cancelled', 'expired'])('back when that job is %s: says so, claims nothing, and only the next press is a new one', async (state) => {
+    const first = await pressAndLeave()
+    const api = await page(one, firstThen(earlier(one, state), made(one)))
+    await one.ask()
+    await confirm(one)
+    expect(keys(api)).toEqual([first.key])
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ENDED)
+    expect(screen.getByTestId('unknown-outcome')).not.toHaveTextContent(CLAIMS)
+    expect(screen.queryByText(/as a private workout/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+
+    await confirm(one)
+    expect(keys(api)).toHaveLength(2)
+    expect(keys(api)[1]).not.toBe(first.key)
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('back while that job still runs: follows it, and starts no other', async () => {
+    const first = await pressAndLeave()
+    const api = await page(one, earlier(one, 'running'))
+    await one.ask()
+    await confirm(one)
+    expect(keys(api)).toEqual([first.key])
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('back after connecting another account, which the request does not show: says so as well', async () => {
+    const first = await pressAndLeave()
+    const other = { connections: [{ ...MOWL.connections[0], account: 'other@example.test', connected_at: '2026-12-01T10:00:00Z' }] }
+    const api = await page(one, firstThen(earlier(one, 'completed'), made(one)), () => false, {
+      'GET /api/connections': other,
+      'GET /api/connections/player': { ...PLAYER, connected_at: '2026-12-01T10:00:00Z' },
+    })
+    await one.ask()
+    await confirm(one)
+    expect(api.to('POST', '/api/jobs')[0]?.body).toEqual(first.body)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ENDED)
+    await confirm(one)
+    expect(keys(api)[1]).not.toBe(first.key)
+  })
+})
+
+describe.each(CASES)('$name with no answer, whose job this page has followed to its end', (one) => {
+  it('is not taken for the next press: that one says so, and only the one after it starts another', async () => {
     let state = 'running'
     let started = false
-    const api = await page(save, () => {
-      if (started) return made(save)()
+    const api = await page(one, firstThen(() => {
       started = true
       return lost(undefined, new Headers())
-    }, () => started && state === 'running', { [`GET ${JOB_PATH}`]: () => jobBody(state, { id: JOB, kind: 'save_workout' }) })
-    await save.ask()
-    await confirm(save)
+    }, () => earlier(one, state)(), made(one)), () => started && state === 'running', { [`GET ${JOB_PATH}`]: () => jobBody(state, { id: JOB, kind: one.kind }) })
+    await one.ask()
+    await confirm(one)
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
     state = 'completed'
     await pass(60_000)
     await settle()
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
-    expect(screen.queryByRole('group', { name: 'Confirm' })).toBeNull()
-    await save.ask()
-    await confirm(save)
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('An earlier try did start after all')
-    await confirm(save)
+    expect(screen.queryByRole('group', { name: one.group })).toBeNull()
+    if (one.kind === 'send_to_player') fireEvent.click(screen.getAllByRole('button', { name: 'Send again' })[0]!)
+    else await one.ask()
+    await confirm(one)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ENDED)
+    await confirm(one)
     const [first, second, third] = keys(api)
     expect(second).toBe(first)
     expect(third).not.toBe(first)

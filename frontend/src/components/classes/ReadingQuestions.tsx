@@ -136,9 +136,12 @@ export function ReadingQuestions({
   const update = () => {
     setSending(true)
     setError(null)
-    void confirm.onReread(rereadBody(confirm.interpretJobId, questions, answers)).then((refused) => {
+    const say = (refused: unknown) => {
+      setError({ text: rereadErrorText(t, refused), unknown: refused instanceof OutcomeUnknownError })
+    }
+    void confirm.onReread(rereadBody(confirm.interpretJobId, questions, answers), say).then((refused) => {
       setSending(false)
-      if (refused !== null) setError({ text: rereadErrorText(t, refused), unknown: refused instanceof OutcomeUnknownError })
+      if (refused !== null) say(refused)
     })
   }
   const side = actionsTarget !== null

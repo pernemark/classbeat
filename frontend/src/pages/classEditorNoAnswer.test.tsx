@@ -6,10 +6,11 @@ import { CURRENT_PATH, EDITS_PATH, EDIT_PAGE, HASH1, HASH2, editorRoutes, overla
 import { json, type Handler } from '../test/fakeApi'
 import { later, lost, open, pass, press, settle } from '../test/openApp'
 
-// The editor's changes with no answer (#1652). Each names the draft it was made on, so at most one of two
-// presses is ever carried out; the page finds out by reading the class, and keeps what was typed.
+// The editor's changes with no answer (#1652). Each names the draft it was made on, so the second of two is
+// refused once the first was made; the page finds out by reading the class, and keeps what was typed.
 
 const SAVED = { revision_id: REV2, number: 2, content_hash: HASH2, hints: [] }
+const FAILED = 'The edit could not be made. Nothing changed. Try again in a moment.'
 const NOT = /your change was not in the class/
 const MOVED = /the class has changed since/
 const UNREAD = /What you have typed is still here/
@@ -54,7 +55,7 @@ afterEach(() => {
 })
 
 describe('an edit with no answer', () => {
-  it('that was not made is offered again, on the same draft, so only one can be', async () => {
+  it('that was not made is offered again, on the same draft', async () => {
     const { sent } = await editor(() => {
       let calls = 0
       return () => (calls++ === 0 ? lost(undefined, new Headers()) : json(SAVED))
@@ -93,6 +94,41 @@ describe('an edit with no answer', () => {
     expect(screen.queryByText(/changed somewhere else/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Make my edit again' })).toBeNull()
     expect(sent()).toHaveLength(2)
+  })
+
+  it('stays in doubt when the next try fails without a reason or is not sent at all', async () => {
+    const { sent } = await editor(() => {
+      let calls = 0
+      return () => (calls++ === 0 ? lost(undefined, new Headers()) : json({ detail: 'Not allowed' }, 403))
+    })
+    await drag()
+    await press('Make my edit again')
+    expect(sent()).toHaveLength(2)
+    expect(screen.queryByText(FAILED)).toBeNull()
+    expect(notice()).toHaveTextContent(NOT)
+  })
+
+  it('and still knows that edit when another one had no answer after it', async () => {
+    await editor((server) => {
+      let calls = 0
+      return () => {
+        if (calls++ < 2) return Promise.reject(new TypeError('Failed to fetch'))
+        server.moved = true
+        return staleAnswer()
+      }
+    })
+    await drag()
+    await drag(3)
+    await drag()
+    expect(notice()).toHaveTextContent(MOVED)
+    expect(screen.queryByTestId('stale-notice')).toBeNull()
+  })
+
+  it('a first edit that fails without a reason is still said to have changed nothing', async () => {
+    await editor(() => () => json({ detail: 'Not allowed' }, 403))
+    await drag()
+    expect(screen.getByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
   })
 
   it('a different edit that is refused as stale is still offered again', async () => {

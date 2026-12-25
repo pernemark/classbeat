@@ -27,10 +27,10 @@ export function later() {
 }
 
 /** The first answer, then the second for every later call. (Not called `then`: a module that exports one never finishes loading.) */
-export function firstThen(first: Handler | object, later: Handler | object): Handler {
+export function firstThen(...answers: [first: Handler | object, ...later: (Handler | object)[]]): Handler {
   let calls = 0
   return (body, headers) => {
-    const answer = calls++ === 0 ? first : later
+    const answer = answers[Math.min(calls++, answers.length - 1)]!
     return typeof answer === 'function' ? (answer as Handler)(body, headers) : answer
   }
 }
