@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
-import { clampAt, rideOf } from '../../lib/ride/place_calc'
+import { clampAt, keptPlace, rideOf } from '../../lib/ride/place_calc'
 import { STEP_MS, TICK_MS, advance, startFrom, stepOn } from '../../lib/ride/rehearse_calc'
 import { reducedMotion } from './reducedMotion'
 
 /**
  * The one place of a ride, and the rehearsal that runs it past. Another `version` stops the
- * rehearsal and keeps the place.
+ * rehearsal; the place stays in its part.
  */
 export function useRide(segments: DraftSegment[], songs: readonly Song[] | null, version: string) {
   const ride = useMemo(() => rideOf(segments, songs), [segments, songs])
   const [state, setState] = useState<{ at: number; from: number | null }>({ at: 0, from: null })
-  const [shown, setShown] = useState(version)
-  if (shown !== version) {
-    setShown(version)
-    setState((s) => ({ at: s.at, from: null }))
+  const [shown, setShown] = useState({ version, ride })
+  if (shown.version !== version || shown.ride !== ride) {
+    setShown({ version, ride })
+    setState((s) => ({ at: keptPlace(shown.ride, ride, s.at), from: shown.version === version ? s.from : null }))
   }
   const playing = state.from !== null
   const { total, bars } = ride

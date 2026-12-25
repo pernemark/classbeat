@@ -3,6 +3,7 @@ import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { zoneName, type Bar } from '../../lib/profile'
 import { clock, totalSeconds, tss } from '../../lib/workout'
+import { RollingNumber } from '../ui/rolling-number'
 import { StatTile, StatTiles } from '../ui/stat-tile'
 import { TssValue } from './TssValue'
 import { tssApproximateNote } from '../../lib/classCards'
@@ -25,7 +26,7 @@ export function RevisionStats({
     <StatTiles aria-label={t('class.revision.stats')}>
       <StatTile
         label={t('class.revision.length')}
-        value={<span data-testid="duration">{clock(totalSeconds(revision.segments))}</span>}
+        value={<span data-testid="duration"><RollingNumber value={totalSeconds(revision.segments)} format={clock} /></span>}
       />
       {running ? null : (
         <StatTile

@@ -5,7 +5,8 @@ sections 3 to 6, #1391). No model runs and no job is queued.
 
 1. ``not_found``: no such class of the user (another user's answers the same);
 2. ``stale_revision``: ``base_revision_id`` is not the class's current revision; the answer
-   carries the current one (``Outcome.current_revision_id``), so the page reloads it;
+   carries the current one (``Outcome.current_revision_id``), so the page reloads it. The same for
+   an ``edit_id`` the class has a revision of: that edit was stored before, and undone since;
 3. ``not_ready``: the base is a sketch (``revision_ready``, ADR 0038 section 4);
    ``class_busy``: an open job of the class (``OPEN_JOB_SQL``);
 4. ``revision_limit``: the class has ``REVISION_LIMIT`` user-edit revisions already (a clear is
@@ -31,7 +32,7 @@ from classbeat.classes import spotify_edit
 from classbeat.classes.class_sql import LOCK_CLASS, OPEN_JOB_SQL
 from classbeat.classes.user_edit_model import EditIn
 from classbeat.classes.user_edit_outcome import Outcome as Outcome
-from classbeat.classes.user_edit_store import COUNT_EDITS, REVISION_LIMIT, store
+from classbeat.classes.user_edit_store import COUNT_EDITS, HAS_EDIT, REVISION_LIMIT, store
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
 from classbeat.design.revision_ready import revision_ready
@@ -87,6 +88,10 @@ async def edit(factory: Factory, ctx: UserContext, class_id: UUID, body: EditIn)
             return Outcome("not_found")
         if locked.current_revision_id != body.base_revision_id:
             return Outcome("stale_revision", current_revision_id=locked.current_revision_id)
+        if body.edit_id is not None:
+            sent = {**ids, "edit_id": str(body.edit_id)}
+            if (await db.execute(HAS_EDIT, sent)).first() is not None:
+                return Outcome("stale_revision", current_revision_id=locked.current_revision_id)
         not_ready = await revision_ready(db, owner_id, class_id, body.base_revision_id)
         if not_ready is not None:
             return Outcome(not_ready)  # a sketch is never edited (ADR 0038 section 4)
@@ -119,7 +124,14 @@ async def edit(factory: Factory, ctx: UserContext, class_id: UUID, body: EditIn)
         try:
             made = edited(state, body.edit, gates)
             stored = await store(
-                db, owner_id, class_id, found.revision_id, found.music, made, body.edit.op
+                db,
+                owner_id,
+                class_id,
+                found.revision_id,
+                found.music,
+                made,
+                body.edit.op,
+                body.edit_id,
             )
         except EditRefused as refused:
             return Outcome(refused.reason)

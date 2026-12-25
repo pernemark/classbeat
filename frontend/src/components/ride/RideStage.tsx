@@ -7,8 +7,8 @@ import { useStopWhenHidden } from './useStopWhenHidden'
 const nothing = () => undefined
 const nowhere = { current: null }
 
-/** The light, the ride and its buttons, as one block inside a `RideProvider`. */
-export function RideStage({ children }: { children: ReactNode }) {
+/** The light, the ride, its buttons and what changes its parts (`PartTools`), as one block inside a `RideProvider`. */
+export function RideStage({ children, tools = null }: { children: ReactNode; tools?: ReactNode }) {
   const state = useContext(RideStateContext)
   useStopWhenHidden(state?.stage ?? nowhere, state?.stop ?? nothing)
   return (
@@ -16,6 +16,7 @@ export function RideStage({ children }: { children: ReactNode }) {
       <RideLight />
       {children}
       <RideControls />
+      {tools}
     </div>
   )
 }

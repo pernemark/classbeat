@@ -36,6 +36,7 @@ class ProvenanceOut(BaseModel):
     crossfade_sec: float | None = None
     usage: UsageOut | None = None
     cost_micros: int | None = None
+    edit_id: UUID | None = None  # the browser's id of a user edit (``user_edit_model.EditIn``)
     # How the request was read (ADR 0029 section 4): closed items, the frontend words them by code.
     interpretation: InterpretationList | None = None
 

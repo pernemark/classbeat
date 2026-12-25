@@ -8,8 +8,9 @@ nothing.
 - **A workout or overlay edit** changes no composed total, so it skips the class-length steps: the
   operation (``workout_edit_policy``, the locks of the overlay honoured), the overlay's records
   carried exactly (``edit_overlay_policy.moved``), the automatic override (``set``: the field;
-  ``drag``: ``boundary``), then ``agent.design.check`` on the draft's composed map and the plan
-  gates (``plan_class_too_long``, ``plan_not_allowed``). The check validates; the stored workout
+  ``drag``: ``boundary``; ``steps``: one for each), then ``agent.design.check`` on the draft's
+  composed map and the plan gates (``plan_class_too_long``, ``plan_not_allowed``). The check
+  validates; the stored workout
   keeps the instructor's own timing (the base is already a fit's output, and nothing moves
   silently), except that a dragged boundary takes the **fitted** end, which its override stores,
   and the result is checked again. ``duration`` is held to the class-length rule (B6,

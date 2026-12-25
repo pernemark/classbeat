@@ -7,6 +7,7 @@ import { editorSv } from './editor.sv'
 import { previewSv } from './preview.sv'
 import { workspaceSv } from './workspace.sv'
 import { shapeSv } from './shape.sv'
+import { partSv } from './part.sv'
 
 const sv: Catalogue = {
   ...legalSv,
@@ -15,6 +16,7 @@ const sv: Catalogue = {
   ...examplesSv,
   ...workspaceSv,
   ...shapeSv,
+  ...partSv,
   ...editorSv,
   ...previewSv,
   'language.label': 'Språk',

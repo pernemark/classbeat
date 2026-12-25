@@ -82,13 +82,16 @@ export const SIGNED_IN = {
   session: { id: 's1', expires_at: '2030-01-01T00:00:00Z', recent_auth: true, mfa: false, stepup: false, admin_pending_mfa: false },
 }
 
+const OVERLAY = /^\/api\/classes\/[^/]+\/overlay$/
+const NO_EDITS = () => json({ detail: { reason: 'edit_unavailable' } }, 409)
+
 /**
  * Stubs `fetch` with a table of `"METHOD /path"` handlers. A handler returns a Response or any
  * JSON value (answered 200); a missing route fails the test loudly. `/api/auth/session`
  * defaults to anonymous, `/api/connections` and `/api/external-operations` to none, `/api/connections/player` to off, `/api/connections/spotify` to
  * 404 `feature_off`, `/api/account/billing` to 403 `billing_closed` and
  * `/api/mail/preferences` to everything on, `/api/usage` to an empty month, `/api/music/playlist-covers` and
- * `/api/auth/events` to none. A class's `/timeline` has no default: the page asks for it only when the
+ * `/api/auth/events` to none. A class's `/overlay` says that its draft takes no direct edits (#1661). A class's `/timeline` has no default: the page asks for it only when the
  * class summary says `studio` (#1173), so a test that sets that flag names the route.
  */
 export function fakeApi(routes: Record<string, Handler | object | string>) {
@@ -119,7 +122,7 @@ export function fakeApi(routes: Record<string, Handler | object | string>) {
     const headers = new Headers(init?.headers)
     const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
     calls.push({ method, path, body, headers })
-    const route = table[`${method} ${path}`]
+    const route = table[`${method} ${path}`] ?? (method === 'GET' && OVERLAY.test(path) ? NO_EDITS : undefined)
     if (route === undefined) {
       return Promise.reject(new Error(`unexpected request: ${method} ${path}`))
     }

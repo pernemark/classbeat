@@ -6,8 +6,8 @@
   it is; a pin edit stores the pinned spec), the same ``song_list``, map version and analyses;
 - ``edit_overlay``: the overlay after the edit, NULL when it has no record;
 - ``content_hash``: ``revision_hash`` of the three (the one hash, ``design.revision_hash``);
-- ``provenance``: ``{origin: user_edit, base_revision_id, edit: <op>}`` plus the versions; no model
-  ran, so no model field. Parent the base.
+- ``provenance``: ``{origin: user_edit, base_revision_id, edit: <op>, edit_id?}`` plus the
+  versions; no model ran, so no model field. Parent the base.
 
 ``store`` (a studio draft) and ``store_spotify`` (a Spotify draft, #1424) insert the row
 (``kind = 'draft'``, no job: ``job_id`` NULL, the next ``number`` of the class) and move
@@ -59,6 +59,11 @@ COUNT_EDITS = text(
     "AND provenance ->> 'origin' = 'user_edit'"
 )
 REVISION_LIMIT = 200
+# Whether an edit with the browser's ``edit_id`` was stored before, on any revision of the class.
+HAS_EDIT = text(
+    "SELECT 1 FROM class_revisions WHERE owner_id = :owner_id AND class_id = :class_id "
+    "AND provenance ->> 'edit_id' = :edit_id LIMIT 1"
+)
 
 
 class UserEditProvenance(BaseModel):
@@ -67,6 +72,7 @@ class UserEditProvenance(BaseModel):
     origin: Literal["user_edit"]
     base_revision_id: UUID
     edit: str = Field(min_length=1, max_length=32)
+    edit_id: UUID | None = None  # absent when the browser sent none
     classbeat_version: str = Field(min_length=1, max_length=64)
     mowl_version: str = Field(min_length=1, max_length=64)
     map_version: int = Field(ge=1)
@@ -94,6 +100,7 @@ async def _write(
     content_hash_of: Callable[[dict[str, Any] | None], bytes],
     base_map_version: int,
     op: str,
+    edit_id: UUID | None,
 ) -> Stored | None:
     """The row and the pointer move (module docstring); ``content_hash_of`` is the one hash of the
     new content and the stored overlay (``None``: NULL), by the kind of draft."""
@@ -108,6 +115,7 @@ async def _write(
         origin=USER_EDIT_ORIGIN,
         base_revision_id=base_id,
         edit=op,
+        edit_id=edit_id,
         classbeat_version=classbeat_version,
         mowl_version=mowl_version(),
         map_version=base_map_version,
@@ -123,7 +131,9 @@ async def _write(
                 "content": json.dumps(made.content, sort_keys=True, ensure_ascii=False),
                 "content_hash": content_hash,
                 "music": json.dumps(music, sort_keys=True, ensure_ascii=False),
-                "provenance": json.dumps(provenance.model_dump(mode="json"), sort_keys=True),
+                "provenance": json.dumps(
+                    provenance.model_dump(mode="json", exclude_none=True), sort_keys=True
+                ),
                 "parent_id": base_id,
                 "edit_overlay": None if overlay is None else json.dumps(overlay, sort_keys=True),
             },
@@ -145,6 +155,7 @@ async def store(
     base_music: StudioRevisionMusic,
     made: EditResult,
     op: str,
+    edit_id: UUID | None = None,
 ) -> Stored | None:
     """A studio draft's edited revision stored and made current (module docstring); ``None`` when
     the base is no longer current (nothing moved)."""
@@ -154,7 +165,7 @@ async def store(
         return revision_hash(made.content, mix_spec=music["mix_spec"], overlay=overlay)
 
     return await _write(
-        db, owner_id, class_id, base_id, made, music, hashed, base_music.map_version, op
+        db, owner_id, class_id, base_id, made, music, hashed, base_music.map_version, op, edit_id
     )
 
 
@@ -167,6 +178,7 @@ async def store_spotify(
     map_version: int,
     made: EditResult,
     op: str,
+    edit_id: UUID | None = None,
 ) -> Stored | None:
     """A Spotify draft's edited revision (#1424): the base's music as it is, **without** its edit
     map (a ``user_edit`` keeps none: ``classes.spotify_edit_draft`` reads its ancestor's), the
@@ -178,4 +190,6 @@ async def store_spotify(
     def hashed(overlay: dict[str, Any] | None) -> bytes:
         return revision_hash(made.content, overlay=overlay)
 
-    return await _write(db, owner_id, class_id, base_id, made, music, hashed, map_version, op)
+    return await _write(
+        db, owner_id, class_id, base_id, made, music, hashed, map_version, op, edit_id
+    )

@@ -1,4 +1,5 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get, post, postListening } from './client'
+import type { Listener } from './deadline'
 import { isObject, list, object, optionalText, text, type JsonObject } from './decode'
 
 // The instructor's own edits of the current draft (ADR 0042 sections 3 to 6; backend
@@ -15,13 +16,20 @@ export type LockScope = 'all' | 'timing' | 'attributes'
 export type AttributeField = 'zone' | 'rpm' | 'standing' | 'cue' | 'game'
 export type EventKind = 'drop' | 'downbeat' | 'section'
 
+type DragOp = { op: 'drag'; block: number; delta_sec: number }
+type SetOp = { op: 'set'; block: number; field: AttributeField; value: unknown }
+/** What `steps` is made of: neither adds or removes a block, so an index names the same block throughout. */
+export type EditStepOp = DragOp | SetOp
+
 /** One operation of `POST /edits`, in the wire's own shape. */
 export type EditOp =
-  | { op: 'drag'; block: number; delta_sec: number }
+  | DragOp
   | { op: 'move'; block: number; direction: -1 | 1 }
   | { op: 'split'; block: number; offset_sec: number }
   | { op: 'merge'; block: number }
-  | { op: 'set'; block: number; field: AttributeField; value: unknown }
+  | SetOp
+  /** 2 to 128 drags and sets stored as one revision, all or none (#1661). */
+  | { op: 'steps'; steps: EditStepOp[] }
   | { op: 'duration'; total_sec: number }
   | { op: 'lock'; block: number; scope: LockScope }
   | { op: 'unlock'; block: number }
@@ -149,8 +157,8 @@ export interface EditResult {
   hints: string[]
 }
 
-export async function postEdit(classId: string, baseRevisionId: string, edit: EditOp): Promise<EditResult> {
-  const body = object(await post(`${base(classId)}/edits`, { base_revision_id: baseRevisionId, edit }), 'edit')
+function decodeEditResult(value: unknown): EditResult {
+  const body = object(value, 'edit')
   return {
     revisionId: text(body, 'revision_id'),
     number: typeof body['number'] === 'number' ? body['number'] : 0,
@@ -159,13 +167,34 @@ export async function postEdit(classId: string, baseRevisionId: string, edit: Ed
   }
 }
 
+const editBody = (baseRevisionId: string, edit: EditOp) => ({ base_revision_id: baseRevisionId, edit })
+
+export async function postEdit(classId: string, baseRevisionId: string, edit: EditOp): Promise<EditResult> {
+  return decodeEditResult(await post(`${base(classId)}/edits`, editBody(baseRevisionId, edit)))
+}
+
+/**
+ * The same edit from the class page, whose answer is waited for however long it takes. `editId` is the page's
+ * own id of it: the version it makes keeps it (`Revision.editId`), and the server never stores it twice.
+ */
+export async function postPartEdit(classId: string, baseRevisionId: string, edit: EditOp, editId: string, listener: Listener): Promise<EditResult> {
+  return decodeEditResult(await postListening(`${base(classId)}/edits`, { ...editBody(baseRevisionId, edit), edit_id: editId }, listener))
+}
+
+const stepBody = (step: EditStep, expectedCurrentId: string) => ({
+  revision_id: step.revisionId,
+  content_hash: step.contentHash,
+  expected_current_id: expectedCurrentId,
+})
+
+/** `pickStep` from the class page, whose answer is waited for however long it takes. */
+export async function undoPartEdit(classId: string, step: EditStep, expectedCurrentId: string, listener: Listener): Promise<void> {
+  await postListening(`${base(classId)}/current`, stepBody(step, expectedCurrentId), listener)
+}
+
 /** An undo or redo: the pick of `step`, valid only while `expectedCurrentId` is still the current version. */
 export async function pickStep(classId: string, step: EditStep, expectedCurrentId: string): Promise<void> {
-  await post(`${base(classId)}/current`, {
-    revision_id: step.revisionId,
-    content_hash: step.contentHash,
-    expected_current_id: expectedCurrentId,
-  })
+  await post(`${base(classId)}/current`, stepBody(step, expectedCurrentId))
 }
 
 /** The refusal of an edit or pick: a 409 (or a 422 `invalid_input`) with its reason code, or null for anything else. */

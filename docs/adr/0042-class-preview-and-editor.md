@@ -825,3 +825,43 @@ the studio parts taken out.
   cleaned from now on; cues and descriptions stored earlier are not re-cleaned. The class list and
   page carry `spotify` (the class's stored source is a Spotify playlist's) beside `soundless` and
   `studio`.
+
+## Implementation notes (#1661, the controls under the ride)
+
+2026-12-25. The class page changes the part at the place (ADR 0043 section 4) with the edits of this ADR.
+
+- **One new operation, `steps`** (`workout_edit_policy.together`): 2 to 128 of `drag` and `set`, in order, as
+  **one** edit, one revision and one undo. All or none: a step that is refused refuses the whole, and a drag
+  that would be clamped is refused `block_too_short` instead of making half of what was asked. No step adds
+  or removes a block, so an index names the same block in each. It carries the same locks, the same overrides
+  (one for each field set and each boundary dragged), one `agent.design.check` and the same plan gates as the
+  operations it is made of. Every dragged boundary takes the fitted end (section 4, "Drag and the fit").
+- **Length** is this ADR's boundary drag, so the total is kept: 30 seconds move between the longest block of
+  the part and the longest block of the part **after** it, and later parts stay on their music. The last part
+  has none after it: there it is the `duration` operation, with its own gates.
+  **This differs from the prototype**, where a longer part made the class longer and a new song was fitted under it. Here the songs are
+  the ones that were chosen and play whole, so a longer class would move every later part off its music, and a Spotify class that
+  already fills its music could not grow at all.
+- **Effort** is `zone` by one for the blocks within two zones of the part's hardest, so that a break between
+  hard blocks stays easy. **Position** is `standing` on the last of the hardest blocks, or off on all.
+- **Presses in quick succession** wait for each other. Each is worked out on the class the one before it made,
+  after that class was read, and sent with it as `base_revision_id`. A refusal, a stale answer or a lost one
+  throws away those that wait. They are held in the page, at most eight; the page says when one more is not taken.
+- **A lost answer.** Each edit carries the page's own id of it (`edit_id`, optional on `POST /edits`), and the revision it makes
+  keeps it in `provenance` (no migration) and answers it. After an answer that is lost, late or a 5xx the page reads the class before
+  anything else is sent, and says what that read shows:
+  - the current version carries the press's id: the press was made, with its Undo;
+  - the current version is still the press's base: it was not made;
+  - any other version: the class has another version now. The page shows it, offers no Undo and drops the presses that wait.
+
+  A version made on the same base is not enough: another tab may have made it. Comparing the content is not enough either: the server
+  may set a dragged boundary on the beat, and two tabs can make the same change. An undo makes no version; the class at the version the
+  undo goes to is what it asked for, so that is its proof.
+- **Sent again.** A press made again on the same version after its answer was lost has the same id, and the server refuses an id the
+  class already has a revision of (`stale_revision`), also when that revision was undone since. So a press and its repeat are stored
+  once. The exception: a request that was lost on its way and that nobody repeats is stored if it arrives while its base is the
+  current version, however late. It is then an ordinary edit with its own undo.
+- **Every read after a press ends.** The class, its version and `GET /overlay` each have a deadline. When one fails the controls are
+  off and say so, the presses that wait are dropped, and "Look again" reads everything that is missing.
+- **`steps` names each field of a block, and each block's end, once** (`invalid_input`), so one value is replaced by one override.
+- **Before the approval** section 4 stands: nothing is edited. The controls write a sentence in the message box.

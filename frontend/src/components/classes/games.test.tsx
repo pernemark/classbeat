@@ -55,6 +55,7 @@ function revision(segments: DraftSegment[]): Revision {
     notesUseCurrentRules: false,
     raw: {},
     interpretation: null,
+    editId: null,
   }
 }
 

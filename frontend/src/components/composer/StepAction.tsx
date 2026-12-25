@@ -2,8 +2,23 @@ import { useId, type Ref } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { ClassStep } from '../../lib/composer/classStep_policy'
 import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
+
+/**
+ * Beside an approval or a save: the message box holds a wish that was not sent. It comes up where the
+ * instructor's finger may still be, so a tap on it is a tap on nothing.
+ */
+export function UnsentWish() {
+  const t = useT()
+  return (
+    <p role="alert" className="notice notice--flush pointer-events-none text-sm" data-kind="warning" data-testid="unsent-wish">
+      <NoticeIcon kind="warning" />
+      {t('part.wish.unsent')}
+    </p>
+  )
+}
 
 /**
  * The class's next step (ADR 0043 section 3): one primary button, in the bottom bar or in the title
@@ -16,6 +31,7 @@ export function StepAction({
   onPress,
   ways,
   error,
+  unsent = false,
   buttonRef,
 }: {
   step: ClassStep
@@ -25,6 +41,8 @@ export function StepAction({
   ways: WaysOn
   /** An approval that failed after its sheet was closed. */
   error: string | null
+  /** A wish stands in the message box: this step would leave it out. */
+  unsent?: boolean
   buttonRef: Ref<HTMLButtonElement>
 }) {
   const t = useT()
@@ -44,6 +62,7 @@ export function StepAction({
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       <StepWaitNotice id={why} step={step} ways={ways} />
+      {unsent && step.wait === null ? <UnsentWish /> : null}
       <Button
         ref={buttonRef}
         disabled={step.wait !== null}

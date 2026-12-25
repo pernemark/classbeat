@@ -29,6 +29,17 @@ CONTENT: dict[str, Any] = {
 TOTAL = total_sec(CONTENT)
 FULL = {"segments": [{"kind": "main", "intervals": [interval(60) for _ in range(60)]}]}
 
+Shift, Value = policy.Shift, policy.Value
+# One part of two blocks, then one whose first block gives the time (0 and 1 are the part).
+TWO = {
+    "segments": [
+        {"kind": "main", "intervals": [interval(90), interval(40)]},
+        {"kind": "cooldown", "intervals": [interval(100)]},
+    ]
+}
+
+SHORT = {"segments": [{"kind": "main", "intervals": [interval(90), interval(1)]}]}
+
 REFUSALS: list[tuple[str, Callable[[], Any]]] = [
     ("invalid_input", lambda: policy.split(CONTENT, 6, 10)),  # no such block
     ("invalid_input", lambda: policy.split(CONTENT, -1, 10)),
@@ -52,16 +63,33 @@ REFUSALS: list[tuple[str, Callable[[], Any]]] = [
     ("nothing_changed", lambda: policy.duration(CONTENT, TOTAL)),
     ("duration_out_of_range", lambda: policy.duration(CONTENT, TOTAL - 60)),
     ("block_locked", lambda: policy.duration(CONTENT, TOTAL + 5, timing_locked={0, 1, 3, 4, 5})),
+    # ``together``: the second step is the one refused each time, so nothing of the first is kept
+    ("block_too_short", lambda: policy.together(TWO, [Shift(1, 30), Shift(0, 90)])),  # clamped
+    (
+        "block_too_short",  # clamped to nothing
+        lambda: policy.together(SHORT, [Value(0, "zone", 3), Shift(0, 30)]),
+    ),
+    ("block_locked", lambda: policy.together(TWO, [Shift(1, 5), Shift(0, 5)], timing_locked={0})),
+    (
+        "block_locked",
+        lambda: policy.together(TWO, [Value(0, "zone", 3), Value(1, "zone", 3)], (), {1}),
+    ),
+    ("nothing_changed", lambda: policy.together(TWO, [Value(0, "zone", 3), Value(1, "zone", 2)])),
+    ("nothing_changed", lambda: policy.together(TWO, [Value(0, "zone", 3), Shift(1, 0)])),
+    ("invalid_input", lambda: policy.together(TWO, [Shift(1, 5), Shift(1, 5)])),  # twice
+    ("invalid_input", lambda: policy.together(TWO, [Value(0, "zone", 3), Value(0, "zone", 4)])),
+    ("nothing_changed", lambda: policy.together(TWO, [])),
+    ("invalid_input", lambda: policy.together(TWO, [Value(0, "zone", 3), Value(3, "zone", 3)])),
 ]
 
 
 @pytest.mark.parametrize(("reason", "call"), REFUSALS)
 def test_each_refusal(reason: str, call: Callable[[], Any]) -> None:
-    before = copy.deepcopy(CONTENT)
+    before, two = copy.deepcopy(CONTENT), copy.deepcopy(TWO)
     with pytest.raises(EditRefused) as refused:
         call()
     assert refused.value.reason == reason
-    assert before == CONTENT  # a refusal changes nothing
+    assert (before, two) == (CONTENT, TWO)  # a refusal changes nothing
 
 
 ALLOWED: list[Callable[[], policy.Edited]] = [
@@ -80,3 +108,45 @@ def test_the_same_operations_on_a_valid_input_are_made(call: Callable[[], policy
     made = call()
     assert made.content != CONTENT
     assert len(made.origin) == len(policy.blocks(made.content))
+
+
+def lengths(content: dict[str, Any]) -> list[int]:
+    return [b.interval["sec"] for b in policy.blocks(content)]
+
+
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        # Block 0 grows by 30 s that block 2 gives: block 1 only moves.
+        ([Shift(1, 30), Shift(0, 30)], [120, 40, 70]),
+        ([Shift(0, -30), Shift(1, -30)], [60, 40, 130]),
+    ],
+)
+def test_together_moves_time_past_a_block_and_keeps_the_total(
+    steps: list[policy.Shift | policy.Value], expected: list[int]
+) -> None:
+    made = policy.together(TWO, steps)
+    assert lengths(made.content) == expected
+    assert total_sec(made.content) == total_sec(TWO)
+    assert made.origin == (0, 1, 2)
+
+
+def test_together_sets_several_blocks() -> None:
+    made = policy.together(TWO, [Value(0, "zone", 3), Value(1, "standing", True)])
+    first, second, _ = (b.interval for b in policy.blocks(made.content))
+    assert (first["zone"], second["standing"]) == (3, True)
+    assert lengths(made.content) == lengths(TWO)
+
+
+def test_together_copies_the_content_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    copies: list[object] = []
+    real = copy.deepcopy
+
+    def counted(value: Any, *args: Any) -> Any:
+        if isinstance(value, dict) and "segments" in value:
+            copies.append(value)
+        return real(value, *args)
+
+    monkeypatch.setattr(policy.copy, "deepcopy", counted)
+    policy.together(FULL, [Value(n, "zone", 3) for n in range(60)])
+    assert len(copies) == 1

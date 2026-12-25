@@ -74,18 +74,22 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/auth/PasskeyReauth.tsx PasskeyReauth: reauthFinish': 'unknown: mfa.unknown.check',
   'components/auth/PasskeySignIn.tsx PasskeySignIn: usePasskeyAutofill': 'again: only a challenge is stored, and what the user picks goes through `useSignIn`',
   'components/auth/usePasskeyAutofill.ts usePasskeyAutofill: pickPasskey': 'caller',
+  'components/classes/ClassBody.tsx ClassBody: usePartEdits': 'unknown: part.unknown.not',
   // The message is stored once at most, under its own id. The panel keeps the text and reads the list again.
   'components/classes/SteerPanel.tsx SteerPanel: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
   // The approval waits until the instructor sends it again or goes on without it (`classStep_policy.ts`).
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
   // While the answer is late the step says that it is on its way, and the class is read again; this text is for a lost one.
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useListActions': 'unknown: cw.step.lost',
+  'components/composer/ComposerWorkspace.tsx ComposerWorkspace: usePartEdits': 'unknown: part.unknown.not',
   'components/plans/PlanOffers.tsx PlanOffers: changePlan': 'unknown: unknown.plan.lost',
   'components/plans/PlanOffers.tsx PlanOffers: checkout': 'unknown: unknown.plan.charged',
   'components/shell/AppShell.tsx AppShell: useSignOutFlow': 'unknown: unknown.signOut.unread',
   'hooks/composer/useListActions.ts useListActions: approveAndSave': 'unknown: cw.step.lost',
   'hooks/composer/useListActions.ts useListActions: swapSong': 'unknown: cw.step.lost',
   'hooks/composer/useSendMessage.ts useSendMessage: storePending': 'caller',
+  'hooks/ride/usePartEdits.ts usePartEdits: postPartEdit': 'unknown: part.unknown.not',
+  'hooks/ride/usePartEdits.ts usePartEdits: undoPartEdit': 'unknown: part.unknown.not',
   'pages/EmailChangePage.tsx EmailChangePage: confirmEmailChange': 'unknown: unknown.emailChange.unread',
   'pages/EmailRevertPage.tsx EmailRevertPage: revertEmailChange': 'unknown: unknown.emailRevert',
   'pages/PlayerConsentPage.tsx Consent: answerPlayerConsent': 'unknown: unknown.consent',
