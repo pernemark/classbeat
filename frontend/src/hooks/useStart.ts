@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { NoAnswerError, type Listener } from '../api/deadline'
+import { EndedStartError } from '../api/keyedStart'
 import { errorMessage } from '../api/messages'
 import type { CatalogueKey } from '../i18n/en'
 import { t } from '../i18n/t'
@@ -29,6 +30,15 @@ export interface StartOptions<T, I> {
   unsent?: CatalogueKey
   /** What a lost one may have done, when the general text does not say enough. */
   unknown?: CatalogueKey
+  /** What an earlier press made that is over by now, when the general text does not fit. */
+  ended?: CatalogueKey
+}
+
+/** An earlier press did start, and this one started nothing. */
+interface Earlier {
+  text: CatalogueKey
+  /** The class it belongs to, when the answer says so. */
+  classId: string | null
 }
 
 const isMismatch = (error: unknown) => error instanceof ApiError && error.reason === 'idempotency_mismatch'
@@ -38,10 +48,16 @@ const isUnsent = (error: unknown) => error instanceof NoAnswerError || error ins
 /**
  * `useWrite` for a call that starts a job. The server starts one job per key and answers every repeat of it
  * with that job (`jobs/user.py create`), so the button works again as soon as an answer is late, and the
- * key is kept until the start is known to have gone through.
+ * key is kept until the start is known to have gone through. It outlives the page: the user may leave before
+ * the answer and come back to press again.
+ *
+ * By then the job of the kept key may be over. It is not what this press asked for, so it is never shown as
+ * its result (`EndedStartError`): the user is told (`other`), the key is dropped, and the next press starts anew.
  *
  * The key is the press's own, read at once: a press that a newer one replaced while it was preparing, or whose
- * page was left, starts nothing. The key was perhaps dropped by then, and another one would start a second job.
+ * page was left meanwhile, starts nothing. The key was perhaps dropped by then, and another one would start a
+ * second job. Only the last wait, for the CSRF token (`api/client.ts` `send`), does not look: a page left during
+ * that one still sends what was pressed, once, under its key.
  *
  * The key does not depend on what the user chose. A press with other choices after a lost one is then
  * refused (`idempotency_mismatch`) when the first did start, instead of starting a second job: the user is
@@ -51,17 +67,17 @@ export function useStart() {
   const write = useWrite({ repeat: true })
   const { send } = write
   const [asked, setAsked] = useState<{ button: string; unknown: CatalogueKey }>({ button: '', unknown: 'unknown.start' })
-  const [other, setOther] = useState(false)
+  const [earlier, setEarlier] = useState<Earlier | null>(null)
   const prepared = useRef<{ of: string; value: unknown } | null>(null)
 
   const start = useCallback(
     <T, I = undefined>(options: StartOptions<T, I>): Promise<Sent> => {
-      const { scope, button, prepare, about = '', task, done, describe, unknown = 'unknown.start', unsent } = options
+      const { scope, button, prepare, about = '', task, done, describe, unknown = 'unknown.start', ended = 'unknown.start.ended', unsent } = options
       let isPrepared = false
       return send(
         async (listener, turn) => {
           const key = actionKey(scope)
-          setOther(false)
+          setEarlier(null)
           setAsked({ button, unknown })
           const of = `${scope} ${about}`
           const ready = prepared.current?.of === of ? prepared.current : { of, value: await prepare?.(listener) }
@@ -78,9 +94,9 @@ export function useStart() {
           },
           describe: (error, doubt) => {
             prepared.current = null
-            if (isMismatch(error)) {
+            if (isMismatch(error) || error instanceof EndedStartError) {
               dropActionKey(scope)
-              setOther(true)
+              setEarlier(error instanceof EndedStartError ? { text: ended, classId: error.classId } : { text: 'unknown.start.other', classId: null })
               return null
             }
             if (isUnsent(error)) {
@@ -103,8 +119,9 @@ export function useStart() {
     upgrade: write.upgrade,
     clear: write.clear,
     unknown: write.unknown,
-    /** An earlier press did start, with other choices than the last one. */
-    other,
+    /** An earlier press did start: with other choices than the last one, or what it started is over. */
+    other: earlier !== null,
+    earlier,
     asked,
     start,
   }

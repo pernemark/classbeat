@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { SupersededError } from '../../api/deadline'
+import { EndedStartError } from '../../api/keyedStart'
 import { decodeOutputStatus } from '../../api/studioOutputStates'
 import { actionKey } from '../../lib/submittedInput'
 import { fakeApi, json, reason } from '../../test/fakeApi'
@@ -58,9 +59,9 @@ describe('approving when the job of an earlier press has ended', () => {
     ['only another version had failed', [row({ revision_id: OTHER })], view(row({ revision_id: OTHER }))],
     ['nothing is left to try again', [row({ state: 'done', actions: [] })], view(row({ state: 'done', actions: [] }))],
     ['the outputs cannot be read', [row()], () => reason(503, 'x')],
-  ])('goes to the one that ended when %s', async (_, shown, now) => {
+  ])('says that the earlier one ended when %s', async (_, shown, now) => {
     const { made, key, keys } = await approve(shown, now)
-    expect(made).toMatchObject({ id: 'old' })
+    expect(made).toBeInstanceOf(EndedStartError)
     expect(keys).toEqual([key])
   })
 

@@ -159,7 +159,7 @@ describe('the Swedebeat verify poll', () => {
     const api = fakeApi({
       'GET /api/connections': { connections: [], swedebeat: { enabled: true, available: true, uses_swedebeat: true } },
       [`GET ${step}`]: HANDOFF,
-      [`POST /api/classes/${CLASS_ID}/swedebeat-handoff/check`]: { handoff: null, job_id: JOB_ID },
+      [`POST /api/classes/${CLASS_ID}/swedebeat-handoff/check`]: () => json({ handoff: null, job_id: JOB_ID }, 201),
       [`GET /api/jobs/${JOB_ID}`]: jobRead,
     })
     render(

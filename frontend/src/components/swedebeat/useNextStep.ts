@@ -123,6 +123,12 @@ export function useNextStep(summary: ClassSummary, onReload: () => void) {
     return swedebeatError(error)
   }
 
+  // An earlier check did run after all: the step holds what it found.
+  const { reload } = read
+  useEffect(() => {
+    if (check.other) void reload()
+  }, [check.other, reload])
+
   const checked = handoff !== null && handoff.checkedAt !== null
   /** "I made the mix" and "Check again". */
   const press = () => {

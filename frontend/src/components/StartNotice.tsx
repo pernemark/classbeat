@@ -16,19 +16,20 @@ export function StartNotice({ start, classId, error }: { start: Start; classId?:
   const { locale } = useLocale()
   const { button, unknown } = start.asked
   if (start.unknown) return <UnknownNotice>{[t(unknown, { button })]}</UnknownNotice>
-  if (start.other) {
+  if (start.earlier !== null) {
+    const seen = start.earlier.classId ?? classId
     return (
       <UnknownNotice
         actions={
           <Button asChild variant="secondary">
             {/* Loaded anew: the page may be this one, as it was before that start. */}
-            <a href={localize(classId === undefined ? '/classes' : `/classes/${classId}`, locale)}>
-              {t(classId === undefined ? 'class.list.title' : 'songs.approval.openClass')}
+            <a href={localize(seen === undefined ? '/classes' : `/classes/${seen}`, locale)}>
+              {t(seen === undefined ? 'class.list.title' : 'songs.approval.openClass')}
             </a>
           </Button>
         }
       >
-        {[t('unknown.start.other'), t('unknown.start.more', { button })]}
+        {[t(start.earlier.text), t('unknown.start.more', { button })]}
       </UnknownNotice>
     )
   }

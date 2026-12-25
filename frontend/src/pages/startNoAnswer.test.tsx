@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { timing } from '../components/swedebeat/useNextStep'
@@ -319,11 +319,16 @@ async function begin({ url, routes, to = '/api/jobs', fill, button }: Case, star
   await press(exactly(button))
   return { sent: () => api.to('POST', to) }
 }
-const STARTED: Handler = (body) => {
-  const made = { ...NEW_JOB, job_id: NEW_JOB.id, revision_id: null, designed: false }
+const answer = (job: { id: string; state: string }, status: number): Handler => (body) => {
+  const made = { ...job, job_id: job.id, revision_id: null, designed: false }
   const kind = (body as { kind?: string } | undefined)?.kind
-  return json(kind === undefined ? made : { ...made, kind }, 201)
+  return json(kind === undefined ? made : { ...made, kind }, status)
 }
+const STARTED = answer(NEW_JOB, 201)
+/** The job an earlier press made: the server answers its key with it for ever, with 200 (`jobs/routes.py`). */
+const OLD_JOB = { ...NEW_JOB, id: '99999999-9999-4999-8999-999999999999' }
+const earlier = (state: string) => answer({ ...OLD_JOB, state }, 200)
+const STATES = ['completed', 'failed', 'cancelled', 'expired']
 
 describe.each(CASES)('$name', (one) => {
   it('with no answer says what may have happened, keeps what was typed, and starts once with one key', async () => {
@@ -352,5 +357,37 @@ describe.each(CASES)('$name', (one) => {
     expect(alertsText()).toContain('An earlier try did start after all, with what you had chosen then.')
     one.kept?.()
     expect(window.location.pathname).toBe(one.url)
+  })
+
+  // Left before the answer, and back when the job is over: that job is not what this press asked for.
+  const state = STATES[CASES.indexOf(one) % STATES.length] ?? ''
+  it(`left, and back when its job is ${state}: says so, claims nothing, and the next press is a new start`, async () => {
+    const before = await begin(one, never)
+    const key = before.sent()[0]?.headers.get('Idempotency-Key')
+    cleanup()
+
+    const routes = { ...one.routes, [`GET /api/jobs/${OLD_JOB.id}`]: jobBody(state, { id: OLD_JOB.id }) }
+    const { sent } = await begin({ ...one, routes }, firstThen(earlier(state), STARTED))
+    expect(sent().map((c) => c.headers.get('Idempotency-Key'))).toEqual([key])
+    expect(alertsText()).toContain('An earlier try did start after all, and it is over now. This time nothing was started.')
+    expect(alertsText()).toContain(`To start a new one, press ${one.button} again.`)
+    expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', PAGE)
+    expect(window.location.pathname).toBe(one.url)
+    one.kept?.()
+
+    await press(exactly(one.button))
+    expect(sent()).toHaveLength(2)
+    expect(sent()[1]?.headers.get('Idempotency-Key')).not.toBe(key)
+    expect(window.location.pathname).toBe(one.lands)
+  })
+
+  it('left, and back while its job still runs: goes to that job', async () => {
+    const before = await begin(one, never)
+    cleanup()
+    const routes = { ...one.routes, [`GET /api/jobs/${OLD_JOB.id}`]: jobBody('running', { id: OLD_JOB.id }) }
+    const { sent } = await begin({ ...one, routes }, earlier('running'))
+    expect(sent()).toHaveLength(1)
+    expect(sent()[0]?.headers.get('Idempotency-Key')).toBe(before.sent()[0]?.headers.get('Idempotency-Key'))
+    expect(window.location.pathname).toBe(one.lands.replace(NEW_JOB.id, OLD_JOB.id))
   })
 })

@@ -1,7 +1,8 @@
-import { ApiError, get, listening, post } from './client'
-import { readAnswer, type Listener } from './deadline'
+import { ApiError, get, post } from './client'
+import type { Listener } from './deadline'
 import { count, flag, isObject, list, object, optionalCount, optionalFlag, optionalText, text } from './decode'
-import { decodeJob, decodeStartedJob, type Job } from './jobs'
+import { decodeJob, decodeStartedJob, notEnded, type Job } from './jobs'
+import { keyedStart } from './keyedStart'
 
 // A studio class's timeline, its design start, its chat revise and its output choice (ADR 0036
 // sections 4 to 6; backend `classes/studio_timeline.py`, `studio_outputs_routes.py`,
@@ -190,7 +191,7 @@ export async function getTimeline(classId: string, signal?: AbortSignal): Promis
 /** "Approve" is done: design the class on the approved list (no credit; the pick committed it). */
 export async function startStudioDesign(classId: string, revisionId: string, idempotencyKey: string, listener: Listener): Promise<Job> {
   const path = `${classBase(classId)}/studio-songs/${encodeURIComponent(revisionId)}/design`
-  return readAnswer(await listening('POST', path, listener, { body: {}, headers: { 'Idempotency-Key': idempotencyKey } }), decodeStartedJob)
+  return keyedStart(path, { body: {}, key: idempotencyKey }, listener, decodeStartedJob, notEnded)
 }
 
 export interface StudioReviseInput {
@@ -241,7 +242,6 @@ export async function chooseOutputs(
 ): Promise<Job> {
   // `base_revision_id` is the draft the page showed: the server answers `stale_revision` when the class moved.
   const body = { revision_id: input.revisionId, base_revision_id: input.revisionId, content_hash: input.contentHash, outputs: input.outputs }
-  const headers = { 'Idempotency-Key': idempotencyKey }
-  const answer = await listening('POST', `${classBase(classId)}/outputs`, listener, { body, headers, refusals: NOT_CHOSEN })
-  return readAnswer(answer, decodeStartedJob)
+  const sent = { body, key: idempotencyKey, refusals: NOT_CHOSEN }
+  return keyedStart(`${classBase(classId)}/outputs`, sent, listener, decodeStartedJob, notEnded)
 }

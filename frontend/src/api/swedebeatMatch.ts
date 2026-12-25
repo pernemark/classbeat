@@ -1,7 +1,8 @@
 import { ApiError, get, listening, postGivingUp, postListening } from './client'
-import { NoAnswerError, readAnswer, type Listener } from './deadline'
+import { NoAnswerError, OutcomeUnknownError, readAnswer, type Listener } from './deadline'
 import { count, flag, list, object, optionalCount, optionalText, strings, text } from './decode'
-import { startJob, type Job } from './jobs'
+import { getJob, notEnded, startJob, type Job } from './jobs'
+import { keyedStart } from './keyedStart'
 import { errorMessage } from './messages'
 import type { CatalogueKey } from '../i18n/en'
 import { t } from '../i18n/t'
@@ -173,17 +174,26 @@ export interface Check {
   handoff: Handoff | null
 }
 
+/** These two routes name the job and not how it stands, so an earlier one is asked about (`keyedStart`). */
+async function stillOpen({ jobId }: { jobId: string | null }, repeated: boolean): Promise<void> {
+  if (!repeated || jobId === null) return
+  const job = await getJob(jobId).catch(() => {
+    throw new OutcomeUnknownError() // it did start: whether it runs is not known, so the key is kept
+  })
+  notEnded(job)
+}
+
 /** "I made the mix" / "Check again". Verified already: no job. A mix id only from the picker. */
 export async function checkHandoff(classId: string, mixId: string | null, key: string, listener: Listener): Promise<Check> {
   const body = mixId === null ? {} : { mix_id: mixId }
-  const headers = { 'Idempotency-Key': key }
-  return readAnswer(await listening('POST', `${base(classId)}/swedebeat-handoff/check`, listener, { body, headers }), (value) => {
+  const decode = (value: unknown): Check => {
     const answer = object(value, 'check')
     return {
       jobId: optionalText(answer, 'job_id'),
       handoff: answer.handoff === null || answer.handoff === undefined ? null : decodeHandoff(answer.handoff),
     }
-  })
+  }
+  return keyedStart(`${base(classId)}/swedebeat-handoff/check`, { body, key }, listener, decode, stillOpen)
 }
 
 /** "This is the right mix": the verdict never blocks. */
@@ -200,15 +210,15 @@ export interface Designed {
 
 /** Designs the class on the verified mix. */
 export async function designOnMix(classId: string, key: string, listener: Listener): Promise<Designed> {
-  const headers = { 'Idempotency-Key': key }
-  return readAnswer(await listening('POST', `${base(classId)}/swedebeat-handoff/design`, listener, { body: {}, headers }), (value) => {
+  const decode = (value: unknown): Designed => {
     const answer = object(value, 'design')
     return {
       jobId: optionalText(answer, 'job_id'),
       revisionId: optionalText(answer, 'revision_id'),
       designed: flag(answer, 'designed'),
     }
-  })
+  }
+  return keyedStart(`${base(classId)}/swedebeat-handoff/design`, { body: {}, key }, listener, decode, stillOpen)
 }
 
 /** "Not now": writes nothing. */

@@ -1,5 +1,6 @@
-import { ApiError, get, listening, post, postListening } from './client'
+import { ApiError, get, post, postListening } from './client'
 import { PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
+import { EndedStartError, keyedStart } from './keyedStart'
 import { decodeSentence, type SentenceRef } from './sentences'
 import { count, flag, list, object, optionalText, text } from './decode'
 import { decodeDraftContent, decodeUnknownBpm, type DraftSummary } from './draftTypes'
@@ -147,14 +148,14 @@ export interface DesignInput {
   mowl_connection_id: string
 }
 
-/**
- * Starts a job. The same key again answers with the job that the first request started, whatever became
- * of it since, and nothing starts twice; the same key for something else is a 409 `idempotency_mismatch`
- * (`jobs/user.py create`). So only ever repeat it with the same key (`hooks/useStart.ts`).
- */
-export async function startJob(kind: string, input: object, key: string, listener: Listener): Promise<Job> {
-  const answer = await listening('POST', '/api/jobs', listener, { body: { kind, input }, headers: { 'Idempotency-Key': key } })
-  return readAnswer(answer, decodeJob)
+/** For `keyedStart`: a job that is over was not made by this press. */
+export function notEnded(job: Job): void {
+  if (isTerminal(job.state)) throw new EndedStartError(job.classId === '' ? null : job.classId)
+}
+
+/** Starts a job. Only ever repeat it with the same key (`hooks/useStart.ts`): the server starts one job per key. */
+export function startJob(kind: string, input: object, key: string, listener: Listener): Promise<Job> {
+  return keyedStart('/api/jobs', { body: { kind, input }, key }, listener, decodeJob, notEnded)
 }
 
 export function createDesignJob(input: DesignInput, idempotencyKey: string, listener: Listener): Promise<Job> {
