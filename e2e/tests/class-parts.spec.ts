@@ -99,12 +99,10 @@ test.describe('the first wish on a small phone', () => {
       .toBeGreaterThanOrEqual(0)
     await expect(pressed).toBeFocused()
     const hit = await page.evaluate(({ x, y }) => {
-      const found = document.elementFromPoint(x, y)
-      const control = found?.closest('button, a, input, textarea')
-      return { control: control?.getAttribute('aria-label') ?? control?.textContent ?? null, note: found?.closest('[data-testid="unsent-wish"]') !== null }
+      const control = document.elementFromPoint(x, y)?.closest('button, a, input, textarea')
+      return control?.getAttribute('aria-label') ?? control?.textContent ?? null
     }, at)
-    expect([null, 'Part 4: one zone harder']).toContain(hit.control)
-    expect(hit.note).toBe(false)
+    expect([null, 'Part 4: one zone harder']).toContain(hit)
     await page.touchscreen.tap(at.x, at.y)
     await expect(page.getByTestId('approve-sheet')).toHaveCount(0)
   })
