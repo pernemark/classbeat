@@ -1,16 +1,19 @@
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../../api/client'
-import { connectMowl, type Connection } from '../../../api/connections'
+import { connectMowl, getConnectionsView, type Connection, type ConnectionsAnswer } from '../../../api/connections'
 import { errorMessage } from '../../../api/messages'
 import { useGuard } from '../../../auth/prompts'
+import { useCheckedWrite } from '../../../hooks/useCheckedWrite'
 import type { CatalogueKey } from '../../../i18n/en'
 import { useT } from '../../../i18n/I18n'
 import { t as translate } from '../../../i18n/t'
-import { Field, Notice, useAction } from '../../forms'
+import { WriteUnknown } from '../../WriteUnknown'
+import { Field, Notice } from '../../forms'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs'
 import { MowlQr } from '../MowlQr'
+import { madeSince } from './connectWrite'
 import { MowlSteps } from './MowlSteps'
 import { forgetWarning } from '../mowlWarning'
 
@@ -37,27 +40,38 @@ function connectError(error: unknown): string {
 export function MowlDialog({
   open,
   qr,
-  again,
+  before,
+  onSeen,
   onClose,
   onConnected,
 }: {
   open: boolean
   /** The QR tab is offered: the server allows it and the layout is not a phone's. */
   qr: boolean
-  /** The user already has a connection that needs to be made again. */
-  again: boolean
+  /** The connection there is now, connected or to be made again. */
+  before: Connection | null
+  /** Shows what was read when a connect had no answer. */
+  onSeen: (seen: ConnectionsAnswer) => void
   onClose: () => void
   onConnected: (connection: Connection) => void
 }) {
   const t = useT()
   const guard = useGuard()
-  const action = useAction()
+  const action = useCheckedWrite({ read: getConnectionsView, show: onSeen, sure: true })
+  const again = before !== null
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [tab, setTab] = useState<'scan' | 'password'>('scan')
 
-  const connected = useCallback(
+  // Connected with the code: whether an earlier password went through no longer matters.
+  const { drop } = action
+  const dropLatest = useRef(drop)
+  useEffect(() => {
+    dropLatest.current = drop
+  })
+  const scanned = useCallback(
     (connection: Connection) => {
+      dropLatest.current()
       onConnected(connection)
     },
     [onConnected],
@@ -66,13 +80,19 @@ export function MowlDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const sent = { email: email.trim(), password }
-    void action
-      .run(async () => {
-        connected(await guard(() => connectMowl(sent.email, sent.password)))
-      }, connectError)
-      .finally(() => {
-        setPassword('') // the password is not kept on the page after the attempt
-      })
+    const forget = () => {
+      setPassword('') // the password is not kept on the page after the attempt
+    }
+    void action.send((listener) => guard(() => connectMowl(sent.email, sent.password, listener)), {
+      went: (seen) => madeSince(before, 'mowl', seen) !== null,
+      done: (answer, seen) => {
+        forget()
+        const made = answer ?? (seen === null ? null : madeSince(before, 'mowl', seen))
+        if (made !== null) onConnected(made)
+      },
+      spent: forget,
+      describe: connectError,
+    })
     setEmail(sent.email)
   }
 
@@ -111,6 +131,7 @@ export function MowlDialog({
         {again ? t('mowl.reconnectWarning', { warning: forgetWarning() }) : t('conn.noPassword')}
       </DialogDescription>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} texts={{ lost: 'unknown.connect.lost' }} params={{ service: t('conn.mowl.name') }} />
     </div>
   )
 
@@ -148,7 +169,7 @@ export function MowlDialog({
             </div>
             {tab === 'scan' ? (
               <div className="p-6 pt-0 sm:p-8 md:pt-8">
-                <MowlQr autoStart onConnected={connected} />
+                <MowlQr autoStart onConnected={scanned} />
               </div>
             ) : null}
           </Tabs>

@@ -9,6 +9,7 @@ import {
 } from '../../api/spotify'
 import { sentenceText } from '../../api/sentences'
 import { parseRetryAfter, spotifySentence } from '../../api/spotifyMessages'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useGuard } from '../../auth/prompts'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
@@ -24,6 +25,8 @@ import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { useRead } from '../../hooks/useRead'
 import { NoticeIcon } from '../NoticeIcon'
+import { Button } from '../ui/button'
+import { WriteUnknown } from '../WriteUnknown'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
 // sentences) and 9 (the consent). Nothing here prints a token, a Spotify id or a secret, and no
@@ -51,8 +54,8 @@ type Dialog = 'disconnect' | 'change' | null
 
 function useSpotifyStatus() {
   const read = useRead(getSpotifyStatus)
-  const { data: status, failure, reading, retry, reload } = read
-  return { read, status, failure, reading, retry, reload }
+  const { data: status, failure, reading, retry, reload, replace } = read
+  return { read, status, failure, reading, retry, reload, replace }
 }
 
 /**
@@ -66,11 +69,14 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
   const query = useQuery()
   const result = query.get('result')
   const retryAfter = parseRetryAfter(query.get('retry_after'))
-  const { read, status, failure, reading, retry, reload } = useSpotifyStatus()
+  const { read, status, failure, reading, retry, reload, replace } = useSpotifyStatus()
   const [note, setNote] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [changing, setChanging] = useState(false)
   const action = useAction()
+  const off = useCheckedWrite({ read: getSpotifyStatus, show: replace, sure: true })
+  // No connect while a disconnect may still arrive: it would take the new connection away.
+  const busy = action.busy || off.busy
   const workingId = useId()
   // After `account_changed` the next start carries the user's confirmation.
   const confirmSwitch = result === 'account_changed'
@@ -79,18 +85,22 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
     if (status !== undefined) onStatus?.(status)
   }, [status, onStatus])
 
-  const run = (task: () => Promise<void>, done: string) => {
+  const disconnect = () => {
     setNote(null)
     setDialog(null)
-    void action.run(async () => {
-      await task()
-      await reload()
-      setNote(done)
+    action.clear()
+    void off.send((listener) => guard(() => disconnectSpotify(listener)), {
+      went: (seen) => seen === null || seen.status === 'not_connected',
+      done: async (_answer, seen) => {
+        if (seen === null) await reload()
+        setNote(t('spot.disconnected'))
+      },
     })
   }
 
   const start = (clientId: string, preview: boolean, confirm = confirmSwitch) => {
     setNote(null)
+    off.clear()
     void action.run(async () => {
       goToProvider(await guard(() => startSpotify(clientId, confirm, preview)))
     }, startError)
@@ -105,6 +115,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
   }
   if (status === null) return <Notice>{t('spot.featureOff')}</Notice>
 
+  const error = action.error ?? off.error
   const connected = status.status === 'connected'
   const lastError =
     status.lastError === null
@@ -118,10 +129,10 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
       {result === 'connected' ? (
         <Notice kind="success">{t('spot.connected')}</Notice>
       ) : result ? (
-        <Notice kind="error">{spotifySentence(result, retryAfter)}</Notice>
+        <Notice kind={confirmSwitch ? 'warning' : 'error'}>{spotifySentence(result, retryAfter)}</Notice>
       ) : null}
-      {note ? <Notice kind="success">{note}</Notice> : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={off}>{note ? <Notice kind="success">{note}</Notice> : null}</WriteUnknown>
+      {error ? <Notice kind="error">{error}</Notice> : null}
       <ReadStale read={read} />
       <ul className="rows">
         <li>
@@ -142,7 +153,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
           status={status}
           confirmSwitch={confirmSwitch}
           changing={changing}
-          busy={action.busy}
+          busy={busy}
           onStart={start}
           onKeep={() => {
             setChanging(false)
@@ -158,8 +169,8 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
             <p className="m-0">{t('spot.changeDeleted')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
-            <button
-              className="button"
+            <Button
+              variant="danger"
               type="button"
               onClick={() => {
                 setDialog(null)
@@ -167,16 +178,16 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
               }}
             >
               {t('spot.continue')}
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => {
                 setDialog(null)
               }}
             >
               {t('spot.keepId')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -190,25 +201,25 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
             <p className="m-0">{t('spot.disconnectRevoke')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
-            <button
-              className="button"
+            <Button
+              variant="danger"
               type="button"
-              disabled={action.busy}
+              disabled={busy}
               onClick={() => {
-                run(() => guard(() => disconnectSpotify()), t('spot.disconnected'))
+                disconnect()
               }}
             >
               {t('spot.disconnectYes')}
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => {
                 setDialog(null)
               }}
             >
               {t('mowl.keep')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -218,7 +229,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
             <button
               className={secondary}
               type="button"
-              disabled={action.busy}
+              disabled={busy}
               onClick={() => {
                 setDialog('change')
               }}
@@ -229,7 +240,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
           <button
             className={secondary}
             type="button"
-            disabled={action.busy}
+            disabled={busy}
             onClick={() => {
               setDialog('disconnect')
             }}
@@ -251,7 +262,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
       {connected && !changing && !confirmSwitch && dialog === null ? (
         <SpotifyPreview
           status={status}
-          busy={action.busy}
+          busy={busy}
           onEnable={(clientId) => {
             // The same account and app: a re-consent never carries an account-change confirmation.
             start(clientId, true, false)

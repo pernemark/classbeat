@@ -30,7 +30,8 @@
 - ``POST /api/jobs/{id}/approve`` with ``{revision_id, content_hash, save?}`` (64 hex): 200
   with the state (a repeated approval too); 409 with ``not_waiting``, ``expired``,
   ``superseded``, ``hash_mismatch``, ``not_connected``, ``invalid_input``, ``quota`` or the
-  kind's own reason (``approve_check``: ``account_changed`` for ``design_with_songs``); 429
+  kind's own reason (``approve_check``: ``account_changed`` and, for a composer's list while a
+  chat message of the class is pending, ``message_pending`` for ``design_with_songs``); 429
   ``busy``; 404 ``not_found`` also for a ``revision_id`` that is not one of the user's own song
   lists of the job's class. Recent authentication is not required (ADR 0005 section 2).
 

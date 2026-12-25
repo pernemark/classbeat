@@ -4,6 +4,7 @@ import type { EditOp } from '../../api/classEdits'
 import { useT } from '../../i18n/I18n'
 import { TextInput } from '../newclass/inputs'
 import { Button } from '../ui/button'
+import { NoticeIcon } from '../NoticeIcon'
 
 interface Props {
   canUndo: boolean
@@ -76,9 +77,11 @@ function LengthAndClear({ hasOverlay, totalSec, busy, onEdit }: Pick<Props, 'has
         )}
       </div>
       {confirming ? (
-        <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label={t('editor.clear.confirmLabel')} data-testid="clear-confirm">
+        <div className="notice notice--flush flex flex-wrap items-center gap-2" data-kind="warning" role="alertdialog" aria-label={t('editor.clear.confirmLabel')} data-testid="clear-confirm">
+          <NoticeIcon kind="warning" />
           <p className="m-0 text-[0.9375rem] text-text">{t('editor.clear.confirm')}</p>
           <Button
+            variant="danger"
             onClick={() => {
               setConfirming(false)
               onEdit({ op: 'clear_all' })

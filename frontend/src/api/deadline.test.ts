@@ -87,9 +87,9 @@ describe('a request with a deadline', () => {
 })
 
 describe('a request that listens on', () => {
-  const change = (busyIsRefusal?: boolean) => {
+  const change = (refusals?: readonly string[]) => {
     const listener = vi.fn()
-    return { listener, sent: request('POST', '/api/x', { body: {}, listener, busyIsRefusal }) }
+    return { listener, sent: request('POST', '/api/x', { body: {}, listener, refusals }) }
   }
 
   it('says when the answer is late, is never aborted, and gives the answer that comes', async () => {
@@ -120,9 +120,9 @@ describe('a request that listens on', () => {
 
   it('knows that a busy server did nothing where the call says so, and only that', async () => {
     fakeApi({ 'POST /api/x': () => reason(503, 'busy') })
-    expect(await failure(change(true).sent)).toBeInstanceOf(ApiError)
+    expect(await failure(change(['busy']).sent)).toBeInstanceOf(ApiError)
     fakeApi({ 'POST /api/x': () => reason(503, 'unavailable') })
-    expect(await failure(change(true).sent)).toBeInstanceOf(OutcomeUnknownError)
+    expect(await failure(change(['busy']).sent)).toBeInstanceOf(OutcomeUnknownError)
   })
 
   it('gives up on the CSRF read before it, when nothing was sent', async () => {

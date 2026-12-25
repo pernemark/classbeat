@@ -31,6 +31,7 @@ from classbeat.auth.oauth_idtoken import (
 )
 from classbeat.auth.oauth_providers import GITHUB, GOOGLE, MICROSOFT, Provider
 from classbeat.egress import OutboundBlocked, refuse_in_worker, tls_client_context
+from classbeat.operator_words import OperatorWords, error_type, words_of
 
 TIMEOUT = httpx.Timeout(10.0)
 GITHUB_API = "https://api.github.com"
@@ -40,7 +41,7 @@ AUTH_TIME_CLAIMS = json.dumps(
 )
 
 
-class ProviderError(Exception):
+class ProviderError(OperatorWords):
     """The provider refused or answered nonsense. Never carries a token or response body."""
 
 
@@ -178,11 +179,11 @@ async def identify(
                 )
             return await _github_identity(client)
     except (IdTokenError, ProviderError) as exc:
-        raise ProviderError(str(exc)) from None
+        raise ProviderError(words_of(exc)) from None
     except OutboundBlocked:
         raise  # the worker's refusal keeps its own category (``outbound_blocked``), not "provider"
     except Exception as exc:  # httpx, Authlib: the text can hold URLs or bodies; keep the class
-        raise ProviderError(f"provider call failed ({type(exc).__name__})") from None
+        raise ProviderError(f"provider call failed ({error_type(exc)})") from None
 
 
 async def _github_identity(client: Any) -> ProviderIdentity:

@@ -3,7 +3,7 @@ import { useT } from '../../../i18n/I18n'
 
 const STEPS = ['mowlqr.step.open', 'mowlqr.step.choose', 'mowlqr.step.point'] as const satisfies readonly CatalogueKey[]
 
-/** The three steps beside the code (ADR 0013 Afterburn A3); the first one is highlighted in the heat line. */
+/** The three steps beside the code (ADR 0013 Afterburn A3); the first one is highlighted in ink. */
 export function MowlSteps() {
   const t = useT()
   return (

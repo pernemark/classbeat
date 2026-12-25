@@ -2,6 +2,8 @@ import { useId, useState, type FormEvent } from 'react'
 import type { SpotifyStatus } from '../../api/spotify'
 import { useT } from '../../i18n/I18n'
 import { Field, Notice } from '../forms'
+import { Button } from '../ui/button'
+import { NoticeIcon } from '../NoticeIcon'
 
 // ADR 0009 section 2: the dashboard steps, the fixed callback URL and the one field, the Client
 // ID. No field asks for a Client Secret: Spotify sign-in is PKCE. An invalid Client ID is blocked
@@ -94,9 +96,10 @@ export function SpotifyWizard({
         <li>{t('spot.step5')}</li>
       </ol>
       {changing || confirmSwitch ? (
-        <p className="m-0 text-muted">
-          {confirmSwitch ? t('spot.confirmHint') : `${t('spot.changeText')} ${t('spot.changeAccount')}`}
-        </p>
+        <div className="notice notice--flush" data-kind="warning">
+          <NoticeIcon kind="warning" />
+          <p className="m-0">{confirmSwitch ? t('spot.confirmHint') : `${t('spot.changeText')} ${t('spot.changeAccount')}`}</p>
+        </div>
       ) : null}
       <Field
         label={t('spot.clientId')}
@@ -130,13 +133,15 @@ export function SpotifyWizard({
         </p>
       </div>
       <div className="flex flex-wrap gap-3">
-        <button className="button" type="submit" disabled={busy}>
-          {confirmSwitch
-            ? t('spot.confirmSwitch')
-            : status.status === 'needs_reconnect'
-              ? t('spot.connectAgain')
-              : t('spot.connect')}
-        </button>
+        {confirmSwitch ? (
+          <Button type="submit" variant="danger" disabled={busy}>
+            {t('spot.confirmSwitch')}
+          </Button>
+        ) : (
+          <button className="button" type="submit" disabled={busy}>
+            {status.status === 'needs_reconnect' ? t('spot.connectAgain') : t('spot.connect')}
+          </button>
+        )}
         {changing ? (
           <button
             className="button button--secondary"

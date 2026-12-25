@@ -1,11 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { deleteAccount } from '../../api/auth'
+import { deleteAccount } from '../../api/accountData'
 import { useGuard } from '../../auth/prompts'
-import { useSession } from '../../auth/SessionContext'
-import { useSessionLost } from '../../auth/useSessionLost'
+import { useDeletion } from '../../auth/useDeletion'
 import { useT } from '../../i18n/I18n'
-import { useRouter } from '../../router/Router'
-import { Field, Notice, useAction } from '../forms'
+import { Field, Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog'
 
@@ -14,15 +12,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
  * (`POST /api/account/delete`) carries it, and the server checks it against the account's. It
  * goes through the guard, which asks for recent authentication and, with two-factor on, a step-up
  * code, exactly as the server answers. The dialog closes before the request so the guard's prompt
- * is on top. The typed text is sent only to that request and kept nowhere.
+ * is on top. The typed text is sent only to that request and kept nowhere. The page frame waits for the
+ * answer (`useDeletion`) and says what it found when none comes.
  */
 export function DeleteAccount({ email }: { email: string }) {
   const t = useT()
   const guard = useGuard()
-  const { refresh, ended } = useSession()
-  const lost = useSessionLost()
-  const { navigate } = useRouter()
-  const action = useAction()
+  const deletion = useDeletion()
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const matches = email !== '' && typed.trim().toLowerCase() === email.trim().toLowerCase()
@@ -33,23 +29,12 @@ export function DeleteAccount({ email }: { email: string }) {
     const confirmEmail = typed.trim()
     setOpen(false)
     setTyped('')
-    void action
-      .run(async () => {
-        await guard(() => deleteAccount(confirmEmail)).catch(lost)
-        return true
-      })
-      .then((deleted) => {
-        if (deleted === true) {
-          ended()
-          navigate('/')
-          void refresh()
-        }
-      })
+    deletion.remove((listener) => guard(() => deleteAccount(confirmEmail, listener)))
   }
 
   return (
     <div className="flex flex-col gap-2">
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {deletion.error && !deletion.waited ? <Notice kind="error">{deletion.error}</Notice> : null}
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -60,7 +45,7 @@ export function DeleteAccount({ email }: { email: string }) {
         <div>
           {/* The trigger belongs to the dialog, so focus returns to it when the dialog closes. */}
           <DialogTrigger asChild>
-            <Button variant="danger" disabled={action.busy}>
+            <Button variant="danger" disabled={deletion.busy}>
               {t('delete.button')}
             </Button>
           </DialogTrigger>

@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { buttonClass } from '../ui/button'
 import { App } from '../../App'
 import { I18nProvider } from '../../i18n/I18n'
 import { loadCatalogue, resetCatalogues } from '../../i18n/t'
@@ -32,22 +33,20 @@ describe('the signed-out header while the session loads', () => {
     expect(visible).toBe('')
   })
 
-  it('sizes its hidden labels like the Button that replaces them', () => {
-    const labels = header.match(/<span class="invisible[^>]*>/g) ?? []
-    expect(labels).toHaveLength(2)
-    for (const label of labels) expect(label).toContain('text-[0.9375rem]')
+  it('gives each hidden label the very classes of the Button that replaces it, border and all', () => {
+    const labels = [...header.matchAll(/<span class="invisible ([^"]*)"/g)].map((m) => m[1]?.replaceAll('&amp;', '&'))
+    expect(labels).toEqual([
+      buttonClass('ghost', 'px-2 max-[35rem]:text-[0.875rem] max-[23.5rem]:px-1 max-[23.5rem]:text-[0.8125rem] sm:px-4'),
+      buttonClass('primary', 'px-2 max-[35rem]:text-[0.875rem] max-[23.5rem]:px-1 max-[23.5rem]:text-[0.8125rem] sm:px-5'),
+    ])
+    for (const label of labels) expect(label).toContain('border-2')
   })
 
-  it('keeps the buttons\' weight and padding, so the room matches Sign in and Sign up', () => {
-    const [signIn = '', signUp = ''] = header.match(/<span class="invisible[^>]*>/g) ?? []
-    for (const label of [signIn, signUp]) {
-      // The Button's weight, and on a phone its smaller words and padding.
-      expect(label).toContain('font-semibold')
-      expect(label).toContain('px-2')
-      expect(label).toContain('max-[35rem]:text-[0.875rem]')
-    }
-    expect(signIn).toContain('sm:px-4')
-    expect(signUp).toContain('sm:px-5')
+  it('holds the picker room with the picker’s own box and its longest words', () => {
+    const room = /<select[^>]*data-testid="picker-placeholder"[\s\S]*?<\/select>/.exec(header)?.[0] ?? ''
+    expect(room).toContain('aria-hidden="true"')
+    expect(room).toMatch(/class="invisible min-h-11 edge-control /)
+    expect(room).toContain('>Svenska</option>')
   })
 
   beforeAll(async () => {

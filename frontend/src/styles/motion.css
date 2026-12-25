@@ -1,5 +1,5 @@
 /*
- * Motion shared by the public pages and the app: card glow, reveal on scroll, the steps that fill,
+ * Motion shared by the public pages and the app: card lift, reveal on scroll, the steps that fill,
  * the class profile that plays. Colour comes from tokens only.
  *
  * Rule for the public pages: motion is CSS, never a state a script sets. The prerendered page and

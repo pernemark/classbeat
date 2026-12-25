@@ -43,7 +43,7 @@ function Tile({ label, children, testId }: { label: string; children: ReactNode;
 }
 
 /**
- * The Account page's profile card (ADR 0013 Afterburn A3, ADR 0043): the avatar in an ink
+ * The Account page's profile card (ADR 0013 Afterburn A3): the avatar in an ink
  * ring, the address as the page's one `h1` (the sign-up asks for an email only, so there is no
  * other name), and three tiles (plan, classes this month,
  * required connections linked). A tile whose figure is not known (loading, or it could not be
@@ -54,7 +54,7 @@ export function AccountHeader({ email, stats }: { email: string; stats?: Account
   const tiles = stats ?? { planName: null, classes: null, linked: null }
   return (
     <header className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4 sm:gap-6 sm:p-8">
-      {/* Phone: the avatar and the eyebrow share a row and the address is one line under them
+      {/* Phone: the avatar and the label share a row and the address is one line under them
           (cut with an ellipsis when it does not fit). From `sm`: the avatar beside both, and a
           long address wraps at its break points. */}
       <div className="grid min-w-0 flex-[1_1_16rem] sm:flex-[1_1_22.5rem] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:gap-x-6 sm:gap-y-1">

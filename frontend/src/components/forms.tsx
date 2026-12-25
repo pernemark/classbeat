@@ -30,11 +30,12 @@ export function Notice({
   kind = 'info',
   children,
 }: {
-  kind?: 'info' | 'success' | 'error'
+  /** `warning` is for what is about to be lost: said at once, like an error. */
+  kind?: 'info' | 'success' | 'warning' | 'error'
   children: ReactNode
 }) {
   return (
-    <p className="notice" data-kind={kind} role={kind === 'error' ? 'alert' : 'status'}>
+    <p className="notice" data-kind={kind} role={kind === 'error' || kind === 'warning' ? 'alert' : 'status'}>
       <NoticeIcon kind={kind} />
       {children}
     </p>
