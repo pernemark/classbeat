@@ -46,14 +46,14 @@ async def test_an_unknown_token_is_anonymous_and_never_clears_the_cookie(
     assert not any(auth.SESSION_COOKIE in c for c in set_cookies(session))
 
 
-async def test_idle_expiry_refuses_deletes_and_clears_the_cookie(env: Env, whoami: None) -> None:
+async def test_idle_expiry_refuses_and_deletes_and_leaves_the_cookie(
+    env: Env, whoami: None
+) -> None:
     issued = await env.login(await env.user())
     await env.run("UPDATE sessions SET last_seen_at = now() - make_interval(days => :days)", days=8)
     response = await env.client.get("/api/test/whoami", headers=session_cookie(issued.token))
     assert response.status_code == 401
-    cleared = [c for c in set_cookies(response) if c.startswith(auth.SESSION_COOKIE)]
-    assert cleared
-    assert "Max-Age=0" in cleared[0]
+    assert set_cookies(response) == []  # it may be a newer sign-in's by now (#1685)
     assert await env.scalar("SELECT count(*) FROM sessions") == 0
 
 
@@ -78,7 +78,7 @@ async def test_absolute_expiry_refuses_even_an_active_session(env: Env, whoami: 
     await env.run("UPDATE sessions SET expires_at = now() - interval '1 second'")
     response = await env.client.get("/api/test/whoami", headers=session_cookie(issued.token))
     assert response.status_code == 401
-    assert any(c.startswith(auth.SESSION_COOKIE) for c in set_cookies(response))
+    assert set_cookies(response) == []
     assert await env.scalar("SELECT count(*) FROM sessions") == 0
 
 
@@ -88,7 +88,8 @@ async def test_a_disabled_user_is_refused(env: Env, whoami: None) -> None:
     await env.run("UPDATE users SET disabled_at = now()")
     response = await env.client.get("/api/test/whoami", headers=session_cookie(issued.token))
     assert response.status_code == 401
-    assert any(c.startswith(auth.SESSION_COOKIE) for c in set_cookies(response))
+    assert set_cookies(response) == []
+    assert await env.scalar("SELECT count(*) FROM sessions") == 0
 
 
 async def test_the_session_has_the_limits_and_the_cookie_lifetime_of_the_adr(env: Env) -> None:

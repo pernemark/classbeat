@@ -42,6 +42,13 @@ def set_session_cookie(response: Response, issued: IssuedSession) -> None:
 
 
 def clear_session_cookie(response: Response) -> None:
+    """Only for the answer to an act that ends the browser's own session: sign-out, sign-out
+    everywhere, ending it from the list, deleting the account.
+
+    Never for a session the server finds expired, revoked or replaced (#1685, ADR 0003 amendment
+    of 2026-12-25). A browser deletes by name, whatever value it holds by then, so such an answer,
+    arriving late, would remove the cookie of a newer sign-in. A dead token grants nothing, and
+    the next sign-in overwrites it. ``tests/test_session_cookie_guard.py`` lists the callers."""
     response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
 
 

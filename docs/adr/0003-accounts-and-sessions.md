@@ -102,9 +102,9 @@ Postgres runs referential actions without row security.
 1. Read the `__Host-classbeat_session` cookie (§3). Missing → anonymous.
 2. Look up `sessions` by `SHA-256(token)` in a `system_session`; join `users`.
 3. Refuse if the session is past `expires_at`, idle longer than the idle limit, or the user is
-   disabled. A refused session is deleted and the cookie cleared. A token that matches no row
-   is just anonymous: the cookie is **not** cleared, because it may be an in-flight request
-   with a token that was just rotated.
+   disabled. A refused session is deleted. A refused session and a token that matches no row are
+   just anonymous, and the cookie is **not** cleared, because the browser may hold a newer one by
+   the time the answer arrives (amendment of 2026-12-25, #1685).
 4. Update `last_seen_at` at most once a minute.
 5. Build `UserContext(user_id, role, …)`. `role` is `admin` only if the user's role is `admin`
    **and** this session passed TOTP within the last 12 hours (`mfa_at`, §7); otherwise `user`.
@@ -169,6 +169,7 @@ so the SPA can prompt.
     them; the sign-in that triggered the grant gets a new session.
 
   "Sign out everywhere" deletes them all, and sign-out deletes the row and clears the cookie.
+  Only such an act by the user clears it (amendment of 2026-12-25, #1685).
 - **Known devices:** a successful sign-in sets `__Host-classbeat_device` (`HttpOnly`, 32 random
   bytes, kept for 1 year), stored per user as `HMAC(device_key, user_id || token)`. A browser
   shared by several users holds one token, which can be a known device for each of them. It is
@@ -1406,3 +1407,69 @@ written before this release stay as they are until they are rotated away.
 Tests: `backend/tests/test_log_rule.py` (web and worker run as the image runs them, with marked values
 in every kind of request and error), `test_log_policies.py`, `test_operator_words.py`, and the site
 part of `scripts/check-prod-compose.sh`, which also serves requests with the sample in nginx.
+
+## Amendment 2026-12-25: who may clear the session cookie (#1685)
+
+**Context.** A browser stores and deletes a cookie by its name, in the order the answers arrive, and
+no header says "delete it only if it still has this value". Until now the answer to a request with
+an expired or idle session, or one of a disabled user, cleared the cookie, and so did a passkey
+re-authentication whose session ended while it ran. When such an answer came after a newer sign-in in
+the same browser, it removed that sign-in's cookie and the user was signed out for no reason. In the
+second case the newer cookie could be the one another tab had just been given for the same session.
+
+**Decision.** Only the answer to an act that ends the browser's own session clears the cookie:
+
+| Answer | Session cookie |
+|---|---|
+| Sign-out, sign-out everywhere, ending this session from the list, deleting the account | cleared, after the commit |
+| Sign-in (password, passkey, provider) | set to the new session |
+| Rotation (re-authentication, turning on TOTP, MFA verification, step-up) | set to the new session |
+| Any request whose session is unknown, expired, idle, revoked, replaced or of a disabled user, also when it ended while the request ran | **left alone** |
+
+- **Nothing is weakened.** The server decides on the row, never on the presence of the cookie. A
+  refused session's row is deleted as before, so it does not come back when a user is enabled again or
+  a limit is raised. The dead cookie is a random value that matches nothing.
+- **The next sign-in** overwrites it: same name, path and host, whatever the new session's lifetime
+  or kind (a 24-hour passkey session, an admin before MFA). It always gets a new token, and
+  `replacing_token` passes on nothing from a session that is not valid, so there is no fixation. The
+  CSRF check of a request with a dead cookie is the anonymous one (section 4), as it already was for an
+  unknown token.
+- **The page** never saw the cookie (`HttpOnly`): it goes by the 401 and by `GET /api/auth/session`,
+  which are unchanged. Documents and prerendered pages do not depend on it, and API answers are
+  `no-store`.
+- **Cost:** a browser with a dead cookie costs one lookup on the unique index of
+  `sessions.token_hash` per API request that reads the session, with no write, until the next sign-in or
+  the cookie's `Max-Age` (at most 30 days from the sign-in). Anyone could already cause the same with a
+  made-up value, and a rotated or revoked token already did. No limit counts it, as for every anonymous
+  request (section 9).
+
+**What stays.**
+
+- *A sign-out's own answer.* It clears the cookie, so arriving after a newer sign-in it would remove
+  that one's. One page guards against it: a sign-in drops the open sign-out
+  (`frontend/src/api/sessionWrites.ts`), and a provider sign-in leaves the page. It takes a second tab that signs in while the first tab's
+  sign-out has been carried out but not answered. The user is then signed out shortly after asking for
+  it, and the new session is in the device list until it expires. Accepted: the alternative is a
+  sign-out that leaves its cookie in the browser.
+- *A late answer that sets a cookie.* A rotation or a sign-in answered after a newer sign-in puts its
+  own, valid session back in the browser. It is that browser's own earlier sign-in, and only another
+  tab can cause it for a sign-in (same file); no page guards a rotation. Not changed here.
+
+**Alternatives.**
+
+- *Never clear it, on sign-out either:* closes the first remaining case, but a user who signs out on a
+  shared computer should not leave a session cookie behind, and a restored backup can hold the row of a
+  session that was ended after it was made.
+- *Clear it only when the refused token is the newest of the browser:* the server cannot know what the
+  browser holds when the answer arrives; the sign-in may come after the check.
+- *A cookie name per session,* so that a deletion names one session: a real compare-and-delete, but a
+  browser would then send several session cookies, the server would have to choose between them, and
+  everything that knows the name (reading, redaction, the privacy page) would change. Too much for a case
+  that needs no deletion at all.
+- *Ignore late answers in the page:* the browser applies `Set-Cookie` before any script sees the
+  answer, so the page would have to abort every open request at a sign-in, in every tab.
+
+**Consequences.** `middleware.py` and `deps.py` no longer touch the session cookie. Tests:
+`backend/tests/test_auth_late_answers.py` (a real cookie jar with answers arriving out of order, and
+every route of the app with an expired session) and `backend/tests/test_session_cookie_guard.py` (the
+exact list of functions that set or clear it, and no other way to write a cookie).
