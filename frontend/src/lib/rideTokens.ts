@@ -1,6 +1,7 @@
 // Words to tokens and clauses for `rideRead`: words, numbers and the marks that matter. Pure,
 // linear in the text.
 
+import { composed, plainSigns, unaccented } from './rideText'
 import { DANISH_TWO_BEFORE, NUMBER_WORDS } from './rideWords'
 
 /** Longer texts are cut here: the sketch is rough, and it is drawn while the instructor types. */
@@ -15,21 +16,24 @@ export const COLON = ':'
 /** A question, or a sign the reader does not know ("~45", "45+"): its clause is in doubt. */
 export const DOUBT = '?'
 
+/** The part of a text that is read. Cut twice: composing a letter shortens the text. */
+export const clip = (text: string) => composed(text.slice(0, 3 * MAX_CHARS)).slice(0, MAX_CHARS)
+
 export function tokens(text: string): string[] {
   // "45'" is 45 minutes; "80's" is not. An apostrophe inside a word keeps it whole ("don't").
-  const cut = text.slice(0, MAX_CHARS).normalize('NFC').toLowerCase().replace(/(\d)['′’](?![\p{L}\d])/gu, '$1 min ')
-  const raw = cut.match(/\d+(?:[.,]\d+)?|\p{L}+(?:['′’]\p{L}+)*|[^\S\n]+|[\s\S]/gu) ?? []
+  const cut = plainSigns(clip(text).toLowerCase()).replace(/(\d)'(?![\p{L}\d])/gu, '$1 min ')
+  const raw = cut.match(/\d+(?:[.,]\d+)?|\p{L}+(?:'\p{L}+)*|[^\S\n]+|[\s\S]/gu) ?? []
   const words = raw.filter((token) => !/^[^\S\n]+$/.test(token))
   const out: string[] = []
   words.forEach((token, i) => {
-    if (token === '-' || token === '–' || token === '—') {
+    if (token === '-') {
       if (numberAt(words, i - 1) !== null && numberAt(words, i + 1) !== null) out.push(RANGE)
-    } else if (/^[\p{L}\d]/u.test(token)) out.push(token === 'but' || token === 'men' ? BREAK : token.replace(/[′’]/g, "'"))
+    } else if (/^[\p{L}\d]/u.test(token)) out.push(token === 'but' || token === 'men' ? BREAK : unaccented(token))
     else if (/^[.,;!\n]$/.test(token)) out.push(BREAK)
-    else if (token === ':' || token === '×') out.push(token)
+    else if (token === ':') out.push(token)
     // "can you make a 45 min class?" asks for it; any other question is doubt
     else if (token === '?') out.push(...(isRequest(words, i) ? [BREAK] : [DOUBT, BREAK]))
-    else if (!/^["'“”‘’«»()&]$/.test(token)) out.push(DOUBT)
+    else if (!/^["'“”«»()&]$/.test(token)) out.push(DOUBT)
   })
   return joinTens(out)
 }

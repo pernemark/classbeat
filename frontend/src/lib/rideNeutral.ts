@@ -26,7 +26,7 @@ const GRAMMAR = words(
   "and with then for of af av to on at from that this it it's is are am be a an the my our their one many much lots lot bunch few dozen couple some only just " +
     'med och sedan så för på till som det den är blir mitt min mina vår vårt våra många mycket några lite par bara ' +
     'og til at er bliver mit mine vores vort mange masser nogle kun ' +
-    'x × st stk - :',
+    'x st stk - :',
 )
 
 /** The day and the time of the class being planned; never a past one. */

@@ -91,7 +91,7 @@ export const OF = set('of på a à')
 /** Between a counted group and what is in it: "3 sets of 4 sprints", "3 sæt med 4 spurter". */
 export const GROUP_LINKS = set('of with med af av på a à')
 /** Those of them that English does not have: before one, "to" is Danish two ("to sæt med"). */
-export const DANISH_LINKS = set('med af på à x × :')
+export const DANISH_LINKS = set('med af på à x :')
 /** "a couple of sets", "et par sæt", "both sets". */
 export const SEVERAL = set('couple few several dozen both par några flera båda nogle begge')
 /** "4 sprints in 3 rounds", "4 spurter i 3 omgange". */

@@ -28,7 +28,7 @@ function near(list: string[], from: number, step: 1 | -1, reach: number): string
 function isPart(list: string[], { start, end }: Span): boolean {
   const before = near(list, start - 1, -1, 3)
   const [first = '', second = ''] = before
-  if (first === 'x' || first === '×') return true
+  if (first === 'x') return true
   if (w.OF.has(first) && kindOf(second) !== null) return true
   if (isRepeated(list, end)) return true // "20 min x 3"
   const after = near(list, end, 1, 2)

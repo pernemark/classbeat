@@ -8,7 +8,7 @@ import { spanAt } from './rideSpan'
 import { COLON, numberAt, RANGE } from './rideTokens'
 import * as w from './rideWords'
 
-export const isTimes = (token: string | undefined) => token === 'x' || token === '×'
+export const isTimes = (token: string | undefined) => token === 'x'
 
 /** How many words may name the thing counted: "3 really hard flurbs". */
 const NOUN = 3

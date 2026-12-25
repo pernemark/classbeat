@@ -16,7 +16,7 @@ import { readLength } from './rideLength'
 import { judge, type Clause } from './rideClause'
 import { BUILD, kindOf } from './rideKnown'
 import { readParts } from './rideParts'
-import { clauses, MAX_CHARS, numberAt, tokens } from './rideTokens'
+import { clauses, clip, numberAt, tokens } from './rideTokens'
 import * as w from './rideWords'
 import { sportHint, type Sport } from './sportHint'
 
@@ -121,7 +121,7 @@ function judged(text: string): Clause[] {
 
 export function readRide(text: string): RideReading {
   const all = judged(text)
-  const out: RideReading = { sport: sportHint(text.slice(0, MAX_CHARS)) }
+  const out: RideReading = { sport: sportHint(clip(text)) }
   const length = readLength(all)
   if (length !== null) out.length = length
   Object.assign(out, readParts(all))
