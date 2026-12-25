@@ -118,9 +118,12 @@ and that is the longest wait. So a mark lands when a chosen song has been **time
 
 - **The event** is `song_timed {position, of}`: the song's 1-based position in the chosen list and the list's length, whole numbers, `extra="forbid"`. ADR
   0005 §6 keeps titles, artists, ids of others and model text out of payloads, and that does not change.
-- **Written** by the run that holds the lease, through the fence, during the analysis of the chosen list. A song that ends without timing
-  writes nothing.
-- **Bounds:** at most one for each position and attempt. `of` is at most the list's own cap. A new `claimed` event starts the count again, so a retry
+- **Written** by the run that holds the lease, through the fence, during the analysis of the chosen list, as each song's outcome is decided.
+  A song that ends without timing writes nothing. A write that fails for another reason than the lease costs that mark, not the run.
+- **Kept songs:** a swap or a "Change songs" analyses only its new songs. A kept song whose timing is carried from the list before gets its event
+  when the analysis starts, so it counts as ready from then on and `of` is always the whole list. A kept song that is untimed gets none. A change
+  that keeps every song has no analysis of a chosen list and sends no event.
+- **Bounds:** at most one for each position and claim (`lease_version`; a hand-back gives the attempt number back). `of` is at most the list's own cap. A new `claimed` event starts the count again, so a retry
   never shows more songs than there are. A replaced song keeps its position and its mark.
 - **Migration first:** `job_events` has a CHECK on its kinds (`job_events_kind`, migration 0004). The migration that adds the kind is deployed
   before a worker that writes it, in the usual order. #1665 shows what an older web process does with a row of a kind it does not know, and

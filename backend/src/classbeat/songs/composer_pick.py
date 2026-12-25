@@ -58,6 +58,7 @@ from classbeat.songs.inputs import DesignWithSongsInput
 from classbeat.songs.pick import stage_config, write_pool_playlist
 from classbeat.songs.pick_match import MatchedPool
 from classbeat.songs.search import job_searcher
+from classbeat.songs.seed import Seeded
 from classbeat.songs.song_list import MAX_UNMET, SongSource
 
 FAVOURED_ROLE = "build"  # a hint only: the choice gives every song its role
@@ -142,9 +143,10 @@ async def pick_composer(
     agent: AgentConfig,
     config: SongConfig,
     excluded: frozenset[str] = frozenset(),
+    seeded: Seeded | None = None,
 ) -> tuple[Picked, MusicStep]:
-    """Steps 1 to 3; ``pin_slots`` maps a pin's index to its slot. The pool's music step is
-    returned for the caller to close."""
+    """Steps 1 to 3; ``pin_slots`` maps a pin's index to its slot; ``seeded``: a swap's
+    waiting list. The pool's music step is returned for the caller to close."""
     pool_config = stage_config(
         agent, config, turns=pool_module.MAX_TURNS, calls=pool_module.MAX_TOOL_CALLS
     )
@@ -190,6 +192,7 @@ async def pick_composer(
             agent,
             config,
             excluded,
+            seeded,
         ), step
     except BaseException:
         step.close()
@@ -210,6 +213,7 @@ async def _choose(
     agent: AgentConfig,
     config: SongConfig,
     excluded: frozenset[str],
+    seeded: Seeded | None,
 ) -> Picked:
     analysis_map, picks = step.data.analysis["map"], matched.eligible
     wanted = [(p.spotify_id, p.role) for p in picks]
@@ -269,7 +273,7 @@ async def _choose(
     # defence in depth.
     chosen = prefer_favoured(outcome.output, tracks, favourite_ids, fixed, excluded)
     pins = frozenset(k.slot for k in kept)  # SD-P6 stage B (#1386): analysed, never replaced
-    chosen, records = await analysed_choice(run, matched, analysis_map, chosen, pins)
+    chosen, records = await analysed_choice(run, matched, analysis_map, chosen, pins, seeded)
     made = provenance(
         [pool_outcome, *matched.runs, outcome],
         analysis_map,
