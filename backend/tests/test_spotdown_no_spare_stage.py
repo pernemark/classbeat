@@ -17,10 +17,11 @@ from classbeat.agent.pick_pool import PoolPick
 from classbeat.agent.songs import PoolTrack
 from classbeat.jobs import JobFailure
 from classbeat.songs import pick_analyse
-from classbeat.songs.pick_analyse_batch import Got, Want
+from classbeat.songs.pick_analyse_batch import Ended, Got, Want
 from classbeat.songs.pick_match import MatchedPool
 from classbeat.songs.pick_outcome import Missing
 from classbeat.songs.pick_search_port import Searched
+from classbeat.songs.song_marks import SongMarks
 from classbeat.spotdown import song_match_policy
 from classbeat.spotdown.match_model import Candidate as Source
 from classbeat.spotdown.song_analysis_record_model import KEY, SongOutcome, untimed_positions
@@ -89,9 +90,17 @@ class Fake:
         async def open_analysis(_run: object) -> tuple[float, bool, float]:
             return 0.0, False, 0.0
 
-        async def analyse_tracks(_s: object, wants: Sequence[Want], _r: int) -> dict[int, Got]:
+        async def analyse_tracks(
+            _s: object, wants: Sequence[Want], _r: int, ended: Ended
+        ) -> dict[int, Got]:
             self.asked.append([w.spotify_id for w in wants])
-            return {w.position: Got(reason=w.spotify_id) for w in wants}  # the id, for outcome
+            got = {w.position: Got(reason=w.spotify_id) for w in wants}  # the id, for outcome
+            for position, g in got.items():
+                await ended(position, g)
+            return got
+
+        async def write(_self: object, _positions: object) -> None:  # the marks: no database
+            return None
 
         def outcome_of(_song: object, got: Got, _sections: object) -> SongOutcome | Missing:
             if got.reason in self.unusable:
@@ -102,6 +111,7 @@ class Fake:
 
         monkeypatch.setattr(pick_analyse.budget, "open_analysis", open_analysis)
         monkeypatch.setattr(pick_analyse, "analyse_tracks", analyse_tracks)
+        monkeypatch.setattr(SongMarks, "_write", write)
         monkeypatch.setattr(pick_analyse, "outcome_of", outcome_of)
         monkeypatch.setattr(pick_analyse, "pool_of", lambda m, _map: tracks(m))
 

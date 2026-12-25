@@ -32,6 +32,7 @@ from classbeat.agent.provider import ModelProvider
 from classbeat.jobs import JobFailure, JobRun
 from classbeat.songs.pick_analyse import analyse_list
 from classbeat.songs.pick_match import MatchedPool, match_pool
+from classbeat.songs.seed import Seeded
 from classbeat.spotdown import outage_policy
 
 
@@ -56,10 +57,12 @@ async def analysed_choice(
     analysis_map: Mapping[str, Any],
     chosen: ChosenList,
     pins: frozenset[int],
+    seeded: Seeded | None = None,
 ) -> tuple[ChosenList, dict[str, Any]]:
-    """Stage B on the chosen list, ``pins`` its pinned positions (module docstring, step 2): the
-    refined list and the records of both stages (step 3)."""
-    refined, analysis = await analyse_list(run, matched, analysis_map, chosen, pins)
+    """Stage B on the chosen list, ``pins`` its pinned positions (module docstring, step 2) and
+    ``seeded`` the waiting list of a swap: the refined list and the records of both stages
+    (step 3)."""
+    refined, analysis = await analyse_list(run, matched, analysis_map, chosen, pins, seeded=seeded)
     if any(refined.songs[p] != chosen.songs[p] for p in pins):
         raise JobFailure(outage_policy.INTERNAL)  # a pinned song is never replaced
     listed = [s.spotify_id if s.new or n in pins else "" for n, s in enumerate(refined.songs)]

@@ -25,9 +25,11 @@ chosen list's songs at once, with the reactions of ``song_analysis_policy``.
   ``pick_unavailable.unreachable`` (the category of its reason; its fixed line is logged at every
   site: the start, a poll and the read of the document). A song that cannot be analysed ends as
   ``Got(reason=...)``: the caller makes it missing (item 5).
+- ``ended`` is awaited as each song ends, between two requests, so the caller can decide the song's
+  outcome then (#1665). The stall clock restarts after it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 
 from classbeat.songs import pick_unavailable
@@ -62,6 +64,9 @@ class Got:
     doc: dict[str, object] | None = field(default=None, repr=False)
     source: Candidate | None = field(default=None, repr=False)
     reason: str | None = None
+
+
+Ended = Callable[[int, Got], Awaitable[None]]
 
 
 @dataclass
@@ -126,10 +131,23 @@ async def _step(session: Session, round_no: int, track: _Track) -> Got | TrackFa
     return started
 
 
-async def analyse_tracks(session: Session, wants: Sequence[Want], round_no: int) -> dict[int, Got]:
-    """Each song's end, by position."""
-    open_ = {w.position: _Track(w) for w in wants if w.sources}
-    ends: dict[int, Got] = {w.position: Got(reason="no_source") for w in wants if not w.sources}
+async def analyse_tracks(
+    session: Session, wants: Sequence[Want], round_no: int, ended: Ended | None = None
+) -> dict[int, Got]:
+    """Each song's end, by position; ``ended`` is awaited once for each, as it ends."""
+    open_ = {w.position: _Track(w) for w in wants}
+    ends: dict[int, Got] = {}
+
+    async def end(position: int, got: Got) -> float:
+        ends[position] = got
+        del open_[position]
+        if ended is not None:
+            await ended(position, got)
+        return session.clock()
+
+    for want in wants:
+        if not want.sources:
+            await end(want.position, Got(reason="no_source"))
     polls = 0
     last_end = session.clock()  # the stall clock: the round's start, then its latest end
     while open_:
@@ -144,16 +162,12 @@ async def analyse_tracks(session: Session, wants: Sequence[Want], round_no: int)
                 queued = True
                 continue
             if isinstance(result, Got):
-                ends[position] = result
-                del open_[position]
-                last_end = session.clock()
+                last_end = await end(position, result)
                 continue
             reaction = policy.react(result, track.tried, len(track.want.sources))
             track.tried = reaction.tried
             if reaction.step == "missing":
-                ends[position] = Got(reason=reaction.reason)
-                del open_[position]
-                last_end = session.clock()
+                last_end = await end(position, Got(reason=reaction.reason))
                 continue
             track.asks = True
             pause = max(pause, reaction.pause)

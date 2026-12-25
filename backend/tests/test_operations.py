@@ -27,7 +27,9 @@ from classbeat.operations import OPERATION_KINDS, OperationKind, attach
 from classbeat.operations.kinds import Reconciliation, canonical
 from ctx import make_context
 from optools import (
+    ACCOUNT_BASE,
     OTHER_PLAYLIST,
+    PLANTED_MOWL_BASE,
     PLAYLIST,
     TOKEN_A,
     TOKEN_B,
@@ -84,9 +86,14 @@ async def owner_with_job(
 
 
 async def test_one_attach_stores_the_link_and_the_next_job_needs_no_write(
-    xenv: OpsEnv, fake_attach: FakeMowlAttach, caplog: pytest.LogCaptureFixture
+    xenv: OpsEnv,
+    fake_attach: FakeMowlAttach,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     caplog.set_level(logging.DEBUG)
+    monkeypatch.setitem(ACCOUNT_BASE, TOKEN_A, PLANTED_MOWL_BASE)
+    wrapper = PLANTED_MOWL_BASE + 1  # the fake's first attach: long, so never found by chance
     owner, connection, job_id = await owner_with_job(xenv)
     await xenv.run_next()
     assert xenv.row(job_id).state == "completed"
@@ -96,9 +103,9 @@ async def test_one_attach_stores_the_link_and_the_next_job_needs_no_write(
         ATTACH, f"spotify:{PLAYLIST}", "succeeded", "worker"
     )  # fmt: skip
     assert bytes(op.request_hash) == hash_for(PLAYLIST)
-    assert (op.external_id, op.job_id, op.lease_version) == ("1001", job_id, 1)
-    assert xenv.links(owner) == [(PLAYLIST, 1001)]
-    assert xenv.playlists == [1001]
+    assert (op.external_id, op.job_id, op.lease_version) == (str(wrapper), job_id, 1)
+    assert xenv.links(owner) == [(PLAYLIST, wrapper)]
+    assert xenv.playlists == [wrapper]
     assert op_events(xenv, job_id) == [
         {"kind": ATTACH, "state": "pending"},
         {"kind": ATTACH, "state": "succeeded"},
@@ -109,10 +116,10 @@ async def test_one_attach_stores_the_link_and_the_next_job_needs_no_write(
     assert xenv.row(second).state == "completed"
     assert fake_attach.attaches == [(TOKEN_A, PLAYLIST)]
     assert len(xenv.operations(owner)) == 1
-    assert xenv.playlists == [1001, 1001]
+    assert xenv.playlists == [wrapper, wrapper]
     # No token, playlist id or MOWL id in any event or log line.
     text = json.dumps([xenv.events(j) for j in (job_id, second)]) + caplog.text
-    for secret in (TOKEN_A, "1001", PLAYLIST):
+    for secret in (TOKEN_A, str(wrapper), PLAYLIST):
         assert not leaks(text, secret), secret
 
 

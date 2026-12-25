@@ -11,6 +11,20 @@ import { SIGNED_IN, fakeApi, type Handler } from './fakeApi'
 /** A request the server never answers. */
 export const never: Handler = () => new Promise(() => undefined)
 
+/** A connection that breaks after the request was sent. */
+export const lost: Handler = () => Promise.reject(new TypeError('Failed to fetch'))
+
+/** Answers the test gives when it wants to, one per request and in any order. */
+export function later() {
+  const open: ((answer: unknown) => void)[] = []
+  const handler: Handler = () => new Promise((resolve) => open.push(resolve))
+  const give = async (answer: unknown, nth = 0) => {
+    open[nth]?.(answer)
+    await settle()
+  }
+  return { handler, give }
+}
+
 /** The first answer, then the second for every later call. (Not called `then`: a module that exports one never finishes loading.) */
 export function firstThen(first: Handler | object, later: Handler | object): Handler {
   let calls = 0

@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from urllib.parse import SplitResult, urlsplit
 
+from classbeat.operator_words import SettingRefused
 from classbeat.swedebeat_gateway.url_policy import private_ip
 
 URL_MAX: Final = 300
@@ -45,7 +46,7 @@ _NAME: Final = "spotdown_url"
 Scheme = Literal["http", "https"]
 
 
-class SpotdownUrlRefused(ValueError):
+class SpotdownUrlRefused(SettingRefused):
     """``CLASSBEAT_SPOTDOWN_URL`` breaks a rule; the message names it, never the value."""
 
     def __init__(self, rule: str) -> None:

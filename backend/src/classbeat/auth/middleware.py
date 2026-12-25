@@ -40,6 +40,7 @@ from classbeat.auth.ratelimit import RateLimiter, api_buckets, api_limited
 from classbeat.auth.securitylog import entry_for, mark_counted, record
 from classbeat.config import Settings
 from classbeat.log import describe_database_error
+from classbeat.log_path_policy import request_fields
 
 logger = logging.getLogger("classbeat.access")
 errors = logging.getLogger("classbeat.auth.setup")
@@ -187,8 +188,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         logger.info(
             "request",
             extra={
-                "method": request.method,
-                "path": request.url.path,
+                **request_fields(request.scope),
                 "status": response.status_code,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 1),
             },

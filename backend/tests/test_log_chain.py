@@ -82,7 +82,7 @@ def test_a_suppressed_context_is_not_followed() -> None:
     text = logged(caught)
     assert SECRET not in text
     assert "SQLSTATE" not in text
-    assert "ValueError: while handling" in text
+    assert text == "ValueError"
 
 
 @pytest.mark.usefixtures("restore_logging")
@@ -116,8 +116,8 @@ def test_a_cycle_in_the_chain_ends() -> None:
     assert find_database_error(a) is None
 
 
-def test_other_errors_keep_their_traceback(restore_logging: None) -> None:
-    assert "ValueError: boom" in logged(ValueError("boom"))
+def test_other_errors_are_their_type_without_their_text(restore_logging: None) -> None:
+    assert logged(ValueError("boom")) == "ValueError"
 
 
 def test_tokens_in_urls_are_redacted() -> None:

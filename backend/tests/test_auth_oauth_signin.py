@@ -91,7 +91,10 @@ async def test_an_unknown_visible_provider_name_is_warned_about_by_name_once(
         providers = (await Browser(oenv).get("/api/auth/oauth/providers")).json()["providers"]
         assert providers == ["google"]
     warnings = [r.getMessage() for r in caplog.records if "unknown provider" in r.getMessage()]
-    assert warnings == ["CLASSBEAT_OAUTH_VISIBLE_PROVIDERS names an unknown provider: 'gogle'"]
+    assert warnings == [
+        "CLASSBEAT_OAUTH_VISIBLE_PROVIDERS names an unknown provider "
+        "(it takes google, github and microsoft)"
+    ]
 
 
 async def test_new_google_user_with_a_verified_email_signs_up_and_in(

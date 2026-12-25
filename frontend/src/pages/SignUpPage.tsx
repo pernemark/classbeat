@@ -3,17 +3,21 @@ import { signUp } from '../api/auth'
 import { getSignupMode } from '../api/inviteRequest'
 import { oauthOutcomeMessage } from '../api/messages'
 import { Notice } from '../components/forms'
+import { UnknownNotice } from '../components/UnknownNotice'
 import { useT } from '../i18n/I18n'
 import { AuthCard as Card } from '../components/auth/AuthCard'
 import { AuthScreen } from '../components/auth/AuthScreen'
 import { InviteRequestForm } from '../components/auth/InviteRequestForm'
 import { ReadFailed } from '../components/ReadFailed'
 import { useRead } from '../hooks/useRead'
+import { useWrite } from '../hooks/useWrite'
 import { Link, safeReturnTo, useQuery } from '../router/Router'
 
 export function SignUpPage() {
   const t = useT()
   const [sent, setSent] = useState(false)
+  // Another request only sends another mail (`auth/signup_routes.py`), so the form may be sent again.
+  const write = useWrite({ repeat: true })
   const query = useQuery()
   // A provider sign-up that failed comes back here (#617), e.g. an invite used up meanwhile.
   const outcome = query.get('oauth')
@@ -57,9 +61,15 @@ export function SignUpPage() {
       inviteUnread={unread}
       returnTo={safeReturnTo(query.get('return_to'))}
       notice={outcome ? oauthOutcomeMessage(outcome) : null}
-      onSubmit={async ({ email, password, invite, captchaToken }) => {
-        await signUp({ email, password, inviteCode: invite.trim(), captchaToken })
-        setSent(true)
+      form={write}
+      unknown={write.unknown ? <UnknownNotice>{[t('unknown.signUp')]}</UnknownNotice> : null}
+      onSubmit={({ email, password, invite, captchaToken }, spent) => {
+        void write.send((listener) => signUp({ email, password, inviteCode: invite.trim(), captchaToken }, listener), {
+          done: () => {
+            setSent(true)
+          },
+          spent,
+        })
       }}
     />
   )
