@@ -1,10 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { DraftSegment } from '../../api/jobs'
 import type { Song } from '../../api/songs'
 import { heightShare } from '../../lib/profile'
-import { setWidth } from '../../test/layout'
-import { PLOT_H, classShape, plainShape } from './plotHeight_calc'
+import { MARK_ROOM, RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
 import { ProfileChart } from './ProfileChart'
 import { ZoneTime } from './ZoneTime'
 import { flatten, type Bar } from '../../lib/profile'
@@ -35,18 +34,22 @@ function bars(container: HTMLElement) {
 }
 
 describe('the class profile', () => {
-  it('draws bar widths from the time and heights from the zone', () => {
+  it('draws a flat bar per interval in its zone colour, and one outline along the top', () => {
     const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
     const all = bars(container)
     expect(all).toHaveLength(3)
-    const widths = all.map((b) => Number(b.getAttribute('width')))
-    // 300 s, 600 s and 300 s of 1200 s: the middle bar is twice as wide as the others (each loses a 1 unit gap).
-    expect((widths[1] ?? 0) + 1).toBeCloseTo(2 * ((widths[0] ?? 0) + 1), 5)
-    expect(widths[2]).toBeCloseTo(widths[0] ?? 0, 5)
-    const heights = all.map((b) => Number(b.getAttribute('height')))
-    expect((heights[1] ?? 0) / (heights[0] ?? 1)).toBeCloseTo(heightShare(6) / heightShare(2), 5)
-    expect(heights[2]).toBeGreaterThan(heights[1] ?? 0)
     expect(all.map((b) => b.getAttribute('data-zone'))).toEqual(['2', '6', '7'])
+    expect(all.map((b) => b.getAttribute('class'))).toEqual(['ride-bar fill-zone-2', 'ride-bar fill-zone-6', 'ride-bar fill-zone-7'])
+    expect(container.querySelectorAll('.ride-outline')).toHaveLength(1)
+    expect(container.querySelector('linearGradient')).toBeNull()
+  })
+
+  it('marks the chosen bar with its outline and a dot under it, not by colour alone', () => {
+    const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
+    expect(screen.queryByTestId('profile-chosen')).toBeNull()
+    fireEvent.click(bars(container)[1]!)
+    expect(bars(container)[1]).toHaveClass('stroke-ride-ink')
+    expect(screen.getByTestId('profile-chosen')).toHaveAttribute('cx', '50%')
   })
 
   it('puts a flame above zone 6 and a bolt above zone 7 only', () => {
@@ -123,18 +126,25 @@ describe('the class profile', () => {
     expect(parseFloat(second?.style.width ?? '')).toBeCloseTo((600 / 1200) * 100, 5) // to its own end
   })
 
-  it('labels the seven zones Z1 to Z7 on the grid, Z1 lowest', () => {
+  it('labels the seven zones Z1 to Z7 beside the grid, Z1 lowest, at 11 px', () => {
     const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
     const labels = [...container.querySelectorAll('svg text')].filter((t) => /^Z[1-7]$/.test(t.textContent ?? ''))
     expect(labels.map((t) => t.textContent)).toEqual(['Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Z6', 'Z7'])
     const ys = labels.map((t) => Number(t.getAttribute('y')))
-    // Higher zone, higher on the grid (a smaller y), by the same height share the bars use.
     expect([...ys].sort((a, b) => b - a)).toEqual(ys)
     expect(new Set(ys).size).toBe(7)
-    const grid = [...container.querySelectorAll('svg line')].filter((l) => l.getAttribute('y1') === l.getAttribute('y2'))
+    const grid = [...container.querySelectorAll('.profile-plot line')].filter((l) => l.getAttribute('y1') === l.getAttribute('y2'))
     for (const label of labels) {
       expect(grid.some((l) => Number(l.getAttribute('y1')) === Number(label.getAttribute('y')) - 4)).toBe(true)
     }
+  })
+
+  it('is not scaled, so its text is its own size, and none of it is under 11 px', () => {
+    const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
+    expect(container.querySelector('svg.profile-plot')).not.toHaveAttribute('viewBox')
+    const sizes = [...container.querySelectorAll('svg text')].map((t) => Number(t.getAttribute('font-size')))
+    expect(sizes.length).toBeGreaterThan(0)
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11)
   })
 
   it('lists the time in each of the seven zones', () => {
@@ -145,60 +155,34 @@ describe('the class profile', () => {
   })
 })
 
-// Issue #1656: the class pages draw a taller plot on a phone by more units of height, never by scaling one
-// axis, and leave no empty room over the hardest zone's line.
+// Issue #1656: the class pages draw a taller plot (the hardest zone's line at least 200 px up) and leave
+// no empty room over it.
 describe('the plot of a class page', () => {
-  const box = (px: number) => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllGlobals()
-  })
-  const draw = (tall: boolean) => {
+  const ride = (tall: boolean) => {
     const { container, unmount } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} tall={tall} />)
-    const svg = container.querySelector('svg.profile-plot')!
-    const lines = [...svg.querySelectorAll('line')].filter((l) => l.getAttribute('x2') === '600').map((l) => Number(l.getAttribute('y1')))
-    const markers = [...svg.querySelectorAll('svg')]
-    const shape = {
-      width: Number(svg.getAttribute('viewBox')!.split(' ')[2]),
-      fonts: [...svg.querySelectorAll('text')].map((text) => text.getAttribute('font-size')),
-      markers: markers.map((m) => [m.getAttribute('width'), m.getAttribute('height')]),
-      ratio: svg.getAttribute('preserveAspectRatio'),
-    }
-    const highest = Math.min(...markers.map((m) => Number(m.getAttribute('y'))))
+    const lines = [...container.querySelectorAll('.profile-plot line')].filter((l) => l.getAttribute('x2') === '100%').map((l) => Number(l.getAttribute('y1')))
     unmount()
-    return { ride: Math.max(...lines) - Math.min(...lines), highest, shape }
+    return Math.max(...lines) - Math.min(...lines)
   }
 
-  it.each([[256], [308], [334], [576]])('has its Z7 line at least 200 px over the time axis in a %i px wide box on a phone', (px) => {
-    setWidth(390)
-    box(px)
-    const { ride, highest, shape } = draw(true)
-    expect((ride * px) / 600).toBeGreaterThanOrEqual(200)
-    expect(highest).toBeGreaterThanOrEqual(0)
-    // The same width, text and markers in the drawing's own units as every other chart, and no stretching.
-    expect(shape).toEqual(draw(false).shape)
-    expect(shape.ratio).toBeNull()
-  })
-
-  it('is as before in every other chart', () => {
-    setWidth(390)
-    box(334)
-    expect(draw(false).ride).toBeCloseTo(PLOT_H * heightShare(7), 5)
-    expect(plainShape([])).toEqual({ plotH: PLOT_H, axisY: 156 })
+  it('has its Z7 line at least 200 px over the time axis on a class page, at every width', () => {
+    expect(ride(true)).toBeCloseTo(TALL_RIDE_PX, 5)
+    expect(TALL_RIDE_PX).toBeGreaterThanOrEqual(200)
+    expect(ride(false)).toBeCloseTo(RIDE_PX, 5)
   })
 
   const bar = (zone: number, game?: string) => ({ zone, game }) as unknown as Bar
   it.each<[string, Bar[], number, number]>([
     ['no marker', [bar(4)], 7, 0],
-    ['a flame, partly over the Z7 line', [bar(6)], 7, 20 - 0.105 * (PLOT_H / heightShare(7))],
-    ['a bolt', [bar(7)], 7, 20],
-    ['a game marker on a bolt', [bar(7, 'race')], 7, 40],
+    ['a flame on the hardest line', [bar(6)], 6, MARK_ROOM],
+    ['a flame with room for it under the Z7 line', [bar(6)], 7, 0],
+    ['a bolt', [bar(7)], 7, MARK_ROOM],
+    ['a game marker on a bolt', [bar(7, 'race')], 7, 2 * MARK_ROOM],
     ['a game marker far below the line', [bar(2, 'race')], 7, 0],
     ['a running class at its hardest zone', [bar(5)], 5, 0],
   ])('has room over the hardest line only for %s', (_, bars, top, room) => {
-    const { axisY, plotH } = classShape(bars, top, 600, 0, true)
-    // The width is not known yet: the height it has on a wide screen.
-    expect(plotH * heightShare(top)).toBeCloseTo(PLOT_H, 5)
-    expect(axisY - PLOT_H - 6).toBeCloseTo(room, 5)
+    const { axisY, plotH } = chartShape(bars, top, RIDE_PX)
+    expect(plotH * heightShare(top)).toBeCloseTo(RIDE_PX, 5)
+    expect(axisY - RIDE_PX - 6).toBeCloseTo(room, 5)
   })
 })

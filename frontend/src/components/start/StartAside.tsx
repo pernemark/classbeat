@@ -9,14 +9,14 @@ const EXAMPLE: [number, number][] = [
 const STEPS = [1, 2, 3] as const
 
 /**
- * The right column of the start screens: the sketch on the stage and "What happens next" in three steps. Both are
- * static and say so; the stage keeps its own colours and no heat (ADR 0013 Afterburn A1).
+ * The right column of the start screens: the sketch and "What happens next" in three steps. Both are
+ * static and say so.
  */
 export function StartAside() {
   const t = useT()
   return (
     <aside className="flex min-w-0 flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-3xl bg-ride-ground p-5 text-ride-ink">
+      <section className="flex flex-col gap-3 rounded-3xl border border-line bg-ride-ground p-5 text-ride-ink shadow-card">
         <h2 className="m-0 text-xs font-semibold uppercase tracking-[0.14em] text-ride-label">{t('start.sketch.title')}</h2>
         <SketchBars profile={EXAMPLE} label={t('start.sketch.aria')} className="h-36 rounded-none" />
         <p className="m-0 text-[0.8125rem] text-ride-label">{t('start.sketch.note')}</p>

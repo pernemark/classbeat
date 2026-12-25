@@ -6,11 +6,13 @@ import { actionsFor, dragRange } from '../../lib/editor/blockActions'
 import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, widthOf, xOf } from '../../lib/editor/geometry'
 import type { BlockMarks } from '../../lib/editor/overlayMarks'
 import { heightShare } from '../../lib/profile'
+import { rideShape } from '../../lib/rideShape'
 import { clock } from '../../lib/workout'
 import type { StudioClip } from '../../preview/timeModel'
 import { zoneFill } from '../classes/zoneClasses'
+import { RideDrawing } from '../ride/RideDrawing'
 
-// The class on the stage, as the profile chart draws it (x is time, bar height is the zone), with
+// The class as the profile chart draws it (x is time, bar height is the zone, `RideDrawing`), with
 // the song lane under it. Blocks are selected here or in the list under the chart; a boundary is
 // dragged with the pointer or moved with the keyboard (arrow keys choose, Enter moves, Escape
 // cancels). The cursor is drawn ONLY from the transport's observed state (`cursorMs`).
@@ -85,6 +87,11 @@ export function EditorTimeline(props: EditorTimelineProps) {
     const base = t('editor.tl.song', { n: clip.piece + 1, title: clip.label })
     return cursorMs !== null && cursorMs >= clip.startMs && cursorMs < clip.endMs ? `${base} ${t('editor.tl.songCursor')}` : base
   }
+  // A block ends where the next begins, so the ride is the blocks' lengths on the time axis.
+  const shape = rideShape(
+    blocks.map((block) => ({ length: block.endMs - block.startMs, level: heightShare(block.zone) })),
+    { x: LEFT, width: PLOT_W, total: totalMs, base: AXIS_Y, rise: PLOT_H, slant: 2 },
+  )
   return (
     <svg
       ref={svg}
@@ -94,31 +101,30 @@ export function EditorTimeline(props: EditorTimelineProps) {
       className="block h-auto w-full rounded-lg bg-ride-ground text-ride-ink"
       data-testid="editor-timeline"
     >
+      <RideDrawing
+        shape={shape}
+        fill={(i) => `${zoneFill(blocks[i]?.zone ?? 1)} ${selected === blocks[i]?.index ? 'stroke-ride-ink' : ''} cursor-pointer`}
+        barProps={(i) => ({
+          'data-block': blocks[i]?.index,
+          'data-zone': blocks[i]?.zone,
+          strokeWidth: 3,
+          vectorEffect: 'non-scaling-stroke',
+          onClick: () => {
+            onSelect(blocks[i]?.index ?? null)
+          },
+        })}
+      />
       {blocks.map((block) => {
-        const height = PLOT_H * heightShare(block.zone)
         const x = xOf(totalMs, block.startMs)
         const mark = marks[block.index]
-        const w = Math.max(widthOf(totalMs, block.endMs - block.startMs) - 1, 1)
         return (
-          <g key={block.index}>
-            <rect
-              data-block={block.index}
-              data-zone={block.zone}
-              x={x}
-              y={AXIS_Y - height}
-              width={w}
-              height={height}
-              className={`${zoneFill(block.zone)} ${selected === block.index ? 'stroke-ride-ink' : 'stroke-none'} cursor-pointer`}
-              strokeWidth={2}
-              onClick={() => {
-                onSelect(block.index)
-              }}
-            />
-            <g className="stroke-ride-ink" fill="none" aria-hidden="true">
-              {mark?.lock !== null && mark?.lock !== undefined ? <Lock x={x + 2} y={4} width={14} height={14} data-testid="mark-lock" /> : null}
-              {mark?.anchors.start !== undefined || mark?.anchors.end !== undefined ? <Anchor x={x + 17} y={4} width={14} height={14} data-testid="mark-anchor" /> : null}
-              {Object.keys(mark?.overrides ?? {}).length > 0 ? <Pencil x={x + 32} y={4} width={14} height={14} data-testid="mark-override" /> : null}
-            </g>
+          <g key={block.index} className="stroke-ride-ink" fill="none" aria-hidden="true">
+            {mark?.lock !== null && mark?.lock !== undefined ? <Lock x={x + 2} y={4} width={14} height={14} data-testid="mark-lock" /> : null}
+            {mark?.anchors.start !== undefined || mark?.anchors.end !== undefined ? <Anchor x={x + 17} y={4} width={14} height={14} data-testid="mark-anchor" /> : null}
+            {Object.keys(mark?.overrides ?? {}).length > 0 ? <Pencil x={x + 32} y={4} width={14} height={14} data-testid="mark-override" /> : null}
+            {selected === block.index ? (
+              <circle data-testid="block-chosen" cx={x + widthOf(totalMs, block.endMs - block.startMs) / 2} cy={AXIS_Y + 4} r={4} className="fill-ride-ink stroke-none" />
+            ) : null}
           </g>
         )
       })}

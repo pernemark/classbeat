@@ -71,12 +71,17 @@ describe('the job tokens', () => {
     'heat-to': ['meter-to'],
     'on-heat': ['on-action', 'on-plan', 'on-mark'],
     glow: ['action-lift', 'plan-lift', 'progress-lift', 'focus-lift', 'mark-lift', 'highlight-lift'],
-    brand: ['action-solid', 'action-outline', 'selected', 'progress', 'focus', 'link', 'edge-hover', 'tab-text', 'own', 'highlight', 'ride-ghost'],
+    brand: ['action-solid', 'action-outline', 'selected', 'progress', 'focus', 'link', 'edge-hover', 'tab-text', 'own', 'highlight'],
     'on-brand': ['on-action-solid', 'on-danger', 'on-selected', 'on-own', 'on-highlight'],
-    stage: ['ride-ground', 'panel'],
-    'stage-grid': ['ride-grid', 'panel-track'],
-    'stage-text': ['ride-ink', 'panel-ink'],
-    'stage-muted': ['ride-label', 'ride-bar', 'panel-label'],
+    stage: ['panel'],
+    'stage-grid': ['panel-track'],
+    'stage-text': ['panel-ink'],
+    'stage-muted': ['panel-label'],
+    // The ride stands on the page's own colours (ADR 0043 section 2).
+    surface: ['ride-ground'],
+    line: ['ride-grid', 'ride-bar'],
+    text: ['ride-ink'],
+    muted: ['ride-label'],
   }
 
   it.each(Object.entries(jobs).flatMap(([raw, names]) => names.map((name) => [name, raw] as const)))(

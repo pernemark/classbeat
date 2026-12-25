@@ -13,7 +13,9 @@ describe('MiniProfile', () => {
       />,
     )
     expect(screen.getByRole('img')).toBeInTheDocument()
-    expect(container.querySelectorAll('rect')).toHaveLength(2)
+    expect(container.querySelectorAll('.ride-bar')).toHaveLength(2)
+    expect(container.querySelector('.ride-bar')).toHaveClass('fill-zone-2')
+    expect(container.querySelector('.ride-outline')).not.toHaveAttribute('stroke-dasharray')
   })
 
   it('shows a dashed placeholder, not an empty stage, when there is no profile yet', () => {

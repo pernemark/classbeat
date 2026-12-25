@@ -84,8 +84,8 @@ describe('ChartCard', () => {
     const bars = ghost()!.querySelector('svg')!
     expect(bars).toHaveClass('bg-ride-ground', 'motion-safe:animate-none')
     expect(bars).not.toHaveClass('bg-raised', 'motion-safe:animate-pulse')
-    const fills = new Set([...bars.querySelectorAll('rect')].map((r) => r.getAttribute('class')))
-    expect([...fills].sort()).toEqual(['fill-ride-bar/40', 'fill-ride-grid'])
+    const fills = new Set([...bars.querySelectorAll('.ride-bar')].map((r) => r.getAttribute('class')))
+    expect([...fills].sort()).toEqual(['ride-bar fill-ride-bar'])
   })
 
   it('stays at rest while too little is in view, and plays when enough is', () => {
@@ -153,7 +153,7 @@ describe('ChartCard', () => {
   it('removes the placeholder when its wipe ends, not when an animation inside it does', () => {
     show(true)
     observer().show(200)
-    animationEnd(ghost()!.querySelector('rect')!)
+    animationEnd(ghost()!.querySelector('.ride-bar')!)
     expect(ghost()).not.toBeNull()
     animationEnd(ghost()!)
     expectChartOnly()

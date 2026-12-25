@@ -63,7 +63,7 @@ export function SpotifyTimeline({ model, view, onPlayAt, onOverlap }: Props) {
       {band === null ? null : (
         <div
           aria-hidden="true"
-          className={view.inOverlap ? 'pointer-events-none absolute top-0 h-full bg-meter/40' : 'pointer-events-none absolute top-0 h-full bg-meter/25'}
+          className={view.inOverlap ? 'pointer-events-none absolute top-0 h-full bg-meter-to/40' : 'pointer-events-none absolute top-0 h-full bg-meter-to/25'}
           style={{ left: `${String(band.from)}%`, width: `${String(Math.max(band.to - band.from, 0.2))}%` }}
           data-testid="spotify-band"
           data-overlap={view.inOverlap ? 'true' : 'false'}

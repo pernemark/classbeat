@@ -26,25 +26,23 @@ test('the timeline, a comparison and making an older version current', async ({ 
   await signedInWithMowl(page, 'history')
   await designAndOpen(page, 'E2E history', PLAYLISTS.draft.name)
 
-  // PP1 (ADR 0030): zone colours come from classes, not `style`, in both themes. A bar is filled by
-  // its zone's gradient, whose first stop is the zone colour the token gives.
+  // PP1 (ADR 0030): zone colours come from classes, not `style`, in both themes. A bar is filled flat
+  // with the zone colour the token gives.
   for (const theme of THEMES) {
     await setTheme(page, theme)
-    const found = await page.locator('[data-testid="profile"] rect[data-bar]').first().evaluate((rect) => {
-      const gradient = document.querySelector(rect.getAttribute('fill')?.slice(4, -1) ?? '')
+    const found = await page.locator('[data-testid="profile"] path[data-bar]').first().evaluate((bar) => {
       const probe = document.createElement('div')
-      probe.style.color = `var(--cb-zone-${rect.getAttribute('data-zone') ?? ''})`
+      probe.style.color = `var(--cb-zone-${bar.getAttribute('data-zone') ?? ''})`
       document.body.append(probe)
       const expected = getComputedStyle(probe).color
       probe.remove()
-      const stop = gradient?.querySelector('stop')
       return {
         expected,
-        stop: stop ? getComputedStyle(stop).stopColor : null,
+        fill: getComputedStyle(bar).fill,
         styled: document.querySelectorAll('[data-testid="profile"] [style]').length,
       }
     })
-    expect(found.stop, theme).toBe(found.expected)
+    expect(found.fill, theme).toBe(found.expected)
     expect(found.styled, theme).toBe(0)
   }
 
