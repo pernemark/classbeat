@@ -10,6 +10,7 @@ byte for byte the same way.
 
 import logging
 from pathlib import Path
+from typing import LiteralString
 
 import pytest
 from pydantic import ValidationError
@@ -141,7 +142,7 @@ def test_a_blank_app_secret_key_is_refused(secrets: Path) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(BYTE_EXACT_SECRET_FIELDS))
-def test_database_passwords_stay_byte_exact(tmp_path: Path, name: str) -> None:
+def test_database_passwords_stay_byte_exact(tmp_path: Path, name: LiteralString) -> None:
     # The same bytes as 10-roles.sql / 31-maint-password.psql read: one LF, then one CR, no more.
     (tmp_path / name).write_text("   \n", "utf-8")
     assert read_secret_files(tmp_path, (name,)) == {name: "   "}

@@ -1,5 +1,5 @@
 import { useT } from '../../i18n/I18n'
-import { rideShape } from '../../lib/rideShape'
+import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { starts, type RidePart } from '../../lib/rideTimeline'
 import { RideDrawing } from '../ride/RideDrawing'
 import { zoneFill } from './zoneClasses'
@@ -15,20 +15,22 @@ export function RideTimeline({ parts, cards = true, pale = false }: { parts: rea
   const at = starts(parts)
   const shape = rideShape(
     parts.map((part) => ({ length: part.minutes, level: part.level / 100 })),
-    { width: 1000, base: 112, rise: 106, slant: 3 },
+    { width: 1000, base: 112, rise: 106, slant: 3, narrowest: NARROWEST_PX.timeline },
   )
   return (
     <div className="flex flex-col gap-4" data-testid="ride-timeline">
-      <svg aria-hidden="true" viewBox="0 0 1000 112" preserveAspectRatio="none" className="block h-28 w-full">
-        <RideDrawing
-          shape={shape}
-          dashed={(i) => parts[i]?.added === true}
-          fill={(i) => {
-            const part = parts[i]
-            return pale || part === undefined ? 'fill-ride-bar' : zoneFill(part.zone)
-          }}
-        />
-      </svg>
+      <div className="@container">
+        <svg aria-hidden="true" viewBox="0 0 1000 112" preserveAspectRatio="none" className="block h-28 w-full">
+          <RideDrawing
+            shape={shape}
+            dashed={(i) => parts[i]?.added === true}
+            fill={(i) => {
+              const part = parts[i]
+              return pale || part === undefined ? 'fill-ride-bar' : zoneFill(part.zone)
+            }}
+          />
+        </svg>
+      </div>
       <div aria-hidden="true" className="-mt-2 flex text-xs tabular-nums text-muted">
         {parts.map((part, i) => (
           <span key={part.id} className="min-w-0 overflow-hidden" style={{ flex: `${String(part.minutes)} 1 0` }}>

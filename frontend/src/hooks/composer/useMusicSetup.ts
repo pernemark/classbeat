@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getConnectionsView } from '../../api/connections'
+import { getConnectionsView, type Connection } from '../../api/connections'
 import { getMowlPlaylists } from '../../api/jobs'
 import { getSpotifyStatus, type SpotifyStatus } from '../../api/spotify'
 import { failureOf, type ReadFailure } from '../../lib/readState'
@@ -15,6 +15,8 @@ export interface MusicSetup {
   mowlConnectionId: string | null
   /** The user's MOWL connection: `missing` (none at all) or `again` (it must be made again); null until that is read. */
   mowl: 'connected' | 'again' | 'missing' | null
+  /** That connection itself; null for none, and until it is read. */
+  mowlRow: Connection | null
   /** A class may be read with no MOWL connection (ADR 0043 section 6). */
   withoutMowl: boolean
   /** The server offers "Scan with the MOWL app". */
@@ -43,6 +45,7 @@ export function useMusicSetup(needed: boolean): MusicSetup {
     status: null,
     mowlConnectionId: null,
     mowl: null,
+    mowlRow: null,
     withoutMowl: false,
     mowlQr: false,
     offered: [],
@@ -90,7 +93,7 @@ export function useMusicSetup(needed: boolean): MusicSetup {
         loaded.current = true
         // `songsAvailability` reports a status it could not read as `unreachable` rather than throwing.
         if (songs.kind === 'off' && songs.unreachable === true) failure ??= 'failed'
-        setSetup({ songs, status, mowlConnectionId: state === 'connected' ? (row?.id ?? null) : null, mowl: state, withoutMowl: view.sketchWithoutMowl, mowlQr: view.mowlQrEnabled, offered, failure })
+        setSetup({ songs, status, mowlConnectionId: state === 'connected' ? (row?.id ?? null) : null, mowl: state, mowlRow: row ?? null, withoutMowl: view.sketchWithoutMowl, mowlQr: view.mowlQrEnabled, offered, failure })
         setReading(false)
       } catch (error) {
         if (abort.signal.aborted) return

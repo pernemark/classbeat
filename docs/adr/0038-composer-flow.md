@@ -1,6 +1,6 @@
 # ADR 0038: The composer flow: describe, shape it together, approve and save
 
-Status: Accepted (owner decision and mockup approval, 2026-11-17; roadmap Amendment 29; issue #1184). Amended 2026-11-24 (roadmap Amendment 36; the sketch gate, a ride follows its class, the music decision).
+Status: Accepted (owner decision and mockup approval, 2026-11-17; roadmap Amendment 29; issue #1184). Amended 2026-11-24 (roadmap Amendment 36; the sketch gate, a ride follows its class, the music decision). Amended 2026-12-25 (#1680; §8, the server refuses an approval while a message is pending).
 Implementation: #1185, #1186, #1188, #1189, #1190, #1191. Behind the `composer_flow` flag until the owner's
 live check.
 
@@ -337,6 +337,23 @@ sketch use the confirmed reading, which the hand-off may name (`interpret_job_id
   3. a pending message exists: submit it as the table says.
 - **Approve is disabled while a message is pending**, so the user never approves something older than their
   last instruction.
+  *Amended 2026-12-25 (#1680): the server holds this too, not only the page.* The approval of a composer's
+  list (`fill`, `swap` or `change`) is refused with 409 `message_pending` while the class has a pending message;
+  nothing is started or written, and the list stays approvable.
+  - **One lock decides.** Storing a message now takes the owner lock (ADR 0005 §2) before the class row, and the
+    approval reads the pending message under that same lock. So either the message came first and the approval is
+    refused, or the approval came first and the message is stored after it and follows as a change of the class.
+  - **A message never holds for good.** One submit, from any tab of the class, ends it: it becomes the change that
+    replaces the list, or it is `failed` with its reason, and neither state holds. The driver sends that submit
+    from the tab that stored the message, or from the next page of the class that reads the messages. If nobody
+    opens the class, the list expires as in §12; the message stays stored until the class is opened or deleted.
+  - **It does not hold where nobody can submit it.** With `composer_flow` off the submit is `feature_off`, so the
+    approval is not refused for the message, which is kept. A list that is not a composer's is not held either:
+    there the design is made after the approval, a message waits for that first version (the steering panel), and
+    no page submits it before.
+  - **Other writes are not held.** Save, Update, Send to player and the studio outputs name one finished revision by
+    id and hash, and a pending message becomes a newer revision after it. `save_pending` must go first (driver rules
+    2 and 3). A resume of a failed phase 2 runs an approval already given; any message pending then came after it.
 - **A refused submit** (`revision_limit`, `quota`, `chat_full`) marks the message `failed` with the reason
   and puts its text back in the message box. It never stays pending.
 
@@ -377,7 +394,8 @@ class credit.
   the page's flow and pushes what is below it down, so it never lies over Start; this holds wherever the menu is used.*
 - *Amended 2026-12-25 (#1662, Architect): at 1280×800 the first screen must hold the words, what was read and
   chosen (the chips), Start and the whole ride drawn under the form; the rest of the page may scroll. This
-  replaces "No scrolling at 1280×800".*
+  replaces "No scrolling at 1280×800". **Surprise me** is offered only while the text box is empty, so that it
+  never hides or replaces the instructor's own words.*
 
 **10.2 The workspace** (the class page of a composer class, flag on):
 - **The chat, left:** the request with its tags, the reading with its questions and quick answers, the

@@ -1,3 +1,5 @@
+import { useSession } from '../auth/SessionContext'
+import { EnglishOnly } from '../i18n/I18n'
 import { Link, useRouter } from '../router/Router'
 import { Abuse } from './admin/Abuse'
 import { AdminLayout } from './admin/AdminLayout'
@@ -20,6 +22,7 @@ const USER = /^\/admin\/users\/([0-9a-fA-F-]{36})$/
  */
 export function AdminPage() {
   const { path } = useRouter()
+  const { session } = useSession()
   const user = USER.exec(path)
   let page
   if (user?.[1] !== undefined) page = <UserDetail key={user[1]} userId={user[1]} />
@@ -40,7 +43,12 @@ export function AdminPage() {
       </p>
     )
   }
-  return <AdminLayout>{page}</AdminLayout>
+  return (
+    <EnglishOnly>
+      {/* Another admin signed in: nothing that was typed or pressed by the one before goes on. */}
+      <AdminLayout key={session?.user?.id}>{page}</AdminLayout>
+    </EnglishOnly>
+  )
 }
 
 export default AdminPage

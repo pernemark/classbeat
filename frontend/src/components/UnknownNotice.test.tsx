@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnknownNotice } from './UnknownNotice'
 
 const page = (text: string, off = false) => (
@@ -35,5 +35,45 @@ describe('what a form says about a write with no answer', () => {
     const first = screen.getByRole('alert')
     rerender(page('Still not known.'))
     expect(screen.getByRole('alert')).not.toBe(first)
+  })
+
+  describe('out of view', () => {
+    const scroll = vi.fn()
+    const had = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+    afterEach(() => {
+      scroll.mockClear()
+      if (had) Object.defineProperty(Element.prototype, 'scrollIntoView', had)
+      else Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+    /** The notice comes while `field` holds the focus. */
+    const comes = (field: string) => {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scroll, configurable: true, writable: true })
+      const cards = (notice: boolean) => (
+        <main>
+          <section>
+            <input aria-label="same card" />
+            {notice ? <UnknownNotice>{['Not known.']}</UnknownNotice> : null}
+          </section>
+          <section>
+            <input aria-label="another card" />
+          </section>
+        </main>
+      )
+      const { rerender } = render(cards(false))
+      screen.getByLabelText(field).focus()
+      rerender(cards(true))
+      expect(screen.getByLabelText(field)).toHaveFocus()
+    }
+
+    it('is brought into view for a field of its card, at once and without taking the focus', () => {
+      comes('same card')
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', behavior: 'instant' })
+      expect(scroll.mock.contexts[0]).toBe(screen.getByTestId('unknown-outcome'))
+    })
+
+    it('does not move the page of someone typing in another card', () => {
+      comes('another card')
+      expect(scroll).not.toHaveBeenCalled()
+    })
   })
 })

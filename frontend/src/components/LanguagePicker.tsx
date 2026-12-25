@@ -1,6 +1,7 @@
 import { useLocale, useT } from '../i18n/I18n'
 import { LOCALES, bestLocale, type Locale } from '../i18n/locales'
 import { useRouter } from '../router/Router'
+import { LANGUAGE_PICKER } from './pickerMark'
 
 const NAMES: Readonly<Record<string, string>> = { en: 'English', sv: 'Svenska', da: 'Dansk' }
 
@@ -27,6 +28,25 @@ export function useChooseLanguage(offered: readonly string[]): (choice: Locale |
   }
 }
 
+// The picker and its room (below) are the same box.
+const PICKER_BOX = 'min-h-11 edge-control rounded-md bg-bg px-3 text-[0.9375rem] text-text'
+
+/**
+ * The picker's room before it is known what the server offers: the same control with every language
+ * this build has, unseen and unused, so that nothing moves when the picker arrives (takeover gate).
+ */
+export function LanguagePickerRoom() {
+  return (
+    <select aria-hidden="true" tabIndex={-1} disabled data-testid="picker-placeholder" className={`invisible ${PICKER_BOX}`}>
+      {LOCALES.map((code) => (
+        <option key={code} value={code}>
+          {languageName(code)}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 /** The logged-out picker: saves the choice in this browser only (`cb-locale`). Hidden for one language. */
 export function LanguagePicker({ offered }: { offered: readonly string[] }) {
   const { locale } = useLocale()
@@ -39,12 +59,13 @@ export function LanguagePicker({ offered }: { offered: readonly string[] }) {
   if (codes.length < 2) return null
   return (
     <select
+      {...{ [LANGUAGE_PICKER]: '' }}
       aria-label={t('language.label')}
       value={codes.includes(shown) ? shown : 'en'}
       onChange={(event) => {
         choose(event.target.value)
       }}
-      className="min-h-11 edge-control rounded-md bg-bg px-3 text-[0.9375rem] text-text"
+      className={PICKER_BOX}
     >
       {codes.map((code) => (
         <option key={code} value={code}>

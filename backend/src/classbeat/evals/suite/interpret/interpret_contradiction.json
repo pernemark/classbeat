@@ -1,0 +1,14 @@
+{
+ "kind": "interpret",
+ "name": "interpret_contradiction",
+ "about": "Two lengths and no correction: a plain contradiction is still asked about (#1662).",
+ "request": "A 45 minute ride with three climbs to rock music, for my evening group. The class is 60 minutes long.",
+ "expect": {
+  "asks": [
+   "length"
+  ],
+  "not_asks": [
+   "music"
+  ]
+ }
+}

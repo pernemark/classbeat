@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
+  getModels,
   modelError,
   setModelRoute,
   type CatalogEntry,
@@ -8,11 +9,12 @@ import {
   type StageGroup,
 } from '../../api/adminModels'
 import { SelectField } from '../../components/classes/fields'
-import { Notice, useAction } from '../../components/forms'
+import { Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
-import { useAdminWrite } from './StepUp'
+import { WriteUnknown } from '../../components/WriteUnknown'
 import { when } from './Table'
+import { useAdminChange } from './useAdminChange'
 
 const STAGE_TITLES: Record<StageGroup, string> = { design: 'Design', songs: 'Song picking' }
 
@@ -79,8 +81,7 @@ export function ModelRouteCard({
   catalog: CatalogEntry[]
   onChanged: () => void
 }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const action = useAdminChange({ read: getModels, show: onChanged })
   const current = catalog.findIndex((e) => e.provider === route?.provider && e.model === route.model)
   const [choice, setChoice] = useState(current >= 0 ? current : firstEnabled(catalog))
   const [effort, setEffort] = useState(route?.effort ?? '')
@@ -95,10 +96,22 @@ export function ModelRouteCard({
     if (entry === undefined) return
     setSaved(false)
     const input = { provider: entry.provider, model: entry.model, effort: shownEffort }
-    void action.run(() => write(() => setModelRoute(plan.routeKey, stage, input)), modelError).then((done) => {
-      if (done === undefined) return
-      setSaved(true)
-      onChanged()
+    void action.send((listener) => setModelRoute(plan.routeKey, stage, input, listener), {
+      about: JSON.stringify(input),
+      went: (seen) =>
+        seen.routes.some(
+          (r) =>
+            r.routeKey === plan.routeKey &&
+            r.stageGroup === stage &&
+            r.provider === input.provider &&
+            r.model === input.model &&
+            r.effort === input.effort,
+        ),
+      describe: modelError,
+      done: () => {
+        setSaved(true)
+        onChanged()
+      },
     })
   }
 
@@ -143,7 +156,7 @@ export function ModelRouteCard({
         </form>
       )}
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
-      {saved ? <Notice kind="success">The route is set.</Notice> : null}
+      <WriteUnknown write={action}>{saved ? <Notice kind="success">The route is set.</Notice> : null}</WriteUnknown>
     </div>
   )
 }

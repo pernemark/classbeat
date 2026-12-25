@@ -48,7 +48,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from classbeat.classes.begun_without_mowl import read_without_mowl
+from classbeat.classes.begun_without_mowl import current_mowl, read_without_mowl
 from classbeat.classes.interpret_again import BROWSER_FIELDS
 from classbeat.classes.interpretation import Handoff
 from classbeat.context import UserContext, require_context
@@ -106,10 +106,12 @@ async def reread(
         params = {**owner, "job_id": row.job_id, "kind": INTERPRET_REQUEST.name}
         earlier = (await db.execute(_READING_JOB, params)).scalar_one_or_none()
         ended = (await db.execute(_ENDED, {**owner, "kind": INTERPRET_REQUEST.name})).scalar_one()
+        # A reading made without MOWL: one that has expired is none, as at the hand-off.
+        alone = read_without_mowl(earlier)
+        mowl = await current_mowl(db, ctx) if alone else ctx.connection("mowl")
     if not isinstance(earlier, dict):
         return Handoff(reason="not_ready")
-    mowl = ctx.connection("mowl")
-    if mowl is None and not read_without_mowl(earlier):  # ADR 0043 section 6: ``admit`` decides
+    if mowl is None and not alone:  # ADR 0043 section 6: ``admit`` decides
         return Handoff(reason="not_connected")
     said = interpret_reread_policy.sentences(row.questions, body)
     if said is None:

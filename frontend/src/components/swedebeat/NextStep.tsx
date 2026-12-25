@@ -32,6 +32,7 @@ import { useRead } from '../../hooks/useRead'
 import { NoAnswerError } from '../../api/deadline'
 import { slowPollGate } from '../../lib/readState'
 import { dateTime } from '../../i18n/format'
+import { NoticeIcon } from '../NoticeIcon'
 
 /** Swedebeat joins songs with about this much overlap (ADR 0016 section 7). */
 const CHANGE_SEC = 10
@@ -292,6 +293,7 @@ export function NextStep({
           role="status"
           data-testid="verdict"
         >
+          <NoticeIcon kind={verdict.tone === 'ok' ? 'success' : 'info'} />
           {verdict.text}
         </p>
       ) : null}

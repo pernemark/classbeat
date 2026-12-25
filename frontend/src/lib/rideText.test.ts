@@ -97,7 +97,8 @@ describe('signs', () => {
   })
 
   it.each(['-', '\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2015', '\u2212'])('reads the dash %s', (sign) => {
-    check(`45${sign}50 min, 5 ${sign} 7 sprints`, { length: 45, sprints: 5 })
+    // a range says no one number, so it is read as none
+    check(`45${sign}50 min, 5 ${sign} 7 sprints`, { sprints: 'some' })
     check(`45 min ${sign} three climbs`, { climbs: 3 })
     check(`a 45${sign}minute class with a warm${sign}up`, { length: 45 })
   })

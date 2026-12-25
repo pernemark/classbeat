@@ -1,4 +1,4 @@
-import { del, get, post, postGivingUp, postListening, request } from './client'
+import { get, listening, postGivingUp, postListening, request } from './client'
 import { count, flag, list, object, optionalText, strings, text } from './decode'
 import type { Listener } from './deadline'
 import { sessionWrite } from './sessionWrites'
@@ -48,13 +48,12 @@ export async function listPasskeys(signal?: AbortSignal): Promise<PasskeyList> {
   }
 }
 
-export async function renamePasskey(id: string, label: string): Promise<Passkey> {
-  const body = await request('PATCH', `/api/auth/passkeys/${encodeURIComponent(id)}`, { body: { label } })
-  return decodePasskey(body)
+export async function renamePasskey(id: string, label: string, listener: Listener): Promise<void> {
+  await listening('PATCH', `/api/auth/passkeys/${encodeURIComponent(id)}`, listener, { body: { label } })
 }
 
-export async function removePasskey(id: string): Promise<void> {
-  await del(`/api/auth/passkeys/${encodeURIComponent(id)}`)
+export async function removePasskey(id: string, listener: Listener): Promise<void> {
+  await listening('DELETE', `/api/auth/passkeys/${encodeURIComponent(id)}`, listener)
 }
 
 /** The `publicKey` options of a ceremony, in the JSON form the browser parses. */
@@ -62,20 +61,21 @@ function optionsOf(answer: unknown): CredentialJson {
   return object(object(answer, 'passkey options').publicKey, 'publicKey')
 }
 
-export const registerStart = async (): Promise<CredentialJson> => optionsOf(await post('/api/auth/passkeys/register/start'))
-
-// These two only store a challenge that ends by itself: a start with no answer is given up.
+// These three only store a challenge that ends by itself: a start with no answer is given up.
+export const registerStart = async (): Promise<CredentialJson> =>
+  optionsOf(await postGivingUp('/api/auth/passkeys/register/start'))
 export const signinStart = async (): Promise<CredentialJson> =>
   optionsOf(await postGivingUp('/api/auth/passkeys/signin/start'))
 export const reauthStart = async (): Promise<CredentialJson> =>
   optionsOf(await postGivingUp('/api/auth/passkeys/reauth/start'))
 
-export async function registerFinish(credential: CredentialJson, label?: string): Promise<Passkey> {
-  const body = await post('/api/auth/passkeys/register/finish', {
-    credential,
-    ...(label ? { label } : {}),
-  })
-  return decodePasskey(body)
+/** The challenge is used up before the passkey is stored (`auth/passkey_register_routes.py`): never sent twice. */
+export async function registerFinish(
+  credential: CredentialJson,
+  label: string | undefined,
+  listener: Listener,
+): Promise<void> {
+  await postListening('/api/auth/passkeys/register/finish', { credential, ...(label ? { label } : {}) }, listener)
 }
 
 export async function signinFinish(credential: CredentialJson, listener: Listener): Promise<SignedIn> {
@@ -85,7 +85,9 @@ export async function signinFinish(credential: CredentialJson, listener: Listene
   return signedInOf(answer)
 }
 
-/** Replaces the session, so it is never given up once sent (`deadline.ts`). */
+/** Replaces the session, so it is never given up once sent (`deadline.ts`), but a newer sign-in drops it. */
 export async function reauthFinish(credential: CredentialJson, listener: Listener): Promise<void> {
-  await request('POST', '/api/auth/passkeys/reauth/finish', { body: { credential }, listener })
+  await sessionWrite('rotate', (signal) =>
+    request('POST', '/api/auth/passkeys/reauth/finish', { body: { credential }, listener, signal }),
+  )
 }

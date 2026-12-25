@@ -420,6 +420,25 @@ describe('Surprise me', () => {
     expect(body.input.music_sources).toEqual([{ kind: 'spotify_playlist', id: IDS[0] }])
   })
 
+  it('is offered only while the box is empty, and leaves the focus beside Start', async () => {
+    const api = fakeApi(routes({ 'POST /api/jobs': () => reason(409, 'class_busy') }))
+    renderAt('/classes/new')
+    const area = await prompt()
+    const button = () => screen.queryByRole('button', { name: /Surprise me/ })
+    fireEvent.change(area, { target: { value: 'my own class, three climbs' } })
+    expect(button()).toBeNull()
+    fireEvent.change(area, { target: { value: ' ' } })
+    expect(button()).toBeInTheDocument()
+    button()!.focus()
+    fireEvent.click(button()!)
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(button()).toBeNull()
+    expect(document.activeElement).toContainElement(screen.getByRole('button', { name: /^Start/ }))
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
   it('stays within the plan length', async () => {
     const short = { ...PLAN_FREE, limits: { ...PLAN_FREE.limits, max_class_minutes: 30 } }
     const api = fakeApi(routes({ 'GET /api/account/plan': short }))
@@ -527,12 +546,13 @@ describe('the Spotify gate in the composer', () => {
       routes({ 'GET /api/connections/spotify': { ...SPOTIFY_STATUS_OK, pool_consent: false } }),
     )
     renderAt('/classes/new')
-    fireEvent.change(await prompt(), { target: { value: 'An easy ride' } })
+    await prompt()
     fireEvent.click(screen.getByRole('button', { name: /Add music/ }))
     choose('Hill climbs')
     expect(await screen.findByTestId('spotify-prompt')).toHaveAttribute('data-need', 'consent')
-    expect(screen.getByRole('button', { name: /^Start/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /Surprise me/ })).toBeDisabled()
+    fireEvent.change(await prompt(), { target: { value: 'An easy ride' } })
+    expect(screen.getByRole('button', { name: /^Start/ })).toBeDisabled()
     choose('No music')
     expect(screen.queryByTestId('spotify-prompt')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Start/ }))

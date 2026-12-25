@@ -4,6 +4,7 @@ import {
   asBanner,
   asText,
   asTrial,
+  type BannerValue,
   clearFlag,
   getSettings,
   setFlag,
@@ -13,17 +14,20 @@ import {
   type Trial,
 } from '../../api/adminSettings'
 import { SelectField } from '../../components/classes/fields'
-import { Field, Notice, Section, useAction } from '../../components/forms'
+import { Field, Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
 import { Switch } from '../../components/ui/switch'
+import { WriteUnknown } from '../../components/WriteUnknown'
 import { BannerForm } from './BannerForm'
 import { FlagSwitch } from './FlagSwitch'
 import { SignupForm, SongForm, SwedebeatForm } from './FlagForms'
 import { PlanLimits } from './PlanLimits'
-import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
+import { isReason, useMfaRequired } from './StepUp'
 import { SectionTitle, when } from './Table'
 import { REASONS, Reason } from './settingsReasons'
+import { sameStored } from './storedMatch'
+import { useAdminChange } from './useAdminChange'
 
 export { REASONS } from './settingsReasons'
 
@@ -107,15 +111,27 @@ const TITLES: Record<string, string> = {
 }
 
 function FlagCard({ item, view, onChanged }: { item: Flag; view: SettingsView; onChanged: () => void }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const action = useAdminChange({ read: getSettings, show: onChanged })
+  const key = item.key as FlagKey
+  /** The stored value once the change is in: what was sent, or nothing. */
+  const went = (value: unknown) => (seen: SettingsView) => sameStored(seen.flags.find((f) => f.key === key)?.stored, value)
 
-  const save = (task: () => Promise<Flag>) => {
-    void action.run(() => write(task), adminError).then((saved) => {
-      if (saved !== undefined) onChanged()
+  const save = (value: string | Trial | BannerValue) => {
+    void action.send((listener) => setFlag(key, value, listener), {
+      about: JSON.stringify(value),
+      went: went(value),
+      done: onChanged,
     })
   }
-  const key = item.key as FlagKey
+  const clear = () => {
+    void action.send((listener) => clearFlag(key, listener), {
+      about: 'clear',
+      went: went(null),
+      // Nothing stored any more: cleared by the earlier send of this, for all the page knows.
+      already: (error, doubt) => doubt && isReason(error, 404, 'not_found'),
+      done: onChanged,
+    })
+  }
   return (
     <Section title={TITLES[item.key] ?? item.key}>
       <p className="m-0 mb-2" data-testid={`flag-${item.key}`}>
@@ -137,20 +153,19 @@ function FlagCard({ item, view, onChanged }: { item: Flag; view: SettingsView; o
         </p>
       ) : null}
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
-      {key === 'signup_mode' ? <SignupForm item={item} unusedTierInvites={view.readOnly.unusedTierInvites} busy={action.busy} onSave={(v) => { save(() => setFlag(key, v)) }} /> : null}
-      {key === 'song_picking' ? <SongForm item={item} busy={action.busy} onSave={(v) => { save(() => setFlag(key, v)) }} /> : null}
-      {key === 'swedebeat_enabled' ? <SwedebeatForm item={item} busy={action.busy} onSave={(v) => { save(() => setFlag(key, v)) }} /> : null}
-      {key === 'trial' ? <TrialForm item={item} view={view} busy={action.busy} onSave={(v) => { save(() => setFlag(key, v)) }} /> : null}
-      {key === 'composer_flow' ? <FlagSwitch item={item} busy={action.busy} onSave={(v) => { save(() => setFlag(key, v)) }} /> : null}
-      {key === 'banner' ? <BannerForm item={item} busy={action.busy} onSave={(v) => { save(() => setFlag(key, v)) }} onRemove={() => { save(() => clearFlag(key)) }} /> : null}
+      <WriteUnknown write={action} />
+      {key === 'signup_mode' ? <SignupForm item={item} unusedTierInvites={view.readOnly.unusedTierInvites} busy={action.busy} onSave={save} /> : null}
+      {key === 'song_picking' ? <SongForm item={item} busy={action.busy} onSave={save} /> : null}
+      {key === 'swedebeat_enabled' ? <SwedebeatForm item={item} busy={action.busy} onSave={save} /> : null}
+      {key === 'trial' ? <TrialForm item={item} view={view} busy={action.busy} onSave={save} /> : null}
+      {key === 'composer_flow' ? <FlagSwitch item={item} busy={action.busy} onSave={save} /> : null}
+      {key === 'banner' ? <BannerForm item={item} busy={action.busy} onSave={save} onRemove={clear} /> : null}
       {item.stored !== null && key !== 'banner' ? (
         <Button
           className="mt-2"
           variant="ghost"
           disabled={action.busy}
-          onClick={() => {
-            save(() => clearFlag(key))
-          }}
+          onClick={clear}
         >
           Use the environment&apos;s value
         </Button>

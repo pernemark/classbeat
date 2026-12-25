@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { adminError, disableUser } from '../../api/admin'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { adminError, getUser, type UserDetail } from '../../api/admin'
+import { disableUser } from '../../api/adminUserWrites'
 import { ABUSE_WINDOWS, getAbuse, type Abuse as AbuseData, type Subject } from '../../api/adminAbuse'
 import { SelectField } from '../../components/classes/fields'
-import { Notice, useAction } from '../../components/forms'
+import { Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
+import { WriteUnknown } from '../../components/WriteUnknown'
 import { Link, useQuery, useRouter } from '../../router/Router'
-import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
+import { isReason, useMfaRequired } from './StepUp'
 import { DataTable, Figure, SectionTitle, SubTitle, when } from './Table'
+import { useAdminChange } from './useAdminChange'
 
 function windowOf(value: string | null): number {
   const minutes = Number(value)
@@ -26,8 +29,9 @@ const MORE = 'More rows matched than are listed; the busiest are shown.'
  */
 export function Abuse() {
   const onMfaRequired = useMfaRequired()
-  const write = useAdminWrite()
-  const action = useAction()
+  // The account the last "Disable" was for: what is read when its answer does not come.
+  const target = useRef('')
+  const action = useAdminChange<UserDetail>({ read: () => getUser(target.current) })
   const { path: pathname, navigate } = useRouter()
   const minutes = windowOf(useQuery().get('minutes'))
   const [round, setRound] = useState(0)
@@ -57,14 +61,22 @@ export function Abuse() {
     }
   }, [minutes, round, onMfaRequired])
 
-  const disable = useCallback(
-    (id: string) => {
-      void action.run(() => write(() => disableUser(id)), adminError).then(() => {
-        setRound((n) => n + 1)
+  const reload = () => {
+    setRound((n) => n + 1)
+  }
+  const disable = (id: string) => {
+    if (action.busy) return
+    target.current = id
+    void action
+      .send((listener) => disableUser(id, listener), {
+        about: id,
+        went: (seen) => seen.disabledAt !== null,
+        done: reload,
       })
-    },
-    [action, write],
-  )
+      .then((sent) => {
+        if (sent === 'refused') reload() // the lists may be out of date
+      })
+  }
 
   const who = (s: Subject): ReactNode => (
     <span key="who">
@@ -114,6 +126,7 @@ export function Abuse() {
       </p>
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} />
       {data === null && error === null ? <p>Loading</p> : null}
       {data !== null ? (
         <>

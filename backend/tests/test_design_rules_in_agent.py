@@ -42,18 +42,20 @@ from classbeat.models.versions import all_prompt_versions
 # (suite version 31): the section tag on a segment and the shape rules.
 # #1578 (ADR 0018 Amendment 7, item 2): pick_pool and choose_songs changed on purpose (suite
 # version 36): the song stages serve running too, and their prompts name running classes.
+# #1662: every stage changed on purpose (suite version 38): a later sentence that corrects an
+# earlier one is meant.
 PINNED = {
-    "design": "f35eca26e771544373e63fcef1e36d6a36ad4a05e060837d65e04c1bec722f83",
-    "revise": "c5e9582a5641f81cc1689a46f8bdbbd80e353b51c7db36c90c2e058c26d34632",
-    "pick_pool": "9f8f8cb50e7556f6dc678d64fa0599ac0c90f47a8dcd5d6d7b47570acebc1089",
-    "choose_songs": "8aa6e04016ab4e6c2af0e319bb362b748a94a261343658e059ab0925d4978f4c",
+    "design": "0264b0c2aa1e59385f323a5906c271f6e2679105740b40d96a4c33abb897bc3c",
+    "revise": "a0cf484644047c5e85f4e99e524c5ecf44dbcbb3014d076a5662be7fb3c98e17",
+    "pick_pool": "a49748d588a391281a5779331b4f1ed6c2f5afecf11360a99dc3a66498517cd8",
+    "choose_songs": "80ae4bbc0d130e51253c5f64635bfaf1aa2a45223f449e3a137010a29c25ffc9",
     # The running stages (ADR 0018), listed since E1 (#465) under their own keys.
-    "running_design": "34ab4d8266807dce71af20b22115d6b103afbcea73c4e2abeefae41a3cdcea96",
-    "running_revise": "5b5a99c92433da84c0ff8cacfd71e8b4c0081e02d53e13d316839923b9024e0a",
+    "running_design": "98ad152d004dd270519cc71a3dac21641f3f847e313f05c8aa7ea3d76f60bcd6",
+    "running_revise": "f92bc3bf4f68911347fb4c9497a05a5054b9b822e9cf79a1893f6d9614db92cb",
     # The soundless design and revise stages (ADR 0007 amendment of 2026-11-03, #527 and #528),
     # under their own keys.
-    "soundless_design": "e2019b424b33c51a6a122674b55b036a80d29eddc539c53da729ff2d71f46e1d",
-    "soundless_revise": "c7b527f1e587393d6dc7aa1b3622496dbca19ae0892ab809473177380903cd93",
+    "soundless_design": "ee7da85aecf2ac167c06ea7793fef7629694de257125f556f74767bd1d54fd9f",
+    "soundless_revise": "13c399fdab0f615e3c28e7f66293db8719d7b7099f8cebe7b72805082f0b288c",
     # The interpret stage (MA1b-2, #880), under its own key. #1133 changed it and pick_pool on
     # purpose: the music taste (interpret) and the find_songs tool (pick_pool). #1140 changed
     # interpret once more, on purpose: the era caps (4 eras, 30 years each) in the prompt. #1185
@@ -66,7 +68,7 @@ PINNED = {
     # and an unmatched playlist or mix name is no hint of the music.
     # #1544 changed interpret once more, on purpose (suite version 35): the sport words and the
     # ``two_sports`` flag for a request that asks for both sports.
-    "interpret": "0a41bc8faa4ab1fcbf4c06dac5909d7212444e2e7a497ced6c6cadc319cd8c1b",
+    "interpret": "985af99eb74d79d3a090551d541bd1603fa4ce85dd61c32e07b8009ff6f52c45",
 }
 PLANTED = "Zq9 planted brief text"
 PLANTED_STYLE = "Zq9 planted style"

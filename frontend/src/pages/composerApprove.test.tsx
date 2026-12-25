@@ -232,7 +232,10 @@ describe('where the one next step is', () => {
     setWidth(390)
     setup({ 'GET /api/classes': { classes: [] } })
     renderAt(PAGE)
-    fireEvent.click(await screen.findByRole('link', { name: 'My classes' }))
+    // Until the class is read the tab bar is there, with a link of the same name that goes away with it.
+    await screen.findByTestId('class-step')
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'My classes' }))
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
 

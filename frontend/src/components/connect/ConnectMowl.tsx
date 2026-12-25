@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { getConnectionsView } from '../../api/connections'
+import { getConnectionsView, type Connection, type ConnectionsAnswer } from '../../api/connections'
 import { useFocusParentOnLeave } from '../../hooks/useFocusParentOnLeave'
 import { useRead } from '../../hooks/useRead'
 import type { CatalogueKey } from '../../i18n/en'
@@ -24,7 +24,7 @@ interface Props {
  */
 export function ConnectMowl(props: Props) {
   const t = useT()
-  const { data, failure, reading, retry, reload } = useRead(() => getConnectionsView())
+  const { data, failure, reading, retry, reload, replace } = useRead(() => getConnectionsView())
   // Connected in another tab, or on the account page: seen on coming back.
   useEffect(() => {
     const again = () => {
@@ -44,17 +44,17 @@ export function ConnectMowl(props: Props) {
       <ReadFailed failure={failure} reading={reading} onRetry={retry} />
     )
   }
-  return <Asked {...props} status={data.connections.find((c) => c.provider === 'mowl')?.status ?? null} qr={data.mowlQrEnabled} />
+  return <Asked {...props} mowl={data.connections.find((c) => c.provider === 'mowl') ?? null} qr={data.mowlQrEnabled} onSeen={replace} />
 }
 
-function Asked({ why, done = null, onConnected, status, qr }: Props & { status: string | null; qr: boolean }) {
+function Asked({ why, done = null, onConnected, mowl, qr, onSeen }: Props & { mowl: Connection | null; qr: boolean; onSeen: (seen: ConnectionsAnswer) => void }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [made, setMade] = useState(false)
   const place = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   useFocusParentOnLeave(place) // what it asked for may take its place
-  const connected = made || status === 'connected'
+  const connected = made || mowl?.status === 'connected'
   const onMade = useCallback(() => {
     setOpen(false)
     setMade(true)
@@ -94,13 +94,14 @@ function Asked({ why, done = null, onConnected, status, qr }: Props & { status: 
             setOpen(true)
           }}
         >
-          {t(status === null ? 'mowl.connectButton' : 'mowl.connectAgainButton')}
+          {t(mowl === null ? 'mowl.connectButton' : 'mowl.connectAgainButton')}
         </Button>
       )}
       <MowlSignIn
         open={open}
         qr={qr}
-        again={status !== null}
+        before={mowl}
+        onSeen={onSeen}
         back={made ? place : button}
         onClose={() => {
           setOpen(false)

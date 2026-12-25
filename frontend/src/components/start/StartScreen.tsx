@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { createInterpretJob, type InterpretInput } from '../../api/interpret'
 import { useT } from '../../i18n/I18n'
-import { chooseSport, followText, initialToggle, sportOverride } from '../../lib/sportHint'
+import { AUTO_CYCLING, chooseSport, followText, initialToggle, sportOverride } from '../../lib/sportHint'
 import { newIdempotencyKey } from '../../lib/submittedInput'
 import { addPhrase, MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
 import { Link, useQuery, useRouter } from '../../router/Router'
@@ -120,7 +120,9 @@ export function StartScreen({ source, handed = null }: { source: ReadySource; ha
   }
   const maxMinutes = allowed?.maxMinutes ?? null
   const sketch = useSketch(request, sport, maxMinutes)
-  const edit = useWordsEdit(request, promptRef, changeRequest)
+  const edit = useWordsEdit(request, promptRef, changeRequest, () => {
+    setToggle(AUTO_CYCLING)
+  })
   const shown = problem ?? (refusedForSpotify !== null ? null : action.error)
   const services = [
     t('start.chip.mowl'),

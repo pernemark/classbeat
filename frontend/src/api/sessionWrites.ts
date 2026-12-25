@@ -9,12 +9,24 @@ import { SupersededError } from './deadline'
 // - a dropped sign-in leaves a session whose cookie nobody holds (it is in Devices until it expires);
 // - a dropped sign-out ends the old session, or leaves it for the new sign-in to replace
 //   (`replacing_token` in `auth/signin_routes.py` and `passkey_signin_session.py`).
-// A sign-out never drops another sign-out: both clear the cookie, and "everywhere" does more.
+// A sign-out never drops another sign-out: both clear the cookie, and "everywhere" does more. Deleting the
+// account is one of them.
+//
+// A check of who you are (password, code or passkey), and two-factor switched on, replaces the session and
+// its cookie by a new one of the same user: `rotate`. It takes nobody's place, so it drops nothing. A newer
+// sign-in or sign-out drops it: the page is about that one from then on, and the session that the check may
+// have left behind is in Devices until it expires, like that of a dropped sign-in.
+//
+// Not here: signing out another device. It clears the cookie only when it ends the session it was sent with
+// (`auth/routes.py`), and the page has no button for that one (`Devices.tsx`).
+//
+// Not here either: every other request, also one sent with a session that has ended. Its answer leaves the cookie
+// alone (`auth/middleware.py`, #1685), so one that is still open after a new sign-in does not sign that one out.
 //
 // Dropping stops a cookie that has not arrived. One that came with the answer's first bytes is there
 // already, so whoever dropped a request must read the session before saying who is signed in (`sessionMark`).
 
-type Kind = 'in' | 'out'
+type Kind = 'in' | 'out' | 'rotate'
 
 const open = new Set<{ kind: Kind; controller: AbortController }>()
 let signIns = 0
@@ -25,9 +37,9 @@ export function sessionMark(): { signIns: number; drops: number } {
   return { signIns, drops }
 }
 
-/** Sends a sign-in or a sign-out, and drops the open ones it takes the place of (`SupersededError`). */
+/** Sends a write whose answer sets or clears the session cookie, and drops the open ones it takes the place of (`SupersededError`). */
 export async function sessionWrite<T>(kind: Kind, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  for (const other of open) {
+  for (const other of kind === 'rotate' ? [] : open) {
     if (kind === 'out' && other.kind === 'out') continue
     other.controller.abort()
     open.delete(other)

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type RefObject } from 'react'
-import type { Connection } from '../../api/connections'
+import type { Connection, ConnectionsAnswer } from '../../api/connections'
 import { useLayout } from '../../hooks/useLayout'
 import { isPhoneDevice } from '../../hooks/usePhoneDevice'
 import { focusIsFree } from '../../lib/focusIsFree'
@@ -14,20 +14,24 @@ const MowlDialog = lazy(() => import('../account/connections/MowlDialog').then((
 export function MowlSignIn({
   open,
   qr,
-  again,
+  before,
   note,
   back,
+  onSeen,
   onClose,
   onConnected,
 }: {
   open: boolean
   /** The server offers the QR code (it is still left out on a phone). */
   qr: boolean
-  again: boolean
+  /** The connection there is now, to be made again; null for none. */
+  before: Connection | null
   /** One line in the dialog: what waits meanwhile. */
   note?: string
   /** Where the focus goes when it closes. */
   back: RefObject<HTMLElement | null>
+  /** Shows what was read when a connect had no answer. */
+  onSeen: (seen: ConnectionsAnswer) => void
   onClose: () => void
   onConnected: (connection: Connection) => void
 }) {
@@ -46,7 +50,7 @@ export function MowlSignIn({
   if (!opened) return null
   return (
     <Suspense fallback={null}>
-      <MowlDialog open={open} qr={qr && layout !== 'phone' && !isPhoneDevice()} again={again} note={note} onClose={onClose} onConnected={onConnected} />
+      <MowlDialog open={open} qr={qr && layout !== 'phone' && !isPhoneDevice()} before={before} note={note} onSeen={onSeen} onClose={onClose} onConnected={onConnected} />
     </Suspense>
   )
 }

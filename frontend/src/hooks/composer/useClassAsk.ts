@@ -52,7 +52,8 @@ export function useClassAsk(summary: ClassSummary, currentOrigin: string | null,
   const signIn = {
     open: connecting,
     qr: setup.mowlQr,
-    again: setup.mowl === 'again',
+    before: setup.mowlRow,
+    onSeen: setup.refresh,
     onClose: () => {
       setConnecting(false)
     },

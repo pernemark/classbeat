@@ -66,6 +66,11 @@ connecting MOWL, so a MOWL account is no longer in front of the first model call
 (`invite_only` by default) ties that to the effective sign-up mode: with sign-up `open` it is off
 unless the owner sets `always`. Every cap is the same with and without MOWL.
 
+**The front page's words change with it.** The Landing makes no request, so it does not know the sign-up
+mode and always says that a new account needs an invite (`landing.box.join`, `landing.box.note` in en, sv
+and da, #1663). Opening sign-up needs a release that changes them; until then the page says too little,
+not too much.
+
 ## For the Architect
 
 Gap 3 needs a design decision before sign-up is opened: a cap on new uninvited accounts per day

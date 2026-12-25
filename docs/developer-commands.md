@@ -544,7 +544,10 @@ npm run build        # typecheck, Vite writes frontend/dist, then the prerender 
   "Get set up" (`SetupChecklist.tsx`: the missing connections
   as `ConnectionRow`s) and the recent classes; Home and My classes draw a class the same way, as a `ClassRow` in a
   `ClassList` (`src/components/classes/ClassRow.tsx`). The Landing page (`LandingPage.tsx`) has the title, one line,
-  one "Join the beta" button (Sign in stays in the header), the example class and three steps.
+  the start page's box with the ride it draws (`LandingHero.tsx`; no request, #1663), one "Join by invite" button (Sign in
+  stays in the header), the example class and three steps. The reader of the words
+  loads after the first paint (`landing/useReader.ts`; `check:bundle` keeps it out of the first load). What is written waits for sign-in in this browser only
+  (`src/lib/waitingWords.ts`, `landing/useFrontBox.ts`; the rules are in ADR 0043's notes on #1663).
   `src/i18n/homeLandingCopy.test.ts` pins the ADR 0028 length limits of those strings in en, sv and da.
   `src/i18n/classSongsCopy.test.ts` does the same for the class and song screens (`class.*` but the mirrored
   `class.rule.*`, `songs.*`, `cred.email.*`): fixed keys by kind, errors at 20 words, everything at 25.
@@ -604,7 +607,7 @@ npm run build        # typecheck, Vite writes frontend/dist, then the prerender 
   BSD-3-Clause), pinned exactly, used unmodified. Any other licence needs an owner exception.
 - Bundle budget (ADR 0013 section 11): `npm run check:bundle` (`scripts/bundle-size.ts`, after `npm run build`)
   gzips the scripts `dist/index.html` loads first (entry and static preloads, not lazy chunks like the admin
-  area) and fails above 250 kB (1000 bytes per kB, as Vite reports); `src/bundleSize.test.ts` tests the rules.
+  area) and fails above 237.5 kB (1000 bytes per kB, as Vite reports); `src/bundleSize.test.ts` tests the rules.
 - Public-page prerender (ADR 0030, PP2): `npm run build` ends with `npm run prerender` (a Vite SSR bundle of
   `src/prerender/prerenderAll.ts` in `frontend/build/ssr`, then `scripts/prerender.ts`), which writes
   `frontend/build/prerender.json` (`{lang: {path: {title, description, body, keys}}}`, outside `dist`). The paths come
@@ -761,11 +764,16 @@ docker compose logs -f web worker
 docker compose down -v                   # stop and delete the volume
 ```
 
-**What a log line may hold** (#1648, ADR 0003 amendment of 2026-12-24). In a log call: name a request only
+**What a log line may hold** (#1648 and #1672, ADR 0003 amendments of 2026-12-24 and 2026-12-25). In a log call: name a request only
 with `**log_path_policy.request_fields(scope)`; give an error as `exc_info` or as a `%s` value (the
-formatter writes its type), never `str(error)`; raise `SettingRefused` in a settings check (its words
+formatter writes its type), never `str(error)`, an f-string or a list of texts made from it (`tests/log_scan.py` reads every log
+call); a value read from an object needs its pair (`failure.category`) in `tests/log_scan_names.py`, which
+lists kinds, states, ids and numbers. The scan does not see a text that comes from a parameter, another
+function's result or a name bound by `match`: it is written as it is, so look where it comes from. Raise `SettingRefused` in a settings check (its words
 reach the operator, a plain `ValueError`'s do not). A new class marked `OperatorWords` goes in the list
-of `tests/test_operator_words.py`. To see a library's own lines while debugging, run it in a test or a
+of `tests/test_operator_words.py`. Its text is a `LiteralString`, which pyright checks: fixed words, and
+values only through the kinds of `operator_words.py` (`number`, `known_name`, `variable_name`,
+`error_type` and so on), never a value by itself. To see a library's own lines while debugging, run it in a test or a
 shell: the app's log shows only their place.
 
 Every worktree gets its own project name, volume and ports (web `20000+<issue>`, Postgres

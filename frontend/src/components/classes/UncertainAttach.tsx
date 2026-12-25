@@ -12,6 +12,7 @@ import { Link } from '../../router/Router'
 import { Button } from '../ui/button'
 import { CheckNeeded } from './CheckNeeded'
 import { Notice, useAction } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 
 type Outcome = 'found' | 'absent' | 'still_unsure' | 'decided'
 
@@ -160,7 +161,7 @@ export function UncertainAttach({
       {listing.status === 'error' ? (
         <>
           <Notice kind="error">{t('class.attach.loadFailed')}</Notice>
-          <p>
+          <p className="flex flex-wrap gap-2">
             <Button
               
               onClick={() => {
@@ -173,7 +174,8 @@ export function UncertainAttach({
         </>
       ) : null}
       {listing.status === 'ready' && first === undefined && outcome === null ? (
-        <div className="notice" role="status" data-testid="no-undecided">
+        <div className="notice" data-kind="warning" role="status" data-testid="no-undecided">
+          <NoticeIcon kind="warning" />
           <p>
             <Trans
               id="class.attach.none"
@@ -208,29 +210,32 @@ export function UncertainAttach({
           >
             {t('class.doItAnyway')}
           </Button>
-        </p>
+          </p>
       ) : null}
       {first !== undefined && confirming ? (
-        <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           <p>{t('class.attach.warning')}</p>
-          <Button
-            
-            disabled={action.busy}
-            onClick={() => {
-              decide('anyway', first)
-            }}
-          >
-            {t('class.attach.addAgain')}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={action.busy}
-            onClick={() => {
-              setConfirming(false)
-            }}
-          >
-            {t('class.cancel')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              
+              disabled={action.busy}
+              onClick={() => {
+                decide('anyway', first)
+              }}
+            >
+              {t('class.attach.addAgain')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={action.busy}
+              onClick={() => {
+                setConfirming(false)
+              }}
+            >
+              {t('class.cancel')}
+            </Button>
+          </div>
         </div>
       ) : null}
     </CheckNeeded>

@@ -1,8 +1,7 @@
 /*
  * Imagery (issue 854): the how-it-works pictures, the sign-in panel and the empty states.
  * Colours come from tokens only: a dim is --cb-bg at the strength a token gives
- * (--cb-image-dim), so both themes follow the tokens. The phone breakpoint is
- * PHONE_MEDIA in components/imagery/imageSlots.ts (a test keeps the two equal).
+ * (--cb-image-dim), so both themes follow the tokens.
  */
 
 /* A picture box: the picture covers it. */

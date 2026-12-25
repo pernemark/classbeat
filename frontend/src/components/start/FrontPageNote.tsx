@@ -20,8 +20,10 @@ export function FrontPageNote({
 }) {
   const t = useT()
   if (handed?.from !== 'words' || handed.text !== words) return null
+  // The button is a full target; the air it brings above and below is taken back from the gaps, so that the ride
+  // stays on a phone's first screen (ADR 0038 section 10.1).
   return (
-    <p className="m-0 flex flex-wrap items-center gap-x-2 text-[0.875rem] text-muted" data-testid="front-page-note">
+    <p className="m-0 -mb-2 flex flex-wrap items-center gap-x-2 text-[0.875rem] text-muted" data-testid="front-page-note">
       {t('start.front.note')}
       <button
         type="button"
@@ -30,7 +32,7 @@ export function FrontPageNote({
           onClear()
           box.current?.focus()
         }}
-        className="inline-flex min-h-9 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.875rem] font-semibold text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="inline-flex min-h-11 max-sm:-mt-2 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.875rem] font-semibold text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         {t('start.front.clear')}
       </button>

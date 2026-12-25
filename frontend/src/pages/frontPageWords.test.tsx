@@ -1,6 +1,9 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+import { legalDa } from '../i18n/legal.da'
+import { legalEn } from '../i18n/legal.en'
+import { legalSv } from '../i18n/legal.sv'
 import { DAY_MS } from '../lib/dayStore'
 import { recallExample, rememberExample } from '../lib/exampleHandoff'
 import { rememberRequest } from '../lib/startRequest'
@@ -156,10 +159,67 @@ describe('signed out', () => {
   })
 })
 
+describe('deleting the account', () => {
+  it('removes them, and a deletion that was refused does not', async () => {
+    let refused = true
+    fakeApi({
+      'GET /api/auth/session': SIGNED_IN,
+      'GET /api/auth/identities': { password: true, identities: [], providers: [] },
+      'GET /api/auth/mfa': { enabled: false, confirmed_at: null, recovery_codes_left: 0 },
+      'GET /api/auth/sessions': { sessions: [] },
+      'GET /api/classes': { classes: [] },
+      'POST /api/account/delete': () => (refused ? reason(400, 'confirmation_mismatch') : new Response(null, { status: 204 })),
+    })
+    keepWords(WORDS)
+    renderAt('/account#data')
+    const remove = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Delete your account?' }))
+      fireEvent.change(dialog.getByLabelText('Your email'), { target: { value: 'ann@example.test' } })
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete for good' }))
+    }
+    await remove()
+    await screen.findByRole('alert')
+    expect(recallWords()).toBe(WORDS)
+    refused = false
+    await remove()
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/en')
+    })
+    expect(kept()).toBeNull()
+  })
+})
+
 describe('the privacy page', () => {
-  it('lists the words among the browser storage', async () => {
+  const PROMISES = {
+    en: [
+      'open sign-in or sign-up, or change the language there', 'used for 24 hours', 'removed the next time this site is opened in that browser; until then they stay there',
+      'not sent to us before you start a class yourself', 'when the class screen has used them', 'when you sign out', 'when you delete your account', 'when you delete them on the front page',
+      'go back into the box, or give way to what you have already written in the new page, and are no longer kept',
+      'not open within a minute, they wait like other kept words: for 24 hours, and the front page says so and lets you delete them', 'Words you had kept earlier stay as they were',
+    ],
+    sv: [
+      'öppnar inloggningen eller registreringen, eller byter språk där', 'användas i 24 timmar', 'tas bort nästa gång webbplatsen öppnas i den webbläsaren; fram till dess finns de kvar där',
+      'skickas inte till oss förrän du själv startar ett pass', 'när passskärmen har använt dem', 'när du loggar ut', 'när du raderar ditt konto', 'när du tar bort dem på förstasidan',
+      'läggs de tillbaka i rutan, eller ger plats för det du redan har skrivit på den nya sidan, och sparas inte längre',
+      'inte öppnas inom en minut väntar de som andra sparade ord: i 24 timmar, och förstasidan säger det och låter dig ta bort dem', 'Ord som sparats tidigare är kvar som de var',
+    ],
+    da: [
+      'åbner login eller oprettelse, eller skifter sprog der', 'bruges i 24 timer', 'fjernes, næste gang webstedet åbnes i den browser; indtil da ligger de der stadig',
+      'sendes ikke til os, før du selv starter et hold', 'når holdskærmen har brugt dem', 'når du logger ud', 'når du sletter din konto', 'når du sletter dem på forsiden',
+      'sættes de tilbage i feltet, eller viger for det, du allerede har skrevet på den nye side, og gemmes ikke længere',
+      'ikke åbner inden for et minut, venter de som andre gemte ord: i 24 timer, og forsiden siger det og lader dig slette dem', 'Ord, der er gemt tidligere, bliver, som de var',
+    ],
+  }
+  const TEXTS = { en: legalEn, sv: legalSv, da: legalDa }
+  it.each(['en', 'sv', 'da'] as const)('says in %s what is kept, for how long and what removes it', (code) => {
+    const text = TEXTS[code]['privacy.cookies.p6']
+    for (const promise of [...PROMISES[code], '(classbeat.words)', '(classbeat.words-language)']) expect(text).toContain(promise)
+  })
+
+  it('shows it among the browser storage', async () => {
     fakeApi({})
     renderAt('/privacy')
-    expect(await screen.findByText(/classbeat\.words/)).toHaveTextContent('up to 24 hours')
+    expect(await screen.findByText(legalEn['privacy.cookies.p6'])).toBeInTheDocument()
   })
 })

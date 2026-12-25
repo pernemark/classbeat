@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
-import { keepWords, recallWords } from '../lib/waitingWords'
+import { CARRY_MS, keepWords, recallWords } from '../lib/waitingWords'
 import { setDocumentLoader } from '../router/Router'
 import { fakeApi } from '../test/fakeApi'
 import { renderAt } from '../test/render'
@@ -38,7 +38,7 @@ describe('the front page', () => {
     expect(screen.getByText('An example, not your class.')).toBeInTheDocument()
     write(WORDS)
     expect(await screen.findByText('A rough shape')).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('list', { name: 'We read' })).getByRole('button', { name: 'Change 2 climbs' }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'So far' })).getByRole('button', { name: 'Change 2 climbs' }))
     fireEvent.click(screen.getByRole('button', { name: '3 climbs' }))
     expect(box()).toHaveValue('30 minutes, 3 climbs, hard')
   })
@@ -92,6 +92,36 @@ describe('the front page', () => {
     expect(recallWords()).toBeNull()
   })
 
+  it.each([
+    ['the left button', 'click', { button: 0 }, true],
+    ['Ctrl and the left button', 'click', { button: 0, ctrlKey: true }, true],
+    ['Shift and the left button', 'click', { button: 0, shiftKey: true }, true],
+    ['Meta and the left button', 'click', { button: 0, metaKey: true }, true],
+    ['the middle button', 'auxclick', { button: 1 }, true],
+    ['the right button', 'auxclick', { button: 2 }, false],
+    ['the right button, as its menu', 'contextmenu', { button: 2 }, false],
+    ['a side button', 'auxclick', { button: 3 }, false],
+    ['Alt and the left button, a download', 'click', { button: 0, altKey: true }, false],
+  ])('%s on the link: kept only when it opens it', (_, type, init, keeps) => {
+    fakeApi({})
+    renderAt('/')
+    write(WORDS)
+    const press = new MouseEvent(type, { bubbles: true, cancelable: true, ...init })
+    press.preventDefault() // jsdom would follow the link
+    fireEvent(join(), press)
+    expect(recallWords()).toBe(keeps ? WORDS : null)
+  })
+
+  it('keeps the words when the link is opened from the keyboard', async () => {
+    fakeApi({})
+    renderAt('/')
+    write(WORDS)
+    join().focus()
+    await userEvent.keyboard('{Enter}')
+    expect(went).toEqual(['/en/signup'])
+    expect(recallWords()).toBe(WORDS)
+  })
+
   it('goes on to sign-up when the browser keeps nothing', () => {
     fakeApi({})
     renderAt('/')
@@ -130,6 +160,124 @@ describe('the front page', () => {
     })
     expect(box()).toHaveValue(shown)
     expect(screen.queryAllByTestId('words-waiting')).toHaveLength(gone ? 0 : 1)
+  })
+
+  it.each([
+    ['used or removed there', WORDS, ''],
+    ['written on since', `${WORDS} and more`, `${WORDS} and more`],
+  ])('open in another tab, with the words %s: the box follows', (_, inBox, shown) => {
+    fakeApi({})
+    renderAt('/')
+    write(WORDS)
+    fireEvent.click(join())
+    write(inBox)
+    window.localStorage.removeItem('classbeat.words')
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'another' }))
+    })
+    expect(box()).toHaveValue(inBox)
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'classbeat.words' }))
+    })
+    expect(box()).toHaveValue(shown)
+    expect(screen.queryByTestId('words-waiting')).toBeNull()
+  })
+
+  it('has what was written after a change of language, in the box alone and once', async () => {
+    fakeApi({ 'GET /api/auth/session': { authenticated: false, csrf_token: 'a', locales: ['en', 'sv', 'da'] } })
+    renderAt('/')
+    const picker = await screen.findByLabelText('Language')
+    write(WORDS)
+    fireEvent.change(picker, { target: { value: 'sv' } })
+    expect(went).toEqual(['/sv'])
+    expect(JSON.stringify({ ...window.sessionStorage })).not.toContain('climbs')
+    cleanup()
+    renderAt('/')
+    expect(box()).toHaveValue(WORDS)
+    expect(recallWords()).toBeNull()
+    expect(window.sessionStorage).toHaveLength(0)
+    expect(screen.queryByTestId('words-waiting')).toBeNull()
+    cleanup()
+    renderAt('/')
+    expect(box()).toHaveValue('')
+  })
+
+  /** The words are written, the language is changed, and the new page is served: nothing of the client yet. */
+  const changeLanguage = async (words: string) => {
+    fakeApi({ 'GET /api/auth/session': { authenticated: false, csrf_token: 'a', locales: ['en', 'sv', 'da'] } })
+    renderAt('/')
+    const picker = await screen.findByLabelText('Language')
+    write(words)
+    fireEvent.change(picker, { target: { value: 'sv' } })
+    cleanup()
+  }
+
+  it('keeps what was already typed in the page of the new language, and drops the carried words', async () => {
+    await changeLanguage(WORDS)
+    document.body.innerHTML = '<div id="early"><textarea data-front-box=""></textarea></div>'
+    document.querySelector('textarea')!.value = 'newer words'
+    const { container } = renderAt('/')
+    expect(container.querySelector('textarea')).toHaveValue('newer words')
+    expect(window.localStorage.getItem('classbeat.words')).toBeNull()
+    expect(within(container).queryByTestId('words-waiting')).toBeNull()
+  })
+
+  it('lets the words wait like others when the page of the new language takes more than a minute', async () => {
+    await changeLanguage(WORDS)
+    const late = Date.now() + CARRY_MS
+    vi.spyOn(Date, 'now').mockReturnValue(late)
+    renderAt('/')
+    expect(box()).toHaveValue('')
+    expect(recallWords(late)).toBe(WORDS)
+    expect(window.sessionStorage).toHaveLength(0)
+    fireEvent.click(within(screen.getByTestId('words-waiting')).getByRole('button', { name: 'Delete them' }))
+    expect(recallWords(late)).toBeNull()
+  })
+
+  it('leaves words that an earlier press kept as they were, with their old time', async () => {
+    const pressed = Date.now() - 3600 * 1000
+    keepWords('kept by the press', pressed)
+    const entry = window.localStorage.getItem('classbeat.words')
+    await changeLanguage(WORDS)
+    expect(recallWords()).toBe(WORDS) // should the new page never come
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    )
+    expect(box()).toHaveValue(WORDS)
+    expect(window.localStorage.getItem('classbeat.words')).toBe(entry)
+    expect(screen.getByTestId('words-waiting')).toBeInTheDocument()
+  })
+
+  it('takes neither another tab\'s newer words nor removed ones for its own', async () => {
+    await changeLanguage(WORDS)
+    keepWords('of another tab', Date.now() + 1)
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2)
+    renderAt('/')
+    expect(box()).toHaveValue('')
+    expect(recallWords()).toBe('of another tab')
+    cleanup()
+    vi.restoreAllMocks()
+    keepWords('kept by the press')
+    await changeLanguage(WORDS)
+    window.localStorage.clear() // signed out in another tab
+    renderAt('/')
+    expect(box()).toHaveValue('')
+    expect(recallWords()).toBeNull()
+  })
+
+  it('takes nothing back in another tab, or when the change of language is a while ago', () => {
+    fakeApi({})
+    for (const mark of [null, String(Date.now() - CARRY_MS), String(Date.now() + 5000), 'x']) {
+      window.sessionStorage.clear()
+      if (mark !== null) window.sessionStorage.setItem('classbeat.words-language', mark)
+      keepWords(WORDS)
+      renderAt('/')
+      expect(box()).toHaveValue('')
+      expect(screen.getByTestId('words-waiting')).toBeInTheDocument()
+      cleanup()
+    }
   })
 
   it('leaves words that were never kept in a page the browser brings back', () => {

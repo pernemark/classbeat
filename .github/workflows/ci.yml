@@ -389,7 +389,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # First-load JavaScript from the build's own output, at most 250 kB gzip (ADR 0013 section 11).
+      # First-load JavaScript from the build's own output, at most 237.5 kB gzip (ADR 0013 section 11, #1663).
       - run: npm run check:bundle
 
   backend:

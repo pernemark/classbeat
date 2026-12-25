@@ -235,6 +235,22 @@ async def test_a_reread_needs_no_connection_only_when_the_reading_had_none(alone
     assert detail(refused) == (409, "not_connected")
 
 
+async def test_a_reread_takes_an_expired_connection_for_none_as_the_handoff_does(
+    alone: AloneEnv,
+) -> None:
+    class_id, reading = await alone.read()
+    await alone.connect()
+    alone.sql("UPDATE connections SET status = 'needs_reconnect' WHERE provider = 'mowl'")
+    body = {"interpret_job_id": str(reading), "answers": [], "note": "Three climbs"}
+    made = await alone.renv.browser.post(f"/api/classes/{class_id}/reread", body)
+    assert made.status_code == 201, made.text
+    job_id = UUID(made.json()["job_id"])
+    assert alone.ienv.stored_input(job_id)["mowl_connection_id"] is None
+    alone.ienv.models(interpreter())
+    await alone.ienv.run("interpret_request")  # and it does not fail on that connection
+    assert alone.job(job_id).state == "completed"
+
+
 @pytest.mark.parametrize(
     ("words", "expected"),
     [("30 minutes on my playlist Sunday Ride", True), (REQUEST, False)],

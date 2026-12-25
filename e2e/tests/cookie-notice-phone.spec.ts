@@ -7,7 +7,7 @@ import { signInThroughUi, signUpThroughUi, uniqueEmail } from './helpers'
 // and above the tab bar on the signed-in layout it never covers the tab bar or the end of the page.
 // `toBeVisible` cannot see a cover (#1271's finding), so these checks hit-test with elementFromPoint
 // and compare boxes. The notice is showing in every case: this spec starts as a first-time visitor.
-// The rules are in app.css and imagery.css (frontend/src/styles/cookieNoticePhone.test.ts, heroPhone.test.ts).
+// The rules are in app.css and hero.css (frontend/src/styles/cookieNoticePhone.test.ts, heroPhone.test.ts).
 test.use({ storageState: { cookies: [], origins: [] } })
 
 // The legal links and the trademark notice at the foot of every page (LegalFooter.tsx): the last thing on a page.

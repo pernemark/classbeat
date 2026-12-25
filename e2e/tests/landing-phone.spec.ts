@@ -5,7 +5,7 @@ import { WORDS, type Code } from './lang-url-helpers'
 // is in view with no scroll. The viewports are the three the owner named, and 320x568 (the smallest phone the signed-out
 // header is checked at); Swedish and Danish are checked at 360, where their longer words put the most pressure
 // on it. The header is two rows at most (113 px; #1272, signed-out-header-phone.spec.ts), which is what the
-// hero's `--hero-chrome` allowance in imagery.css assumes (frontend/src/styles/heroPhone.test.ts).
+// hero's `--hero-chrome` allowance in hero.css assumes (frontend/src/styles/heroPhone.test.ts).
 
 const SIZES = [
   { width: 320, height: 568 },

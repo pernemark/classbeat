@@ -55,6 +55,10 @@ illustration beside the controls.
 - **Marks of others keep their rules:** Spotify's logo and cover art unaltered, and the sign-in providers' own buttons.
 - **The ride stands on the page's ground**, not on a charcoal stage, with an ink outline along its top of at least 3 px. The outline
   carries the 3:1 contrast that grey (2.9), blue (2.9), green (2.2) and yellow (1.3) lack on white. Zones stay told by height, number and markers too.
+  *2026-12-25 (#1658):* the outline is 3 px on the class chart and 2 px on the small drawings (profiles, sketch, placeholders, reading
+  timeline, editor): 3 px covers too much of a low drawing. One rule holds for every line on a part's sides (the chosen part's edge, the ink
+  with its casing, the seam between neighbours of one zone): after them at least half of the part's width, and no less than 3 px, shows its
+  colour. What does not fit is left out in that order; the cap on the part's top always stays. It is decided for each container width.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
 - **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
@@ -177,25 +181,39 @@ Section 2 named colours, type and theme. These were settled when it was built.
 
 Section 6 said what the visitor's words may do. These were settled when it was built.
 
-- **When they are written.** Not while typing. They are kept at the moment the visitor presses a link that leads to sign-in or sign-up, on
-  the page or in its header. Someone who writes and walks away leaves nothing. The key is `classbeat.words` in local storage, since the
+- **When they are written.** Not while typing. They are kept at the moment the visitor opens a link that leads to sign-in or sign-up, on
+  the page or in its header: with the left button or the keyboard, with or without Ctrl, Shift or Meta, or with the middle button. A
+  right-click keeps nothing, so "Open in new tab" in the browser's own menu arrives without them. Someone who writes and walks away leaves nothing. The key is `classbeat.words` in local storage, since the
   link in a sign-up mail opens another tab.
 - **Who can see them.** After such a press, whoever signs in next in the same browser within 24 hours gets them in the box; that cannot be
   told from the visitor who wrote them. So: the front page says that words are kept, never which, and deletes them on one press; the box
-  has no form memory of the browser's own; a page the browser brings back is emptied when the words have been used or removed; the start
+  has no form memory of the browser's own; a page that the browser brings back, or that stayed open in another tab, is emptied when the words it kept have been used or removed; the start
   page says that they were written on the front page and clears them on one press; nothing starts by itself. Signing out and deleting the
   account remove them.
 - **Used** means that the start page has put them in its box and its button can be pressed. While MOWL or Spotify must be connected first,
   they stay for the way back.
 - **Order on the start page.** The instructor's own draft ("Try again"), then an example just asked for by its link, then the words, then
   an example kept earlier. What is not used stays kept for its day.
+- **A change of language** on the front page loads a new document. The words are kept by the same rules as at a sign-in press, never in the
+  URL, and the new page puts them back in the box and removes them. This is the only time the front page reads them: a mark in session
+  storage (`classbeat.words-language`, a time and no text) says that this tab did it within the last minute.
+  - What the visitor has already typed in the new page stays in the box instead, and the carried words are dropped.
+  - If the new page fails or takes more than a minute, the words wait like other kept words: 24 hours, and the page says so and deletes
+    them on one press.
+  - Words kept by an earlier sign-in press (sign-up may be open in another tab) travel in the same entry and are put back as they were, with
+    their old time. If the new page never comes, the newer words stand, as after a second press.
 - **Age.** Every page load removes words that are more than a day old, that carry a time in the future or that are not what the box can hold.
 - **After sign-in** the start page opens when words wait and the link asked for no other page. `return_to` then holds `/classes/new` alone.
 - **Before the scripts run** the box can be written in. The takeover (ADR 0030 section 5) carries the text, the focus and the caret over. A
   press on the button before then goes to sign-up without the words.
 - **The first screen** is the title, one line, the box, what was read, the button and the ride. "Private beta" is no longer a badge: the
   button and the line under it say that sign-up is by invite.
-- **Loading.** The reader is part of the first script (17 kB gzip more, 240 of the 250 kB allowed). The prerendered page is painted before it.
+- **Loading.** The box, its state, the button and the drawing are in the first script. The reader with its word lists is a chunk of its own,
+  asked for after the first paint, or at the first focus or key when that comes first; the start page uses the same chunk. Until it is there
+  the box works and the example stands; when it arrives it reads what is in the box, and nothing is mounted anew. If it fails nothing is said,
+  it is tried once more at the next key, and the words are kept on the press all the same. A page with this box is not reloaded for a missing
+  chunk (`lib/chunkReload`), since that would lose what is being written. First load is 229.5 kB gzip, and the budget is now 237.5 kB
+  (ADR 0013 section 11 allowed 250). The build fails when the reader is in the first load or in two chunks.
 - **No API client**, checked for the Landing on everything it imports, directly or not. The walk stops at the session that the router shares
   with the shell.
 
@@ -229,7 +247,7 @@ Section 6 said what the visitor's words may do. These were settled when it was b
 - **The focus follows once**, for the change that the sign-in itself made, and never out of a field, a selection or an open dialog
   (`useFocusAnswer`). A step that gets a new meaning is a new button, so a key meant for the old one never does the new thing.
 - **A MOWL sign-in that has expired** counts as none for a class begun without MOWL: the step says so and offers to connect again. A
-  design on it would fail, and a failed first design discards its class (ADR 0039).
+  design on it would fail, and a failed first design discards its class (ADR 0039). Reading the request again treats it the same way.
 - **MOWL disconnected halfway:** a sketch stays, and can be changed while the setting allows it. A running song search ends `not_connected`, asks MOWL for nothing more and leaves the sketch; "Find
   songs again" works after connecting. It may still finish writing to the Spotify working playlist, which has its own consent. A list
   waiting for approval stays, and its approval is refused `not_connected`, also after connecting again: that is another connection, so the
