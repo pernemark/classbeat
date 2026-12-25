@@ -57,6 +57,8 @@ the row checks and the connection checks of ``CONNECTIONS``; it only reads):
 - ``hash_mismatch`` unless the approved revision, read again, is a ``song_list`` of the job's class
   whose content still hashes to its stored ``content_hash``, and that hash is the approved one: the
   hash binds the exact ids, texts, numbers and order;
+- ``message_pending`` for a composer's list while a chat message of the class is pending
+  (``songs.last_message``, ADR 0038 section 8, #1680): the approval covers the last instruction;
 - ``not_connected`` unless the Spotify row is ``connected`` with a Spotify user id;
 - ``account_changed`` when that Spotify account is not the one the list was made for
   (``music.spotify_user_id``): a reconnect as another Spotify user keeps the row id, so the generic
@@ -86,7 +88,7 @@ from classbeat.flags import effective as flags
 from classbeat.jobs.kinds import SONG_KIND_NAMES, Admitted, Approving, Refused
 from classbeat.operations import orphans
 from classbeat.quota.gates import brief_of, check_brief, current_gates
-from classbeat.songs import config, song_list
+from classbeat.songs import config, last_message, song_list
 from classbeat.songs.composer_admit import admit_composer, admit_composer_resume
 from classbeat.songs.inputs import DesignWithSongsInput, ReviseSongsInput, Seed
 from classbeat.songs.pick_checks import pick_checks as pick_checks
@@ -256,6 +258,8 @@ async def approve_check(db: AsyncSession, ctx: UserContext, approving: Approving
     stored = await song_list.load(db, ctx.user_id, approving.class_id, approving.revision_id)
     if stored is None or stored.content_hash != approving.content_hash:
         return "hash_mismatch"
+    if await last_message.holds(db, ctx, approving.class_id, given):
+        return last_message.MESSAGE_PENDING
     account = await connections.spotify_account_in(db, ctx, given.spotify_connection_id)
     if account is None:
         return "not_connected"

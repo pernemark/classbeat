@@ -8,6 +8,7 @@ import { SessionProvider } from '../../auth/SessionContext'
 import { reloadPage } from '../../lib/reloadPage'
 import { AdminLayout } from '../../pages/admin/AdminLayout'
 import { StepUpProvider, useAdminWrite } from '../../pages/admin/StepUp'
+import { RouterProvider } from '../../router/Router'
 import { SIGNED_IN, fakeApi, reason, type Handler } from '../../test/fakeApi'
 import { MfaPrompt, TwoFactor } from './TwoFactor'
 
@@ -70,7 +71,9 @@ async function show(ui: React.ReactNode, routes: Record<string, Handler | object
   const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, 'GET /api/auth/mfa': OFF, ...routes })
   render(
     <SessionProvider>
-      <GuardProvider>{ui}</GuardProvider>
+      <RouterProvider>
+        <GuardProvider>{ui}</GuardProvider>
+      </RouterProvider>
     </SessionProvider>,
   )
   await pass(0)
@@ -400,7 +403,7 @@ describe('the code checks when the answer is late or lost', () => {
         if (asked) return Promise.resolve(done())
         asked = true
         return Promise.reject(new ApiError(403, 'stepup_required', null, undefined))
-      }).catch(() => undefined)
+      }, () => undefined).catch(() => undefined)
     }
     return <button onClick={go}>Write</button>
   }

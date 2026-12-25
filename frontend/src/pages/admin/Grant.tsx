@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { adminText } from './noAnswerTexts'
 import { endOfDay, FEATURES, PLANS } from './format'
-import { isSameGrant } from './grantMatch'
+import { findGrant } from './grantMatch'
 import { useAdminChange } from './useAdminChange'
 
 interface Sent {
@@ -44,6 +44,15 @@ export function Grant({
   /** An earlier one was found there, so this one was not sent. */
   const [found, setFound] = useState(false)
 
+  /** Whether `one` is among `rows`. Its entitlement is then its own, and answers no other doubt. */
+  const settled = (one: Sent, rows: Entitlement[]) => {
+    const row = findGrant(rows, one.input, one.before)
+    if (row === undefined) return false
+    doubted.current.delete(one)
+    for (const other of doubted.current) other.before.add(row.id)
+    return true
+  }
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const planId = plan === '' ? null : plan
@@ -55,35 +64,37 @@ export function Grant({
       note: note.trim() === '' ? null : note.trim(),
     }
     const mine: Sent = { input, before: new Set([...entitlements.map((item) => item.id), ...known.current]) }
-    let earlier: Sent | undefined
+    let there: Sent[] = []
     let looked: Entitlement[] = []
     setFound(false)
     void action
       .send(
         async (listener) => {
-          // Any grant waits for a look at those with no answer, whatever was edited since.
+          doubted.current.delete(mine) // the second try after a two-factor code: the first was refused
+          // Any grant waits for a look at those with no answer, whatever was edited since. A form that is
+          // left meanwhile sends nothing (`useAdminSend`).
           if (doubted.current.size > 0) {
             looked = (await read()).entitlements
-            earlier = [...doubted.current].find((one) => isSameGrant(looked, one.input, one.before))
-            if (earlier !== undefined) return null
+            there = [...doubted.current].filter((one) => settled(one, looked))
+            if (there.length > 0) return null
           }
           doubted.current.add(mine)
           return grantEntitlement(userId, input, listener)
         },
         {
           about: JSON.stringify(input),
-          went: (seen) => isSameGrant(seen.entitlements, input, mine.before),
+          went: (seen) => findGrant(seen.entitlements, input, mine.before) !== undefined,
           done: (answer, seen) => {
-            setFound(earlier !== undefined)
-            doubted.current.delete(mine)
-            if (earlier !== undefined) doubted.current.delete(earlier)
+            setFound(there.length > 0)
+            if (seen !== null) settled(mine, seen.entitlements)
             for (const item of seen?.entitlements ?? looked) known.current.add(item.id)
             if (answer !== null) {
+              doubted.current.delete(mine)
               known.current.add(answer.id)
               for (const one of doubted.current) one.before.add(answer.id)
             }
             // Only what is there is cleared: another grant in the form, or what was typed since, is kept.
-            if (earlier === undefined || JSON.stringify(earlier.input) === JSON.stringify(input)) {
+            if (there.length === 0 || there.some((one) => JSON.stringify(one.input) === JSON.stringify(input))) {
               setNote((now) => (now.trim() === (input.note ?? '') ? '' : now))
               setEnds((now) => (now === ends ? '' : now))
               setFeatures((now) => (now === features ? [] : now))

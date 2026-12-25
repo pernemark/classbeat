@@ -37,10 +37,10 @@ export function InviteCodes({ onCreated }: { onCreated: (code: string) => void }
     event.preventDefault()
     const value = Number(days)
     if (!Number.isInteger(value) || value < 1 || value > 365) return
-    const known = newestIds(list, made.current)
     void creating.send({
       task: (listener) => createInvite(value, listener),
-      judge: (page) => (known === null ? 'look' : page.items.some((item) => !known.has(item.id)) ? 'there' : 'not'),
+      before: newestIds(list, made.current),
+      row: (page, before) => page.items.find((item) => !before.has(item.id) && !made.current.has(item.id))?.id,
       done: (answer) => {
         made.current.add(answer.item.id)
         onCreated(answer.code)

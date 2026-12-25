@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { adminError } from '../../api/admin'
 import { approveInviteRequest, stillPending, type ApproveInput, type InviteRequest, type Issued } from '../../api/adminInviteRequests'
 import { adminText } from './noAnswerTexts'
@@ -14,9 +14,8 @@ export const APPROVAL_TEXTS: TraceTexts = {
 const STALE = 'That request was decided meanwhile. The list now shows the current queue.'
 
 /**
- * The approval of one invite request. It lives with the list, not with the form: the code in a late
- * answer is shown also when the form was closed. A request is decided once (`admin/invite_requests.py`,
- * the row is locked), so with no answer it may be approved again while it still waits.
+ * The approval of one invite request. It lives with the list, so a late code is shown even when the form was
+ * closed. A request is decided once (`admin/invite_requests.py`), so with no answer it may be approved again.
  */
 export function useApproval({
   onIssued,
@@ -28,17 +27,13 @@ export function useApproval({
   onStale: (id: string, words: string) => void
   reload: () => void
 }) {
-  const target = useRef('')
-  const [email, setEmail] = useState('')
   /** Sent with no answer yet or none at all. */
   const doubted = useRef(new Set<string>())
-  const write = useOneTimeWrite({ read: async () => (await stillPending([target.current])).size > 0, show: reload })
+  const write = useOneTimeWrite({ read: async (id) => (await stillPending([id])).size > 0, show: reload })
 
   const approve = (request: InviteRequest, input: ApproveInput) => {
     if (write.busy) return
     const { id } = request
-    target.current = id
-    setEmail(request.email)
     void write.send({
       task: async (listener) => {
         try {
@@ -49,7 +44,10 @@ export function useApproval({
           return null
         }
       },
-      judge: (pending) => (pending ? 'not' : 'there'),
+      id,
+      params: { email: request.email },
+      before: new Set(),
+      row: (pending) => (pending ? undefined : id),
       unknown: () => {
         doubted.current.add(id)
       },
@@ -60,5 +58,5 @@ export function useApproval({
     })
   }
 
-  return { ...write, approve, params: { email } }
+  return { ...write, approve }
 }

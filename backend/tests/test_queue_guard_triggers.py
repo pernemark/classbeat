@@ -5,6 +5,7 @@ startup check (``classbeat.db.queue_check``) and guard 9 each refuse a changed b
 EXECUTE grant, an extra or changed trigger and a disabled one; guard 2 refuses the grant too."""
 
 from collections.abc import Iterator
+from typing import LiteralString
 
 import psycopg
 import pytest
@@ -16,8 +17,8 @@ from classbeat.db.queue_check import (
     QUEUE_QUERY,
     guard_function_signatures,
     guard_trigger_signatures,
-    queue_problems,
 )
+from classbeat.db.queue_problems import queue_problems
 from dbtools import QUEUE_SCRIPT, install_queue, migration_module
 from jobtools import engine_for
 from queue_guard import check_queue
@@ -36,7 +37,7 @@ def admin(auth_schema: None, database_url: str) -> Iterator[Connection]:
         yield connection
 
 
-def startup_problems(conn: Connection) -> list[str]:
+def startup_problems(conn: Connection) -> list[LiteralString]:
     return queue_problems(conn.execute(text(QUEUE_QUERY)).one())
 
 

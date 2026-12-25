@@ -17,10 +17,10 @@ value, and web and worker refuse to start. Unset means SwedeBeat is unavailable 
 
 import ipaddress
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, LiteralString
 from urllib.parse import SplitResult, urlsplit
 
-from classbeat.operator_words import SettingRefused
+from classbeat.operator_words import SettingRefused, words_of
 from classbeat.player.base_url_policy import PlayerUrlRefused, player_base_url
 
 URL_MAX: Final = 300
@@ -39,7 +39,7 @@ Scheme = Literal["http", "https"]
 class GatewayUrlRefused(SettingRefused):
     """``CLASSBEAT_SWEDEBEAT_GATEWAY_URL`` breaks a rule; the message names it, never the value."""
 
-    def __init__(self, rule: str) -> None:
+    def __init__(self, rule: LiteralString) -> None:
         super().__init__(f"{_NAME} must be {rule}")
 
 
@@ -117,12 +117,12 @@ def gateway_origin(value: str) -> GatewayOrigin:
             raise GatewayUrlRefused("an http URL with an explicit port")
         return GatewayOrigin("http", host, port)
     base: str | None = None
-    rule = ""
+    rule: LiteralString = ""
     try:
         # The player's DNS name rules on the host as written; the port is checked here.
         base = player_base_url(f"https://{written}")
     except PlayerUrlRefused as refused:
-        rule = str(refused).removeprefix("player_base_url must be ")
+        rule = words_of(refused).removeprefix("player_base_url must be ")
     if base is None:
         raise GatewayUrlRefused(f"{rule} when it is https")  # outside the block: no chain
     return GatewayOrigin("https", base.removeprefix("https://"), port or HTTPS_PORT)

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { ApproveInput, InviteRequest } from '../../api/adminInviteRequests'
 import type { Plan } from '../../api/adminSettings'
 import { SelectField } from '../../components/classes/fields'
@@ -20,6 +20,7 @@ export function ApproveRequest({
   error,
   onApprove,
   onCancel,
+  onGone,
 }: {
   request: InviteRequest
   /** Lowest rank first; null while loading. */
@@ -31,7 +32,10 @@ export function ApproveRequest({
   error: string | null
   onApprove: (input: ApproveInput) => void
   onCancel: () => void
+  /** The form is no longer there, in whatever way: closed, or another one in its place. */
+  onGone: () => void
 }) {
+  useEffect(() => onGone, [onGone])
   const [planId, setPlanId] = useState('')
   const [grantDays, setGrantDays] = useState('30')
   const [expiresDays, setExpiresDays] = useState('14')
