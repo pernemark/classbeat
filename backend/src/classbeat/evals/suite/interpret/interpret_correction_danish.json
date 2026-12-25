@@ -1,0 +1,22 @@
+{
+ "kind": "interpret",
+ "name": "interpret_correction_danish",
+ "about": "A sentence added after the words corrects an earlier value: the later one is read, not asked about (#1662).",
+ "request": "Et hårdt hold på 90 minutter med tre stigninger til rockmusik. Gør det til 45 minutter.",
+ "expect": {
+  "values": {
+   "length_min": 45,
+   "intensity": "hard",
+   "climbs": 3
+  },
+  "origins": {
+   "length_min": "explicit",
+   "climbs": "explicit"
+  },
+  "not_asks": [
+   "music",
+   "length",
+   "intensity"
+  ]
+ }
+}
