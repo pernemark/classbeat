@@ -41,7 +41,9 @@ export function useRestoreFocus(root: RefObject<HTMLElement | null>, busy: boole
     const remembered = last.current
     if (node === null || remembered === null) return
     const active = document.activeElement
-    if (active !== null && active !== document.body && node.contains(active)) return // focus is already somewhere useful
+    // Only lost focus is put back: a control the user moved to, in the editor or outside it, keeps it.
+    // A disabled one is as good as lost (Chromium leaves it active until it next renders).
+    if (active !== null && active !== document.body && !active.matches(':disabled')) return
     const target = remembered.element.isConnected ? remembered.element : remembered.selector === null ? null : node.querySelector(remembered.selector)
     if (target instanceof HTMLElement || target instanceof SVGElement) target.focus()
   }, [busy, root])
