@@ -14,6 +14,8 @@ Each value's live gates are the owner's (ADR 0036 section 10); this module only 
 
 from typing import Final
 
+from classbeat.operator_words import SettingRefused
+
 DESIGN: Final = "design"
 BASS_SWAP: Final = "bass_swap"
 VALUES: Final = (DESIGN, "swedebeat_playlist", "swedebeat_mix", "mowl", BASS_SWAP)
@@ -28,18 +30,18 @@ def studio_values(raw: str) -> frozenset[str]:
         return frozenset()
     parts = [part.strip() for part in raw.split(",")]
     if any(not part for part in parts):
-        raise ValueError("swedebeat_studio has an empty value")
+        raise SettingRefused("swedebeat_studio has an empty value")
     if any(part not in VALUES for part in parts):
-        raise ValueError(f"swedebeat_studio accepts only {', '.join(VALUES)}")
+        raise SettingRefused(f"swedebeat_studio accepts only {', '.join(VALUES)}")
     if len(set(parts)) != len(parts):
-        raise ValueError("swedebeat_studio names each value once")
+        raise SettingRefused("swedebeat_studio names each value once")
     values = frozenset(parts)
     if values & OUTPUTS and DESIGN not in values:
-        raise ValueError("swedebeat_studio: an output needs design")
+        raise SettingRefused("swedebeat_studio: an output needs design")
     if "mowl" in values and "swedebeat_mix" not in values:
-        raise ValueError("swedebeat_studio: mowl needs swedebeat_mix")
+        raise SettingRefused("swedebeat_studio: mowl needs swedebeat_mix")
     if BASS_SWAP in values and "swedebeat_mix" not in values:
-        raise ValueError("swedebeat_studio: bass_swap needs swedebeat_mix")
+        raise SettingRefused("swedebeat_studio: bass_swap needs swedebeat_mix")
     return values
 
 

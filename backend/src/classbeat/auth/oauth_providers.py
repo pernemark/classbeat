@@ -86,11 +86,17 @@ def visible_providers(settings: Settings, enabled: dict[str, Provider]) -> list[
     """Enabled providers the sign-in and sign-up screens offer (``oauth_visible_providers``).
 
     A name that is not one of the three providers (a typo) is warned about once per distinct name,
-    by name only, because it would otherwise hide a provider without a trace.
+    without the name, because it would otherwise hide a provider without a trace.
     """
     wanted = {part.strip().lower() for part in settings.oauth_visible_providers.split(",")}
     wanted.discard("")
     for name in sorted(wanted - {GOOGLE, GITHUB, MICROSOFT} - _WARNED_UNKNOWN):
         _WARNED_UNKNOWN.add(name)
-        logger.warning("CLASSBEAT_OAUTH_VISIBLE_PROVIDERS names an unknown provider: %r", name)
+        # Not the name: a setting's value, which could be a secret typed into the wrong line.
+        logger.warning(
+            "CLASSBEAT_OAUTH_VISIBLE_PROVIDERS names an unknown provider (it takes %s, %s and %s)",
+            GOOGLE,
+            GITHUB,
+            MICROSOFT,
+        )
     return sorted(name for name in enabled if name in wanted)

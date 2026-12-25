@@ -24,7 +24,7 @@ describe('App shell', () => {
     expect(screen.queryByText(/^API:/)).not.toBeInTheDocument()
   })
 
-  it('shows an error in the nav when signing out fails and keeps the user signed in', async () => {
+  it('says that signing out brought no answer and that the user is still signed in', async () => {
     fakeApi({
       'GET /api/auth/session': SIGNED_IN,
       'POST /api/auth/logout': reason(500, 'boom'),
@@ -33,7 +33,7 @@ describe('App shell', () => {
     renderAt('/')
     await userEvent.click(await screen.findByRole('button', { name: 'ann@example.test' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/went wrong on the server/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/you are still signed in here/)
     await userEvent.click(screen.getByRole('button', { name: 'ann@example.test' }))
     expect(await screen.findByRole('menuitem', { name: 'Sign out' })).not.toHaveAttribute('data-disabled')
     expect(window.location.pathname).toBe('/en')

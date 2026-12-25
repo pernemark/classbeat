@@ -25,7 +25,8 @@ export type ClassState =
   | { status: 'discarded'; jobId: string }
   | { status: 'failed' }
   // `failure`: the last reload brought nothing, so `data` is what was read before it.
-  | { status: 'ready'; data: ClassData; failure: ReadFailure | null; reading: boolean }
+  // `asOf` numbers the read that brought `data`: a later read has a higher number, whatever order they answer in.
+  | { status: 'ready'; data: ClassData; asOf: number; failure: ReadFailure | null; reading: boolean }
 
 export type RevisionState =
   | { status: 'none' }
@@ -46,17 +47,27 @@ export function discardedJobId(error: unknown): string | null {
  * then nothing else would read the class. Only the newest read may set the state, so a slow answer never
  * replaces a newer one. A foreign or unknown id is the same `not_found`; the user's own class that a
  * failed first creation removed is `discarded`, with that job.
+ *
+ * `changed` is a reload after something may have changed the class on the server; `behind` is true from
+ * then until a read that started after it has answered, so nobody acts on the class as it was before.
  */
-export function useClassData(classId: string): { state: ClassState; reload: () => void } {
+export function useClassData(classId: string): { state: ClassState; reload: () => void; changed: () => void; behind: boolean } {
   const [state, setState] = useState<ClassState>({ status: 'loading' })
   const [round, setRound] = useState(0)
+  const reads = useRef(0)
+  const [needed, setNeeded] = useState(0)
   const reload = useCallback(() => {
     setState((was) => (was.status === 'ready' && was.failure !== null ? { ...was, reading: true } : was))
     setRound((n) => n + 1)
   }, [])
+  const changed = useCallback(() => {
+    setNeeded(reads.current)
+    reload()
+  }, [reload])
 
   useEffect(() => {
     const abort = new AbortController()
+    const asOf = ++reads.current
     const { signal } = abort
     void (async () => {
       try {
@@ -69,7 +80,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
           listRevisions(classId, signal),
           listMessages(classId, signal),
         ])
-        if (!signal.aborted) setState({ status: 'ready', data: { summary, revisions, messages }, failure: null, reading: false })
+        if (!signal.aborted) setState({ status: 'ready', data: { summary, revisions, messages }, asOf, failure: null, reading: false })
       } catch (error) {
         if (signal.aborted) return
         const jobId = discardedJobId(error)
@@ -88,7 +99,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
     }
   }, [classId, round])
 
-  return { state, reload }
+  return { state, reload, changed, behind: state.status === 'ready' && state.asOf <= needed }
 }
 
 /** The revision to show, by id. Revisions never change, so one read per id is kept. */

@@ -1,13 +1,14 @@
 import type { RefObject } from 'react'
 import type { InterpretationItem } from '../../api/interpretationItems'
+import type { RevisionState } from '../../hooks/useClassData'
 import type { ApproveSheetFlow } from '../../hooks/composer/useApproveSheet'
 import { useT } from '../../i18n/I18n'
 import type { ClassStep } from '../../lib/composer/classStep_policy'
-import { NotAskedBefore } from '../classes/NotAskedBefore'
+import { NotAskedOfVersion } from '../classes/NotAskedBefore'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
-import { StepWaitText } from './StepAction'
+import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 
 /**
  * What Approve and save writes, and the only button that approves (ADR 0043 section 3, ADR 0038
@@ -18,21 +19,25 @@ import { StepWaitText } from './StepAction'
 export function ApproveSheet({
   sheet,
   step,
+  ways,
   notAsked,
+  version,
   error,
   opener,
 }: {
   sheet: ApproveSheetFlow
   step: ClassStep
+  ways: WaysOn
   /** What the list and its class do not do as asked: seen before the approval. */
   notAsked: readonly InterpretationItem[]
+  /** The class's current version, whose reading those items come from. */
+  version: RevisionState
   error: string | null
   /** The button that opened the sheet: focus goes back to it. */
   opener: RefObject<HTMLButtonElement | null>
 }) {
   const t = useT()
   const changed = sheet.state === 'changed'
-  const wait = !changed && step.kind === 'approve' ? step.wait : null
   return (
     <Dialog
       open={sheet.state !== 'closed'}
@@ -64,13 +69,9 @@ export function ApproveSheet({
         {changed ? (
           <Notice>{t('cw.sheet.changed')}</Notice>
         ) : (
-          <NotAskedBefore items={notAsked} before="approve" />
+          <NotAskedOfVersion version={version} items={notAsked} before="approve" />
         )}
-        {wait !== null ? (
-          <div role="status">
-            <StepWaitText wait={wait} />
-          </div>
-        ) : null}
+        {changed ? null : <StepWaitNotice live step={step} ways={ways} />}
         {error !== null ? <Notice kind="error">{error}</Notice> : null}
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">
           {changed ? null : (

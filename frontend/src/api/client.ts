@@ -131,6 +131,11 @@ async function currentCsrfToken(signal?: AbortSignal): Promise<string> {
   return token
 }
 
+/** For the text of a second try: the single-use link was refused, perhaps because the first one used it. */
+export function isUsedLink(error: unknown): boolean {
+  return error instanceof ApiError && error.reason === 'invalid_token'
+}
+
 export interface RequestOptions {
   body?: unknown
   /** Extra request headers (an `Idempotency-Key`); never CSRF or content type. */
@@ -201,7 +206,10 @@ async function send(
     }
     const reason = reasonOf(body)
     // A proxy's 502 or 504, or an error after the change was stored; a `busy` too, unless the call rules it out.
-    const refused = options.busyIsRefusal === true && response.status === 503 && reason === 'busy'
+    // The security check runs before anything else, so a 503 of its own is a refusal (`auth/captcha.py`).
+    const refused =
+      response.status === 503 &&
+      ((options.busyIsRefusal === true && reason === 'busy') || reason === 'captcha_unavailable')
     if (options.listener && response.status >= 500 && !refused) {
       throw new OutcomeUnknownError()
     }
@@ -242,6 +250,19 @@ export function post(
   headers?: Record<string, string>,
 ): Promise<unknown> {
   return request('POST', path, { body: body ?? {}, headers })
+}
+
+/**
+ * A write whose answer is waited for however long it takes, and whose 503 `busy` always comes before it
+ * acts (`RequestOptions`). `signal` is only for `sessionWrites.ts`.
+ */
+export function postListening(path: string, body: unknown, listener: Listener, signal?: AbortSignal): Promise<unknown> {
+  return request('POST', path, { body, listener, signal, busyIsRefusal: true })
+}
+
+/** A POST that changes nothing when it is lost: given up at the deadline, so it may be repeated. */
+export function postGivingUp(path: string, body: unknown = {}, signal?: AbortSignal): Promise<unknown> {
+  return request('POST', path, { body, signal, timeoutMs: ANSWER_TIMEOUT_MS })
 }
 
 export function del(path: string): Promise<unknown> {

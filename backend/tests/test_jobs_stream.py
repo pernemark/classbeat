@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from authtools import Env
-from classbeat.jobs import fenced_session, stream, transitions
+from classbeat.jobs import events, fenced_session, stream, transitions
 from classbeat.jobs.events_routes import MAX_STREAMS_PER_USER, session_probe
 from classbeat.jobs.hub import EventHub
 from ctx import make_context
@@ -86,6 +86,33 @@ async def test_the_stream_ends_after_waiting_for_approval_and_resumes_after_it(
     assert [k for _, k, _ in parse(await collect(env, owner, job_id, after=4))] == [
         "approved",
         "cancelled",
+    ]
+
+
+async def test_a_song_mark_and_what_a_web_process_that_does_not_know_it_sends(
+    env: Env, jobs_admin: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR 0043 section 7 (#1665): a web process of the version before sends the event with no
+    payload, its ``seq`` and kind as they are, and the stream goes on to the end. A stored row that
+    says more than the two numbers is sent the same way."""
+    owner = await env.user()
+    job_id = seeded(jobs_admin, owner)
+    add_event(jobs_admin, owner, job_id, "song_timed", {"position": 5, "of": 11})
+    add_event(jobs_admin, owner, job_id, "song_timed", {"position": 6, "of": 11, "title": SECRET})
+    add_event(jobs_admin, owner, job_id, "completed", {"revision_id": str(REVISION)})
+    finish(jobs_admin, job_id)
+    done = (6, "completed", {"revision_id": str(REVISION)})
+    assert parse(await collect(env, owner, job_id, after=3)) == [
+        (4, "song_timed", {"position": 5, "of": 11}),
+        (5, "song_timed", {}),
+        done,
+    ]
+    older = {k: m for k, m in events.MODELS.items() if k != "song_timed"}
+    monkeypatch.setattr(events, "MODELS", older)
+    assert parse(await collect(env, owner, job_id, after=3)) == [
+        (4, "song_timed", {}),
+        (5, "song_timed", {}),
+        done,
     ]
 
 

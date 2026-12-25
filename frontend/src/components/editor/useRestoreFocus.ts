@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
 // A committed edit unmounts the boundary handles and disables the fieldsets while the page is
 // busy, which drops keyboard focus to the page. This puts it back on the control that had it
@@ -18,7 +18,9 @@ export function useRestoreFocus(root: RefObject<HTMLElement | null>, busy: boole
   const last = useRef<{ element: Element; selector: string | null } | null>(null)
   const wasBusy = useRef(false)
 
-  useEffect(() => {
+  // A layout effect: it listens before the commit's task ends, so a control focused as soon as it
+  // is on the page is remembered. A passive effect can run later and miss that focus for good.
+  useLayoutEffect(() => {
     const node = root.current
     if (node === null) return
     const onFocusIn = (event: FocusEvent) => {
@@ -39,7 +41,9 @@ export function useRestoreFocus(root: RefObject<HTMLElement | null>, busy: boole
     const remembered = last.current
     if (node === null || remembered === null) return
     const active = document.activeElement
-    if (active !== null && active !== document.body && node.contains(active)) return // focus is already somewhere useful
+    // Only lost focus is put back: a control the user moved to, in the editor or outside it, keeps it.
+    // A disabled one is as good as lost (Chromium leaves it active until it next renders).
+    if (active !== null && active !== document.body && !active.matches(':disabled')) return
     const target = remembered.element.isConnected ? remembered.element : remembered.selector === null ? null : node.querySelector(remembered.selector)
     if (target instanceof HTMLElement || target instanceof SVGElement) target.focus()
   }, [busy, root])

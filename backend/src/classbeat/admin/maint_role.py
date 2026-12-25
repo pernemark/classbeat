@@ -9,6 +9,7 @@ from typing import Any, Final
 from sqlalchemy.exc import DisconnectionError
 
 from classbeat.db.role_check import EXPECTED_ROLE_SETTINGS
+from classbeat.operator_words import OperatorWords
 
 MAINT_ROLE: Final = "classbeat_maint"
 # The app role's three timeouts plus the read-only default (ADR 0011 section 5).
@@ -39,7 +40,7 @@ EXPECTED_TIMEOUTS_MS: Final = [
 ]
 
 
-class MaintRoleError(RuntimeError):
+class MaintRoleError(OperatorWords, RuntimeError):
     """The admin database role is not exactly ``classbeat_maint`` as ADR 0011 section 5 sets it.
     Never contains credentials."""
 

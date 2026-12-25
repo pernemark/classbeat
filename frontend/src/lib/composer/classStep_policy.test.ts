@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkspaceState } from './chip'
-import { classStep, rereadOf, saysBlocked, type ClassStep, type StepInput } from './classStep_policy'
+import { classStep, rereadOf, saysBlocked, wentThrough, type ClassStep, type StepInput } from './classStep_policy'
 
 // Every state that offers, disables or hides approval or saving on the composer page (issue #1656, AC3).
 
@@ -12,12 +12,13 @@ const READY: StepInput = {
   listUnread: false,
   paused: false,
   unchecked: false,
-  messagePending: false,
+  sending: false,
+  lost: null,
   checkFailed: false,
+  messagePending: false,
   approvable: true,
-  replaced: false,
-  approving: false,
-  accepted: false,
+  asked: null,
+  behind: false,
   running: false,
   // The waiting job is the class's open job, so the save flow cannot write; approval does not ask it.
   flow: { ...FLOW, canWrite: false },
@@ -35,11 +36,22 @@ describe('the class’s next step', () => {
     ['the stored messages are not read yet', { ...READY, messagePending: null }, approve('checking')],
     ['the read of the stored messages failed', { ...READY, messagePending: null, checkFailed: true }, approve('checkFailed')],
     ['the composer flag could not be read', { ...READY, messagePending: null, unchecked: true }, approve('checkFailed')],
-    ['a later read failed: the earlier answer holds', { ...READY, checkFailed: true }, approve(null)],
+    ['a later read failed, whatever earlier ones said', { ...READY, checkFailed: true }, approve('checkFailed')],
+    ['a message is on its way', { ...READY, sending: true }, approve('sending')],
+    ['a message is on its way while the reads fail', { ...READY, sending: true, checkFailed: true }, approve('sending')],
+    ['a message was stored and the messages were not read since', { ...READY, messagePending: null }, approve('checking')],
+    ['a message may be stored, and no read since has answered', { ...READY, lost: 'unsure', messagePending: null }, approve('unsure')],
+    ['a message may be stored, and the read since failed', { ...READY, lost: 'unsure', messagePending: null, checkFailed: true }, approve('unsure')],
+    ['a read since did not find the message', { ...READY, lost: 'notFound' }, approve('notFound')],
+    ['it was not found, and a later read failed', { ...READY, lost: 'notFound', checkFailed: true }, approve('unsure')],
+    ['it was not found, and another is pending', { ...READY, lost: 'notFound', messagePending: true }, approve('message')],
+    ['the lost message is sent again', { ...READY, lost: null, sending: true }, approve('sending')],
     ['a message is pending', { ...READY, messagePending: true }, approve('message')],
-    ['a swap replaced the list', { ...READY, replaced: true }, approve('replaced')],
-    ['the approval is on its way', { ...READY, approving: true }, approve('approving')],
-    ['the approval was accepted and the page still shows the list', { ...READY, accepted: true }, approve('accepted')],
+    ['a swap of the list is on its way', { ...READY, asked: 'swapping' }, approve('swapping')],
+    ['a swap replaced the list', { ...READY, asked: 'replaced' }, approve('replaced')],
+    ['the approval is on its way', { ...READY, asked: 'approving' }, approve('approving')],
+    ['the approval was accepted and the page still shows the list', { ...READY, asked: 'accepted' }, approve('accepted')],
+    ['something may have changed the class since it was read', { ...READY, behind: true }, approve('rereading')],
     ['a job runs', { ...READY, running: true }, approve('running')],
     ['nothing names the job to approve', { ...READY, approvable: false }, approve('running')],
     ['the waiting list is not on the page yet', { ...READY, listWaits: false }, NONE],
@@ -68,24 +80,31 @@ describe('the class’s next step', () => {
 })
 
 describe('a step that waits for the page to read the class again', () => {
-  it.each(['accepted', 'replaced'] as const)('%s: a failed read is said with a retry, and one that brought nothing new offers another', (wait) => {
-    expect(rereadOf(approve(wait), false, false)).toBeNull()
-    expect(rereadOf(approve(wait), true, false)).toBe('failed')
-    expect(rereadOf(approve(wait), true, true)).toBe('failed')
-    expect(rereadOf(approve(wait), false, true)).toBe('offer')
+  // (step, the class could not be read, not read since the change, the change's own answer is late)
+  it.each(['accepted', 'replaced', 'rereading'] as const)('%s: a failed read is said with a retry, and one that brought nothing new offers another', (wait) => {
+    expect(rereadOf(approve(wait), false, true, false)).toBeNull()
+    expect(rereadOf(approve(wait), true, true, false)).toBe('failed')
+    expect(rereadOf(approve(wait), false, false, false)).toBe('offer')
   })
 
-  it('offers a read while the approval\u2019s own answer is out', () => {
-    expect(rereadOf(approve('approving'), false, false)).toBe('offer')
+  it.each(['approving', 'swapping'] as const)('%s: offers a read when the answer is late', (wait) => {
+    expect(rereadOf(approve(wait), false, false, false)).toBeNull()
+    expect(rereadOf(approve(wait), false, false, true)).toBe('offer')
+    expect(rereadOf(approve(wait), true, false, true)).toBe('failed')
+  })
+
+  it('says that a change went through only when it did', () => {
+    const said = (['accepted', 'replaced', 'approving', 'swapping', 'rereading', null] as const).filter((wait) => wentThrough(approve(wait)))
+    expect(said).toEqual(['accepted', 'replaced'])
   })
 
   it.each<ClassStep>([approve(null), approve('message'), approve('checkFailed'), NONE, { kind: 'save', wait: 'running' }])('leaves it to the top of the page otherwise', (step) => {
-    expect(rereadOf(step, true, true)).toBeNull()
+    expect(rereadOf(step, true, false, true)).toBeNull()
   })
 })
 
 it('says why no message can be sent only where the step has the same reason', () => {
-  const said = (['message', 'paused', 'checkFailed', 'checking', 'replaced', 'approving', 'accepted', 'running', null] as const).filter((wait) => saysBlocked(approve(wait)))
+  const said = (['message', 'paused', 'checkFailed', 'checking', 'sending', 'unsure', 'notFound', 'replaced', 'approving', 'accepted', 'running', null] as const).filter((wait) => saysBlocked(approve(wait)))
   expect(said).toEqual(['message', 'paused', 'checkFailed'])
   expect(saysBlocked(NONE)).toBe(false)
 })

@@ -2,7 +2,9 @@ import { useId, useState, type FormEvent } from 'react'
 import { requestInvite } from '../../api/inviteRequest'
 import { useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
-import { Field, Notice, useAction } from '../forms'
+import { useWrite } from '../../hooks/useWrite'
+import { Field, Notice } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 import { SegmentedControl } from '../ui/segmented-control'
 import { AuthCard } from './AuthCard'
 import { AuthSplit } from './AuthSplit'
@@ -23,7 +25,8 @@ export function InviteRequestForm() {
   const [instructor, setInstructor] = useState<Answer>('')
   const [missing, setMissing] = useState(false)
   const [sent, setSent] = useState(false)
-  const action = useAction()
+  // A second request for an address that waits is ignored (`auth/invite_request_routes.py`).
+  const write = useWrite({ repeat: true })
   const captcha = useCaptcha('invite_request')
   const labelId = useId()
 
@@ -31,25 +34,20 @@ export function InviteRequestForm() {
     event.preventDefault()
     if (!captcha.ready) return
     if (instructor === '') {
-      action.clear()
+      write.clear()
       setMissing(true)
       return
     }
     const captchaToken = captcha.token
-    void action.run(async () => {
-      try {
-        await requestInvite({
-          email,
-          heardFrom,
-          instructor: instructor === 'yes',
-          captchaToken,
-        })
+    const input = { email, heardFrom, instructor: instructor === 'yes', captchaToken }
+    void write.send((listener) => requestInvite(input, listener), {
+      done: () => {
         setSent(true)
-      } catch (error) {
+      },
+      spent: () => {
         // The token was sent, so it is spent whatever the answer: the check runs again.
         if (captchaToken !== null) captcha.reset()
-        throw error
-      }
+      },
     })
   }
 
@@ -70,7 +68,8 @@ export function InviteRequestForm() {
     <AuthSplit>
       <AuthCard title={t('inviteRequest.title')}>
         <p className="auth__lead">{t('inviteRequest.lead')}</p>
-        {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+        {write.error ? <Notice kind="error">{write.error}</Notice> : null}
+        {write.unknown ? <UnknownNotice>{[t('unknown.invite')]}</UnknownNotice> : null}
         <form onSubmit={submit}>
           <Field
             label={t('common.email')}
@@ -116,7 +115,7 @@ export function InviteRequestForm() {
           {captcha.element}
           <Button className="w-full"
             type="submit"
-            disabled={action.busy || !captcha.ready}
+            disabled={write.busy || !captcha.ready}
             aria-describedby={captcha.describedBy}
           >
             {t('inviteRequest.submit')}

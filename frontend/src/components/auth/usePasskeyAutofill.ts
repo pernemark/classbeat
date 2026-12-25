@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { ApiError } from '../../api/client'
-import { passkeyErrorMessage, signInWithPasskey, type SignInOutcome } from '../../auth/passkeyCeremony'
+import { NoAnswerError } from '../../api/deadline'
+import { pickPasskey, type PickedPasskey } from '../../auth/passkeyCeremony'
 import { conditionalAvailable, PasskeyCancelled } from '../../auth/webauthn'
+import type { Sent } from '../../hooks/useWrite'
 
 /** Wait before restarting a failed autofill ceremony; it doubles with each failure in a row. */
 export const AUTOFILL_RETRY_MS = 1000
@@ -11,9 +13,10 @@ export const AUTOFILL_MAX_FAILURES = 5
 interface Options {
   /** True while the button's own ceremony runs: autofill stops, and starts again after it. */
   paused: boolean
-  onSignedIn: (outcome: SignInOutcome) => Promise<void>
-  /** A message the user should see; autofill otherwise fails quietly. */
-  onError: (message: string | null) => void
+  /** Sends the passkey the user chose; rejects when the server refuses it. */
+  onPicked: (picked: PickedPasskey) => Promise<Sent>
+  /** A failure the user should read; autofill otherwise fails quietly. */
+  onError: (error: unknown) => void
 }
 
 /** Resolves once the page is visible, or at once when `signal` aborts (its listener goes too). */
@@ -33,6 +36,18 @@ function visible(signal: AbortSignal): Promise<void> {
   })
 }
 
+/**
+ * Not worth a message: a challenge that ran out (the browser's timeout, or the server's
+ * `passkey_failed`), and a start with no answer, which the user did not ask for.
+ */
+function quiet(error: unknown): boolean {
+  return (
+    error instanceof PasskeyCancelled ||
+    error instanceof NoAnswerError ||
+    (error instanceof ApiError && error.reason === 'passkey_failed')
+  )
+}
+
 /** 429 and 503 (ADR 0019 section 6) and 404 `feature_off` say "stop asking". */
 function stops(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 429 || error.status === 503 || error.status === 404)
@@ -42,13 +57,13 @@ function stops(error: unknown): boolean {
  * Passkey autofill on the email field (conditional mediation, ADR 0019 section 5). The ceremony
  * restarts when its challenge expires, but only while the page is visible, so a forgotten tab
  * does not start one every five minutes. It stops on a rate limit or a busy server, and after a
- * few failures in a row.
+ * few failures in a row, or once a choice was sent whose outcome is unknown: the page then says so.
  */
-export function usePasskeyAutofill({ paused, onSignedIn, onError }: Options): void {
-  const signedIn = useRef(onSignedIn)
+export function usePasskeyAutofill({ paused, onPicked, onError }: Options): void {
+  const picked = useRef(onPicked)
   const failed = useRef(onError)
   useEffect(() => {
-    signedIn.current = onSignedIn
+    picked.current = onPicked
     failed.current = onError
   })
 
@@ -72,20 +87,13 @@ export function usePasskeyAutofill({ paused, onSignedIn, onError }: Options): vo
         await visible(signal)
         if (signal.aborted) return
         try {
-          const outcome = await signInWithPasskey({ conditional: true, signal })
-          await signedIn.current(outcome)
-          return
+          const sent = await picked.current(await pickPasskey({ conditional: true, signal }))
+          if (sent !== 'shut') return
+          await pause(AUTOFILL_RETRY_MS) // another sign-in was open, so the choice was not used: offer it again
         } catch (error) {
           if (signal.aborted) return
-          if (stops(error)) {
-            failed.current(passkeyErrorMessage(error))
-            return
-          }
-          // A challenge that ran out (the browser's timeout, or the server's `passkey_failed`)
-          // is not worth a message; anything else the user may need to read.
-          if (!(error instanceof PasskeyCancelled) && !(error instanceof ApiError && error.reason === 'passkey_failed')) {
-            failed.current(passkeyErrorMessage(error))
-          }
+          if (!quiet(error)) failed.current(error)
+          if (stops(error)) return
           failures += 1
           if (failures >= AUTOFILL_MAX_FAILURES) return
           await pause(AUTOFILL_RETRY_MS * 2 ** (failures - 1))
