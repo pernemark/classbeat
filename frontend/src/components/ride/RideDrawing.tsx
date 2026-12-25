@@ -1,74 +1,74 @@
 import type { SVGProps } from 'react'
-import type { RideShape } from '../../lib/rideShape'
+import { WIDER_PX, type RideShape } from '../../lib/rideShape'
 
-// Where a plot is wide enough for its shortest part, that part has ink down its sides too: the classes
-// for the capped and the full outline, by the container width (px) from which every part is wide.
-const WIDE_AT = [
-  { px: 544, capped: '@min-[34rem]:hidden', road: 'hidden @min-[34rem]:inline' },
-  { px: 832, capped: '@min-[52rem]:hidden', road: 'hidden @min-[52rem]:inline' },
-] as const
+// An outline for some container widths only: shown from a width on, hidden again from a wider one.
+// The classes are written out for Tailwind; index 1 is `WIDER_PX[0]`.
+const SHOWN_FROM = ['', 'hidden @min-[22rem]:inline', 'hidden @min-[34rem]:inline', 'hidden @min-[52rem]:inline'] as const
+const HIDDEN_FROM = ['', '@min-[22rem]:hidden', '@min-[34rem]:hidden', '@min-[52rem]:hidden'] as const
+
+function shown(from: number, to: number): string | undefined {
+  const hidden = to > WIDER_PX.length ? '' : (HIDDEN_FROM[to] ?? '')
+  return `${SHOWN_FROM[from] ?? ''} ${hidden}`.trim() || undefined
+}
 
 /**
  * The one drawing of a ride (#1658): flat zone bars with an ink outline along the whole top. It is a
  * group inside the caller's <svg>; the strokes keep their width in screen pixels however the drawing
  * is scaled. In the dark a thin line of ground (the casing) lies under the ink, so the outline never
- * stands next to a zone colour that is as light as it is. On a narrow plot a very short part has ink
- * on its top only, and a hairline on a side whose colour is too faint to stand against the ground
- * (`faint`; the light theme's, the dark one needs none). `dashed` is a rough or ghost shape.
+ * stands next to a zone colour that is as light as it is. A part too short for ink down its sides
+ * (`takesInk`) has ink on its top only, with a hairline beside a side whose colour is too faint to
+ * stand against the ground (`faint`; the light theme's, the dark one needs none). Where the drawing
+ * sits in an `@container` as wide as itself, its sides are inked from the widths that have room.
+ * `dashed` is a rough or ghost shape.
  */
 export function RideDrawing({
   shape,
   fill,
   line = 2,
   dashed = false,
+  seams = false,
   faint,
   barProps,
 }: {
   shape: RideShape
-  /** The classes that paint bar `i`. */
-  fill: (i: number) => string
-  /** The outline's width in screen pixels. */
+  /** The classes that paint the bar of step `i`. */
+  fill: (step: number) => string
+  /** The outline's width in screen pixels, as given to `rideShape`. */
   line?: number
   dashed?: boolean
-  /** Whether bar `i`'s colour is under 3:1 against the light ground. */
-  faint?: (i: number) => boolean
-  barProps?: (i: number) => SVGProps<SVGPathElement>
+  /** A 1 px line of ground between neighbours of one zone. */
+  seams?: boolean
+  /** Whether step `i`'s colour is under 3:1 against the light ground. */
+  faint?: (step: number) => boolean
+  barProps?: (step: number) => SVGProps<SVGPathElement>
 }) {
   const stroke = { fill: 'none', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const
-  const outline = (d: string, kind: string, at: string) => (
-    <g className={at || undefined}>
-      <path {...stroke} d={d} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={line + 2} />
-      <path
-        {...stroke}
-        d={d}
-        className={`${kind} stroke-ride-ink pointer-events-none`}
-        strokeWidth={line}
-        strokeDasharray={dashed ? '6 4' : undefined}
-      />
-    </g>
-  )
-  const wide = WIDE_AT.find((at) => shape.wideFrom <= at.px)
   return (
     <g className="ride-drawing">
-      {shape.bars.map((bar, i) => {
-        const extra = barProps?.(i)
-        return <path key={i} {...extra} d={bar.d} data-x0={bar.x0} data-x1={bar.x1} className={`ride-bar ${fill(i)} ${extra?.className ?? ''}`.trim()} />
+      {shape.bars.map((bar) => {
+        const extra = barProps?.(bar.step)
+        return (
+          <path key={bar.step} {...extra} d={bar.d} data-x0={bar.x0} data-x1={bar.x1} className={`ride-bar ${fill(bar.step)} ${extra?.className ?? ''}`.trim()} />
+        )
       })}
-      {shape.capped === null ? (
-        outline(shape.outline, 'ride-outline', '')
-      ) : (
-        <>
-          <g className={wide?.capped}>
-            {shape.sides
-              .filter((side) => faint?.(side.bar) === true)
-              .map((side) => (
-                <path key={side.d} {...stroke} d={side.d} className="ride-hair stroke-ride-hair pointer-events-none" strokeWidth={1} />
-              ))}
-          </g>
-          {outline(shape.capped, 'ride-outline', wide?.capped ?? '')}
-          {wide === undefined ? null : outline(shape.outline, 'ride-road', wide.road)}
-        </>
-      )}
+      {seams && shape.seams !== '' ? <path {...stroke} d={shape.seams} className="ride-seam stroke-ride-ground pointer-events-none" strokeWidth={1} /> : null}
+      {shape.outlines.map((outline) => (
+        <g key={outline.from} className={shown(outline.from, outline.to)}>
+          {outline.sides
+            .filter((side) => faint?.(side.step) === true)
+            .map((side) => (
+              <path key={side.d} {...stroke} d={side.d} className="ride-hair stroke-ride-hair pointer-events-none" strokeWidth={1} />
+            ))}
+          <path {...stroke} d={outline.d} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={line + 2} />
+          <path
+            {...stroke}
+            d={outline.d}
+            className="ride-outline stroke-ride-ink pointer-events-none"
+            strokeWidth={line}
+            strokeDasharray={dashed ? '6 4' : undefined}
+          />
+        </g>
+      ))}
     </g>
   )
 }

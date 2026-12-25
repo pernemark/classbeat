@@ -1,6 +1,6 @@
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
-import { rideShape } from '../../lib/rideShape'
+import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { isFaintZone, zoneFill } from './zoneClasses'
 import { lengthLabel, profileSeconds } from '../../lib/classCards'
@@ -44,30 +44,33 @@ export function MiniProfile({
   const zones = bars.map(([zone]) => Math.min(Math.max(zone, 1), 7))
   const shape = rideShape(
     bars.map(([, sec], i) => ({ length: sec, level: (6 + (zones[i] ?? 1) * 6.5) / 56 })),
-    { width: 200, total, base: 56, rise: 56, slant: 0.8 },
+    { width: 200, total, base: 56, rise: 56, slant: 0.8, narrowest: NARROWEST_PX.mini, line: tall ? 3 : 2 },
   )
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox="0 0 200 56"
-      preserveAspectRatio="none"
-      className={cn(
-        'block w-full rounded-md bg-ride-ground',
-        tall ? 'h-40' : 'h-14',
-        motion === 'play' && 'mini-profile--play draw-in',
-        motion === 'hover' && 'mini-profile--hover',
-        className,
-      )}
-    >
-      <RideDrawing shape={shape} line={tall ? 3 : 2} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
-      {motion ? (
-        <>
-          {/* what is still to come, and where the ride is now */}
-          <path className="mini-veil" d="M0 0H200V56H0Z" />
-          <line className="mini-playhead" x1="0" x2="0" y1="0" y2="56" />
-        </>
-      ) : null}
-    </svg>
+    // The container the outline is inked by (`RideDrawing`).
+    <div className="@container w-full">
+      <svg
+        role="img"
+        aria-label={label}
+        viewBox="0 0 200 56"
+        preserveAspectRatio="none"
+        className={cn(
+          'block w-full rounded-md bg-ride-ground',
+          tall ? 'h-40' : 'h-14',
+          motion === 'play' && 'mini-profile--play draw-in',
+          motion === 'hover' && 'mini-profile--hover',
+          className,
+        )}
+      >
+        <RideDrawing shape={shape} line={tall ? 3 : 2} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
+        {motion ? (
+          <>
+            {/* what is still to come, and where the ride is now */}
+            <path className="mini-veil" d="M0 0H200V56H0Z" />
+            <line className="mini-playhead" x1="0" x2="0" y1="0" y2="56" />
+          </>
+        ) : null}
+      </svg>
+    </div>
   )
 }
