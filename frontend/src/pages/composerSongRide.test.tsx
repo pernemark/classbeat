@@ -78,6 +78,9 @@ describe('a song search on the class page', () => {
     expect(screen.getByText('Keep changing the ride, or leave: the work goes on.')).toBeInTheDocument()
     expect(screen.queryByTestId('profile-detail')).toBeNull()
     expect(screen.queryByTestId('save-area')).toBeNull()
+    // The class's length is read out once, from the state line.
+    expect(screen.getByTestId('ride-length')).toHaveAttribute('aria-hidden', 'true')
+    expect(region().getAllByText(screen.getByTestId('ride-length').textContent)[0]).not.toHaveAttribute('aria-hidden')
   })
 
   it('shows no slots and no count when the job tells of no song (an older worker)', async () => {

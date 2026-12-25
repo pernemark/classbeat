@@ -15,6 +15,12 @@ import { JobStatusLine } from './JobStatusLine'
 import { SegmentList } from './SegmentList'
 import { StateChip } from './StateChip'
 
+/**
+ * While the ride runs on the narrowest small phone the length would wrap to a row of its own and move
+ * the ride: it is read out from here, and seen on the status line (`RunningRide`).
+ */
+const NARROW_UNSEEN = '[@media(max-width:22.4rem)_and_(max-height:40rem)]:sr-only'
+
 export interface ClassColumnProps {
   summary: ClassSummary
   title: string
@@ -63,7 +69,7 @@ export function ClassColumn(p: ClassColumnProps) {
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
         <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
           {/* On a phone the state comes first, so that the menu is on its row. */}
-          {seconds > 0 ? <span className="text-muted max-sm:order-last [@media(max-width:22.4rem)_and_(max-height:40rem)]:hidden">{lengthLabel(seconds)}</span> : null}
+          {seconds > 0 ? <span className={`text-muted max-sm:order-last ${ride === null ? '' : NARROW_UNSEEN}`}>{lengthLabel(seconds)}</span> : null}
           <StateChip state={p.chip.state} summary={p.summary} />
         </div>
         <div className="flex shrink-0 items-start gap-3 lg:ml-auto">

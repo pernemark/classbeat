@@ -9,9 +9,11 @@ import { useNow } from '../../hooks/useNow'
 import { useSmallPhone } from '../../hooks/useSmallPhone'
 import { useT } from '../../i18n/I18n'
 import { t as translate } from '../../i18n/t'
+import { lengthLabel } from '../../lib/classCards'
 import { estimate, stepTimes } from '../../lib/jobEstimate'
 import { readySongs } from '../../lib/songMarks_calc'
 import type { RideJob } from '../../lib/songRide_policy'
+import { totalSeconds } from '../../lib/workout'
 import { boxHeight } from '../classes/plotHeight_calc'
 import { ProfileChart } from '../classes/ProfileChart'
 import { Notice, useAction } from '../forms'
@@ -73,6 +75,7 @@ export function RunningRide({
         : current !== null
           ? stageLabel(current)
           : fallback
+  const length = segments === null ? 0 : totalSeconds(segments as DraftSegment[])
   const stop = () => {
     if (followed === null) return
     void action.run(async () => {
@@ -101,6 +104,12 @@ export function RunningRide({
             <strong className="text-text tabular-nums" data-testid="songs-ready">
               {t('job.songs.ready', { ready: songs.positions.length, count: songs.of })}
             </strong>
+          ) : null}
+          {/* Seen only where the state line has no room for it; read out from there. */}
+          {length > 0 ? (
+            <span aria-hidden="true" className="hidden [@media(max-width:22.4rem)_and_(max-height:40rem)]:inline" data-testid="ride-length">
+              {lengthLabel(length)}
+            </span>
           ) : null}
           <span className="text-sm">{step}</span>
         </p>

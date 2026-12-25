@@ -184,6 +184,17 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     job.events.push(['stage_started', { stage: 'choose' }], timed(1), timed(2), timed(3))
     await expect(page.getByTestId('songs-ready')).toHaveText('3 of 8 songs ready', { timeout: 15_000 })
 
+    // The class's length is seen on the status line here, where the state line has no room for it.
+    await expect(page.getByTestId('ride-length')).toHaveText('25 min')
+    await expect(page.getByTestId('ride-length')).toBeVisible()
+
+    // The stage ends with songs never timed: the whole row fades away and keeps its height.
+    const row = page.getByTestId('song-slots')
+    const height = (await row.boundingBox())!.height
+    job.events.push(['stage_started', { stage: 'design' }])
+    await expect(row).toHaveCSS('opacity', '0', { timeout: 15_000 })
+    expect((await row.boundingBox())!.height).toBe(height)
+
     job.done = true
     job.events.push(['waiting_for_approval', {}])
     await expect(page.getByText('Low Tide')).toBeVisible({ timeout: 15_000 })
@@ -191,6 +202,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     // The finished chart stands where the ride stood.
     const chart = (await page.locator('.profile-plot').boundingBox())!
     expect({ x: chart.x, y: chart.y, width: chart.width, height: chart.height }).toEqual(ride)
+    await expect(page.getByText('25 min', { exact: true })).toBeVisible()
     const rows = page.locator('.songs-arrive li > div + div')
     await expect(rows).toHaveCount(SONGS.length)
     const ends = await rows.evaluateAll((all) =>

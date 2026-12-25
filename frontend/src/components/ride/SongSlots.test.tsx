@@ -36,10 +36,15 @@ describe('SongSlots', () => {
     expect(screen.getByTestId('song-slots').querySelectorAll('[data-filled="true"]')).toHaveLength(2)
   })
 
-  it('lets the empty slots leave when the stage is over', () => {
+  it('fades the whole row when the stage is over with songs missing, and keeps it in place', () => {
     render(<SongSlots songs={songs([1], { counted: false })} />)
-    const [full, empty] = [...screen.getByTestId('song-slots').children]
-    expect(full).not.toHaveClass('opacity-0')
-    expect(empty).toHaveClass('opacity-0')
+    const row = screen.getByTestId('song-slots')
+    expect(row).toHaveClass('opacity-0')
+    expect(row.children).toHaveLength(4)
+  })
+
+  it('leaves a full row standing', () => {
+    render(<SongSlots songs={songs([1, 2, 3, 4])} />)
+    expect(screen.getByTestId('song-slots')).not.toHaveClass('opacity-0')
   })
 })
