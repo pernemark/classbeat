@@ -10,8 +10,10 @@ import { SIGNED_IN, fakeApi, json, reason, type Handler } from '../test/fakeApi'
 import { CLASS_ID, jobBody, openStream } from '../test/jobFixtures'
 import { firstThen, later, open, pass, press, settle } from '../test/openApp'
 
-// The last wait before a write of the class page and the editor is the read of the session (#1652). A press whose
-// page is left by then, or that a newer one replaced, is not sent; one whose page stays is, and a stop always.
+// The last wait before a write of the class page and the editor is the read of the session (#1652). A press is
+// sent after it, also when the user has left the page by then: they asked for it. Pressed again after coming back
+// it is the same request, with the same key or for the same version, so the server does it once. Only a press that
+// a newer one replaced is not sent.
 
 const PAGE = `/en/classes/${CLASS_ID}`
 const READING = 'd1111111-1111-4111-8111-111111111111'
@@ -62,13 +64,15 @@ interface Case {
   write: string
   before?: () => Promise<void>
   act: () => Promise<void>
-  /** Who left the page still wants it. */
-  stop?: boolean
+  /** The server's answer when it went through; without it one that says nothing. */
+  made?: () => unknown
 }
+const MADE_JOB = 'e2222222-2222-4222-8222-222222222222'
+const job = (kind: string) => () => json({ ...jobBody('queued', { id: MADE_JOB, kind }), job_id: MADE_JOB }, 201)
 const CASES: Case[] = [
-  { name: 'Save to MOWL', routes: cls({}), write: 'POST /api/jobs', before: () => press('Save to MOWL'), act: inGroup('Confirm', 'Save to MOWL') },
-  { name: 'Update workout', routes: cls({ saved: SAVED }), write: 'POST /api/jobs', before: () => press('Update workout'), act: inGroup('Confirm', 'Update workout') },
-  { name: 'Send to player', routes: cls({}), write: 'POST /api/jobs', before: () => press('Send to player'), act: inGroup('Send to classbeat-player', 'Send to player') },
+  { name: 'Save to MOWL', routes: cls({}), write: 'POST /api/jobs', before: () => press('Save to MOWL'), act: inGroup('Confirm', 'Save to MOWL'), made: job('save_workout') },
+  { name: 'Update workout', routes: cls({ saved: SAVED }), write: 'POST /api/jobs', before: () => press('Update workout'), act: inGroup('Confirm', 'Update workout'), made: job('update_workout') },
+  { name: 'Send to player', routes: cls({}), write: 'POST /api/jobs', before: () => press('Send to player'), act: inGroup('Send to classbeat-player', 'Send to player'), made: job('send_to_player') },
   {
     name: 'Delete class',
     routes: cls({}),
@@ -80,6 +84,7 @@ const CASES: Case[] = [
       await settle()
     },
     act: () => press('Yes, delete'),
+    made: () => ({ deleted: true, mowl_workouts_kept: 1, note: 'x' }),
   },
   {
     name: 'Duplicate',
@@ -93,6 +98,7 @@ const CASES: Case[] = [
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Duplicate' }))
       await settle()
     },
+    made: () => json({ class_id: 'c9999999-9999-4999-8999-999999999999', revision_id: REV2 }, 201),
   },
   {
     name: 'a change by chat',
@@ -103,6 +109,7 @@ const CASES: Case[] = [
       fireEvent.submit(screen.getByRole('form', { name: 'Ask for a change' }))
       await settle()
     },
+    made: job('revise_draft'),
   },
   {
     name: 'Use this version',
@@ -124,6 +131,7 @@ const CASES: Case[] = [
       fireEvent.click(within(screen.getByTestId('beat-one-pending')).getByRole('button'))
       await settle()
     },
+    made: job('refit_draft'),
   },
   {
     name: 'the stop of a run',
@@ -133,7 +141,6 @@ const CASES: Case[] = [
     }),
     write: `POST /api/jobs/${JOB}/cancel`,
     act: () => press('Stop'),
-    stop: true,
   },
   {
     name: 'an edit',
@@ -146,6 +153,7 @@ const CASES: Case[] = [
       fireEvent.keyDown(handle, { key: 'Enter' })
       await settle()
     },
+    made: () => ({ revision_id: REV2, number: 2, content_hash: HASH2, hints: [] }),
   },
   {
     name: 'an undo',
@@ -192,38 +200,62 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe.each(CASES)('$name, while the session is read before it', ({ url = PAGE, routes, write, before, act: go, stop }) => {
+describe.each(CASES)('$name, while the session is read before it', ({ url = PAGE, routes, write, before, act: go, made }) => {
+  const path = write.split(' ')[1]!
   const pressed = async () => {
     const session = heldSession(SIGNED_IN)
-    let sent = 0
-    await open(url, {
+    // One effect per key, or without one per version and content, as the server does it.
+    const effects = new Set<string>()
+    const api = await open(url, {
+      [`GET /api/jobs/${MADE_JOB}`]: jobBody('running', { id: MADE_JOB }),
+      [`GET /api/jobs/${MADE_JOB}/events`]: openStream,
       ...routes,
       'GET /api/auth/session': session.route,
-      [write]: () => {
-        sent += 1
-        return reason(409, 'x')
+      [write]: (body, headers) => {
+        effects.add(headers.get('Idempotency-Key') ?? JSON.stringify(body ?? null))
+        return made?.() ?? reason(409, 'x')
       },
     })
     await before?.()
     session.hold()
     await go()
-    expect(sent).toBe(0)
-    return { session, sent: () => sent }
+    const sent = () => api.to(write.split(' ')[0]!, path)
+    expect(sent()).toHaveLength(0)
+    return { session, sent, effects }
   }
 
-  it(stop ? 'is sent when the page is left: it stops something' : 'is not sent when the page is left', async () => {
+  it('is sent once, also when the page is left, and leaves the user where they are', async () => {
     const { session, sent } = await pressed()
     await goTo('/en/nowhere')
     await session.give()
     await pass(1000)
-    expect(sent()).toBe(stop ? 1 : 0)
+    expect(sent()).toHaveLength(1)
     expect(window.location.pathname).toBe('/en/nowhere')
   })
 
-  it('is sent when the page stays', async () => {
+  it('is one with a second press after coming back, which overtakes it', async () => {
+    const { session, sent, effects } = await pressed()
+    await goTo('/en/nowhere')
+    session.release()
+    await goTo(url)
+    await before?.()
+    await go()
+    expect(sent()).toHaveLength(1)
+    if (made) expect(Object.keys(sessionStorage).filter((k) => k.startsWith('classbeat.design-again-key.'))).toEqual([]) // it went through
+    const there = window.location.pathname
+    await session.give()
+    await pass(1000)
+    const [second, first] = sent()
+    expect(first?.body).toEqual(second?.body)
+    expect(first?.headers.get('Idempotency-Key')).toBe(second?.headers.get('Idempotency-Key'))
+    expect(effects.size).toBe(1)
+    expect(window.location.pathname).toBe(there)
+  })
+
+  it('is sent once when the page stays', async () => {
     const { session, sent } = await pressed()
     await session.give()
-    expect(sent()).toBe(1)
+    expect(sent()).toHaveLength(1)
   })
 })
 

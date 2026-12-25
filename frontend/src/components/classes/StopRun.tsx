@@ -23,7 +23,6 @@ export function StopRun({
   setJob: (job: Job) => void
 }) {
   const t = useT()
-  // Sent also for who left the page at once: they want it stopped.
   const stop = useCheckedWrite<Job>({ read: () => getJob(jobId), show: setJob })
   return (
     <>

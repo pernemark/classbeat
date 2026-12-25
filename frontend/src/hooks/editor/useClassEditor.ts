@@ -59,7 +59,7 @@ export function useClassEditor(classId: string): ClassEditor {
   const [state, setState] = useState<EditorState>({ status: 'loading' })
   const [round, setRound] = useState(0)
   const roundRef = useRef(0)
-  const { send, busy: inFlight } = useWrite({ repeat: true, holdBack: 'left' })
+  const { send, busy: inFlight } = useWrite({ repeat: true })
   const loadedRound = useRef(0) // the read the page's data came from
   const [held, setOutcome] = useState<Held>(null)
   const current = useRef<EditorData | null>(null)

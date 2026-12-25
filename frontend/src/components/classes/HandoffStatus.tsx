@@ -22,8 +22,8 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
   const t = useT()
   const { navigate } = useRouter()
   // Both get the same job back when they are sent twice (`classes/interpret_again.py`, `classes/interpretation.py`).
-  const again = useWrite({ repeat: true, holdBack: 'left' })
-  const retrying = useWrite({ repeat: true, holdBack: 'left' })
+  const again = useWrite({ repeat: true })
+  const retrying = useWrite({ repeat: true })
   const { phase, refusal, retry } = handoff
   const sad = phase === 'refused' || phase === 'failed' || phase === 'error'
   if (phase === 'idle' || phase === 'confirm') return null // the reading's own questions ask for the confirmation

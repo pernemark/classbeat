@@ -178,7 +178,6 @@ export function useSpotifyPreview(classId: string): SpotifyPreview {
       return answer.value
     },
     show: adopt,
-    holdBack: 'left',
   })
   const correct = (song: number, offsetMs: number | null) => {
     const held = alignment.current

@@ -44,7 +44,7 @@ export function DeleteClass({
 }) {
   const t = useT()
   const [uncertain, setUncertain] = useState(false)
-  const action = useCheckedWrite<boolean>({ read: () => classIsThere(summary.id), holdBack: 'left' })
+  const action = useCheckedWrite<boolean>({ read: () => classIsThere(summary.id) })
   const card = useRef<HTMLDivElement>(null)
   // Opened from the header's menu, the card is under the Save card: on a phone it is off screen.
   // Bring it into view and move focus to it (a labelled region) so the warning is read first.
