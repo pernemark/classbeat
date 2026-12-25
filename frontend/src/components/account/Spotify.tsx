@@ -24,6 +24,8 @@ import { SpotifyWizard } from './SpotifyWizard'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { useRead } from '../../hooks/useRead'
+import { NoticeIcon } from '../NoticeIcon'
+import { Button } from '../ui/button'
 import { WriteUnknown } from '../WriteUnknown'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
@@ -127,7 +129,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
       {result === 'connected' ? (
         <Notice kind="success">{t('spot.connected')}</Notice>
       ) : result ? (
-        <Notice kind="error">{spotifySentence(result, retryAfter)}</Notice>
+        <Notice kind={confirmSwitch ? 'warning' : 'error'}>{spotifySentence(result, retryAfter)}</Notice>
       ) : null}
       <WriteUnknown write={off}>{note ? <Notice kind="success">{note}</Notice> : null}</WriteUnknown>
       {error ? <Notice kind="error">{error}</Notice> : null}
@@ -159,15 +161,16 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
         />
       ) : null}
       {connected && !changing && dialog === 'change' ? (
-        <div className="notice" role="group" aria-label={t('spot.changeConfirm')}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('spot.changeConfirm')}>
+          <NoticeIcon kind="warning" />
           <p>{t('spot.changeText')}</p>
           <p>{t('spot.changeAccount')}</p>
           <Details>
             <p className="m-0">{t('spot.changeDeleted')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
-            <button
-              className="button"
+            <Button
+              variant="danger"
               type="button"
               onClick={() => {
                 setDialog(null)
@@ -175,21 +178,22 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
               }}
             >
               {t('spot.continue')}
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => {
                 setDialog(null)
               }}
             >
               {t('spot.keepId')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
       {dialog === 'disconnect' ? (
-        <div className="notice" role="group" aria-label={t('spot.disconnectConfirm')}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('spot.disconnectConfirm')}>
+          <NoticeIcon kind="warning" />
           <p>{t('spot.disconnectText')}</p>
           <Details>
             <p className="m-0">{t('spot.disconnectDeleted')}</p>
@@ -197,8 +201,8 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
             <p className="m-0">{t('spot.disconnectRevoke')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
-            <button
-              className="button"
+            <Button
+              variant="danger"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -206,16 +210,16 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
               }}
             >
               {t('spot.disconnectYes')}
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => {
                 setDialog(null)
               }}
             >
               {t('mowl.keep')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

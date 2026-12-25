@@ -26,7 +26,7 @@ export function SideCard({
 }) {
   const t = useT()
   return (
-    <StickyActionBar label={t('newclass.side.title')} className="lg:rounded-3xl lg:p-5 lg:shadow-card">
+    <StickyActionBar label={t('newclass.side.title')} className="lg:rounded-3xl lg:p-5">
       <div className="flex flex-col gap-4 max-lg:hidden">
         <h2 className={EYEBROW}>{t('newclass.side.title')}</h2>
         <SketchBars profile={profile} />

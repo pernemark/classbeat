@@ -10,7 +10,7 @@ export function AuthCard({ title, eyebrow, children }: { title: string; eyebrow?
   return (
     <section
       aria-labelledby={id}
-      className="mx-auto w-full max-w-md rounded-lg border border-line bg-surface p-6 text-text shadow-card sm:p-8"
+      className="mx-auto w-full max-w-md rounded-lg border border-line bg-surface p-6 text-text sm:p-8"
     >
       <div className="mb-5">
         <PageHeading size="section" eyebrow={eyebrow} title={title} titleId={id} titleClassName="leading-tight" />

@@ -38,7 +38,7 @@ export function ReadingExtras({
     <div className="flex flex-col gap-3" data-testid="reading-extras">
       {pinnedSongs.length > 0 ? (
         <section aria-label={t('interp.pinned')} className="flex flex-col gap-1">
-          <h4 className="m-0 text-sm font-semibold uppercase tracking-wide text-muted">{t('interp.pinned')}</h4>
+          <h4 className="m-0 text-sm font-semibold text-muted">{t('interp.pinned')}</h4>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {pinnedSongs.map((song, n) => (
               <li key={n} className="m-0 break-words">
@@ -55,7 +55,7 @@ export function ReadingExtras({
         <ReadingQuestions key={confirm.interpretJobId} questions={questions} confirm={confirm} actionsTarget={actionsTarget} />
       ) : questions.length > 0 ? (
         <section aria-label={t('interp.questions')} className="flex flex-col gap-1">
-          <h4 className="m-0 text-sm font-semibold uppercase tracking-wide text-muted">{t('interp.questions')}</h4>
+          <h4 className="m-0 text-sm font-semibold text-muted">{t('interp.questions')}</h4>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {questions.map((question) => (
               <li key={`${question.topic}-${question.code ?? question.text}`} className="m-0">

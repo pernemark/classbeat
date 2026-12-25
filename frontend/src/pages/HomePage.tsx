@@ -59,7 +59,7 @@ export function HomePage() {
                 key={c.id}
                 cls={c}
                 // The confirmation says what stays in MOWL and in Swedebeat: classbeat deletes neither.
-                actions={<DeleteClassFromList summary={c} onDeleted={retry} />}
+                corner={<DeleteClassFromList summary={c} onDeleted={retry} />}
               />
             ))}
           </ul>

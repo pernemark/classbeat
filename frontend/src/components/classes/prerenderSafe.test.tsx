@@ -83,7 +83,7 @@ describe('prerender-safe components', () => {
     expect(typeof document).toBe('undefined')
     expect(resolvedTheme()).toBe('dark')
     expect(html(<CookieNotice />)).not.toContain('cookie-notice')
-    expect(() => html(<SlotPicture slot="hero" sizes="100vw" />)).not.toThrow()
+    expect(() => html(<SlotPicture slot="authPanel" sizes="100vw" />)).not.toThrow()
   })
 
   it('import no runtime code from an API client module', () => {

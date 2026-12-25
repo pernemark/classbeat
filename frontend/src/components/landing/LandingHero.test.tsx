@@ -4,7 +4,7 @@ import { I18nProvider } from '../../i18n/I18n'
 import { RouterProvider } from '../../router/Router'
 import { LandingHero } from './LandingHero'
 
-// Issue 1270: the phone rules in imagery.css find the hero's title and lead by class, and the
+// Issue 1270: the rules in hero.css find the hero's title and lead by class, and the
 // hero is rendered at build time (ADR 0030): no window, no document, no style attribute.
 const saved = new Map<string, PropertyDescriptor | undefined>()
 
@@ -28,7 +28,7 @@ describe('LandingHero', () => {
       </I18nProvider>,
     )
     expect(out).not.toContain('style=')
-    for (const cls of ['hero__text', 'hero__title', 'hero__lead', 'badge']) expect(out).toContain(cls)
+    for (const cls of ['hero__text', 'hero__title', 'hero__lead', 'hero__ride', 'badge', 'ride-outline']) expect(out).toContain(cls)
     expect(out.match(/href="[^"]*signup"/g)).toHaveLength(1)
   })
 })

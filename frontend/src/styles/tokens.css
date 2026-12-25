@@ -1,47 +1,28 @@
 /*
- * Design tokens (ADR 0013 section 2): the one place for colour, spacing, type and shape.
- * Night Studio: dark is the default; light is chosen with data-theme="light" on <html>, and
- * data-theme="system" follows the device. theme-init.js sets the attribute before first paint.
+ * Design tokens (ADR 0013 section 2 as amended by ADR 0043 section 2): the one place for colour,
+ * spacing, type and shape. Black and white: only effort (the zones) has colour. theme-init.js sets
+ * data-theme on <html> before first paint: the stored choice, else `system`, which follows the device.
  * Zone colours are similar to, never identical to, MOWL's; the marks are classbeat's own.
  */
 
 :root {
   color-scheme: dark;
 
-  /* Colour: dark (default) */
-  --cb-bg: #0a0910;
-  --cb-surface: #14121b;
-  --cb-raised: #1e1b27;
-  --cb-line: #2b2836;
-  --cb-text: #f6f4fa;
-  --cb-muted: #aba6ba;
-  --cb-brand: #b9a2ff;
-  --cb-on-brand: #0a0910;
-  --cb-ok: #3ddc97;
-  --cb-ok-soft: #192a2a;
-  --cb-warn: #ffb547;
-  --cb-warn-soft: #302620;
-  --cb-bad: #ff7a7a;
-  --cb-bad-soft: #301e26;
+  /* Colour: dark. `brand` is the ink that stands for classbeat; status has no colour of its own. */
+  --cb-bg: #151515;
+  --cb-surface: #151515;
+  --cb-raised: #262626;
+  --cb-line: #444441;
+  --cb-text: #f7f7f5;
+  --cb-muted: #b8b8b4;
+  --cb-brand: #f7f7f5;
+  --cb-on-brand: #141414;
+  --cb-action-hover: #d9d9d5;
   --cb-scrim: rgb(0 0 0 / 0.6);
   --cb-paper: #ffffff;
 
-  /* The heat line (ADR 0013 Afterburn amendment A1): classbeat's signature. Only for what matters:
-     the primary button, the active tab, progress, the current plan, the avatar ring. Never a page
-     background, never on zone bars, the stage or Spotify data. White on both ends is >= 4.5:1. */
-  --cb-heat-from: #6d4aff;
-  --cb-heat-mid: #a12fc4;
-  --cb-heat-to: #d61a72;
-  --cb-heat: linear-gradient(110deg, var(--cb-heat-from), var(--cb-heat-mid), var(--cb-heat-to));
-  --cb-on-heat: #ffffff;
-  --cb-tab-mark: #d61a72; /* the active tab's and segment's 2px underline; >= 3:1 on surface, both themes */
-  --cb-glow: 0 8px 24px -8px rgb(161 47 196 / 0.55);
-  --cb-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.5);
-
-  /* Imagery (issue 854): how much of --cb-bg lies over a photo. The hero scrim keeps the text
-     readable whatever the photo (tokens test: worst-case contrast); the dim darkens a light photo
-     on a dark page. Strengths, not colours: imagery.css mixes them with --cb-bg. */
-  --cb-hero-scrim: 0.88;
+  /* Imagery (issue 854): how much of --cb-bg lies over a light photo on a dark page. A strength,
+     not a colour: imagery.css mixes it with --cb-bg. */
   --cb-image-dim: 0.5;
 
   /* Effort zones 1 (recovery) to 7: the same in both themes. Zones 5 to 7 share one red. */
@@ -69,62 +50,44 @@
   --cb-microsoft-blue: #00a4ef;
   --cb-microsoft-yellow: #ffb900;
 
-  /* The charcoal stage: only the MOWL code's panel stands on it. */
-  --cb-stage: #26272b;
-  --cb-stage-grid: #383a42;
-  --cb-stage-text: #eceef2;
-  --cb-stage-muted: #a3a8b5;
-
-  /* Jobs (#1658). Components and stylesheets name these, never the heat line, the glow, the brand
-     colour or the stage above, so that the look is changed here alone. They are declared once: each
-     is a var() on this element, so the light theme's values reach them. */
+  /* Jobs (#1658). Components and stylesheets name these, never the brand colour above, so that the
+     look is changed here alone. They are declared once: each is a var() on this element, so the light
+     theme's values reach them. */
 
   /* 1. Action: the primary button, and the solid button (account forms, send, the cookie notice). */
-  --cb-action: var(--cb-heat);
-  --cb-on-action: var(--cb-on-heat);
-  --cb-action-lift: var(--cb-glow);
+  --cb-action: var(--cb-brand);
+  --cb-on-action: var(--cb-on-brand);
   --cb-action-solid: var(--cb-brand);
   --cb-on-action-solid: var(--cb-on-brand);
-  --cb-on-danger: var(--cb-on-brand);
-  /* 2. Outlined action: the text and edge of the outlined buttons, and Home's framed one. */
+  /* 2. Outlined action: the text and edge of the outlined buttons. */
   --cb-action-outline: var(--cb-brand);
-  --cb-action-frame: var(--cb-heat);
-  /* 3. Selected: a checked tile, chip, switch or box, and the revision being read. */
+  /* 3. Selected: a checked tile, chip, switch or box, the active tab, and the revision being read. */
   --cb-selected: var(--cb-brand);
   --cb-on-selected: var(--cb-on-brand);
   /* 4. Current plan: its frame and its badge. */
-  --cb-plan: var(--cb-heat);
-  --cb-on-plan: var(--cb-on-heat);
-  --cb-plan-lift: var(--cb-glow);
+  --cb-plan: var(--cb-brand);
+  --cb-on-plan: var(--cb-on-brand);
   /* 5. Progress: a plain bar, and a meter (plan use, countdown, playback, loading). */
   --cb-progress: var(--cb-brand);
-  --cb-progress-lift: var(--cb-glow);
-  --cb-meter: var(--cb-heat);
-  --cb-meter-from: var(--cb-heat-from);
-  --cb-meter-mid: var(--cb-heat-mid);
-  --cb-meter-to: var(--cb-heat-to);
-  /* 6. Focus ring, and the lift of the brief box while it has focus. */
+  --cb-meter: var(--cb-brand);
+  /* 6. Focus ring. */
   --cb-focus: var(--cb-brand);
-  --cb-focus-lift: var(--cb-glow);
   /* 7. Link. */
   --cb-link: var(--cb-brand);
-  /* 8. Edge of a control: the brief box's frame, and a tile under the pointer. */
-  --cb-edge: var(--cb-heat);
+  /* 8. Edge of a control (ADR 0043: 2 px, in ink; `line` only separates), and under the pointer. */
+  --cb-edge: var(--cb-brand);
   --cb-edge-hover: var(--cb-brand);
-  /* 9. Active tab: its underline is --cb-tab-mark above; this is the tab bar's active label. */
+  /* 9. Active tab: the tab bar's active label. */
   --cb-tab-text: var(--cb-brand);
   /* 10. The user's own message. */
   --cb-own: var(--cb-brand);
   --cb-on-own: var(--cb-on-brand);
-  /* 11. Mark: a hero card's top line, the avatar ring, the QR frame, a lead icon, and the logo. */
-  --cb-mark: var(--cb-heat);
-  --cb-on-mark: var(--cb-on-heat);
-  --cb-mark-lift: var(--cb-glow);
-  --cb-logo: var(--cb-heat);
-  /* 12. Highlight: step numbers, a pinned or waiting item, an answer, a card's light, the flywheel. */
+  /* 11. Mark: the avatar ring, the QR frame and a lead icon. */
+  --cb-mark: var(--cb-brand);
+  --cb-on-mark: var(--cb-on-brand);
+  /* 12. Highlight: step numbers, a pinned or waiting item, an answer. */
   --cb-highlight: var(--cb-brand);
   --cb-on-highlight: var(--cb-on-brand);
-  --cb-highlight-lift: var(--cb-glow);
   /* 13. The ride's drawing (ADR 0043 section 2): it stands on the page's own colours. `bar` fills a
      rough shape. The casing is a line of ground under the ink outline: in the dark the ink is as
      light as yellow, so it never stands next to a zone colour; the light theme needs none. The hair is
@@ -136,11 +99,11 @@
   --cb-ride-bar: var(--cb-line);
   --cb-ride-casing: var(--cb-ride-ground);
   --cb-ride-hair: transparent;
-  /* 14. Dark panel that is not a ride: the MOWL QR code's. */
-  --cb-panel: var(--cb-stage);
-  --cb-panel-ink: var(--cb-stage-text);
-  --cb-panel-label: var(--cb-stage-muted);
-  --cb-panel-track: var(--cb-stage-grid);
+  /* 14. Panel that is not a ride: the MOWL QR code's. */
+  --cb-panel: var(--cb-raised);
+  --cb-panel-ink: var(--cb-text);
+  --cb-panel-label: var(--cb-muted);
+  --cb-panel-track: var(--cb-line);
 
   /* Spacing */
   --cb-space-1: 0.25rem;
@@ -152,11 +115,15 @@
   --cb-space-7: 3rem;
   --cb-space-8: 4.5rem;
 
-  /* Type: Inter for the UI, Archivo (variable, wide) for titles; both bundled */
+  /* Type: Inter for the UI, Archivo (variable, narrow, weight 800) for titles and large numbers;
+     both bundled */
   --cb-font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --cb-font-display: 'Archivo Variable', 'Inter Variable', system-ui, sans-serif;
   --cb-font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
-  --cb-font-stretch-display: 118%; /* the wdth axis of Archivo, 62 to 125% (ADR 0028 section 1.1) */
+  --cb-font-stretch-display: 68%; /* the wdth axis of Archivo, 62 to 125% (ADR 0043 section 2) */
+  --cb-weight-display: 800;
+  --cb-leading-display: 1.02;
+  --cb-word-spacing-display: 0.1em;
   --cb-text-xs: 0.75rem;
   --cb-text-label: 0.8125rem;
   --cb-text-sm: 0.9375rem;
@@ -166,20 +133,24 @@
   --cb-text-xl: 1.5rem;
   --cb-text-2xl: 1.875rem;
   --cb-text-3xl: clamp(2rem, 1.4rem + 2.2vw, 2.5rem);
-  --cb-text-4xl: clamp(2.25rem, 1.5rem + 3vw, 3.75rem);
+  /* Display sizes (styles/type.css): narrow type reads smaller, so titles are larger. */
+  --cb-display-sm: 1.375rem;
+  --cb-display-md: 1.625rem;
+  --cb-display-lg: clamp(1.875rem, 1.6rem + 1.2vw, 2.5rem);
+  --cb-display-xl: clamp(2.375rem, 1.8rem + 2.4vw, 3.5rem);
+  --cb-display-page: clamp(2.75rem, 1rem + 8.2vw, 5.75rem); /* page titles: 44 to 92 px */
   --cb-weight-regular: 400;
   --cb-weight-medium: 500;
   --cb-weight-bold: 700;
   --cb-leading-tight: 1.2;
   --cb-leading-base: 1.55;
 
-  /* Shape */
+  /* Shape (ADR 0043): controls 10 px, cards 14 px, cover art keeps ADR 0013's radius. */
   --cb-radius-art: 0.25rem;
-  --cb-radius-sm: 0.5rem;
-  --cb-radius-md: 0.75rem;
-  --cb-radius-lg: 1.5rem;
-  --cb-radius-xl: 1.75rem; /* hero cards */
-  --cb-radius-full: 999px;
+  --cb-radius-sm: 0.4375rem; /* small labels */
+  --cb-radius-md: 0.625rem; /* controls */
+  --cb-radius-lg: 0.875rem; /* cards */
+  --cb-radius-full: 999px; /* round things only: dots, the avatar, the switch, bars */
   --cb-target: 2.75rem;
   --cb-content-width: 64rem;
   --cb-safe-bottom: env(safe-area-inset-bottom, 0px); /* the notch or home indicator under the page */
@@ -189,32 +160,18 @@
   --cb-duration: 150ms;
 }
 
-/* A phone has less width for a wide title (ADR 0028 section 1.1). */
-@media (max-width: 40rem) {
-  :root {
-    --cb-font-stretch-display: 108%;
-  }
-}
-
 :root[data-theme='light'] {
   color-scheme: light;
-  --cb-bg: #f6f4fa;
+  --cb-bg: #ffffff;
   --cb-surface: #ffffff;
-  --cb-raised: #efecf5;
-  --cb-line: #e3dfeb;
-  --cb-text: #15121c;
-  --cb-muted: #5c576d;
-  --cb-brand: #5a36e0;
+  --cb-raised: #efefec;
+  --cb-line: #c9c9c4;
+  --cb-text: #141414;
+  --cb-muted: #585855;
+  --cb-brand: #141414;
   --cb-on-brand: #ffffff;
-  --cb-ok: #0f7a4a;
-  --cb-ok-soft: #e1f5ea;
-  --cb-warn: #9a5b00;
-  --cb-warn-soft: #fcefd6;
-  --cb-bad: #b32d24;
-  --cb-bad-soft: #fbe0dd;
-  --cb-scrim: rgb(20 22 30 / 0.5);
-  --cb-shadow: 0 1px 2px rgb(21 18 28 / 0.06), 0 12px 32px -16px rgb(21 18 28 / 0.18);
-  --cb-hero-scrim: 0.94;
+  --cb-action-hover: #3a3a38;
+  --cb-scrim: rgb(20 20 20 / 0.5);
   --cb-image-dim: 0;
   --cb-ride-casing: transparent;
   --cb-ride-hair: var(--cb-ride-ink);
@@ -223,23 +180,16 @@
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
     color-scheme: light;
-    --cb-bg: #f6f4fa;
+    --cb-bg: #ffffff;
     --cb-surface: #ffffff;
-    --cb-raised: #efecf5;
-    --cb-line: #e3dfeb;
-    --cb-text: #15121c;
-    --cb-muted: #5c576d;
-    --cb-brand: #5a36e0;
+    --cb-raised: #efefec;
+    --cb-line: #c9c9c4;
+    --cb-text: #141414;
+    --cb-muted: #585855;
+    --cb-brand: #141414;
     --cb-on-brand: #ffffff;
-    --cb-ok: #0f7a4a;
-    --cb-ok-soft: #e1f5ea;
-    --cb-warn: #9a5b00;
-    --cb-warn-soft: #fcefd6;
-    --cb-bad: #b32d24;
-    --cb-bad-soft: #fbe0dd;
-    --cb-scrim: rgb(20 22 30 / 0.5);
-    --cb-shadow: 0 1px 2px rgb(21 18 28 / 0.06), 0 12px 32px -16px rgb(21 18 28 / 0.18);
-    --cb-hero-scrim: 0.94;
+    --cb-action-hover: #3a3a38;
+    --cb-scrim: rgb(20 20 20 / 0.5);
     --cb-image-dim: 0;
     --cb-ride-casing: transparent;
     --cb-ride-hair: var(--cb-ride-ink);

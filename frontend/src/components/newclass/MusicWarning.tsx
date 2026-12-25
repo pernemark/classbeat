@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { Trans, useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
 import { FieldCard } from '../start/FieldCard'
@@ -10,8 +11,8 @@ export function MusicWarning({ reconnect }: { reconnect: boolean }) {
   const t = useT()
   return (
     <FieldCard title={t('start.music.from')}>
-      <p role="status" className="m-0 flex items-center gap-3 rounded-2xl bg-warn-soft py-2 pl-3 pr-2 text-[0.9375rem] text-text">
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />
+      <p role="status" className="m-0 flex items-center gap-3 rounded-lg border-2 border-solid border-text bg-surface py-2 pl-3 pr-2 text-[0.9375rem] text-text">
+        <TriangleAlert aria-hidden="true" size={20} className="shrink-0" />
         <span className="min-w-0 flex-1">
           <Trans
             id={reconnect ? 'newclass.noMowl.reconnect' : 'newclass.noMowl.connect'}

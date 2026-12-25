@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTrigger } from '../ui/d
 import { DeleteClass } from './DeleteClass'
 
 /**
- * Delete a class from the list of classes (a trash can on the row). A class whose design failed (a provider or key error)
+ * Delete a class from the list of classes (a quiet trash can in the card's top corner, away from the way in). A class whose design failed (a provider or key error)
  * has no version, so no Duplicate and nothing else to open it for: this is the way to remove it
  * without opening it. It is the same confirmation and the same `DELETE /api/classes/{id}` as the
  * class page's menu; the server removes only the signed-in user's own class.
@@ -19,8 +19,8 @@ export function DeleteClassFromList({ summary, onDeleted }: { summary: ClassSumm
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
-          variant="secondary"
-          className="px-0"
+          variant="ghost"
+          className="px-0 text-muted hover:text-text"
           aria-label={t('class.list.delete', { title: summary.title })}
           title={t('class.page.deleteClass')}
         >
@@ -28,7 +28,7 @@ export function DeleteClassFromList({ summary, onDeleted }: { summary: ClassSumm
         </Button>
       </DialogTrigger>
       {/* DeleteClass's visible h2 is the dialog's one title; the dialog is named by it. */}
-      <DialogContent aria-labelledby="delete-title">
+      <DialogContent aria-labelledby="delete-title" className="[&>[role=region]]:border-0 [&>[role=region]]:p-0">
         <DialogDescription className="sr-only">{summary.title}</DialogDescription>
         <DeleteClass
           summary={summary}

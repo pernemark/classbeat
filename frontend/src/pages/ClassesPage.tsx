@@ -47,16 +47,9 @@ function Classes() {
     drafts: all.filter((c) => matchesFilter(c, 'drafts')).length,
   }
   const actions = (c: ClassSummary) => (
-    <>
-      <DuplicateClass
-        classId={c.id}
-        title={c.title}
-        revisionId={c.currentRevisionId}
-        versionNumber={c.currentRevisionNumber}
-      />
-      <DeleteClassFromList summary={c} onDeleted={retry} />
-    </>
+    <DuplicateClass classId={c.id} title={c.title} revisionId={c.currentRevisionId} versionNumber={c.currentRevisionNumber} />
   )
+  const corner = (c: ClassSummary) => <DeleteClassFromList summary={c} onDeleted={retry} />
 
   return (
     <div className="flex flex-col gap-7">
@@ -97,7 +90,7 @@ function Classes() {
           <ClassesStats total={stats.total} saved={stats.saved} left={classesLeft} />
           <ClassesFilters filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />
           {shown.length === 0 ? <p className="m-0 text-muted">{t('class.list.noMatch')}</p> : null}
-          {feature ? <ClassFeature cls={feature} actions={actions(feature)} /> : null}
+          {feature ? <ClassFeature cls={feature} actions={actions(feature)} corner={corner(feature)} /> : null}
           {rest.length > 0 ? (
             <section aria-labelledby="more-classes" className="flex flex-col gap-4">
               {feature ? (
@@ -109,7 +102,7 @@ function Classes() {
               )}
               <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
                 {rest.map((c) => (
-                  <ClassCard key={c.id} cls={c} actions={actions(c)} />
+                  <ClassCard key={c.id} cls={c} actions={actions(c)} corner={corner(c)} />
                 ))}
               </ul>
             </section>

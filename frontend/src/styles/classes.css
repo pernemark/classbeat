@@ -8,8 +8,6 @@
 
 .class-page > h1 {
   margin: 0;
-  font-size: var(--cb-text-xl);
-  line-height: var(--cb-leading-tight);
   overflow-wrap: anywhere;
 }
 
@@ -56,9 +54,11 @@
 }
 
 .tag {
-  color: var(--cb-warn);
+  padding: 0 var(--cb-space-2);
+  border: 2px solid var(--cb-text);
+  border-radius: var(--cb-radius-sm);
   font-size: var(--cb-text-sm);
-  font-weight: var(--cb-weight-medium);
+  font-weight: 600;
 }
 
 .chat__history {
@@ -105,8 +105,8 @@
 
 .chat textarea {
   padding: var(--cb-space-2) var(--cb-space-3);
-  border: 1px solid var(--cb-line);
-  border-radius: var(--cb-radius-sm);
+  border: 2px solid var(--cb-edge);
+  border-radius: var(--cb-radius-md);
   background: var(--cb-bg);
   color: var(--cb-text);
   font: inherit;

@@ -51,7 +51,9 @@ describe('rideShape', () => {
 
   it('draws one path along the whole top, with a slanted shoulder across each boundary', () => {
     const shape = rideShape(steps([50, 0.25], [50, 1]), BOX)
-    expect(shape.outlines).toEqual([{ from: 0, to: 4, d: 'M0 80H48L50 50L52 20H100', sides: [], seams: '', edge: '' }])
+    expect(shape.outlines).toEqual([
+      { from: 0, to: 4, d: 'M0 80H48L50 50L52 20H100', pieces: [{ step: 0, d: 'M0 80H48L50 50' }, { step: 1, d: 'M50 50L52 20H100' }], sides: [], seams: '', edge: '' },
+    ])
     expect(shape.bars.map((b) => b.d)).toEqual(['M0 100V80L0 80H48L50 50V100Z', 'M50 100V50L52 20H100L100 20V100Z'])
   })
 
@@ -117,5 +119,33 @@ describe('rideShape', () => {
     expect(edges(1).at(-1)).toBe(rideShape(steps([48, 0.25], [3, 1], [49, 0.25]), BOX).bars[1]!.d)
     // Its long neighbour has none beside it either, so that the short one stays clear.
     expect(edges(0)[0]).toMatch(/^M0 100V80L0 80H4[78][.\d]*M0 100H48$/)
+  })
+})
+
+describe('the outline in pieces', () => {
+  const box = { width: 100, base: 50, rise: 40, slant: 2 }
+
+  /** The pieces as one line: a piece that starts where the one before ended needs no move of its own. */
+  const joined = (pieces: { d: string }[]): string =>
+    pieces.reduce((line, { d }) => {
+      const start = /^M([^LH]+)/.exec(d)![1]!
+      return line.endsWith(`L${start}`) ? line + d.slice(1 + start.length) : line + d
+    }, '')
+
+  it('draws, piece by piece, the same line as the whole outline', () => {
+    const [only] = rideShape([{ length: 1, level: 0.2 }, { length: 1, level: 0.8 }, { length: 1, level: 0.4 }], box).outlines
+    expect(only!.pieces.map((piece) => piece.step)).toEqual([0, 1, 2])
+    expect(only!.pieces.every((piece) => /L/.test(piece.d))).toBe(true)
+    expect(joined(only!.pieces)).toBe(only!.d)
+  })
+
+  it('follows the rule for short parts at every width, and names the steps it was given', () => {
+    const steps = [{ length: 20, level: 0.2 }, { length: 0, level: 1 }, { length: 1, level: 0.9 }, { length: 20, level: 0.3 }, { length: 9, level: 0.6 }]
+    const { outlines } = rideShape(steps, box)
+    expect(outlines.length).toBeGreaterThan(1)
+    for (const outline of outlines) {
+      expect(joined(outline.pieces)).toBe(outline.d)
+      expect(outline.pieces.map((piece) => piece.step)).toEqual([0, 2, 3, 4])
+    }
   })
 })

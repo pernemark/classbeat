@@ -21,7 +21,8 @@ function shown(from: number, to: number): string | undefined {
  * faint to stand against the ground (`faint`; the light theme's, the dark one needs none). The hairline
  * lies under the bars, so that only its outer half shows. The widths are those of an `@container` as
  * wide as the drawing; without one the narrowest holds.
- * `dashed` is a rough or ghost shape.
+ * `dashed` is a rough or ghost shape; a function dashes single parts (what classbeat added to a
+ * reading), by the same widths, and the rest of the outline stays solid.
  */
 export function RideDrawing({
   shape,
@@ -36,12 +37,22 @@ export function RideDrawing({
   fill: (step: number) => string
   /** The outline's width in screen pixels, as given to `rideShape`. */
   line?: number
-  dashed?: boolean
+  dashed?: boolean | ((step: number) => boolean)
   /** Whether step `i`'s colour is under 3:1 against the light ground. */
   faint?: (step: number) => boolean
   barProps?: (step: number) => SVGProps<SVGPathElement>
 }) {
   const stroke = { fill: 'none', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const
+  const ink = (d: string, broken: boolean, key?: number) => (
+    <path
+      key={key}
+      {...stroke}
+      d={d}
+      className="ride-outline stroke-ride-ink pointer-events-none"
+      strokeWidth={line}
+      strokeDasharray={broken ? '6 4' : undefined}
+    />
+  )
   return (
     <g className="ride-drawing">
       {shape.outlines.map((outline) => {
@@ -66,13 +77,9 @@ export function RideDrawing({
           {outline.seams === '' ? null : <path {...stroke} d={outline.seams} className="ride-seam stroke-ride-ground pointer-events-none" strokeWidth={SEAM_PX} />}
           {outline.edge === '' ? null : <path {...stroke} d={outline.edge} className="ride-edge stroke-ride-ink pointer-events-none" strokeWidth={EDGE_PX} />}
           <path {...stroke} d={outline.d} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={casingPx(line)} />
-          <path
-            {...stroke}
-            d={outline.d}
-            className="ride-outline stroke-ride-ink pointer-events-none"
-            strokeWidth={line}
-            strokeDasharray={dashed ? '6 4' : undefined}
-          />
+          {typeof dashed === 'function'
+            ? outline.pieces.map((piece) => ink(piece.d, dashed(piece.step), piece.step))
+            : ink(outline.d, dashed === true)}
         </g>
       ))}
     </g>

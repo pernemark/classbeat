@@ -19,13 +19,14 @@ export const SIZES = [
 ] as const
 
 /**
- * A stored theme is read by theme-init.js; a first visit follows the default (dark), whatever the
- * system prefers. So a first visit exists for dark only.
+ * A stored theme is read by theme-init.js; a first visit follows the device (ADR 0043 section 2), so
+ * both themes have a first visit.
  */
 export const VISITS = [
   { theme: 'dark', stored: true },
   { theme: 'light', stored: true },
   { theme: 'dark', stored: false },
+  { theme: 'light', stored: false },
 ] as const
 
 /** Landing, How it works and one example with a chart (those that are listed). */

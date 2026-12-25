@@ -1,10 +1,9 @@
-import { useId } from 'react'
 import { useT } from '../../i18n/I18n'
 
 const RADIUS = 15.9155 // a circumference of 100, so the dash length is the percentage
 
 /**
- * The month's classes used as a ring in the heat line (ADR 0013 Afterburn A3), the figures in the
+ * The month's classes used as a ring of ink over a thinner track (ADR 0043 section 2), the figures in the
  * middle. Presentational; nothing moves, so reduced motion needs no case. It sits on the Plan card
  * (`bg-raised`), so the track is the muted colour mixed 70% into the card colour (3:1 or more in both
  * themes; the line and surface colours are 1.1 to 1.2:1 and left it invisible at 0 of N, issue 1277).
@@ -12,7 +11,6 @@ const RADIUS = 15.9155 // a circumference of 100, so the dash length is the perc
  */
 export function UsageRing({ held, limit }: { held: number; limit: number }) {
   const t = useT()
-  const id = `ring-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const percent = limit > 0 ? Math.min(100, Math.round((held / limit) * 100)) : 0
   return (
     <div
@@ -22,19 +20,12 @@ export function UsageRing({ held, limit }: { held: number; limit: number }) {
       className="relative size-[5.5rem] shrink-0 sm:size-32 sm:row-span-2"
     >
       <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden="true">
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" className="[stop-color:var(--cb-meter-from)]" />
-            <stop offset="0.55" className="[stop-color:var(--cb-meter-mid)]" />
-            <stop offset="1" className="[stop-color:var(--cb-meter-to)]" />
-          </linearGradient>
-        </defs>
         <circle
           cx="18"
           cy="18"
           r={RADIUS}
           fill="none"
-          strokeWidth="3.5"
+          strokeWidth="1.5"
           className="[stroke:color-mix(in_srgb,var(--cb-muted)_70%,var(--cb-raised))]"
         />
         {percent > 0 ? (
@@ -43,7 +34,7 @@ export function UsageRing({ held, limit }: { held: number; limit: number }) {
             cy="18"
             r={RADIUS}
             fill="none"
-            stroke={`url(#${id})`}
+            className="stroke-meter"
             strokeWidth="3.5"
             strokeLinecap="round"
             strokeDasharray={`${String(percent)} 100`}

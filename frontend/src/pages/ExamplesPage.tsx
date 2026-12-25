@@ -8,7 +8,7 @@ export function ExamplesPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8">
       <header className="flex flex-col gap-3">
-        <h1 className="m-0 font-display text-4xl font-extrabold leading-tight tracking-tight">{t('examples.title')}</h1>
+        <h1 className="m-0 font-display text-4xl font-extrabold leading-tight">{t('examples.title')}</h1>
         <p className="m-0 text-lg">{t('examples.lead')}</p>
         <p className="m-0 text-muted">{t('examples.note')}</p>
       </header>

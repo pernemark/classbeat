@@ -1938,7 +1938,7 @@ const da: Catalogue = {
   'account.signOut': 'Log ud',
   'account.language': 'Sprog',
   'account.theme': 'Tema',
-  'account.themeHelp': 'Mørkt er standard. Samme som enheden følger din telefon eller computer.',
+  'account.themeHelp': 'Temaet følger din telefon eller computer, indtil du vælger Mørkt eller Lyst.',
   // ADR 0019: passkeys (#777).
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'De kan også logge ind. Fjern dem, du ikke genkender.',

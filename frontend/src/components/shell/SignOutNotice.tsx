@@ -1,5 +1,6 @@
 import { useSignOut } from '../../auth/useSignOut'
 import { useT } from '../../i18n/I18n'
+import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { UnknownNotice } from '../UnknownNotice'
 
@@ -14,11 +15,7 @@ export function SignOutNotice() {
   const check = t('unknown.check')
 
   if (error) {
-    return (
-      <p role="alert" className="m-0 mb-4 rounded-md bg-bad-soft px-4 py-3 text-bad">
-        {error}
-      </p>
-    )
+    return <Notice kind="error">{error}</Notice>
   }
   if (verdict === null) return null
   if (verdict === 'checking') return <UnknownNotice checking>{[t('unknown.signOut.checking')]}</UnknownNotice>

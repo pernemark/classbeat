@@ -115,10 +115,11 @@ def _html_block(ctx: Ctx, block: Block) -> str:
             return (
                 '<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
                 'style="margin:8px 0 24px 0;"><tr>'
-                f'<td align="center" bgcolor="{theme.BRAND}" style="border-radius:6px;">'
+                f'<td align="center" bgcolor="{theme.BRAND}" style="border-radius:10px;">'
                 f'<a href="{_e(_link(ctx, url))}" style="display:inline-block;padding:12px 24px;'
                 f"font-size:16px;font-weight:bold;color:{theme.BRAND_TEXT};"
-                f'text-decoration:none;border-radius:6px;">{_e(label)}</a></td></tr></table>'
+                f"text-decoration:none;border:2px solid {theme.BRAND};border-radius:10px;"
+                f'">{_e(label)}</a></td></tr></table>'
             )
         case Button(label, url, _):
             return (
@@ -134,7 +135,7 @@ def _html_block(ctx: Ctx, block: Block) -> str:
                 )
             return (
                 f'<p style="margin:0 0 16px 0;padding:12px 16px;font-size:14px;line-height:21px;'
-                f'background-color:{theme.NOTE_BG};color:{theme.TEXT};border-radius:6px;">'
+                f'background-color:{theme.NOTE_BG};color:{theme.TEXT};border-radius:10px;">'
                 f"{_e(text)}{tail}</p>"
             )
         case Bullets(items):
@@ -186,7 +187,7 @@ def render_html(
         f'<table role="presentation" width="{theme.CARD_WIDTH}" cellpadding="0" cellspacing="0" '
         f'border="0" style="width:100%;max-width:{theme.CARD_WIDTH}px;'
         f"background-color:{theme.CARD_BG};border:1px solid {theme.BORDER};"
-        'border-radius:8px;">\n'
+        'border-radius:14px;">\n'
         '<tr><td style="padding:24px 32px 8px 32px;">'
         f'<img src="{_e(logo)}" alt="{_e(ctx.t(S.FOOTER_SITE))}" width="{theme.LOGO_WIDTH}" '
         f'height="{theme.LOGO_HEIGHT}" style="display:block;border:0;'

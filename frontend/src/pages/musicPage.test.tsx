@@ -158,7 +158,7 @@ describe('the Music tiles', () => {
     renderAt('/music')
     const tile = (await screen.findByText('Hill day by classbeat')).closest('div')
     expect(tile).not.toBeNull()
-    const motion = [...(tile?.classList ?? [])].filter((c) => /transition|duration|translate|shadow-lift/.test(c))
+    const motion = [...(tile?.classList ?? [])].filter((c) => /transition|duration|translate/.test(c))
     expect(motion.length).toBeGreaterThan(0)
     for (const c of motion) expect(c.startsWith('motion-safe:')).toBe(true)
   })

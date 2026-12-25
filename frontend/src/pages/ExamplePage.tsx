@@ -20,7 +20,7 @@ export function ExamplePage({ example }: { example: Example }) {
         <p className="m-0">
           <Link to="/examples">{t('examples.back')}</Link>
         </p>
-        <h1 id="example-title" className="m-0 font-display text-4xl font-extrabold leading-tight tracking-tight">
+        <h1 id="example-title" className="m-0 font-display text-4xl font-extrabold leading-tight">
           {title}
         </h1>
         <p className="m-0 text-lg">{t(exampleKey(slug, 'summary'))}</p>

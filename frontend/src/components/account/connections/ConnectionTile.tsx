@@ -39,14 +39,14 @@ export function ConnectionTile({
   return (
     <li
       data-testid={testId}
-      className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5 shadow-card sm:p-6"
+      className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-5 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <span
           aria-hidden="true"
           className={cn(
             'inline-flex size-14 shrink-0 items-center justify-center rounded-2xl font-display text-xl font-extrabold',
-            state === 'connected' ? 'bg-ok-soft text-ok' : 'bg-raised text-text',
+            state === 'connected' ? 'bg-raised text-text ring-2 ring-text' : 'bg-raised text-text',
           )}
         >
           <ConnectionMark mark={mark} />
@@ -59,7 +59,6 @@ export function ConnectionTile({
         <span className="flex flex-wrap items-center gap-2 text-lg font-bold text-text">
           {name}
           <Chip
-            tone={optional ? 'neutral' : 'warn'}
             className={cn('px-2 py-0.5 text-xs font-semibold', optional && 'text-muted')}
           >
             {optional ? t('conn.optional') : t('conn.required')}

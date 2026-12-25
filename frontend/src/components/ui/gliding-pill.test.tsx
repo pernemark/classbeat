@@ -180,6 +180,6 @@ describe('the gliding pill', () => {
     const html = renderToString(<SegmentedControl aria-label="Pick" options={OPTIONS} value="a" onValueChange={() => undefined} />)
     expect(html).not.toMatch(/style=|data-pill|data-dir/)
     expect(html).toMatch(/<span hidden="" aria-hidden="true" class="seg-pill">/)
-    expect(html).toContain('aria-checked:bg-surface')
+    expect(html).toContain('aria-checked:bg-selected')
   })
 })

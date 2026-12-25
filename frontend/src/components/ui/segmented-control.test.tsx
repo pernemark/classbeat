@@ -114,11 +114,13 @@ describe('SegmentedControl', () => {
       </div>,
     )
     const group = screen.getByRole('radiogroup')
-    expect(group.className).toContain('bg-raised')
+    expect(group.className).toContain('edge-control')
     const radio = screen.getByRole('radio', { name: 'Easy' })
-    expect(radio.className).toContain('aria-checked:bg-surface')
-    expect(radio.className).toContain('aria-checked:text-text')
-    expect(radio.className).toContain('var(--cb-tab-mark)')
+    // ADR 0043: the selected option is ink with ground text, never a tint alone.
+    expect(radio.className).toContain('aria-checked:bg-selected')
+    expect(radio.className).toContain('aria-checked:text-on-selected')
+    // The pointer never turns the selected label into ink on ink.
+    expect(radio.className).toContain('not-aria-checked:hover:bg-raised')
     expect(radio.className).toContain('focus-visible:outline-focus')
     expect(group.outerHTML).not.toMatch(/style=|#[0-9a-f]{3,8}\b|rgb\(/i)
   })

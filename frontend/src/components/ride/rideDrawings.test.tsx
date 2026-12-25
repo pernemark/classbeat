@@ -28,7 +28,7 @@ const editor = (selected: number | null) => (
   />
 )
 
-const part = (id: string, minutes: number): RidePart => ({ id, title: id, quote: null, added: false, minutes, level: 50, zone: 3 })
+const part = (id: string, minutes: number, added = false): RidePart => ({ id, title: id, quote: null, added, minutes, level: 50, zone: 3 })
 
 const DRAWINGS: [string, ReactElement, { line: string; dashed: boolean; seams: boolean; container: boolean }][] = [
   ['a small profile', <MiniProfile profile={PROFILE} />, { line: '2', dashed: false, seams: false, container: true }],
@@ -36,7 +36,8 @@ const DRAWINGS: [string, ReactElement, { line: string; dashed: boolean; seams: b
   ['the sketch', <SketchBars profile={[[1, 600], [3, 600]]} />, { line: '2', dashed: true, seams: false, container: false }],
   ['the placeholder of a class being made', <JobGhost />, { line: '2', dashed: true, seams: false, container: false }],
   ['the placeholder of a draft card', <ChartGhost />, { line: '2', dashed: true, seams: false, container: false }],
-  ['the reading’s timeline', <RideTimeline parts={[part('a', 10), part('b', 20)]} />, { line: '2', dashed: true, seams: false, container: true }],
+  ['the reading’s timeline, as asked for', <RideTimeline parts={[part('a', 10), part('b', 20)]} />, { line: '2', dashed: false, seams: false, container: true }],
+  ['the reading’s timeline, what classbeat added', <RideTimeline parts={[part('a', 10, true), part('b', 20, true)]} />, { line: '2', dashed: true, seams: false, container: true }],
   ['the editor’s timeline', editor(null), { line: '2', dashed: false, seams: true, container: true }],
 ]
 

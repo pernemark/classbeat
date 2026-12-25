@@ -22,8 +22,8 @@ export function TopBar({ pathname, menu }: { pathname: string; menu: ReactNode }
                 to={item.to}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'inline-flex min-h-11 items-center rounded-full px-4 text-[0.9375rem] no-underline transition-colors duration-150',
-                  active ? 'bg-raised font-semibold text-text' : 'font-medium text-muted hover:bg-raised hover:text-text',
+                  'inline-flex min-h-11 items-center px-3 text-[0.9375rem] no-underline transition-colors duration-150',
+                  active ? 'font-semibold text-text shadow-[inset_0_-3px_0_var(--cb-selected)]' : 'rounded-md font-medium text-muted hover:bg-raised hover:text-text',
                 )}
               >
                 {t(item.label)}
@@ -33,7 +33,7 @@ export function TopBar({ pathname, menu }: { pathname: string; menu: ReactNode }
         </nav>
         <Link
           to={NEW.to}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-action px-5 text-[0.9375rem] font-bold text-on-action no-underline shadow-lift-action transition-[filter] duration-150 hover:brightness-110"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md bg-action px-5 text-[0.9375rem] font-bold text-on-action no-underline transition-colors duration-150 hover:bg-action-hover"
         >
           <Plus aria-hidden="true" size={18} strokeWidth={2.5} />
           {t(NEW.label)}

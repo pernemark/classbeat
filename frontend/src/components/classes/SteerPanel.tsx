@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { pendingReasonText } from '../../api/pendingReasons'
 import { useComposerFlag } from '../../hooks/composer/useComposerFlag'
@@ -52,9 +53,10 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
           {messages.map((m) => (
             <li
               key={m.messageId}
-              className={`flex flex-col gap-0.5 rounded-xl px-3.5 py-3 ${m.status === 'pending' ? 'border border-highlight bg-raised' : 'bg-raised'}`}
+              className={`flex flex-col gap-0.5 rounded-xl px-3.5 py-3 ${m.status === 'pending' ? 'border-2 border-solid border-highlight bg-raised' : m.status === 'failed' ? 'border-[3px] border-solid border-text bg-raised' : 'bg-raised'}`}
             >
-              <span className={`text-[0.8125rem] font-semibold ${m.status === 'failed' ? 'text-bad' : m.status === 'pending' ? 'text-highlight' : 'text-ok'}`}>
+              <span className="inline-flex items-center gap-1.5 text-[0.8125rem] font-semibold">
+                {m.status === 'failed' ? <CircleAlert aria-hidden="true" size={14} strokeWidth={2.5} /> : null}
                 {m.status === 'pending' ? t('steer.waiting') : m.status === 'submitted' ? t('steer.started') : t('steer.failed')}
               </span>
               <span className="whitespace-pre-wrap break-words text-[0.9375rem]">{m.body}</span>
@@ -98,7 +100,7 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
             maxLength={MAX_MESSAGE_CHARS}
             disabled={busy}
             placeholder={t('steer.placeholder')}
-            className="font-sans rounded-xl border border-line bg-surface p-3.5"
+            className="font-sans edge-control rounded-md bg-surface p-3.5"
             onChange={(e) => {
               setText(e.target.value)
             }}

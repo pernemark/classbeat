@@ -5,7 +5,7 @@ import { useT } from '../../i18n/I18n'
 import { MAX_NOTES, RULE_COPY, valueText } from '../../lib/patternNotes'
 
 const ACTION =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent px-3 text-[0.9375rem] text-text underline underline-offset-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-3 text-[0.9375rem] text-text underline underline-offset-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 function without(set: ReadonlySet<string>, rule: string): Set<string> {
   const next = new Set(set)

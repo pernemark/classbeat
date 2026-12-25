@@ -1,10 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="240" height="64" viewBox="0 0 240 64">
-  <rect width="64" height="64" rx="16" fill="#5b4bdb" />
-  <g fill="#ffffff">
-    <rect x="11" y="34" width="7" height="16" rx="3.5" />
-    <rect x="21.5" y="22" width="7" height="28" rx="3.5" />
-    <rect x="32" y="12" width="7" height="38" rx="3.5" />
-    <rect x="42.5" y="26" width="7" height="24" rx="3.5" />
-  </g>
-  <text x="80" y="43" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1f2230">classbeat</text>
+  <style>
+    @font-face {
+      font-family: 'Archivo';
+      font-weight: 100 900;
+      font-stretch: 62% 125%;
+      src: url('../frontend/node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2');
+    }
+    text { font-family: 'Archivo'; font-size: 42px; font-weight: 800; font-stretch: 68%; }
+  </style>
+  <!-- A white plate, not transparency: a mail client that forces dark mode must not lose the ink. -->
+  <rect width="240" height="64" rx="10" fill="#ffffff" />
+  <path transform="translate(12 12) scale(1.8)" d="M1 21V15h6l3-6h5l3-7h5l3 9h4v10z" fill="#141414" />
+  <text x="76" y="46" fill="#141414">classbeat</text>
 </svg>

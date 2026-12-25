@@ -7,7 +7,7 @@ describe('PageHeading', () => {
     render(<PageHeading title="My classes" />)
     const h = screen.getByRole('heading', { level: 1, name: 'My classes' })
     expect(h.className).toContain('font-display')
-    expect(h.className).toContain('sm:text-5xl')
+    expect(h.className).toContain('text-4xl')
   })
 
   it('uses the heading level and the section scale it is given', () => {
@@ -22,7 +22,8 @@ describe('PageHeading', () => {
     const { rerender } = render(<PageHeading title="T" />)
     expect(screen.queryByText('EYE')).toBeNull()
     rerender(<PageHeading title="T" eyebrow="EYE" intro="Intro text" />)
-    expect(screen.getByText('EYE').className).toContain('tracking-[0.14em]')
+    // ADR 0043: a sentence-case label, no tracked capitals.
+    expect(screen.getByText('EYE').className).not.toMatch(/uppercase|tracking/)
     expect(screen.getByText('Intro text')).toBeTruthy()
   })
 

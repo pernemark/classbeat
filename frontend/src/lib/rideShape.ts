@@ -65,6 +65,8 @@ export interface RideOutline {
   to: number
   /** One path along the whole top, broken where a side has no ink. */
   d: string
+  /** The same line in one piece for each step, so that a part can be dashed by itself. */
+  pieces: { step: number; d: string }[]
   /** The steep sides it leaves without ink. */
   sides: RideSide[]
   /** The boundaries between neighbours of one zone, from the ground to just under the ink; empty when none. */
@@ -130,6 +132,14 @@ export function rideShape(steps: readonly RideStep[], box: RideBox): RideShape {
         return `L${n(bar.x0)} ${n((flat[i - 1]!.top + bar.top) / 2)}L${n(bar.x0 + run)} ${n(bar.top)}${end}`
       })
       .join('')
+  /** `along`, cut at the middle of each inked side: a piece holds its half of both its sides. */
+  const pieces = (tier: number): RideOutline['pieces'] =>
+    flat.map((bar, i) => {
+      const [before, after] = [flat[i - 1], flat[i + 1]]
+      const up = before === undefined || !inked(i, tier) ? '' : `${n((before.top + bar.top) / 2)}L${n(bar.x0 + (runs[i] ?? 0))} `
+      const down = after === undefined || !inked(i + 1, tier) ? '' : `L${n(bar.x1)} ${n((bar.top + after.top) / 2)}`
+      return { step: bar.step, d: `M${n(bar.x0)} ${up}${n(bar.top)}H${n(bar.x1 - (down === '' ? 0 : (runs[i + 1] ?? 0)))}${down}` }
+    })
   const bare = (tier: number): RideSide[] =>
     flat.flatMap((bar, i) => {
       const before = flat[i - 1]
@@ -162,7 +172,7 @@ export function rideShape(steps: readonly RideStep[], box: RideBox): RideShape {
     const drawn = { d: along(tier), sides: bare(tier), seams: seamed(tier), edge: edged(tier) }
     const last = found.at(-1)
     if (last?.d === drawn.d && last.seams === drawn.seams && last.edge === drawn.edge) last.to = tier + 1
-    else found.push({ from: tier, to: tier + 1, ...drawn })
+    else found.push({ from: tier, to: tier + 1, ...drawn, pieces: pieces(tier) })
     return found
   }, [])
   outlines.at(-1)!.to = WIDER_PX.length + 1

@@ -5,6 +5,7 @@ import { dragOp, dragRange, mergeNeedsConfirm, moveOp, splitOp, type BlockAction
 import type { EditorBlock } from '../../lib/editor/blocks'
 import { TextInput } from '../newclass/inputs'
 import { Button } from '../ui/button'
+import { NoticeIcon } from '../NoticeIcon'
 
 interface Props {
   blocks: EditorBlock[]
@@ -76,10 +77,12 @@ export function BlockStructure({ blocks, block, actions, busy, onEdit }: Props) 
         </Button>
       </div>
       {confirming && next !== undefined ? (
-        <div className="flex flex-col gap-2" role="alertdialog" aria-label={t('editor.timing.mergeConfirmLabel')} data-testid="merge-confirm">
+        <div className="notice notice--flush flex flex-col gap-2" data-kind="warning" role="alertdialog" aria-label={t('editor.timing.mergeConfirmLabel')} data-testid="merge-confirm">
+          <NoticeIcon kind="warning" />
           <p className="m-0 text-[0.9375rem] text-text">{t('editor.timing.mergeConfirm', { a: block.zone, b: next.zone })}</p>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               onClick={() => {
                 setConfirming(false)
                 onEdit({ op: 'merge', block: block.index })
