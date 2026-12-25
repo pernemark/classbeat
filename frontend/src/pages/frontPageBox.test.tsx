@@ -81,7 +81,7 @@ describe('the front page', () => {
     expect(JSON.stringify(api.calls.map((c) => [c.path, c.body, [...c.headers]]))).not.toMatch(/climbs|minutes/)
   })
 
-  it('keeps nothing for a link that leads elsewhere, or from an empty box', async () => {
+  it('keeps nothing for a link that leads elsewhere, or from an empty box', () => {
     fakeApi({})
     renderAt('/')
     fireEvent.click(join())

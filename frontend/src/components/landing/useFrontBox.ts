@@ -33,6 +33,7 @@ export function useFrontBox(box: RefObject<HTMLTextAreaElement | null>) {
   // The takeover replaces the prerendered box (createRoot): the last key, the focus and the caret go along.
   useLayoutEffect(() => {
     if (early === null || box.current === null) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a key can arrive between the render and the takeover
     setWords(early.area.value.slice(0, MAX_REQUEST))
     if (!early.focused) return
     box.current.focus({ preventScroll: true })
@@ -74,7 +75,7 @@ export function useFrontBox(box: RefObject<HTMLTextAreaElement | null>) {
     setWords,
     waiting,
     /** Deletes the kept words, and the box's when they are the same ones. */
-    forget(): void {
+    forget: (): void => {
       forgetWords()
       setWaiting(false)
       if (kept.current !== null && kept.current === words) setWords('')

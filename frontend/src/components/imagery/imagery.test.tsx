@@ -182,7 +182,7 @@ describe('LandingHero', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Join by invite' })).toHaveAttribute('href', '/en/signup')
     expect(container.querySelectorAll('img')).toHaveLength(0)
-    expect(container.querySelector('.hero__ride svg')).toHaveClass('flex-1')
+    expect(container.querySelector('.hero__ride svg')).toHaveClass('grow')
   })
 })
 
