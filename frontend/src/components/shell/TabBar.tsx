@@ -23,7 +23,7 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
       )}
     >
       <Icon aria-hidden="true" size={primary ? 28 : 22} strokeWidth={2} />
-      {primary ? null : <span>{t(item.label)}</span>}
+      {primary ? null : <span className="whitespace-nowrap">{t(item.label)}</span>}
     </Link>
   )
 }

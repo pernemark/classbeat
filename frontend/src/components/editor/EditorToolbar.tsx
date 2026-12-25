@@ -28,14 +28,16 @@ export function EditorToolbar({ canUndo, canRedo, busy, length, onUndo, onRedo, 
     <div className="flex flex-col gap-3" data-testid="editor-toolbar">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto sm:mr-4">{length}</div>
-        <Button variant="secondary" className="max-sm:px-0" disabled={!canUndo || busy} onClick={onUndo}>
-          <Undo2 aria-hidden="true" className="size-4 max-sm:size-5" />
-          <span className="max-sm:sr-only">{t('editor.undo')}</span>
-        </Button>
-        <Button variant="secondary" className="max-sm:px-0" disabled={!canRedo || busy} onClick={onRedo}>
-          <Redo2 aria-hidden="true" className="size-4 max-sm:size-5" />
-          <span className="max-sm:sr-only">{t('editor.redo')}</span>
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" className="max-sm:px-0" disabled={!canUndo || busy} onClick={onUndo}>
+            <Undo2 aria-hidden="true" className="size-4 max-sm:size-5" />
+            <span className="max-sm:sr-only">{t('editor.undo')}</span>
+          </Button>
+          <Button variant="secondary" className="max-sm:px-0" disabled={!canRedo || busy} onClick={onRedo}>
+            <Redo2 aria-hidden="true" className="size-4 max-sm:size-5" />
+            <span className="max-sm:sr-only">{t('editor.redo')}</span>
+          </Button>
+        </div>
       </div>
       <LengthAndClear key={rest.totalSec} busy={busy} {...rest} />
     </div>

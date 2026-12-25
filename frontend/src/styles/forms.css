@@ -99,6 +99,11 @@
   margin: 0;
 }
 
+/* A long option never makes a select wider than the page. */
+select {
+  max-width: 100%;
+}
+
 .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -200,6 +205,8 @@
    edge. An error has the strongest. */
 .notice {
   position: relative;
+  /* A long word breaks rather than leaving the box, at large text sizes. */
+  overflow-wrap: anywhere;
   margin: 0 0 var(--cb-space-4);
   padding: var(--cb-space-3);
   border: 1px solid var(--cb-line);

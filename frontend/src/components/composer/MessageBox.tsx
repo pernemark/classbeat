@@ -75,7 +75,7 @@ export function MessageBox({
           onChange={(event) => {
             setText(event.target.value)
           }}
-          className="min-h-[3.25rem] min-w-32 flex-1 resize-none edge-control rounded-md bg-bg px-3 py-3 font-sans text-[0.9375rem] text-text"
+          className="min-h-[3.25rem] min-w-[min(8rem,35vw)] flex-1 resize-none edge-control rounded-md bg-bg px-3 py-3 font-sans text-[0.9375rem] text-text"
         />
         <button
           type="button"

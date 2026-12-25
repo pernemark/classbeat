@@ -56,7 +56,7 @@ export function EmailPreferences() {
             save({ ...current, unsubscribedAll: !on })
           }}
         />
-        <label htmlFor={`${baseId}-all`} className="font-medium">
+        <label htmlFor={`${baseId}-all`} className="min-w-0 font-medium wrap-anywhere hyphens-auto">
           {t('mailprefs.all')}
         </label>
       </div>
@@ -70,7 +70,7 @@ export function EmailPreferences() {
               toggle(kind.id, on)
             }}
           />
-          <label htmlFor={`${baseId}-${kind.id}`}>{t(kind.label)}</label>
+          <label htmlFor={`${baseId}-${kind.id}`} className="min-w-0 wrap-anywhere hyphens-auto">{t(kind.label)}</label>
         </div>
       ))}
       <p className="m-0 text-muted">{t('mailprefs.securityNote')}</p>
