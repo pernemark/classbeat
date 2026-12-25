@@ -38,3 +38,19 @@ describe('ProviderButton', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 })
+
+// The providers' published spacing between logo and text, the same at every width (ProviderButton.tsx).
+describe('the space between logo and text', () => {
+  it.each([
+    ['google', 'gap-[10px]'],
+    ['microsoft', 'gap-[12px]'],
+    ['github', 'gap-[12px]'],
+  ])('%s has %s, and at least 12px at both ends', (provider, gap) => {
+    render(<ProviderButton provider={provider}>words</ProviderButton>)
+    const classes = screen.getByRole('button', { name: 'words' }).className.split(' ')
+    expect(classes.filter((c) => /(^|:)gap-/.test(c))).toEqual([gap])
+    expect(classes).toContain('px-5')
+    expect(classes).toContain('max-[22.5rem]:px-[12px]')
+    expect(classes).toContain('text-left')
+  })
+})

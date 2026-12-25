@@ -14,8 +14,8 @@ export function ZoneTime({ bars, running = false }: { bars: Bar[]; running?: boo
       <PageHeading size="section" as="h3" titleId="zone-time-title" title={t('class.zoneTime.title')} />
       <ul className="zone-time m-0 flex list-none flex-col gap-1 p-0">
         {zoneNames().slice(0, zoneCount(running)).map((name, i) => (
-          <li key={name} className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-3 text-[0.9375rem]">
-            <span>{t('class.zone.line', { zone: i + 1, name })}</span>
+          <li key={name} className="grid grid-cols-[minmax(0,9rem)_minmax(3rem,1fr)_3.5rem] items-center gap-3 text-[0.9375rem]">
+            <span className="min-w-0 wrap-anywhere">{t('class.zone.line', { zone: i + 1, name })}</span>
             <span aria-hidden="true" className="h-3 rounded-full bg-raised">
               {/* SVG attributes, not `style`: a percentage width and a rounded end, as the bar was */}
               <svg width="100%" height="12" className="block">

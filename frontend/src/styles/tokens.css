@@ -195,3 +195,23 @@
     --cb-ride-hair: var(--cb-ride-ink);
   }
 }
+
+/* Paper is white whatever the screen's theme: the light values once more. */
+@media print {
+  :root[data-theme] {
+    color-scheme: light;
+    --cb-bg: #ffffff;
+    --cb-surface: #ffffff;
+    --cb-raised: #efefec;
+    --cb-line: #c9c9c4;
+    --cb-text: #141414;
+    --cb-muted: #585855;
+    --cb-brand: #141414;
+    --cb-on-brand: #ffffff;
+    --cb-action-hover: #3a3a38;
+    --cb-scrim: rgb(20 20 20 / 0.5);
+    --cb-image-dim: 0;
+    --cb-ride-casing: transparent;
+    --cb-ride-hair: var(--cb-ride-ink);
+  }
+}

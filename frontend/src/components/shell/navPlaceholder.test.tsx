@@ -36,8 +36,8 @@ describe('the signed-out header while the session loads', () => {
   it('gives each hidden label the very classes of the Button that replaces it, border and all', () => {
     const labels = [...header.matchAll(/<span class="invisible ([^"]*)"/g)].map((m) => m[1]?.replaceAll('&amp;', '&'))
     expect(labels).toEqual([
-      buttonClass('ghost', 'px-2 max-[35rem]:text-[0.875rem] sm:px-4'),
-      buttonClass('primary', 'px-2 max-[35rem]:text-[0.875rem] sm:px-5'),
+      buttonClass('ghost', 'px-2 max-[35rem]:text-[0.875rem] max-[23.5rem]:px-1 max-[23.5rem]:text-[0.8125rem] sm:px-4'),
+      buttonClass('primary', 'px-2 max-[35rem]:text-[0.875rem] max-[23.5rem]:px-1 max-[23.5rem]:text-[0.8125rem] sm:px-5'),
     ])
     for (const label of labels) expect(label).toContain('border-2')
   })

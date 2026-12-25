@@ -1,0 +1,30 @@
+/* Paper: the page without the site around it. What is fixed to the screen's edge would lie over the
+   class on every sheet, and nothing on paper can be pressed. The colours are the light theme's
+   (tokens.css). */
+
+@media print {
+  header:has(+ #main-content),
+  #main-content footer,
+  [data-tab-bar],
+  [data-action-bar],
+  .class-bar,
+  .cookie-notice,
+  [data-testid='cw-chat'],
+  [data-testid='segment-list'] button,
+  [role='tablist'],
+  [data-testid='class-header'] button,
+  [data-testid='cw-class'] button[aria-haspopup] {
+    display: none !important;
+  }
+
+  :root:root body {
+    padding-bottom: 0;
+  }
+
+  /* The zones drawn as boxes are printed too, not only those in the drawing. */
+  [class*='bg-zone-'],
+  [style*='--cb-zone-'],
+  svg {
+    print-color-adjust: exact;
+  }
+}

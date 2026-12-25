@@ -18,7 +18,7 @@ export const DIFF_LIMIT = 0.0005
 /**
  * What is left out of the comparison because it legitimately differs between the prerendered page
  * and the taken-over one: the pictures in the image slots (the prerender holds both themes'
- * pictures, the client one) and the header's account area (the prerender writes an invisible
+ * pictures, the client one), the footer's language picker on a phone and the header's account area (the prerender writes an invisible
  * placeholder of the same size, the client the language picker and the two links once the session
  * answers). Text drawn over a slot, such as the Landing hero's heading, lead and button, is compared.
  */
@@ -30,6 +30,8 @@ function accountArea(page: Page) {
     page.locator('header nav:has(a[href$="/signin"])'),
     page.locator('[data-testid="picker-placeholder"]'),
     page.locator('header select'),
+    // on a phone the picker and its globe are in the footer (ADR 0043), with the same room kept for them
+    page.locator('[data-testid="footer-language"]'),
   ]
 }
 

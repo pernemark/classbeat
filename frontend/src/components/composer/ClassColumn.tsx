@@ -56,9 +56,9 @@ export function ClassColumn(p: ClassColumnProps) {
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
       <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
-        <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
-          {/* On a phone the state comes first, so that the menu is on its row. */}
-          {seconds > 0 ? <span className="text-muted max-sm:order-last">{lengthLabel(seconds)}</span> : null}
+        {/* The length, then the state, on one row beside the menu: a long state wraps inside its chip. */}
+        <div className="flex min-h-11 min-w-0 items-center gap-2 max-[18rem]:flex-wrap lg:flex-wrap">
+          {seconds > 0 ? <span className="shrink-0 whitespace-nowrap text-muted">{lengthLabel(seconds)}</span> : null}
           <StateChip state={p.chip.state} summary={p.summary} />
         </div>
         <div className="flex shrink-0 items-start gap-3 lg:ml-auto">

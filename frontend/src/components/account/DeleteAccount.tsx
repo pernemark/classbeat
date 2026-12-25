@@ -4,6 +4,7 @@ import { useGuard } from '../../auth/prompts'
 import { useDeletion } from '../../auth/useDeletion'
 import { useT } from '../../i18n/I18n'
 import { Field, Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog'
 
@@ -53,13 +54,18 @@ export function DeleteAccount({ email }: { email: string }) {
         {open ? (
           <DialogContent aria-describedby="delete-account-description delete-account-also delete-account-stays">
             <DialogTitle>{t('delete.title')}</DialogTitle>
-            <DialogDescription id="delete-account-description">{t('delete.text')}</DialogDescription>
-            <p className="m-0" id="delete-account-also">
-              {t('delete.also')}
-            </p>
-            <p className="m-0" id="delete-account-stays">
-              {t('delete.stays')}
-            </p>
+            <div className="notice" data-kind="warning">
+              <NoticeIcon kind="warning" />
+              <DialogDescription id="delete-account-description" className="mb-2 text-text">
+                {t('delete.text')}
+              </DialogDescription>
+              <p className="m-0 mb-2" id="delete-account-also">
+                {t('delete.also')}
+              </p>
+              <p className="m-0" id="delete-account-stays">
+                {t('delete.stays')}
+              </p>
+            </div>
             <form onSubmit={submit}>
               <Field
                 label={t('delete.emailLabel')}

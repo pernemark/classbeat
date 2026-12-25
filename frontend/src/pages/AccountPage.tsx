@@ -52,8 +52,8 @@ const ACCOUNT_TABS = [
 type TabId = (typeof ACCOUNT_TABS)[number]['id']
 
 // On a phone the tabs are two rows of equal cells, every one in view (ADR 0043): none is cut off or
-// has to be scrolled to.
-const PHONE_TABS = 'max-sm:grid max-sm:w-full max-sm:auto-rows-fr max-sm:grid-cols-3'
+// has to be scrolled to. Below 360 px there are two columns, so that no label needs three lines.
+const PHONE_TABS = 'max-sm:grid max-sm:w-full max-sm:auto-rows-fr max-sm:grid-cols-3 max-[22.5rem]:grid-cols-2'
 const PHONE_TAB = 'max-sm:min-w-0 max-sm:px-0.5 max-sm:text-[0.8125rem] max-sm:leading-tight max-sm:whitespace-normal max-sm:hyphens-auto max-sm:wrap-anywhere'
 
 function isTab(value: string): value is TabId {
@@ -176,7 +176,7 @@ function Account() {
         <TabsContent value="plan" className="flex flex-col gap-4">
           <Plan onChanged={stats.reload} />
           <details className="group rounded-lg border border-line bg-surface p-4">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none hover:underline items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
               {t('account.usageDetails')}
               <ChevronDown
                 aria-hidden="true"

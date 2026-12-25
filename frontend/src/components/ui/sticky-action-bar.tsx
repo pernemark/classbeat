@@ -19,12 +19,13 @@ export function StickyActionBar({
 }) {
   return (
     <>
-      <div aria-hidden="true" className="h-bar lg:hidden" />
+      <div aria-hidden="true" data-action-bar="" className="h-bar lg:hidden" />
       <section
+        data-action-bar=""
         aria-label={label}
         className={cn(
           'z-20 flex flex-col gap-3 border-line bg-surface p-4',
-          'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--cb-notice-h)] max-lg:flex-row max-lg:items-center max-lg:justify-end max-lg:border-t-2 max-lg:border-text max-lg:pb-bar-pad',
+          'max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--cb-notice-h)] max-lg:flex-row max-lg:flex-wrap max-lg:items-center max-lg:[&>p]:min-w-0 max-lg:[&>p]:flex-[1_1_9ch] max-lg:justify-end max-lg:border-t-2 max-lg:border-text max-lg:pb-bar-pad',
           'lg:sticky lg:top-sticky lg:rounded-lg lg:border',
           className,
         )}
