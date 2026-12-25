@@ -10,6 +10,7 @@ import { Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { SegmentedControl } from '../../components/ui/segmented-control'
 import { WriteUnknown } from '../../components/WriteUnknown'
+import { adminText } from './noAnswerTexts'
 import { ApproveRequest } from './ApproveRequest'
 import { OneTimeCode } from './OneTimeCode'
 import { OneTimeUnknown } from './OneTimeUnknown'
@@ -20,7 +21,10 @@ import { useDecline, type DeclineNote } from './useDecline'
 import { useRequests, useSettingsFacts } from './useInviteRequests'
 
 // Several requests are declined one by one, so "nothing happened" may be untrue of some of them.
-const DECLINE_TEXTS = { late: 'unknown.admin.declined.late', lost: 'unknown.admin.declined.lost' } as const
+const DECLINE_TEXTS = {
+  late: (params: Record<string, string>) => adminText('unknown.admin.declined.late', params),
+  lost: () => adminText('unknown.admin.declined.lost'),
+}
 
 const TABS = [
   { value: 'pending', label: 'Pending' },

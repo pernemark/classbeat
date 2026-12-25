@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
 import { en } from '../../i18n/en'
 import { json, reason, type Handler } from '../../test/fakeApi'
+import { ADMIN_TEXTS, adminText, type AdminTextKey } from './noAnswerTexts'
 import { later, lost, never, open, pass, settle } from '../../test/openApp'
 import {
   BASE, CODES, ENTITLEMENT, INVITES, PENDING_LOOK, PENDING_PAGE, REQUESTS, USER, USER_PATH,
@@ -25,8 +26,7 @@ const said = () => within(screen.getByTestId('unknown-outcome')).getByRole('aler
 const quiet = () => {
   expect(screen.queryByTestId('unknown-outcome')).toBeNull()
 }
-const text = (key: keyof typeof en, params: Record<string, string> = {}) =>
-  Object.entries(params).reduce((all, [name, value]) => all.replace(`{${name}}`, value), en[key] as string)
+const text = (key: AdminTextKey, params: Record<string, string> = {}) => adminText(key, params)
 const late = async () => {
   await pass(ANSWER_TIMEOUT_MS)
   await settle()
@@ -96,7 +96,7 @@ describe.each(MAKES)('$name, with no answer', (make) => {
     expect(named(make.button)).toBeDisabled()
     await held.give(make.made)
     expect(screen.getByTestId('one-time-code')).toHaveTextContent('THE-NEW-CODE')
-    expect(screen.getByText(en['unknown.admin.came'])).toBeInTheDocument()
+    expect(screen.getByText(ADMIN_TEXTS['unknown.admin.came'])).toBeInTheDocument()
     quiet()
     expect(sent()).toBe(1)
   })

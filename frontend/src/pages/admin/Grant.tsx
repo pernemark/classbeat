@@ -6,6 +6,7 @@ import { Field, Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { useT } from '../../i18n/I18n'
+import { adminText } from './noAnswerTexts'
 import { endOfDay, FEATURES, PLANS } from './format'
 import { isSameGrant } from './grantMatch'
 import { useAdminChange } from './useAdminChange'
@@ -82,7 +83,7 @@ export function Grant({
   return (
     <form onSubmit={submit} className="mb-4 flex flex-col gap-2" aria-label="Grant">
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
-      <WriteUnknown write={action} texts={{ lost: 'unknown.admin.grant.lost' }}>
+      <WriteUnknown write={action} texts={{ lost: () => adminText('unknown.admin.grant.lost') }}>
         {found ? <Notice kind="success">{t('unknown.write.went')}</Notice> : null}
       </WriteUnknown>
       <SelectField

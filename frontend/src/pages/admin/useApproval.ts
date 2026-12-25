@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { adminError } from '../../api/admin'
 import { approveInviteRequest, stillPending, type ApproveInput, type InviteRequest, type Issued } from '../../api/adminInviteRequests'
-import { useT } from '../../i18n/I18n'
+import { adminText } from './noAnswerTexts'
 import type { TraceTexts } from './OneTimeUnknown'
 import { isReason } from './StepUp'
 import { useOneTimeWrite } from './useOneTimeWrite'
@@ -28,7 +28,6 @@ export function useApproval({
   onStale: (id: string, words: string) => void
   reload: () => void
 }) {
-  const t = useT()
   const target = useRef('')
   const [email, setEmail] = useState('')
   /** Sent with no answer yet or none at all. */
@@ -46,7 +45,7 @@ export function useApproval({
           return await approveInviteRequest(id, input, listener)
         } catch (error) {
           if (!isReason(error, 409, 'already_decided')) throw error
-          onStale(id, doubted.current.has(id) ? t('unknown.admin.approve.there.lost', { email: request.email }) : STALE)
+          onStale(id, doubted.current.has(id) ? adminText('unknown.admin.approve.there.lost', { email: request.email }) : STALE)
           return null
         }
       },

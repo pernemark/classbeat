@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { en } from '../i18n/en'
+import { ADMIN_TEXTS } from '../pages/admin/noAnswerTexts'
 import { scanWritesSource, scanWritesText } from './writeScan'
 import { COOKIE_WRITES, PENDING, WRITE_SITES } from './writeSites'
 
@@ -50,7 +51,7 @@ describe('every write of the page is listed with what happens when no answer com
     const bare = Object.entries(WRITE_SITES).filter(([, handling]) => {
       const [word, ...rest] = handling.split(': ')
       const text = rest.join(': ')
-      if (word === 'unknown') return !(text in en)
+      if (word === 'unknown') return !(text in en || text in ADMIN_TEXTS)
       return word === 'again' ? text.length < 10 : handling !== 'caller'
     })
     expect(bare, HELP).toEqual([])

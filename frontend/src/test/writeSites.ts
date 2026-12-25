@@ -1,4 +1,5 @@
 import type { CatalogueKey } from '../i18n/en'
+import type { AdminTextKey } from '../pages/admin/noAnswerTexts'
 
 /**
  * Every place in the page that changes something on the server, and what the user gets when no answer
@@ -14,7 +15,7 @@ import type { CatalogueKey } from '../i18n/en'
  *
  * What is still to do is in `PENDING`, by the issue that empties it.
  */
-export type WriteHandling = `unknown: ${CatalogueKey}` | `again: ${string}` | 'caller'
+export type WriteHandling = `unknown: ${CatalogueKey | AdminTextKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',

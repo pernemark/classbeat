@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { declineInviteRequest, declineInviteRequests, stillPending, type InviteRequest } from '../../api/adminInviteRequests'
-import { useT } from '../../i18n/I18n'
+import { adminText } from './noAnswerTexts'
 import { isReason } from './StepUp'
 import { useAdminChange } from './useAdminChange'
 
@@ -15,7 +15,6 @@ function requestsWord(n: number): string {
 
 /** Declines one request or several. A request is decided once, so doing it again does no harm. */
 export function useDecline({ onDeclined, reload }: { onDeclined: (note: DeclineNote) => void; reload: () => void }) {
-  const t = useT()
   const targets = useRef<string[]>([])
   const action = useAdminChange({ read: () => stillPending(targets.current), show: reload })
 
@@ -44,7 +43,7 @@ export function useDecline({ onDeclined, reload }: { onDeclined: (note: DeclineN
               // With no answer the page knows only that none is waiting, not who decided it.
               text:
                 answer === null
-                  ? t('unknown.admin.declined.gone')
+                  ? adminText('unknown.admin.declined.gone')
                   : `Declined ${requestsWord(answer.declined.length)}.` +
                     (skipped > 0 ? ` ${requestsWord(skipped)} had been decided already.` : ''),
             })

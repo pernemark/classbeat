@@ -6,10 +6,11 @@ import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { useRouter } from '../../router/Router'
+import { adminText } from './noAnswerTexts'
 import { isReason } from './StepUp'
 import { useAdminChange } from './useAdminChange'
 
-const TEXTS = { lost: 'unknown.admin.deleteUser.lost' } as const
+const TEXTS = { lost: () => adminText('unknown.admin.deleteUser.lost') }
 
 async function accountIsThere(userId: string): Promise<boolean> {
   try {
@@ -59,7 +60,7 @@ export function DeleteUser({ userId, email }: { userId: string; email: string })
           <Button variant="danger">Delete account</Button>
         </DialogTrigger>
         {open ? (
-          <DialogContent aria-describedby="delete-user-description">
+          <DialogContent aria-describedby="delete-user-description" lang="en">
             <DialogTitle>Delete this account?</DialogTitle>
             <DialogDescription id="delete-user-description">
               This deletes the account and everything it owns: classes, plans and connections. It cannot be undone.

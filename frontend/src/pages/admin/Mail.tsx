@@ -19,7 +19,7 @@ import { Switch } from '../../components/ui/switch'
 import { UnknownNotice } from '../../components/UnknownNotice'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { useWrite } from '../../hooks/useWrite'
-import { useT } from '../../i18n/I18n'
+import { adminText } from './noAnswerTexts'
 import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
 import { sameStored, sameSet } from './storedMatch'
 import { useAdminChange } from './useAdminChange'
@@ -200,7 +200,6 @@ function Switches({ kinds, onChanged }: { kinds: MailKind[]; onChanged: () => vo
 }
 
 function Preview({ kinds }: { kinds: MailKind[] }) {
-  const t = useT()
   const write = useAdminWrite()
   // A second test mail goes to the admin only: it may be sent again once no answer can come any more.
   const action = useWrite({ repeat: 'lost' })
@@ -249,7 +248,7 @@ function Preview({ kinds }: { kinds: MailKind[] }) {
       </div>
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
       {action.unknown ? (
-        <UnknownNotice>{[t(action.lost ? 'unknown.admin.testMail.lost' : 'unknown.admin.testMail.late')]}</UnknownNotice>
+        <UnknownNotice>{[adminText(action.lost ? 'unknown.admin.testMail.lost' : 'unknown.admin.testMail.late')]}</UnknownNotice>
       ) : null}
       {sent && action.error === null ? <Notice kind="success">Sent to your own address.</Notice> : null}
       {kind !== '' ? (

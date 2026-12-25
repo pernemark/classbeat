@@ -2,13 +2,13 @@ import { useLayoutEffect, useRef } from 'react'
 import { Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { UnknownNotice } from '../../components/UnknownNotice'
-import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
+import { adminText, type AdminTextKey } from './noAnswerTexts'
 import type { OneTimeWrite, Trace } from './useOneTimeWrite'
 
 /** Per trace: while the answer can still come, and when none can. */
-export type TraceTexts = Record<Exclude<Trace, 'look'>, readonly [CatalogueKey, CatalogueKey]> & {
-  look?: readonly [CatalogueKey, CatalogueKey]
+export type TraceTexts = Record<Exclude<Trace, 'look'>, readonly [AdminTextKey, AdminTextKey]> & {
+  look?: readonly [AdminTextKey, AdminTextKey]
 }
 
 /** What the page says when the answer with a new code is late or lost (`useOneTimeWrite`). */
@@ -25,20 +25,20 @@ export function OneTimeUnknown({ write, texts, params }: { write: OneTimeWrite; 
     was.current = shown
   }, [shown])
 
-  const key = (): CatalogueKey => {
-    if (verdict === null || verdict === 'checking') return 'unknown.write.checking'
-    if (verdict === 'unread') return 'unknown.write.unread'
-    return (texts[verdict] ?? texts.not)[lost ? 1 : 0]
+  const said = (): string => {
+    if (verdict === 'unread') return t('unknown.write.unread', { check })
+    const trace = verdict === null || verdict === 'checking' ? 'not' : verdict
+    return adminText((texts[trace] ?? texts.not)[lost ? 1 : 0], { check, ...params })
   }
 
   return (
     <div ref={place} tabIndex={-1} className="empty:hidden" data-testid="write-outcome">
       {!shown ? (
         came ? (
-          <Notice kind="success">{t('unknown.admin.came')}</Notice>
+          <Notice kind="success">{adminText('unknown.admin.came')}</Notice>
         ) : null
       ) : verdict === 'checking' ? (
-        <UnknownNotice checking>{[t(key())]}</UnknownNotice>
+        <UnknownNotice checking>{[t('unknown.write.checking')]}</UnknownNotice>
       ) : (
         <UnknownNotice
           actions={
@@ -47,7 +47,7 @@ export function OneTimeUnknown({ write, texts, params }: { write: OneTimeWrite; 
             </Button>
           }
         >
-          {[t(key(), { check, ...params })]}
+          {[said()]}
         </UnknownNotice>
       )}
     </div>

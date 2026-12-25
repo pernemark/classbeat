@@ -1,3 +1,4 @@
+import { EnglishOnly } from '../i18n/I18n'
 import { Link, useRouter } from '../router/Router'
 import { Abuse } from './admin/Abuse'
 import { AdminLayout } from './admin/AdminLayout'
@@ -40,7 +41,11 @@ export function AdminPage() {
       </p>
     )
   }
-  return <AdminLayout>{page}</AdminLayout>
+  return (
+    <EnglishOnly>
+      <AdminLayout>{page}</AdminLayout>
+    </EnglishOnly>
+  )
 }
 
 export default AdminPage

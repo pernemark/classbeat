@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
-import { en } from '../../i18n/en'
 import { json, reason, type Handler } from '../../test/fakeApi'
+import { ADMIN_TEXTS } from './noAnswerTexts'
 import { later, lost, never, open, pass, settle } from '../../test/openApp'
 import {
   BASE, CODES, CREDIT, ENTITLEMENT, INVITES, PENDING_LOOK, PENDING_PAGE, REQUESTS, USER, USER_PATH,
@@ -53,7 +53,7 @@ const abuse = {
 const waiting = queue(request('r1', 'eve@example.test'), request('r2', 'mo@example.test'))
 const declined = {
   url: '/admin/invite-requests', read: `GET ${PENDING_LOOK}`, load: `GET ${PENDING_PAGE}`, after: queue(),
-  late: en['unknown.admin.declined.late'].replace('{check}', 'Check again'), lost: en['unknown.admin.declined.lost'],
+  late: ADMIN_TEXTS['unknown.admin.declined.late'].replace('{check}', 'Check again'), lost: ADMIN_TEXTS['unknown.admin.declined.lost'],
   more: { 'GET /api/admin/settings': settings() },
 }
 
