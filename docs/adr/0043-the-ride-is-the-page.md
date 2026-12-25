@@ -174,18 +174,22 @@ Section 2 named colours, type and theme. These were settled when it was built.
 
 Section 6 said what the visitor's words may do. These were settled when it was built.
 
-- **When they are written.** Not while typing. They are kept at the moment the visitor presses a link that leads to sign-in or sign-up, on
-  the page or in its header. Someone who writes and walks away leaves nothing. The key is `classbeat.words` in local storage, since the
+- **When they are written.** Not while typing. They are kept at the moment the visitor opens a link that leads to sign-in or sign-up, on
+  the page or in its header: with the left button or the keyboard, with or without Ctrl, Shift or Meta, or with the middle button. A
+  right-click keeps nothing, so "Open in new tab" in the browser's own menu arrives without them. Someone who writes and walks away leaves nothing. The key is `classbeat.words` in local storage, since the
   link in a sign-up mail opens another tab.
 - **Who can see them.** After such a press, whoever signs in next in the same browser within 24 hours gets them in the box; that cannot be
   told from the visitor who wrote them. So: the front page says that words are kept, never which, and deletes them on one press; the box
-  has no form memory of the browser's own; a page the browser brings back is emptied when the words have been used or removed; the start
+  has no form memory of the browser's own; a page that the browser brings back, or that stayed open in another tab, is emptied when the words it kept have been used or removed; the start
   page says that they were written on the front page and clears them on one press; nothing starts by itself. Signing out and deleting the
   account remove them.
 - **Used** means that the start page has put them in its box and its button can be pressed. While MOWL or Spotify must be connected first,
   they stay for the way back.
 - **Order on the start page.** The instructor's own draft ("Try again"), then an example just asked for by its link, then the words, then
   an example kept earlier. What is not used stays kept for its day.
+- **A change of language** on the front page loads a new document. The words are kept by the same rules as at a sign-in press, never in the
+  URL, and the new page puts them back in the box and removes them. This is the only time the front page reads them: a mark in session
+  storage (`classbeat.words-language`, a time and no text) says that this tab did it within the last minute.
 - **Age.** Every page load removes words that are more than a day old, that carry a time in the future or that are not what the box can hold.
 - **After sign-in** the start page opens when words wait and the link asked for no other page. `return_to` then holds `/classes/new` alone.
 - **Before the scripts run** the box can be written in. The takeover (ADR 0030 section 5) carries the text, the focus and the caret over. A

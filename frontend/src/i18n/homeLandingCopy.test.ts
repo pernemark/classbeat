@@ -56,6 +56,15 @@ describe('Home and Landing copy', () => {
     }
   })
 
+  it('says by the button that a new account needs an invite, and how long the words wait (#1663)', () => {
+    const invite: Record<string, RegExp> = { en: /invite/i, sv: /inbjudan/i, da: /invitation/i }
+    for (const [lang, catalogue] of catalogues()) {
+      expect(text(catalogue, 'landing.box.join'), lang).toMatch(invite[lang] ?? /^$/)
+      expect(text(catalogue, 'landing.box.note'), lang).toMatch(invite[lang] ?? /^$/)
+      expect(text(catalogue, 'landing.box.note'), lang).toContain('24')
+    }
+  })
+
   it('does not use the product name on the signed-in Home', () => {
     for (const [lang, catalogue] of catalogues()) {
       for (const key of HOME_KEYS) {

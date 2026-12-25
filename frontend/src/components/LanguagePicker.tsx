@@ -1,6 +1,7 @@
 import { useLocale, useT } from '../i18n/I18n'
 import { LOCALES, bestLocale, type Locale } from '../i18n/locales'
 import { useRouter } from '../router/Router'
+import { LANGUAGE_PICKER } from './pickerMark'
 
 const NAMES: Readonly<Record<string, string>> = { en: 'English', sv: 'Svenska', da: 'Dansk' }
 
@@ -39,6 +40,7 @@ export function LanguagePicker({ offered }: { offered: readonly string[] }) {
   if (codes.length < 2) return null
   return (
     <select
+      {...{ [LANGUAGE_PICKER]: '' }}
       aria-label={t('language.label')}
       value={codes.includes(shown) ? shown : 'en'}
       onChange={(event) => {

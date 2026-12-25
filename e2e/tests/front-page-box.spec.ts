@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 import { CODES, WORDS as UI, type Code } from './lang-url-helpers'
 import { canned } from './start-canned'
 
@@ -94,6 +94,57 @@ test('what is typed before the scripts arrive is still there after them, with th
   await expect(box(page)).toHaveValue('30 minutes, and two climbs, hard')
 })
 
+test('only a press that opens the link keeps the words', async ({ page, context }) => {
+  await open(page, 'en')
+  await box(page).fill(TYPED.en)
+  await join(page, 'en').click({ button: 'right' })
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(/\/en$/)
+  expect(await kept(page), 'a right-click').toBeNull()
+  for (const how of [{ button: 'middle' }, { modifiers: ['ControlOrMeta'] }] as Parameters<Locator['click']>[0][]) {
+    const opened = context.waitForEvent('page')
+    await join(page, 'en').click(how)
+    const tab = await opened
+    await expect(tab).toHaveURL(/\/en\/signup$/)
+    expect(await kept(page), JSON.stringify(how)).toContain(SECRET)
+    // Removed in the other tab, as a sign-out there does: gone here too.
+    await tab.evaluate((key) => {
+      window.localStorage.removeItem(key)
+    }, KEY)
+    await expect(box(page)).toHaveValue('')
+    await tab.close()
+    await box(page).fill(TYPED.en)
+  }
+  await join(page, 'en').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/en\/signup$/)
+  expect(await kept(page), 'the keyboard').toContain(SECRET)
+})
+
+test('a change of language keeps what was written, in no address and no request', async ({ page }) => {
+  const requests: Request[] = []
+  page.on('request', (r) => requests.push(r))
+  await open(page, 'en')
+  await box(page).fill(TYPED.en)
+  await page.getByLabel('Language').selectOption('sv')
+  await expect(page).toHaveURL(/\/sv$/)
+  await expect(box(page)).toHaveValue(TYPED.en)
+  await expect.poll(() => kept(page)).toBeNull()
+  expect(await said(requests)).not.toContain(SECRET)
+  await page.reload()
+  await expect(page.getByLabel('Språk')).toBeVisible()
+  await expect(box(page)).toHaveValue('')
+})
+
+test('the button works before the scripts arrive, without the words', async ({ page }) => {
+  await page.route(/\/assets\/.*\.js(\?.*)?$/, (route) => route.abort())
+  await page.goto('/en')
+  await box(page).fill(TYPED.en)
+  await join(page, 'en').click()
+  await expect(page).toHaveURL(/\/en\/signup$/)
+  expect(await kept(page)).toBeNull()
+})
+
 test('a link fills nothing, and Enter puts nothing in the address', async ({ page }) => {
   await page.goto(`/en?words=${SECRET}&prompt=${SECRET}&request=${SECRET}#${SECRET}`)
   await expect(page.getByLabel('Language')).toBeVisible()
@@ -114,6 +165,7 @@ test('back from sign-up to a page that says what is kept, and one press deletes 
   await expect(page.getByTestId('words-waiting')).toBeVisible()
   await expect(box(page)).toHaveValue('')
   await expect(page.locator('body')).not.toContainText(SECRET)
+  expect((await page.getByRole('button', { name: 'Delete them' }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await page.getByRole('button', { name: 'Delete them' }).click()
   await expect(page.getByTestId('words-waiting')).toHaveCount(0)
   expect(await kept(page)).toBeNull()
@@ -153,6 +205,7 @@ for (const composer of [true, false]) {
         const area = page.locator('form textarea')
         await expect(area).toHaveValue(TYPED[code])
         await expect(page.getByTestId('front-page-note')).toBeVisible()
+        expect((await page.getByTestId('front-page-note').getByRole('button').boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await expect(page.getByTestId('plan-length')).toBeVisible()
         await expect(page.getByTestId('music-ask')).toBeVisible()
         await page.evaluate(() => document.fonts.ready)

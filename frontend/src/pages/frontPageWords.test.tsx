@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DAY_MS } from '../lib/dayStore'
@@ -156,10 +156,49 @@ describe('signed out', () => {
   })
 })
 
+describe('deleting the account', () => {
+  it('removes them, and a deletion that was refused does not', async () => {
+    let refused = true
+    fakeApi({
+      'GET /api/auth/session': SIGNED_IN,
+      'GET /api/auth/identities': { password: true, identities: [], providers: [] },
+      'GET /api/auth/mfa': { enabled: false, confirmed_at: null, recovery_codes_left: 0 },
+      'GET /api/auth/sessions': { sessions: [] },
+      'GET /api/classes': { classes: [] },
+      'POST /api/account/delete': () => (refused ? reason(400, 'confirmation_mismatch') : new Response(null, { status: 204 })),
+    })
+    keepWords(WORDS)
+    renderAt('/account#data')
+    const remove = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Delete your account?' }))
+      fireEvent.change(dialog.getByLabelText('Your email'), { target: { value: 'ann@example.test' } })
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete for good' }))
+    }
+    await remove()
+    await screen.findByRole('alert')
+    expect(recallWords()).toBe(WORDS)
+    refused = false
+    await remove()
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/en')
+    })
+    expect(kept()).toBeNull()
+  })
+})
+
 describe('the privacy page', () => {
-  it('lists the words among the browser storage', async () => {
+  it('lists the words among the browser storage, with how long they stay and what removes them', async () => {
     fakeApi({})
     renderAt('/privacy')
-    expect(await screen.findByText(/classbeat\.words/)).toHaveTextContent('up to 24 hours')
+    const entry = await screen.findByText(/classbeat\.words\)/)
+    for (const part of [
+      'used for 24 hours',
+      'removed the next time this site is opened in that browser; until then they stay there',
+      'when the class screen has used them, when you sign out, when you delete your account and when you delete them on the front page',
+      'classbeat.words-language',
+    ]) {
+      expect(entry).toHaveTextContent(part)
+    }
   })
 })

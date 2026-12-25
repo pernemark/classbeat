@@ -543,7 +543,9 @@ npm run build        # typecheck, Vite writes frontend/dist, then the prerender 
   "Get set up" (`SetupChecklist.tsx`: the missing connections
   as `ConnectionRow`s) and the recent classes; Home and My classes draw a class the same way, as a `ClassRow` in a
   `ClassList` (`src/components/classes/ClassRow.tsx`). The Landing page (`LandingPage.tsx`) has the title, one line,
-  one "Join the beta" button (Sign in stays in the header), the example class and three steps.
+  the start page's box with the ride it draws (`LandingHero.tsx`; no request, #1663), one "Join by invite" button (Sign in
+  stays in the header), the example class and three steps. What is written waits for sign-in in this browser only
+  (`src/lib/waitingWords.ts`, `landing/useFrontBox.ts`; the rules are in ADR 0043's notes on #1663).
   `src/i18n/homeLandingCopy.test.ts` pins the ADR 0028 length limits of those strings in en, sv and da.
   `src/i18n/classSongsCopy.test.ts` does the same for the class and song screens (`class.*` but the mirrored
   `class.rule.*`, `songs.*`, `cred.email.*`): fixed keys by kind, errors at 20 words, everything at 25.

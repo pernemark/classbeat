@@ -61,6 +61,11 @@ Public sign-up stays **off**: opening it is the owner's step (M7b-real).
 `compose.prod.yaml` does not pass `CLASSBEAT_PUBLIC_SIGNUP` yet, so prod cannot open sign-up
 without a reviewed compose change; that belongs to the owner's M7b-real step.
 
+**The front page's words change with it.** The Landing makes no request, so it does not know the sign-up
+mode and always says that a new account needs an invite (`landing.box.join`, `landing.box.note` in en, sv
+and da, #1663). Opening sign-up needs a release that changes them; until then the page says too little,
+not too much.
+
 ## For the Architect
 
 Gap 3 needs a design decision before sign-up is opened: a cap on new uninvited accounts per day

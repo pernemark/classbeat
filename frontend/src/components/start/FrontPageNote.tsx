@@ -30,7 +30,7 @@ export function FrontPageNote({
           onClear()
           box.current?.focus()
         }}
-        className="inline-flex min-h-9 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.875rem] font-semibold text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.875rem] font-semibold text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         {t('start.front.clear')}
       </button>

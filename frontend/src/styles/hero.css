@@ -38,6 +38,7 @@
   font-size: clamp(2.25rem, 5vw, 4rem);
 }
 .hero__ride {
+  position: relative; /* the takeover gate's own check moves the ride with `left` */
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
