@@ -150,7 +150,9 @@ export function useOneTimeWrite<S>({ read, show, guard = false }: { read: (id: s
       if (earlier === null) forget()
       else {
         about(earlier)
-        say(earlier.trace)
+        // While the refused one was late the list was read again, and the earlier one may be in it by now.
+        if (waited && sent === 'refused' && earlier.trace === 'not') void lookAgain()
+        else say(earlier.trace)
       }
     } finally {
       sending.current = false

@@ -345,6 +345,48 @@ describe.each([
   })
 })
 
+it('looks for every lost redeem code, not only the newest', async () => {
+  let rows = codes()
+  const api = await open('/admin/codes', {
+    ...BASE,
+    [`GET ${INVITES}`]: invites(),
+    [`GET ${CODES}`]: () => rows,
+    'POST /api/admin/redeem-codes': lost,
+  })
+  const press = async (label: string) => {
+    await fill('Label', label)
+    await click('Create redeem code')
+  }
+  await fill('Can be redeemed until', '2027-01-01')
+  await press('A')
+  await press('B')
+  expect(api.to('POST', '/api/admin/redeem-codes')).toHaveLength(2)
+  rows = codes(redeemCode('a1', 'A'))
+  await press('A')
+  expect(api.to('POST', '/api/admin/redeem-codes')).toHaveLength(2)
+  expect(said()).toHaveTextContent(adminText('unknown.admin.code.there.lost'))
+})
+
+it('looks again for a lost invite when the one after it was late and then refused', async () => {
+  const held = later()
+  let rows = invites()
+  let tries = 0
+  await open('/admin/codes', {
+    ...BASE,
+    [`GET ${CODES}`]: codes(),
+    [`GET ${INVITES}`]: () => rows,
+    'POST /api/admin/invites': (body: unknown, headers: Headers) =>
+      tries++ === 0 ? lost(body, headers) : held.handler(body, headers),
+  })
+  await click('Create invite')
+  expect(said()).toHaveTextContent(adminText('unknown.admin.invite.not.lost'))
+  await click('Create invite')
+  rows = invites(invite('n1')) // the first one, after all
+  await late()
+  await held.give(reason(429, 'rate_limited'))
+  expect(said()).toHaveTextContent(adminText('unknown.admin.invite.there.lost'))
+})
+
 describe('an invite that was late, and then not carried out, is not looked for', () => {
   it.each([
     ['refused', () => reason(429, 'rate_limited'), () => click('Create invite')],
