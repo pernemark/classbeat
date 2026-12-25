@@ -1,4 +1,5 @@
-import { post } from './client'
+import { request } from './client'
+import type { Listener } from './deadline'
 import { decodeJob, type Job } from './jobs'
 import { createSaveJob } from './saving'
 
@@ -7,13 +8,15 @@ import { createSaveJob } from './saving'
 // Phase 2 then stores the first draft and the class keeps `save_pending`; the page's driver saves
 // exactly that revision and hash, naming the phase-2 job as `save_pending_job_id`.
 
-/** `POST /api/jobs/{id}/approve` with `save: true`: one click approves both writes. */
-export async function approveAndSave(jobId: string, revisionId: string, contentHash: string): Promise<Job> {
+/**
+ * `POST /api/jobs/{id}/approve` with `save: true`: one click approves both writes. Never given up: a late
+ * answer still counts (`late` hears of it) and a lost one is `OutcomeUnknownError`.
+ */
+export async function approveAndSave(jobId: string, revisionId: string, contentHash: string, late: Listener): Promise<Job> {
   return decodeJob(
-    await post(`/api/jobs/${encodeURIComponent(jobId)}/approve`, {
-      revision_id: revisionId,
-      content_hash: contentHash,
-      save: true,
+    await request('POST', `/api/jobs/${encodeURIComponent(jobId)}/approve`, {
+      body: { revision_id: revisionId, content_hash: contentHash, save: true },
+      listener: late,
     }),
   )
 }

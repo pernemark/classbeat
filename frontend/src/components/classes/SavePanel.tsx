@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
 import { UpgradeLink } from '../plans/UpgradeLink'
@@ -58,7 +58,17 @@ export function SaveStatus({ flow }: { flow: SaveFlow }) {
   )
 }
 
-export function SaveNotices({ flow }: { flow: SaveFlow }) {
+export function SaveNotices({
+  flow,
+  before = null,
+  said = null,
+}: {
+  flow: SaveFlow
+  /** Read before the confirmation's own text, inside it (the composer page's Not as asked items). */
+  before?: ReactNode
+  /** What the button that starts a save says already: it is not said twice. */
+  said?: string | null
+}) {
   const t = useT()
   const { mode, action, summary, number } = flow
   const confirmRef = useRef<HTMLDivElement>(null)
@@ -95,9 +105,10 @@ export function SaveNotices({ flow }: { flow: SaveFlow }) {
           onFinished={flow.onRunFinished}
         />
       ) : null}
-      {flow.busy && !flow.writing ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
+      {flow.busy && !flow.writing && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
       {mode !== null ? (
         <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          {before}
           {mode === 'save' ? (
             <>
               <p>
@@ -151,7 +162,7 @@ export function SaveNotices({ flow }: { flow: SaveFlow }) {
           ) : null}
         </div>
       ) : null}
-      {flow.hasSaved && !flow.upToDate && flow.savedId === null ? (
+      {flow.hasSaved && !flow.upToDate && flow.savedId === null && said !== 'noProgram' ? (
         <p className="muted m-0" data-testid="update-unavailable">
           {t('class.save.updateUnavailable')}
         </p>

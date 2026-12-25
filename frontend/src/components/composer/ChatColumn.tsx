@@ -8,6 +8,7 @@ import type { Confirmation } from '../../hooks/useHandoff'
 import { useT } from '../../i18n/I18n'
 import { recallRequest } from '../../lib/startRequest'
 import { Chip } from '../ui/chip'
+import { ClassBar } from './ClassBar'
 import { MessageBox } from './MessageBox'
 import { ReadingCard } from './ReadingCard'
 
@@ -61,7 +62,9 @@ export function ChatColumn({
   stored,
   send,
   blocked,
+  blockedSaid = false,
   restore,
+  step = null,
 }: {
   classId: string
   request: ClassMessage | null
@@ -78,9 +81,13 @@ export function ChatColumn({
   music?: React.ReactNode
   /** The stored messages: the one that waits, and the newest if it was refused. */
   stored: { pending: PendingMessage | null; failed: PendingMessage | null }
-  send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null }
+  send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null; sent: { id: string; text: string } | null }
   blocked: string | null
+  /** The next step says it already: the message box does not say it again. */
+  blockedSaid?: boolean
   restore: { id: string; text: string } | null
+  /** The class's next step, over the message box in the bottom bar (`StepAction`); null on a wide screen. */
+  step?: React.ReactNode
 }) {
   const t = useT()
   const { pending, failed } = stored
@@ -140,7 +147,10 @@ export function ChatColumn({
           </Bubble>
         ) : null}
       </ol>
-      <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} error={send.error} restore={restore} />
+      <ClassBar>
+        {step}
+        <MessageBox onSend={send.run} busy={send.busy} blocked={blocked} blockedSaid={blockedSaid} error={send.error} restore={restore} sent={send.sent} />
+      </ClassBar>
     </div>
   )
 }

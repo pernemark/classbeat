@@ -218,16 +218,18 @@ test('describe with a playlist and a pinned song, shape it, swap a song, approve
   await expect(list.getByText(PINNED).first()).toBeVisible()
   nothingYet()
 
-  // Approve and save: the bar's copy, then one click. Phase 2 makes the playlist; the web saves.
-  // The bar renders only once the new song list has been read (a request of its own, after the chip).
-  const bar = page.getByTestId('approve-bar')
-  await expect(bar).toBeVisible(LONG)
-  await expect(
-    bar.getByText(
-      'Approving saves a private workout to MOWL and creates a playlist in your Spotify in this order (a public playlist, so MOWL can find it).',
-    ),
-  ).toBeVisible(LONG)
-  await page.getByRole('button', { name: 'Approve and save' }).click()
+  // Approve and save: the button opens the sheet, which says what is written and writes nothing yet; its
+  // button approves. Phase 2 makes the playlist; the web saves. The button renders only once the new song
+  // list has been read (a request of its own, after the chip).
+  const step = page.getByTestId('class-step').getByRole('button', { name: 'Approve and save' })
+  await expect(step).toBeEnabled(LONG)
+  await step.click()
+  const sheet = page.getByRole('dialog', { name: 'Approve and save' })
+  await expect(sheet.getByText('A private workout in your MOWL account.')).toBeVisible()
+  await expect(sheet.getByText('A playlist in your Spotify, in this order. It is public, so MOWL can find it.')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Approve and save' })).toBeEnabled()
+  nothingYet()
+  await sheet.getByRole('button', { name: 'Approve and save' }).click()
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible(LONG)
 
   // One save to MOWL (the fake counts the programs per account) and one final, public playlist
