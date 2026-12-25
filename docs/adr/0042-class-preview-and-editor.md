@@ -825,3 +825,26 @@ the studio parts taken out.
   cleaned from now on; cues and descriptions stored earlier are not re-cleaned. The class list and
   page carry `spotify` (the class's stored source is a Spotify playlist's) beside `soundless` and
   `studio`.
+
+## Implementation notes (#1661, the controls under the ride)
+
+2026-12-25. The class page changes the part at the place (ADR 0043 section 4) with the edits of this ADR.
+
+- **One new operation, `steps`** (`workout_edit_policy.together`): 2 to 128 of `drag` and `set`, in order, as
+  **one** edit, one revision and one undo. All or none: a step that is refused refuses the whole, and a drag
+  that would be clamped is refused `block_too_short` instead of making half of what was asked. No step adds
+  or removes a block, so an index names the same block in each. It carries the same locks, the same overrides
+  (one for each field set and each boundary dragged), one `agent.design.check` and the same plan gates as the
+  operations it is made of. Every dragged boundary takes the fitted end (section 4, "Drag and the fit").
+- **Length** is this ADR's boundary drag, so the total is kept: 30 seconds move between the longest block of
+  the part and the longest block of the part **after** it, and later parts stay on their music. The last part
+  has none after it: there it is the `duration` operation, with its own gates.
+- **Effort** is `zone` by one for the blocks within two zones of the part's hardest, so that a break between
+  hard blocks stays easy. **Position** is `standing` on the last of the hardest blocks, or off on all.
+- **Presses in quick succession** wait for each other. Each is worked out on the class the one before it made,
+  after that class was read, and sent with it as `base_revision_id`. A refusal, a stale answer or a lost one
+  throws away those that wait. They are held in the page, at most eight.
+- **A lost answer.** The page reads the class before anything else is sent. A current revision whose parent is
+  the press's base is the press; else the page says that the class does not have it. Sent again on the same
+  base it can be stored once only: the base check in the transaction refuses the second.
+- **Before the approval** section 4 stands: nothing is edited. The controls write a sentence in the message box.

@@ -169,3 +169,13 @@ Section 2 named colours, type and theme. These were settled when it was built.
   card's delete is a quiet icon in its top right corner.
 - **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
   mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.
+
+## Notes of 2026-12-25 (the controls under the ride, #1661)
+
+- **The message with Undo** stands under the controls, in the page, and stays until the next press. A toast would lie over the controls
+  on a phone and go away by itself.
+- **A wish** is one sentence for each part, replaced where it stands by the next press. Once the instructor changes it by hand it is
+  theirs, and the next press adds a new sentence after it. While a wish is unsent, the next step and the approval sheet say that it would
+  be left out.
+- **Another song** is offered where the page has a swap: the song at the place on a waiting list, or the way to Change songs.
+- **No controls** on a running class, a class with no music and a draft the server does not edit: one sentence says why.

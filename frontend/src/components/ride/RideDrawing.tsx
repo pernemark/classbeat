@@ -61,7 +61,7 @@ export function RideDrawing({
       {ghost === undefined ? null : (
         <g data-testid="ride-ghost">
           <path {...stroke} d={ghost} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={4} />
-          <path {...stroke} d={ghost} className="stroke-ride-ink pointer-events-none" strokeWidth={2} strokeDasharray="2 5" />
+          <path {...stroke} d={ghost} className="stroke-ride-ink pointer-events-none" strokeWidth={2.5} strokeDasharray="3 4" />
         </g>
       )}
       {typeof dashed === 'function' ? (

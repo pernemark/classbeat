@@ -135,7 +135,7 @@ export function PartControls({
     </>
   )
   return (
-    <div className="@container flex flex-col gap-2" data-testid="part-controls">
+    <div className="@container flex flex-col gap-2 pt-1" data-testid="part-controls">
       <div role="group" aria-label={t('part.group', { part: name })} className="grid gap-2 @min-[20rem]:grid-cols-2 @min-[44rem]:grid-cols-4">
         {controls}
       </div>
