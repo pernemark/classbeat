@@ -38,7 +38,7 @@ describe('a session read with no answer, once a session is known', () => {
     })
     await press('New recovery codes')
     const dialog = screen.getByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'correct horse battery' } })
+    fireEvent.change(within(dialog).getByLabelText('Current password'), { target: { value: 'correct horse battery' } })
     await press('Make new recovery codes')
     await pass(ANSWER_TIMEOUT_MS + 1000)
     await settle()

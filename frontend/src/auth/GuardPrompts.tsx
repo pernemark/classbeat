@@ -119,7 +119,7 @@ export function ReauthPrompt({ asked, onDone }: PromptProps) {
       {state?.hasPassword ? (
         <form aria-label={t('guard.confirmPassword')} onSubmit={submitPassword}>
           <Field
-            label={t('common.password')}
+            label={t('guard.password')}
             type="password"
             autoComplete="current-password"
             value={password}

@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode, useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { Toaster, toast } from '../components/ui/toast'
-import { RouterProvider } from '../router/Router'
+import { Toaster } from '../components/ui/toast'
+import { lockPageBehind } from '../lib/modalLock'
+import { RouterProvider, useRouter } from '../router/Router'
 import { SIGNED_IN, fakeApi } from '../test/fakeApi'
 import { GuardProvider } from './GuardProvider'
 import { PromptCancelled, useGuard, type Asked } from './prompts'
@@ -18,17 +19,27 @@ const ROUTES = {
 const A: Asked = { text: 'mfa.setUp' }
 const B: Asked = { text: 'export.button' }
 const C: Asked = { text: 'mfa.remove' }
-const NOT_DONE = /^Not done: /
+const NOT_DONE = /^Not carried out this time/
 
-afterEach(() => {
-  toast.dismiss('guard-not-done')
+beforeEach(() => {
+  window.history.replaceState(null, '', '/en/account')
 })
+
+/** Longer than the message waits after the prompt has gone. */
+const moment = () => act(() => new Promise((resolve) => setTimeout(resolve, 200)))
+
+const goElsewhere = () => {
+  act(() => {
+    window.history.pushState(null, '', '/en/account/spotify')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+}
 
 function page(node: React.ReactNode) {
   return (
     <StrictMode>
       <SessionProvider>
-        <RouterProvider initialLocation={{ pathname: '/en', search: '' }}>
+        <RouterProvider initialLocation={{ pathname: '/en/account', search: '' }}>
           <GuardProvider>
             {node}
             <Toaster />
@@ -97,7 +108,7 @@ describe('GuardProvider with several prompts', () => {
 
     let dialog = await screen.findByRole('dialog')
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
-    fireEvent.change(await within(dialog).findByLabelText('Password'), { target: { value: 'pw' } })
+    fireEvent.change(await within(dialog).findByLabelText('Current password'), { target: { value: 'pw' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Set up authenticator' }))
 
     await waitFor(() => {
@@ -135,7 +146,21 @@ describe('GuardProvider with several prompts', () => {
       })
     }
     expect(screen.queryByRole('dialog')).toBeNull()
+    await moment()
     expect(screen.queryByText(NOT_DONE)).toBeNull() // the user said so
+  })
+
+  it('the page is left with several waiting: one message names every one of them', async () => {
+    fakeApi(ROUTES)
+    const { outcomes } = setup({ reauth: false, stepup: false })
+    fireEvent.click(screen.getByRole('button', { name: 'go' }))
+    await screen.findByRole('dialog')
+    goElsewhere()
+    await waitFor(() => {
+      expect(outcomes).toEqual({ a: 'cancelled', b: 'cancelled', c: 'cancelled' })
+    })
+    expect(await screen.findByText(NOT_DONE)).toHaveTextContent(/: Set up authenticator; Download my data; Remove two-factor\.$/)
+    expect(screen.getAllByText(NOT_DONE)).toHaveLength(1)
   })
 
   it('unmounting rejects every waiting action', async () => {
@@ -155,6 +180,7 @@ function part({ ask = 1, answers = {}, asked = A } = {}) {
   const sent: string[] = []
   const settled: string[] = []
   let refresh!: () => Promise<unknown>
+  let switchLanguage!: (lang: 'sv') => void
   function Inner({ shown }: { shown: boolean }) {
     const guard = useGuard(shown)
     return (
@@ -178,6 +204,7 @@ function part({ ask = 1, answers = {}, asked = A } = {}) {
   function Part() {
     const [state, setState] = useState<'open' | 'closed' | 'gone'>('open')
     refresh = useSession().refresh
+    switchLanguage = useRouter().switchLanguage
     return (
       <>
         {state === 'gone' ? null : <Inner shown={state === 'open'} />}
@@ -189,13 +216,13 @@ function part({ ask = 1, answers = {}, asked = A } = {}) {
   }
   const api = fakeApi({ ...ROUTES, 'POST /api/auth/reauth': { status: 'ok' }, ...answers })
   render(page(<Part />))
-  return { api, sent, settled, refresh: () => refresh() }
+  return { api, sent, settled, refresh: () => refresh(), swedish: () => { act(() => { switchLanguage('sv') }) } }
 }
 
 const click = (name: string) => {
   fireEvent.click(screen.getByText(name, { selector: 'button' }))
 }
-const passwordField = () => screen.findByLabelText('Password')
+const passwordField = () => screen.findByLabelText('Current password')
 async function confirm(name = 'Set up authenticator') {
   fireEvent.change(await passwordField(), { target: { value: 'pw' } })
   fireEvent.click(screen.getByRole('button', { name }))
@@ -212,7 +239,9 @@ describe('a confirmation belongs to what asked for it', () => {
     })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(sent).toHaveLength(1)
-    expect(screen.getByText('Not done: Set up authenticator. The page or dialog closed first, and nothing was changed.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Not carried out this time, because the page or dialog closed first: Set up authenticator.'),
+    ).toBeInTheDocument()
   })
 
   it.each(['the open prompt', 'the check'])('another page during %s ends it, also for a part that both pages show', async (wait) => {
@@ -221,10 +250,7 @@ describe('a confirmation belongs to what asked for it', () => {
     click('go')
     await passwordField()
     if (wait === 'the check') await confirm()
-    act(() => {
-      window.history.pushState(null, '', '/en/account/spotify')
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    })
+    goElsewhere()
     await waitFor(() => {
       expect(settled).toEqual(['cancelled'])
     })
@@ -236,7 +262,41 @@ describe('a confirmation belongs to what asked for it', () => {
       })
     }
     expect(sent).toHaveLength(1)
-    expect(screen.getByText(NOT_DONE)).toBeInTheDocument()
+    expect(await screen.findByText(NOT_DONE)).toBeInTheDocument()
+  })
+
+  it('the message comes only when nothing makes the page inert any more', async () => {
+    const { settled } = part()
+    const below = document.body.appendChild(document.createElement('div'))
+    const unlock = lockPageBehind(below)
+    click('go')
+    await passwordField()
+    click('close')
+    await waitFor(() => {
+      expect(settled).toEqual(['cancelled'])
+    })
+    await moment()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(NOT_DONE)).toBeNull()
+    act(unlock)
+    below.remove()
+    expect(screen.queryByText(NOT_DONE)).toBeNull() // the region is known first, then it changes
+    expect((await screen.findByText(NOT_DONE)).closest('[inert]')).toBeNull()
+  })
+
+  it('another language is not another page: the prompt stays, and the action is sent', async () => {
+    const { sent, settled, swedish } = part()
+    click('go')
+    const field = await passwordField()
+    swedish()
+    expect(window.location.pathname).toBe('/sv/account')
+    expect(field).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: 'pw' } })
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    await waitFor(() => {
+      expect(settled).toEqual(['done'])
+    })
+    expect(sent).toHaveLength(2)
   })
 
   it('a part that was closed and opened again does not take over the old attempt', async () => {
@@ -291,6 +351,7 @@ describe('a confirmation belongs to what asked for it', () => {
     await act(() => refresh())
     expect(settled).toEqual(['cancelled'])
     expect(screen.queryByRole('dialog')).toBeNull()
+    await moment()
     expect(screen.queryByText(NOT_DONE)).toBeNull()
     expect(sent).toHaveLength(1)
   })
@@ -342,5 +403,59 @@ describe('what the prompt says', () => {
     expect(dialog).toHaveAccessibleDescription(`You asked for this: ${words}. It needs a recent sign-in, so confirm that it is you.`)
     expect(dialog.querySelector('b')).toBeNull()
     expect(within(dialog).getByRole('button', { name: words })).toBeInTheDocument()
+  })
+})
+
+describe('where the focus goes when the prompt closes', () => {
+  /** A page whose button is off while its action runs. A browser then takes the focus from it; jsdom does not. */
+  function Busy({ stays = true }: { stays?: boolean }) {
+    const guard = useGuard()
+    const [busy, setBusy] = useState(false)
+    const [over, setOver] = useState(false)
+    return (
+      <main id="main-content" tabIndex={-1}>
+        {over && !stays ? null : (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={(event) => {
+              const button = event.currentTarget
+              const sent = guard(A, () => Promise.reject(refused('reauth')))
+              setBusy(true)
+              button.blur()
+              sent.catch(() => undefined).finally(() => {
+                setOver(true)
+                setTimeout(() => { setBusy(false) }, 20)
+              })
+            }}
+          >
+            go
+          </button>
+        )}
+      </main>
+    )
+  }
+  const cancelled = async (stays: boolean) => {
+    fakeApi(ROUTES)
+    render(page(<Busy stays={stays} />))
+    screen.getByText('go').focus()
+    click('go')
+    await screen.findByRole('dialog')
+    expect(document.activeElement).not.toBe(screen.getByText('go'))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  }
+
+  it('Cancel: to the button that asked, once it is on again', async () => {
+    await cancelled(true)
+    await waitFor(() => {
+      expect(screen.getByText('go')).toHaveFocus()
+    })
+  })
+
+  it('Cancel, and the button has gone: to the main region', async () => {
+    await cancelled(false)
+    await waitFor(() => {
+      expect(screen.getByRole('main')).toHaveFocus()
+    })
   })
 })

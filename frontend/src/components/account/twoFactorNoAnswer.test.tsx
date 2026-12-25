@@ -111,7 +111,7 @@ describe('two-factor set-up when a request gets no answer', () => {
       'POST /api/auth/mfa/totp/start': inTurn(() => reason(403, 'reauth_required'), STARTED),
     })
     await press(SET_UP)
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a password' } })
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'a password' } })
     await submit('Confirm with password')
     await pass(ANSWER_TIMEOUT_MS)
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
@@ -361,7 +361,7 @@ describe('the code checks when the answer is late or lost', () => {
   })
 
   it.each([
-    ['Password', 'Confirm with password', 'POST /api/auth/reauth'],
+    ['Current password', 'Confirm with password', 'POST /api/auth/reauth'],
     [LABEL, 'Confirm with code', 'POST /api/auth/reauth/totp'],
   ])('"confirm it is you" by %s: says so while listening, and a late answer lets the action run', async (label, form, route) => {
     const answer = later()
@@ -390,11 +390,11 @@ describe('the code checks when the answer is late or lost', () => {
       'POST /api/auth/reauth/totp': busy,
     })
     await press(SET_UP)
-    type('Password', 'a password')
+    type('Current password', 'a password')
     await submit('Confirm with password')
     expectKnown()
     expect(screen.getByText(/server is busy/i)).toBeInTheDocument()
-    expect(screen.getByLabelText('Password').closest('form')!.querySelector('button')).toBeEnabled()
+    expect(screen.getByLabelText('Current password').closest('form')!.querySelector('button')).toBeEnabled()
     type(LABEL, '123456')
     await submit('Confirm with code')
     await expectUnknown(CHECK)
@@ -410,7 +410,7 @@ describe('the code checks when the answer is late or lost', () => {
       'POST /api/auth/reauth': answer,
     })
     await press(SET_UP)
-    type('Password', 'a password')
+    type('Current password', 'a password')
     await submit('Confirm with password')
     await pass(ANSWER_TIMEOUT_MS)
     await expectUnknown(CHECK)

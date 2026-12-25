@@ -155,6 +155,7 @@ const sv: Catalogue = {
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Bekräfta att det är du',
   'guard.reauthIntro': 'Du har valt det här: {action}. Det kräver en ny inloggning, så bekräfta att det är du.',
+  'guard.password': 'Nuvarande lösenord',
   'guard.code': 'Kod från autentiseringsappen eller återställningskod',
   'guard.confirmPassword': 'Bekräfta med lösenord',
   'guard.confirmCode': 'Bekräfta med kod',
@@ -163,7 +164,7 @@ const sv: Catalogue = {
   'guard.oidcPassword': 'För att bekräfta med {providers}, logga in där de senaste 5 minuterna. Ditt lösenord fungerar alltid.',
   'guard.stepUpTitle': 'Skriv en tvåfaktorskod',
   'guard.stepUpIntro': 'Du har valt det här: {action}. Det kräver en kod från din autentiseringsapp eller en återställningskod.',
-  'guard.notDone': 'Inte gjort: {action}. Sidan eller dialogen stängdes innan, och inget ändrades.',
+  'guard.notDone': 'Inte genomfört den här gången, eftersom sidan eller dialogen stängdes innan: {action}.',
   'guard.do.email': 'Ändra din e-post till {email}',
   'guard.do.password': 'Spara ditt nya lösenord',
   'guard.do.delete': 'Radera kontot {email}',

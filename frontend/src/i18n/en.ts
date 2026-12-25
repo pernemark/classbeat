@@ -173,6 +173,7 @@ export const en = {
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Confirm it is you',
   'guard.reauthIntro': 'You asked for this: {action}. It needs a recent sign-in, so confirm that it is you.',
+  'guard.password': 'Current password',
   'guard.code': 'Authenticator or recovery code',
   'guard.confirmPassword': 'Confirm with password',
   'guard.confirmCode': 'Confirm with code',
@@ -181,7 +182,7 @@ export const en = {
   'guard.oidcPassword': 'To confirm with {providers}, sign in there in the last 5 minutes. Your password always works.',
   'guard.stepUpTitle': 'Enter a two-factor code',
   'guard.stepUpIntro': 'You asked for this: {action}. It needs a code from your authenticator app or a recovery code.',
-  'guard.notDone': 'Not done: {action}. The page or dialog closed first, and nothing was changed.',
+  'guard.notDone': 'Not carried out this time, because the page or dialog closed first: {action}.',
   // What a prompt confirms where the button that asks says too little on its own.
   'guard.do.email': 'Change your email to {email}',
   'guard.do.password': 'Save your new password',

@@ -38,7 +38,7 @@ export const BASE: Record<string, Handler | object> = {
   'GET /api/auth/passkeys': { passkeys: [], enabled: true, max: 10 },
 }
 const PROMPT = { password: 'Confirm it is you', code: 'Enter a two-factor code' }
-const FIELD = { password: 'Password', code: 'Authenticator or recovery code' }
+const FIELD = { password: 'Current password', code: 'Authenticator or recovery code' }
 
 export const prompt = (asks: 'password' | 'code' = 'password') => screen.queryByRole('dialog', { name: PROMPT[asks] })
 

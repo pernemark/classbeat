@@ -44,7 +44,7 @@ const base = {
 const TABS = ['Connections', 'Plan and usage', 'Sign-in and security', 'Your data', 'Appearance']
 
 async function confirmWithPassword(dialog: HTMLElement, password: string, action: string) {
-  fireEvent.change(await within(dialog).findByLabelText('Password'), { target: { value: password } })
+  fireEvent.change(await within(dialog).findByLabelText('Current password'), { target: { value: password } })
   fireEvent.click(within(dialog).getByRole('button', { name: action }))
 }
 

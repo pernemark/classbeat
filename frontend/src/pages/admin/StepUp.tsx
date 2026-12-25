@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { stepUp } from '../../api/mfa'
 import { adminError } from '../../api/admin'
 import { ApiError } from '../../api/client'
@@ -9,6 +9,7 @@ import { useRouter } from '../../router/Router'
 import { UnknownOutcome } from '../../components/account/UnknownOutcome'
 import { Field, Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
+import { focusedControl, returnFocus } from '../../lib/returnFocus'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
 
 /**
@@ -61,14 +62,17 @@ export function StepUpProvider({
   const [sending, setSending] = useState(false)
   const openings = useRef(0)
   const waiters = useRef<Waiter[]>([])
-  // What had focus when the prompt opened (the button that started the write): focus goes back to it.
+  // The button that started the write, asked for at the press (a busy one loses the focus): it gets it back.
   const opener = useRef<HTMLElement | null>(null)
 
+  /** The last code was right, so the write goes on. */
+  const goesOn = useRef(false)
+
   const ask = useCallback(
-    () =>
+    (pressed: HTMLElement | null) =>
       new Promise<void>((resolve, reject) => {
         if (waiters.current.length === 0) {
-          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          opener.current = focusedControl() ?? pressed
           openings.current += 1
           setSending(false)
         }
@@ -82,6 +86,7 @@ export function StepUpProvider({
     const waiting = waiters.current
     waiters.current = []
     setOpen(null)
+    goesOn.current = outcome === 'ok'
     for (const waiter of waiting) {
       if (outcome === 'ok') waiter.resolve()
       else waiter.reject(new PromptCancelled())
@@ -91,6 +96,7 @@ export function StepUpProvider({
 
   const run = useCallback<AdminWrite>(
     async (write, still) => {
+      const pressed = focusedControl()
       try {
         return await write()
       } catch (error) {
@@ -101,7 +107,7 @@ export function StepUpProvider({
         if (!isReason(error, 403, 'stepup_required')) throw error
       }
       still()
-      await ask()
+      await ask(pressed)
       try {
         return await write() // once: a second stepup_required is reported, not prompted again
       } catch (error) {
@@ -144,7 +150,9 @@ export function StepUpProvider({
             onDone={(outcome) => {
               if (open === openings.current && waiters.current.length > 0) finish(outcome)
             }}
-            openerRef={opener}
+            onClosed={() => {
+              returnFocus(opener.current, !goesOn.current)
+            }}
             sending={sending}
             onSending={(now) => {
               if (open === openings.current) setSending(now)
@@ -159,12 +167,13 @@ export function StepUpProvider({
 /** The prompt itself; unmounted (and its input with it) as soon as it closes. */
 function StepUpDialog({
   onDone,
-  openerRef,
+  onClosed,
   sending,
   onSending,
 }: {
   onDone: (outcome: 'ok' | 'cancelled' | 'mfa') => void
-  openerRef: RefObject<HTMLElement | null>
+  /** Gives the focus back. */
+  onClosed: () => void
   /** A sent code may still be answered in time: no closing now. */
   sending: boolean
   onSending: (sending: boolean) => void
@@ -220,11 +229,8 @@ function StepUpDialog({
       aria-describedby="stepup-description"
       lang="en"
       onCloseAutoFocus={(event) => {
-        const target = openerRef.current
-        if (target?.isConnected === true) {
-          target.focus()
-          event.preventDefault()
-        }
+        event.preventDefault()
+        onClosed()
       }}
     >
       <DialogTitle>Enter a two-factor code</DialogTitle>

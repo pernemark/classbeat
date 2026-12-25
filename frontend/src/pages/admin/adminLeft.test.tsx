@@ -291,3 +291,27 @@ describe('a code that looks for an earlier one first', () => {
     expect(api.to('POST', write.slice(5))).toHaveLength(1)
   })
 })
+
+describe('where the focus goes when the prompt for the code closes', () => {
+  const ask = async () => {
+    await open(PAGE, { ...BASE, ...GRANT.routes, [GRANT.write]: reason(403, 'stepup_required') })
+    const button = named('Grant')
+    button.focus()
+    fireEvent.click(button)
+    button.blur() // a browser takes the focus from a button that is switched off; jsdom does not
+    await settle()
+    expect(screen.getByRole('dialog', { name: 'Enter a two-factor code' })).toBeInTheDocument()
+  }
+
+  it('Cancel: to the button that asked', async () => {
+    await ask()
+    await click('Cancel')
+    expect(named('Grant')).toHaveFocus()
+  })
+
+  it('the page was left: to the main region', async () => {
+    await ask()
+    await leave()
+    expect(screen.getByRole('main')).toHaveFocus()
+  })
+})

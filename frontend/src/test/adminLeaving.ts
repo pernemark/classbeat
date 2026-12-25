@@ -88,16 +88,18 @@ export async function pressAndLeave(wait: Wait, press: Press, instead: () => Pro
   if (wait === WAITS[3]) await enterCode()
   const before = calls
   await instead()
+  const asking = screen.queryByRole('dialog') !== null
   if (wait === WAITS[0]) await session.give()
   if (wait === WAITS[1]) await first.give(reason(403, 'stepup_required'))
   if (wait === WAITS[3]) await check.give({ ok: true })
-  return { before, sent: () => calls }
+  return { before, asking, sent: () => calls }
 }
 
 /** Left meanwhile: not sent any more, and no code is asked for it. */
 export async function leaveDuring(wait: Wait, press: Press, instead?: () => Promise<void>) {
-  const { before, sent } = await pressAndLeave(wait, press, instead)
+  const { before, asking, sent } = await pressAndLeave(wait, press, instead)
   expect(before).toBe(wait === WAITS[0] ? 0 : 1)
+  expect(asking).toBe(false) // at once, also while a code is being checked
   expect(sent()).toBe(before)
   expect(screen.queryByRole('dialog')).toBeNull()
 }

@@ -133,7 +133,7 @@ describe('passkey option in the re-authentication prompt', () => {
     const api = routes({ flag, passkeys, grant })
     open(grant)
     const dialog = await screen.findByRole('dialog')
-    await within(dialog).findByLabelText('Password')
+    await within(dialog).findByLabelText('Current password')
     await waitFor(() => {
       expect(api.to('GET', '/api/auth/identities').length).toBeGreaterThan(0)
     })

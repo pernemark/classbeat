@@ -286,7 +286,7 @@ describe('account page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save password' }))
 
     const dialog = await screen.findByRole('dialog')
-    fireEvent.change(await within(dialog).findByLabelText('Password'), { target: { value: 'old password here' } })
+    fireEvent.change(await within(dialog).findByLabelText('Current password'), { target: { value: 'old password here' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save your new password' }))
 
     expect(await screen.findByText(/Password saved/)).toBeInTheDocument()

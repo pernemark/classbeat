@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../api/client'
 import type { Listener } from '../api/deadline'
-import { toast } from '../components/ui/toast'
-import { t as translate } from '../i18n/t'
+import { focusedControl, returnFocus } from '../lib/returnFocus'
 import { useRouter } from '../router/Router'
 import { ReauthPrompt, StepUpPrompt } from './GuardPrompts'
+import { forgetNotDone, sayNotDone } from './notDone'
 import { PromptLayer } from './PromptLayer'
 import { PromptCancelled, GuardContext, type Asked, type GuardValue } from './prompts'
 import { useSession } from './SessionContext'
@@ -22,13 +22,13 @@ interface Prompt {
   user: string | null
   resolve: () => void
   reject: (reason: unknown) => void
+  /** Gives the focus back: to `before`, which had it as the prompt opened, or else to what was pressed. */
+  onLeave: (before: HTMLElement | null) => void
   /** Resolves once it is over, however it ended. */
   settled: Promise<void>
 }
 
 const MAX_PROMPTS = 3
-const NOT_DONE = 'guard-not-done'
-const NOT_DONE_MS = 15_000
 
 function kindOf(error: unknown): Kind | null {
   if (!(error instanceof ApiError) || error.status !== 403) return null
@@ -91,7 +91,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     user.current = signedInAs
-    toast.dismiss(NOT_DONE) // it names something of the last user's
+    forgetNotDone() // it names something of the last user's
     sweep()
   }, [signedInAs, sweep])
 
@@ -100,6 +100,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
     return () => {
       unmounted.current = true
       if (open.current !== null) end(open.current, new PromptCancelled())
+      forgetNotDone()
     }
   }, [end])
 
@@ -107,13 +108,13 @@ export function GuardProvider({ children }: { children: ReactNode }) {
     async (asked, gone, task, listener = nobody) => {
       const from = moves.current
       const who = user.current
+      const pressed = focusedControl()
       let told = false
       const still = () => {
         const same = who === null || who === user.current
         if (!unmounted.current && from === moves.current && !gone() && same) return
         if (!told && !unmounted.current && same) {
-          const message = translate('guard.notDone', { action: translate(asked.text, asked.params) })
-          toast(message, { id: NOT_DONE, duration: NOT_DONE_MS })
+          sayNotDone(asked)
         }
         told = true
         throw new PromptCancelled()
@@ -121,7 +122,10 @@ export function GuardProvider({ children }: { children: ReactNode }) {
       const ask = (kind: Kind) => {
         const answer = new Promise<void>((resolve, reject) => {
           const settled = Promise.resolve().then(() => answer).catch(() => undefined)
-          const prompt: Prompt = { id: ++ids.current, kind, asked, still, user: who, resolve, reject, settled }
+          const onLeave = (before: HTMLElement | null) => {
+            returnFocus(before ?? pressed, open.current !== prompt) // still the open one: confirmed, and going on
+          }
+          const prompt: Prompt = { id: ++ids.current, kind, asked, still, user: who, resolve, reject, onLeave, settled }
           open.current = prompt
           setPending(prompt)
         })
@@ -176,7 +180,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
     <GuardContext.Provider value={value}>
       {children}
       {pending ? (
-        <PromptLayer key={pending.id} labelledBy="prompt-title" describedBy="prompt-what">
+        <PromptLayer key={pending.id} labelledBy="prompt-title" describedBy="prompt-what" onLeave={pending.onLeave}>
           <Body asked={pending.asked} onDone={(ok, failure) => void finish(pending, ok, failure)} />
         </PromptLayer>
       ) : null}

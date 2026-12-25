@@ -157,6 +157,7 @@ const da: Catalogue = {
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Bekræft, at det er dig',
   'guard.reauthIntro': 'Du har valgt dette: {action}. Det kræver et nyligt login, så bekræft, at det er dig.',
+  'guard.password': 'Nuværende adgangskode',
   'guard.code': 'Kode fra godkendelsesappen eller gendannelseskode',
   'guard.confirmPassword': 'Bekræft med adgangskode',
   'guard.confirmCode': 'Bekræft med kode',
@@ -165,7 +166,7 @@ const da: Catalogue = {
   'guard.oidcPassword': 'Bekræft med {providers}: log ind dér inden for de seneste 5 minutter. Din adgangskode virker altid.',
   'guard.stepUpTitle': 'Skriv en tofaktorkode',
   'guard.stepUpIntro': 'Du har valgt dette: {action}. Det kræver en kode fra din godkendelsesapp eller en gendannelseskode.',
-  'guard.notDone': 'Ikke gjort: {action}. Siden eller dialogen blev lukket inden, og intet blev ændret.',
+  'guard.notDone': 'Ikke gennemført denne gang, fordi siden eller dialogen blev lukket inden: {action}.',
   'guard.do.email': 'Skift din mail til {email}',
   'guard.do.password': 'Gem din nye adgangskode',
   'guard.do.delete': 'Slet kontoen {email}',

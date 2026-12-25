@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { keepTabInside, lockPageBehind } from '../lib/modalLock'
+import { focusedControl, returnFocus } from '../lib/returnFocus'
+
+const giveBack = (before: HTMLElement | null) => {
+  returnFocus(before, true)
+}
 
 /**
  * Where a guard prompt (recent authentication, step-up) is shown: a layer of its own at the end of
@@ -12,30 +17,27 @@ import { keepTabInside, lockPageBehind } from '../lib/modalLock'
 export function PromptLayer({
   labelledBy,
   describedBy,
+  onLeave = giveBack,
   children,
 }: {
   labelledBy: string
   describedBy?: string
+  /** Returns the focus; `before`: what had it when the prompt opened. The same function while it is open. */
+  onLeave?: (before: HTMLElement | null) => void
   children: ReactNode
 }) {
   const [node, setNode] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (node === null) return undefined
-    const before = document.activeElement
+    const before = focusedControl()
     const unlock = lockPageBehind(node)
     node.querySelector<HTMLElement>('[role="dialog"]')?.focus()
     return () => {
       unlock()
-      const back = before instanceof HTMLElement && before !== document.body && before.isConnected ? before : null
-      back?.focus()
-      if (back !== null && document.activeElement === back) return
-      // The control was busy (disabled) and lost focus: a dialog still open below takes it, so Tab
-      // stays inside that dialog.
-      const below = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].filter((el) => !node.contains(el))
-      below.at(-1)?.focus()
+      onLeave(before)
     }
-  }, [node])
+  }, [node, onLeave])
 
   return createPortal(
     <div ref={setNode} className="overlay z-60">

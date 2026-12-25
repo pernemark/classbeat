@@ -1,10 +1,9 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { toast } from '../components/ui/toast'
 import { SIGNED_IN, json, reason } from '../test/fakeApi'
 import { BASE, WAITS, anotherPage, pressAnd, prompt, type Asking, type Wait } from '../test/guardLeaving'
 import { setWidth } from '../test/layout'
-import { open, settle } from '../test/openApp'
+import { open, pass, settle } from '../test/openApp'
 import { CREATION_OPTIONS, credential, installPasskeys, uninstallPasskeys } from '../test/passkeyMock'
 
 // Every action that can ask for a confirmation (#1696): the prompt names it, and it is over once the user has
@@ -20,7 +19,6 @@ beforeEach(() => {
   goToProvider.mockClear()
 })
 afterEach(() => {
-  toast.dismiss('guard-not-done')
   uninstallPasskeys()
   vi.useRealTimers()
 })
@@ -412,7 +410,7 @@ const CALLERS: Record<string, Caller> = {
 
 const names = Object.keys(CALLERS)
 const caller = (name: string) => CALLERS[name] as Caller
-const notDone = (words: string) => `Not done: ${words}. The page or dialog closed first, and nothing was changed.`
+const notDone = (words: string) => `Not carried out this time, because the page or dialog closed first: ${words}.`
 
 /** Not sent (again), no prompt, and the user is told. */
 async function expectOver(asking: Caller, wait: Wait, leave: () => Promise<void>) {
@@ -422,6 +420,7 @@ async function expectOver(asking: Caller, wait: Wait, leave: () => Promise<void>
   expect(shown !== null).toBe(at > 1)
   expect(sent()).toBe(1) // the first one, which may need no confirmation, goes out all the same
   expect(prompt(asking.asks)).toBeNull()
+  await pass(150)
   expect(screen.getByText(notDone(asking.words))).toBeInTheDocument()
   expect(goToProvider).not.toHaveBeenCalled()
 }
@@ -456,6 +455,7 @@ describe('the prompt says what is confirmed', () => {
     expect(buttons).toBe(1)
     expect(sent()).toBe(2)
     expect(prompt(asking.asks)).toBeNull()
+    await pass(150)
     expect(screen.queryByText(notDone(asking.words))).toBeNull()
   })
 })
@@ -524,7 +524,7 @@ describe('what an action leaves behind', () => {
       'POST /api/auth/passkeys/register/finish': { ok: true },
     })
     await press('Add a passkey')
-    fireEvent.change(within(prompt() as HTMLElement).getByLabelText('Password'), { target: { value: 'pw' } })
+    fireEvent.change(within(prompt() as HTMLElement).getByLabelText('Current password'), { target: { value: 'pw' } })
     fireEvent.click(within(prompt() as HTMLElement).getByRole('button', { name: 'Add a passkey' }))
     await settle()
     expect(fake.create).toHaveBeenCalledTimes(1)
