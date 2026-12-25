@@ -1,13 +1,11 @@
 import { ArrowRight, Shuffle } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { createInterpretJob } from '../../api/interpret'
 import { useLocale, useT } from '../../i18n/I18n'
-import { forgetExample } from '../../lib/exampleHandoff'
 import { AUTO_CYCLING, chooseSport, followText } from '../../lib/sportHint'
 import { newIdempotencyKey } from '../../lib/submittedInput'
 import { MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
-import { exampleKey, type ExampleSlug } from '../../publicSite/examples'
 import { Link, useQuery, useRouter } from '../../router/Router'
 import { Notice, useAction } from '../forms'
 import { createError } from '../newclass/createError'
@@ -19,6 +17,8 @@ import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { BriefFrame, BRIEF_AREA } from './BriefFrame'
 import { composerInput, initialDraft, keptFromRequest, type ComposerRequest, type Sport } from './composerModel'
+import { FrontPageNote } from './FrontPageNote'
+import { handedText, useHanded, type Handed } from './handed'
 import { MusicAsk } from './MusicAsk'
 import { MusicTagRow } from './MusicTagRow'
 import { PlanNotes } from './PlanNotes'
@@ -40,7 +40,7 @@ import { pickSurprise } from './surprise'
  * `interpret_request` job and goes to the class. Nothing here is required but the words. The flag off keeps
  * `StartScreen`.
  */
-export function ComposerScreen({ source, example = null }: { source: ReadySource; example?: ExampleSlug | null }) {
+export function ComposerScreen({ source, handed = null }: { source: ReadySource; handed?: Handed | null }) {
   const t = useT()
   const { locale } = useLocale()
   const { navigate } = useRouter()
@@ -51,13 +51,13 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
     () => source.playlists.map((p) => ({ id: p.spotifyPlaylistId, name: p.name })),
     [source.playlists],
   )
-  // A request kept for `from` (the "Try again" hand-off) wins over an example, which then stays kept for a day.
+  // A request kept for `from` (the "Try again" hand-off) wins over what another page handed over, which then stays kept for its day.
   const kept = useMemo(() => (from === null ? null : recallRequest(from)), [from])
-  const usedExample = kept === null ? example : null
+  const used = kept === null ? handed : null
   const [draft] = useState(() =>
     initialDraft({
       kept,
-      exampleWords: usedExample === null ? null : t(exampleKey(usedExample, 'prompt')),
+      handedWords: handedText(t, used),
       offered,
       noMusicOffered: true, // "No music" is always a choice (#1543); running drops it below
     }),
@@ -75,17 +75,14 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
   const tags = forSport(picked, running)
   const noMusicOffered = !running
   const promptRef = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    if (usedExample === null) return
-    forgetExample()
-    promptRef.current?.focus()
-  }, [usedExample])
   // One key per distinct request: a repeated click or a retry after a lost answer returns the same job.
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const spotify = spotifyConnectionId(source.songs)
   // Songs need Spotify, but the composer asks about the music after the sketch (ADR 0038 amendment of
   // 2026-11-24): a request with the music left open is not blocked, it only says so. Attached playlists still are.
   const { gate, songsLater } = composerSpotifyGate(source.songs, source.swedebeat, tags, running)
+
+  useHanded(used, promptRef, gate?.blocking === true)
 
   const start = (text: string) => {
     const words = text.trim()
@@ -175,6 +172,7 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
               }}
             />
           </BriefFrame>
+          <FrontPageNote handed={used} words={request} box={promptRef} onClear={() => { typed('') }} />
           <ReadWords sketch={sketch} edit={edit} maxMinutes={maxMinutes} />
           <div className="flex min-w-0 flex-col gap-2">
             <MusicTagRow

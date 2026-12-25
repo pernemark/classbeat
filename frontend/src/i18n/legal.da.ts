@@ -9,7 +9,7 @@ export const legalDa: Catalogue = {
   'cookies.more': 'Mere i {privacy}.',
   'legal.inline.privacy': 'privatlivspolitikken',
   'legal.inline.terms': 'brugsvilkårene',
-  'legal.updated': 'Senest opdateret 7. november 2026.',
+  'legal.updated': 'Senest opdateret 25. december 2026.',
   'legal.contactEmail': 'support@classbeat.eu',
   'legal.controller.title': 'Hvem der er ansvarlig',
   'legal.controller.note':
@@ -96,6 +96,8 @@ export const legalDa: Catalogue = {
     'Sikkerhedstjekket kører i en ramme fra challenges.cloudflare.com og kan bruge cookies eller lokal lagring dér, kun til tjekket; classbeat sætter ingen til det.',
   'privacy.cookies.p5':
     'Når du åbner linket til et eksempelhold (Lav et hold som dette), gemmer vi eksemplets korte navn (classbeat.example) i din browser i op til 24 timer. På den måde kan anmodningen stadig udfyldes, efter at du har logget ind, oprettet dig eller tilsluttet MOWL. Den fjernes, så snart holdskærmen har brugt den.',
+  'privacy.cookies.p6':
+    'Når du skriver et hold på forsiden og derefter åbner login eller oprettelse, eller skifter sprog der, eller viser dig at være logget ind allerede, gemmer vi dine ord (classbeat.words) i din browser, så de står i feltet, når du starter dit hold. Det gør vi også, når siden må indlæses igen, fordi en del af den ikke nåede frem. De kan bruges i 24 timer. Derefter bruges de aldrig, og de fjernes, næste gang webstedet åbnes i den browser; indtil da ligger de der stadig. De sendes ikke til os, før du selv starter et hold. De fjernes, når holdskærmen har brugt dem, når du logger ud, når du sletter din konto, og når du sletter dem på forsiden. Efter et sprogskift, eller sådan en genindlæsning, sættes de tilbage i feltet, eller viger for det, du allerede har skrevet på den nye side, og gemmes ikke længere. Hvis den nye side ikke åbner inden for et minut, venter de som andre gemte ord: i 24 timer, og forsiden siger det og lader dig slette dem, og de erstatter ord, der er gemt tidligere. Ellers bliver de tidligere ord, som de var. Et mærke uden dine ord (classbeat.words-language) viser i den fane, at skiftet er i gang. Slet dem, før du går, hvis du bruger en delt computer.',
 
   'privacy.retention.title': 'Hvor længe vi gemmer det',
   'privacy.retention.li1':

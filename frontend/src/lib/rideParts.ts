@@ -4,12 +4,11 @@ import type { Clause, Topic } from './rideClause'
 import { counter } from './rideCount'
 import { countsUnnamed } from './rideGroup'
 import { kindOf, PART_KINDS } from './rideKnown'
+import { MAX_COUNT } from './rideLimits'
 import type { Mentions } from './ridePlaces'
 import type { Place } from './rideTokens'
 import type { Count } from './rideRead'
 import * as w from './rideWords'
-
-export const MAX_COUNT: Record<w.PartKind, number> = { climbs: 10, sprints: 20, intervals: 20 }
 
 /** "sprint finish", "spurt på slutet", "sprint at the end". */
 const atTheEnd = (list: string[], i: number) => list.slice(i + 1, i + 4).some((token) => w.END_WORDS.has(token))

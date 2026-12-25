@@ -9,7 +9,7 @@ export const legalSv: Catalogue = {
   'cookies.more': 'Mer i {privacy}.',
   'legal.inline.privacy': 'integritetspolicyn',
   'legal.inline.terms': 'användarvillkoren',
-  'legal.updated': 'Senast uppdaterad 7 november 2026.',
+  'legal.updated': 'Senast uppdaterad 25 december 2026.',
   'legal.contactEmail': 'support@classbeat.eu',
   'legal.controller.title': 'Vem som ansvarar',
   'legal.controller.note':
@@ -96,6 +96,8 @@ export const legalSv: Catalogue = {
     'Säkerhetskontrollen körs i en ram från challenges.cloudflare.com och kan använda cookies eller lokal lagring där, bara för kontrollen; classbeat sätter inga för den.',
   'privacy.cookies.p5':
     'När du öppnar länken till ett exempelpass (Skapa ett pass som det här) sparar vi exemplets korta namn (classbeat.example) i din webbläsare i högst 24 timmar. På så sätt kan begäran fyllas i även efter att du har loggat in, registrerat dig eller anslutit MOWL. Den tas bort så fort passskärmen har använt den.',
+  'privacy.cookies.p6':
+    'När du skriver ett pass på förstasidan och sedan öppnar inloggningen eller registreringen, eller byter språk där, eller visar dig vara inloggad redan, sparar vi dina ord (classbeat.words) i din webbläsare, så att de finns i rutan när du startar passet. Det gör vi också när sidan måste laddas om för att en del av den inte kom fram. De kan användas i 24 timmar. Därefter används de aldrig, och de tas bort nästa gång webbplatsen öppnas i den webbläsaren; fram till dess finns de kvar där. De skickas inte till oss förrän du själv startar ett pass. De tas bort när passskärmen har använt dem, när du loggar ut, när du raderar ditt konto och när du tar bort dem på förstasidan. Efter ett språkbyte, eller en sådan omladdning, läggs de tillbaka i rutan, eller ger plats för det du redan har skrivit på den nya sidan, och sparas inte längre. Om den nya sidan inte öppnas inom en minut väntar de som andra sparade ord: i 24 timmar, och förstasidan säger det och låter dig ta bort dem, och de ersätter ord som sparats tidigare. Annars är de tidigare orden kvar som de var. En markering utan dina ord (classbeat.words-language) visar i den fliken att bytet pågår. Ta bort dem innan du går om du använder en delad dator.',
 
   'privacy.retention.title': 'Hur länge vi sparar det',
   'privacy.retention.li1':

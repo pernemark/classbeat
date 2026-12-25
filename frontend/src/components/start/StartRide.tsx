@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { TFunction } from '../../i18n/t'
+import { cn } from '../../lib/cn'
 import { rideShape } from '../../lib/rideShape'
 import { isFaintZone, zoneFill } from '../classes/zoneClasses'
 import { RideDrawing } from '../ride/RideDrawing'
@@ -48,7 +49,18 @@ function useSettled(words: string, text: string): string {
  * outline, called a rough shape; with no words, an example that says it is one. It is a picture of the
  * words and no part of the request.
  */
-export function StartRide({ sketch, edit, maxMinutes }: { sketch: Sketched | null; edit: WordsEdit; maxMinutes: number | null }) {
+export function StartRide({
+  sketch,
+  edit,
+  maxMinutes,
+  fill = false,
+}: {
+  sketch: Sketched | null
+  edit: WordsEdit
+  maxMinutes: number | null
+  /** The front page (#1663): as wide as the page and as tall as its place, the words kept to the content width. */
+  fill?: boolean
+}) {
   const t = useT()
   const profile = sketch?.ride.profile ?? EXAMPLE
   const steps = useMorph(profile)
@@ -57,7 +69,7 @@ export function StartRide({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
   const heard = useSettled(sketch?.words ?? '', spoken)
   const over = sketch?.ride.over ?? null
   return (
-    <section className="-mx-4 flex flex-col gap-1.5 sm:mx-0" data-testid="start-ride">
+    <section className={cn('flex flex-col gap-1.5', fill ? 'flex-1' : '-mx-4 sm:mx-0')} data-testid="start-ride">
       {over === null ? null : (
         <p className="m-0 flex flex-wrap items-center gap-2 px-4 text-[0.9375rem] text-text sm:px-0" data-testid="over-plan">
           {t('start.ride.over', { minutes: over })}
@@ -77,11 +89,16 @@ export function StartRide({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
         aria-label={sketch === null ? t('start.sketch.aria') : spoken}
         viewBox="0 0 200 56"
         preserveAspectRatio="none"
-        className="@container block h-28 w-full bg-ride-ground sm:rounded-md"
+        className={cn('@container block w-full bg-ride-ground', fill ? 'shrink-0 grow basis-24' : 'h-28 sm:rounded-md')}
       >
         <RideDrawing shape={shape} dashed fill={(i) => zoneFill(steps[i]?.zone ?? 1)} faint={(i) => isFaintZone(steps[i]?.zone ?? 1)} />
       </svg>
-      <p className="m-0 flex flex-wrap items-baseline gap-x-2 px-4 text-[0.875rem] text-muted sm:px-0">
+      <p
+        className={cn(
+          'm-0 flex flex-wrap items-baseline gap-x-2 px-4 text-[0.875rem] text-muted',
+          fill ? 'mx-auto w-full max-w-5xl' : 'sm:px-0',
+        )}
+      >
         {sketch === null ? (
           t('start.ride.example')
         ) : (

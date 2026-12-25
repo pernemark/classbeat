@@ -3,9 +3,9 @@ import { randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { BUDGET_BYTES, checkBundle, firstLoadScripts, serverRendererIn } from '../scripts/bundle-size.ts'
+import { BUDGET_BYTES, checkBundle, firstLoadScripts, readerIn, serverRendererIn } from '../scripts/bundle-size.ts'
 
-// The first-load JavaScript budget (ADR 0013 section 11): 250 kB gzip. The check runs on the Vite
+// The first-load JavaScript budget (ADR 0013 section 11): 237.5 kB gzip. The check runs on the Vite
 // build in the `frontend` job (`npm run check:bundle`); here its rules run on small fixtures.
 
 const HTML = `<!doctype html><html><head>
@@ -44,8 +44,8 @@ describe('first-load scripts', () => {
 })
 
 describe('the budget', () => {
-  it('is 250 kB gzip', () => {
-    expect(BUDGET_BYTES).toBe(250_000)
+  it('is 237.5 kB gzip: 229.5 kB as measured for #1663, and 8 kB', () => {
+    expect(BUDGET_BYTES).toBe(237_500)
   })
 
   it('passes below it and counts every first-load file', () => {
@@ -70,6 +70,30 @@ describe('the budget', () => {
 
   it('fails closed when index.html names no bundled script', () => {
     expect(() => checkBundle(dist({}, '<html><body></body></html>'))).toThrow(/no bundled script/)
+  })
+})
+
+describe('the reader of the words (#1663)', () => {
+  const base = { 'theme-init.js': 1, 'assets/index-abc.js': 1000, 'assets/vendor-def.js': 1000 }
+  const put = (dir: string, name: string) => {
+    writeFileSync(join(dir, 'assets', name), 'const r=new Set(["löpband"])')
+  }
+
+  it('may be one chunk that is loaded later', () => {
+    const dir = dist(base)
+    put(dir, 'rideReader-x.js')
+    expect(readerIn(dir)).toEqual(['assets/rideReader-x.js'])
+    expect(checkBundle(dir).ok).toBe(true)
+  })
+
+  it('fails the check in the first load, and in two copies', () => {
+    const early = dist(base)
+    put(early, 'index-abc.js')
+    expect(checkBundle(early).ok).toBe(false)
+    const twice = dist(base)
+    put(twice, 'rideReader-x.js')
+    put(twice, 'NewClassPage-x.js')
+    expect(checkBundle(twice).ok).toBe(false)
   })
 })
 

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { sessionWrite } from '../api/sessionWrites'
+import { keepWords, recallWords } from '../lib/waitingWords'
 import { SIGNED_IN, reason, type Handler } from '../test/fakeApi'
 import { firstThen, later, lost, open, pass, press, settle } from '../test/openApp'
 
@@ -45,6 +46,52 @@ afterEach(async () => {
   await sessionWrite('in', () => Promise.resolve()) // drops what a test left open
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+describe("the front page's words (#1663)", () => {
+  afterEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('go when a deletion without an answer has left the browser signed out, and stay while the account is there', async () => {
+    keepWords('two climbs')
+    const answer = later()
+    await show(answer.handler)
+    await remove()
+    await pass(ANSWER_TIMEOUT_MS)
+    await settle()
+    expect(recallWords()).toBe('two climbs')
+    session = ANON
+    await press('Check again')
+    expect(box()).toHaveTextContent('That happens when an account is deleted')
+    expect(recallWords()).toBeNull()
+  })
+
+  it('go when the browser is found signed out by another read, with the deletion still in doubt', async () => {
+    keepWords('two climbs')
+    await show(later().handler, { 'POST /api/auth/logout-all': () => reason(401, 'not_authenticated') })
+    await remove()
+    await pass(ANSWER_TIMEOUT_MS)
+    await settle()
+    expect(recallWords()).toBe('two climbs')
+    session = ANON
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Sign-in and security' }), { button: 0 })
+    await settle()
+    await press('Sign out everywhere')
+    expect(recallWords()).toBeNull()
+  })
+
+  it('go when a second try finds nobody signed in', async () => {
+    keepWords('two climbs')
+    await show(firstThen(lost, () => {
+      session = ANON
+      return reason(401, 'not_authenticated')
+    }))
+    await remove()
+    expect(recallWords()).toBe('two climbs')
+    await remove()
+    expect(recallWords()).toBeNull()
+  })
 })
 
 describe('while the answer can still come', () => {

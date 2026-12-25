@@ -1,6 +1,6 @@
 /*
- * The Landing's first screen (ADR 0043 section 2): words on plain ground, then the example ride,
- * which takes the rest of the screen. The page's main runs the full width here, so that the ride
+ * The Landing's first screen (ADR 0043 sections 2 and 6): the box on plain ground, then the ride
+ * it draws, which takes the rest of the screen. The page's main runs the full width here, so that the ride
  * leaves it on both sides; everything else on the page keeps the content width.
  */
 .app-main:has(.hero) {
@@ -21,7 +21,8 @@
  * As tall as the screen under the header (`svh`: the browser toolbar counts; `100vh` where it is
  * unknown), so that the ride ends where the screen does. The header is one row (61 px); on a narrow
  * phone two (issue 1272, at most 113 px). A first-visit cookie notice on a phone takes its height
- * (`--cb-notice-h`, 0 without it) off. The words never shrink, and the ride keeps at least 4rem.
+ * (`--cb-notice-h`, 0 without it) off. The words never shrink, and the ride keeps its least
+ * height (`StartRide`): what is read under the box takes from the ride, not from the button's place.
  */
 .hero {
   --hero-chrome: 4rem;
@@ -32,12 +33,15 @@
   min-height: clamp(calc(25rem - var(--cb-notice-h)), calc(100svh - var(--hero-chrome) - var(--cb-notice-h)), 56rem);
   padding-top: var(--cb-space-7);
 }
-.hero__text .badge {
-  margin-bottom: 0;
+/* Smaller than other pages' titles: the box is what the page is about. One line on a wide screen. */
+.hero h1.hero__title {
+  font-size: clamp(2.25rem, 5vw, 4rem);
 }
 .hero__ride {
-  position: relative;
-  flex: 1 0 4rem;
+  position: relative; /* the takeover gate's own check moves the ride with `left` */
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (max-width: 40rem) {

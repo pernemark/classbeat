@@ -3,6 +3,7 @@ import { AccountLocale } from './auth/AccountLocale'
 import { GuardProvider } from './auth/GuardProvider'
 import { SessionProvider, useSession } from './auth/SessionContext'
 import { Banner } from './components/Banner'
+import { ChunkBoundary } from './components/ChunkBoundary'
 import { CookieNotice } from './components/CookieNotice'
 import { Card } from './components/forms'
 import { RequireAuth } from './components/RequireAuth'
@@ -198,9 +199,11 @@ export function App({ initialLocation }: { initialLocation?: Location }) {
         <GuardProvider>
           <Banner />
           <AppShell>
-            <Suspense fallback={<LoadingCard />}>
-              <Routes />
-            </Suspense>
+            <ChunkBoundary>
+              <Suspense fallback={<LoadingCard />}>
+                <Routes />
+              </Suspense>
+            </ChunkBoundary>
           </AppShell>
           <CookieNotice />
           <Toaster />

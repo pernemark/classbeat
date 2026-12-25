@@ -3,6 +3,7 @@ import { logout, logoutAll } from '../api/auth'
 import { sessionMark } from '../api/sessionWrites'
 import { useWrite } from '../hooks/useWrite'
 import { forgetExample } from '../lib/exampleHandoff'
+import { forgetWords } from '../lib/waitingWords'
 import { useRouter } from '../router/Router'
 import { useSession } from './SessionContext'
 import { useSessionLook, type Look } from './useSessionLook'
@@ -52,8 +53,9 @@ export function useSignOutFlow() {
         const first = now.gone === 'no'
         if (now.gone !== 'everywhere') now.gone = how
         if (!first) return
-        // A kept example slug belongs to the browser, not the account: the next person must not inherit it.
+        // What was kept for the start page belongs to the browser, not the account: the next person must not inherit it.
         forgetExample()
+        forgetWords()
         ended()
         navigate('/signin')
       }

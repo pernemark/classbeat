@@ -28,7 +28,7 @@ describe('LandingHero', () => {
       </I18nProvider>,
     )
     expect(out).not.toContain('style=')
-    for (const cls of ['hero__text', 'hero__title', 'hero__lead', 'hero__ride', 'badge', 'ride-outline']) expect(out).toContain(cls)
+    for (const cls of ['hero__text', 'hero__title', 'hero__lead', 'hero__ride', 'ride-outline']) expect(out).toContain(cls)
     expect(out.match(/href="[^"]*signup"/g)).toHaveLength(1)
   })
 })

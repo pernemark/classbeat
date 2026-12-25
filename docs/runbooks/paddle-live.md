@@ -111,7 +111,9 @@ These are in "Waiting for the owner" in [status.md](../status.md):
 
 - **Site-wide caps** ([signup-controls.md](../plans/signup-controls.md), gap 3): there is no daily cap on
   new accounts and no global model-cost cap. Decide the numbers (and the user-facing refusal in en, sv
-  and da) **before** `CLASSBEAT_PUBLIC_SIGNUP` is turned on, which is separate from billing.
+  and da) **before** `CLASSBEAT_PUBLIC_SIGNUP` is turned on, which is separate from billing. The front
+  page's button and line say that an invite is needed whatever the mode is: change `landing.box.join` and
+  `landing.box.note` (en, sv, da) in that same release ([signup-controls.md](../plans/signup-controls.md)).
 - **Refund and chargeback policy.** Until decided, refund and chargeback notifications are logged as
   ignored with a reason and never end a subscription.
 - **Legal text** (controller name, address, the four drafts) and, for the privacy text, how long an

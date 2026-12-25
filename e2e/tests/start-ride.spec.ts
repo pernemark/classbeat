@@ -1,60 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CODES } from './lang-url-helpers'
+import { canned } from './start-canned'
 
 // #1662, ADR 0043 section 5: the ride draws itself under the form of /classes/new. The API is answered by
 // the browser, as in class-ride.spec.ts: the page, its styles and its languages are the real ones. jsdom
 // has no layout, no native undo and no frames, so only a browser can tell.
 
 const PHONE = { width: 390, height: 844 }
-const T = '2026-12-22T10:00:00Z'
 
 const WORDS: Record<string, string> = {
   en: '45 minutes with sprints and two climbs, hard',
   sv: '45 minuter med sprintar och två klättringar, hårt',
   da: 'Et hold på 45 minutter med sprints og to stigninger, hårdt',
-}
-
-/** The signed-in instructor's start page; returns the bodies of what was sent. */
-async function canned(page: Page, composer: boolean): Promise<unknown[]> {
-  const sent: unknown[] = []
-  const connection = (id: string, provider: string) => ({ id, provider, status: 'connected', last_error: null, connected_at: T, last_used_at: null })
-  const answers: Record<string, unknown> = {
-    '/api/auth/session': {
-      authenticated: true, csrf_token: 'c', user: { id: 'u1', email: 'ann@example.test', role: 'user' },
-      session: { id: 's1', expires_at: '2100-01-01T00:00:00Z', recent_auth: true, mfa: false, stepup: false, admin_pending_mfa: false },
-    },
-    '/api/connections': {
-      connections: [connection('c0000000-0000-4000-8000-000000000001', 'mowl'), connection('c0000000-0000-4000-8000-000000000002', 'spotify')],
-      composer_flow: composer,
-    },
-    '/api/connections/spotify': {
-      status: 'connected', last_error: null, last_error_message: null, callback_url: 'http://127.0.0.1/oauth/spotify/callback',
-      pool_consent: true, consent_version: 3, consent_text: 'x',
-    },
-    '/api/music/mowl-playlists': { playlists: [{ spotify_playlist_id: 'AbCdEfGhIjKlMnOpQrStU0', name: 'Hill climbs' }] },
-    '/api/account/plan': {
-      plan: 'instructor', name: 'Individual', quality: 'better', source: null, ends_at: null,
-      limits: { classes_per_month: 9, revisions_per_class: 10, concurrent_jobs: 2, max_class_minutes: 75 },
-      gates: { games: true, races: true, ftp_tests: true }, classes_held: 4, period_end: '2100-01-01T00:00:00Z', cost_share: 0.2, features: [], trial: null,
-    },
-    '/api/external-operations': { operations: [] },
-    '/api/settings/public': { banner: null, signup_mode: 'invite', support_address: 'support@example.test' },
-  }
-  await page.route(
-    (url) => url.pathname.startsWith('/api/'),
-    async (route) => {
-      const request = route.request()
-      const { pathname } = new URL(request.url())
-      if (request.method() === 'POST') {
-        sent.push(request.postDataJSON())
-        await route.fulfill({ status: 409, json: { detail: { reason: 'class_busy' } } })
-        return
-      }
-      const body = answers[pathname]
-      await route.fulfill(body === undefined ? { status: 404, json: { detail: { reason: 'not_found' } } } : { json: body })
-    },
-  )
-  return sent
 }
 
 const box = (page: Page) => page.locator('form textarea')
