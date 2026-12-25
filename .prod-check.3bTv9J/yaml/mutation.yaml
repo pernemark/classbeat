@@ -1,5 +1,0 @@
-services:
-  worker:
-    extends:
-      file: other.yaml
-      service: web
