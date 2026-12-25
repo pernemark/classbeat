@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { getPlayerConsent, withdrawPlayerConsent } from '../../api/playerConsent'
 import { date } from '../../i18n/format'
 import { useT } from '../../i18n/I18n'
-import { Notice, Section, useAction } from '../forms'
+import { Notice, Section } from '../forms'
 import { Button } from '../ui/button'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
+import { WriteUnknown } from '../WriteUnknown'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useRead } from '../../hooks/useRead'
 
 /**
@@ -16,16 +18,18 @@ import { useRead } from '../../hooks/useRead'
 export function PlayerConsent() {
   const t = useT()
   const read = useRead(getPlayerConsent)
-  const { data: consent, failure, reading, retry, reload } = read
+  const { data: consent, failure, reading, retry, reload, replace } = read
   const [done, setDone] = useState(false)
-  const action = useAction()
+  const action = useCheckedWrite({ read: getPlayerConsent, show: replace })
 
   const withdraw = () => {
     setDone(false)
-    void action.run(async () => {
-      await withdrawPlayerConsent()
-      await reload()
-      setDone(true)
+    void action.send(withdrawPlayerConsent, {
+      went: (seen) => seen.consentAt === null,
+      done: async (_answer, seen) => {
+        if (seen === null) await reload()
+        setDone(true)
+      },
     })
   }
 
@@ -45,7 +49,9 @@ export function PlayerConsent() {
           : t('player.consent.none')}
       </p>
       <ReadStale read={read} />
-      {done ? <Notice kind="success">{t('player.consent.withdrawn')}</Notice> : null}
+      <WriteUnknown write={action}>
+        {done ? <Notice kind="success">{t('player.consent.withdrawn')}</Notice> : null}
+      </WriteUnknown>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {consent.consentAt !== null ? (
         <>

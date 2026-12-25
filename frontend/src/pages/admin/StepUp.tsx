@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { stepUp } from '../../api/mfa'
 import { adminError } from '../../api/admin'
 import { ApiError } from '../../api/client'
-import { OutcomeUnknownError } from '../../api/deadline'
+import { OutcomeUnknownError, SupersededError } from '../../api/deadline'
 import { PromptCancelled } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
 import { UnknownOutcome } from '../../components/account/UnknownOutcome'
@@ -155,6 +155,8 @@ function StepUpDialog({
           return
         }
         setBusy(false)
+        setUnknown(false)
+        if (caught instanceof SupersededError) return // the page is about a newer sign-in or sign-out
         if (caught instanceof ApiError && caught.status === 401) {
           onDone('cancelled')
           ended() // the session is gone: the page asks the admin to sign in again

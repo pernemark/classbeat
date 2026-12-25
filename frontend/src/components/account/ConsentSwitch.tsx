@@ -1,11 +1,13 @@
 import { useId, useState } from 'react'
-import { giveSpotifyConsent, revokeSpotifyConsent, type SpotifyStatus } from '../../api/spotify'
+import { getSpotifyStatus, giveSpotifyConsent, revokeSpotifyConsent, type SpotifyStatus } from '../../api/spotify'
 import { useGuard } from '../../auth/prompts'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useT } from '../../i18n/I18n'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Details } from '../ui/details'
 import { Switch } from '../ui/switch'
+import { WriteUnknown } from '../WriteUnknown'
 
 /**
  * The working-playlist consent (ADR 0009 section 9) as a switch. The exact sentence the server
@@ -17,18 +19,21 @@ import { Switch } from '../ui/switch'
 export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; onChanged: () => Promise<void> }) {
   const t = useT()
   const guard = useGuard()
-  const action = useAction()
+  const action = useCheckedWrite({ read: getSpotifyStatus })
   const id = useId()
   const [confirming, setConfirming] = useState(false)
   const [note, setNote] = useState<string | null>(null)
 
-  const run = (task: () => Promise<void>, done: string) => {
+  const save = (wanted: boolean) => {
     setNote(null)
     setConfirming(false)
-    void action.run(async () => {
-      await guard(task)
-      await onChanged()
-      setNote(done)
+    const task = wanted ? giveSpotifyConsent : revokeSpotifyConsent
+    void action.send((listener) => guard(() => task(listener)), {
+      went: (seen) => seen?.poolConsent === wanted,
+      done: async () => {
+        await onChanged()
+        setNote(t(wanted ? 'consent.given' : 'consent.withdrawn'))
+      },
     })
   }
 
@@ -37,7 +42,7 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
       <blockquote data-testid="spotify-consent-text" className="m-0 border-l-4 border-line pl-4 text-text">
         {status.consentText}
       </blockquote>
-      {note ? <Notice kind="success">{note}</Notice> : null}
+      <WriteUnknown write={action}>{note ? <Notice kind="success">{note}</Notice> : null}</WriteUnknown>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <div className="flex items-center gap-3">
         <Switch
@@ -45,7 +50,7 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
           checked={status.poolConsent}
           disabled={action.busy || confirming}
           onCheckedChange={(on) => {
-            if (on) run(giveSpotifyConsent, t('consent.given'))
+            if (on) save(true)
             else setConfirming(true)
           }}
         />
@@ -66,7 +71,7 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
             <Button
               disabled={action.busy}
               onClick={() => {
-                run(revokeSpotifyConsent, t('consent.withdrawn'))
+                save(false)
               }}
             >
               {t('consent.yesRevoke')}

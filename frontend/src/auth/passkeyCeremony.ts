@@ -7,7 +7,6 @@ import {
   signinFinish,
   signinStart,
   type CredentialJson,
-  type Passkey,
 } from '../api/passkeys'
 import type { Listener } from '../api/deadline'
 import type { SignedIn } from '../api/signedIn'
@@ -25,10 +24,10 @@ import {
 // The browser's dialog is the only place a user proves anything; a cancel is a PasskeyCancelled.
 
 /** Adds a passkey to the signed-in account. Run it through `guard()`: it needs recent auth and step-up. */
-export async function registerPasskey(label: string | undefined): Promise<Passkey> {
+export async function registerPasskey(label: string | undefined, listener: Listener): Promise<void> {
   const options = await registerStart()
   const created = await createCredential(options)
-  const passkey = await registerFinish(created.json, label)
+  await registerFinish(created.json, label, listener)
   const rp = options.rp as { id?: string } | undefined
   const user = options.user as { id?: string; name?: string; displayName?: string } | undefined
   if (rp?.id && user?.id && user.name) {
@@ -40,7 +39,6 @@ export async function registerPasskey(label: string | undefined): Promise<Passke
       displayName: user.displayName ?? user.name,
     })
   }
-  return passkey
 }
 
 export interface SignInOutcome extends SignedIn {
