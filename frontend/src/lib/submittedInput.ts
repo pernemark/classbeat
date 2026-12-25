@@ -60,20 +60,34 @@ export function recallPick(jobId: string): PickInput | null {
   }
 }
 
-/** A key for one named action on one job; kept until that action succeeds (see designAgainKey). */
+/** The keys when storage is blocked or full: without them a repeated press would start a second job. */
+const heldKeys = new Map<string, string>()
+
+/**
+ * The key of one start (`scope`: what is started, and for what), so that a press repeated after a lost
+ * answer, or after a reload of the page, returns the job the first press made instead of a second one.
+ * It is kept until the start is known to have gone through (`hooks/useStart.ts`).
+ */
 export function actionKey(scope: string): string {
+  const held = heldKeys.get(scope)
+  if (held !== undefined) return held
   try {
     const kept = window.sessionStorage.getItem(KEY_PREFIX + scope)
     if (kept !== null && /^[A-Za-z0-9_-]{16,64}$/.test(kept)) return kept
-    const made = newIdempotencyKey()
-    window.sessionStorage.setItem(KEY_PREFIX + scope, made)
-    return made
   } catch {
-    return newIdempotencyKey()
+    // Made below, and kept in memory.
   }
+  const made = newIdempotencyKey()
+  try {
+    window.sessionStorage.setItem(KEY_PREFIX + scope, made)
+  } catch {
+    heldKeys.set(scope, made)
+  }
+  return made
 }
 
 export function dropActionKey(scope: string): void {
+  heldKeys.delete(scope)
   try {
     window.sessionStorage.removeItem(KEY_PREFIX + scope)
   } catch {
@@ -82,10 +96,10 @@ export function dropActionKey(scope: string): void {
 }
 
 export function forgetInput(jobId: string): void {
+  dropActionKey(jobId)
   try {
     window.sessionStorage.removeItem(PICK_PREFIX + jobId)
     window.sessionStorage.removeItem(PREFIX + jobId)
-    window.sessionStorage.removeItem(KEY_PREFIX + jobId)
   } catch {
     // Nothing to forget without storage.
   }
@@ -93,6 +107,7 @@ export function forgetInput(jobId: string): void {
 
 /** Removes every remembered form input and key: on sign-out and when the session is gone. */
 export function clearSubmittedInputs(): void {
+  heldKeys.clear()
   try {
     const stale: string[] = []
     for (let i = 0; i < window.sessionStorage.length; i++) {
@@ -102,21 +117,5 @@ export function clearSubmittedInputs(): void {
     for (const name of stale) window.sessionStorage.removeItem(name)
   } catch {
     // Nothing to clear without storage.
-  }
-}
-
-/**
- * The key for starting job `jobId` again. It is kept until that attempt succeeds, so a click
- * repeated after a lost answer returns the job the first click made instead of a second one.
- */
-export function designAgainKey(jobId: string): string {
-  try {
-    const kept = window.sessionStorage.getItem(KEY_PREFIX + jobId)
-    if (kept !== null && /^[A-Za-z0-9_-]{16,64}$/.test(kept)) return kept
-    const made = newIdempotencyKey()
-    window.sessionStorage.setItem(KEY_PREFIX + jobId, made)
-    return made
-  } catch {
-    return newIdempotencyKey()
   }
 }

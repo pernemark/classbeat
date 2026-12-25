@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { type Job } from '../../api/jobs'
+import { getJob, type Job } from '../../api/jobs'
 import { approveRefusal, type Refusal } from '../../api/songMessages'
 import { approveSongs, PICK_KIND, type SongList } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { minutes, whenText } from '../../lib/songs'
 import { Link } from '../../router/Router'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
+import { WriteUnknown } from '../WriteUnknown'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { PageHeading } from '../ui/page-heading'
@@ -70,18 +73,18 @@ function Approval({
 }) {
   const t = useT()
   const [refusal, setRefusal] = useState<Refusal | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  // Approving the same list twice is answered with the job as it is (`jobs/approval.py`), and the job says
+  // whether it was approved.
+  const approval = useCheckedWrite<Job>({ read: () => getJob(job.id) })
   const [marks, setMarks] = useState<ReadonlySet<number>>(new Set())
   const [note, setNote] = useState('')
-  const locked = useRef(false)
   // The notices sit at the top of a long page, the button in the bar: bring a new one into view.
   const notices = useRef<HTMLDivElement>(null)
   const pick = useNewPick(job, list, embedded?.onChanged)
   // The class page is the place itself: no link back to it, a refresh instead.
   const classId = embedded === undefined ? job.classId : null
   const isPick = job.kind === PICK_KIND
-  const shown = problem ?? pick.action.error
+  const shown = approval.error ?? pick.action.error
   useEffect(() => {
     if (shown !== null) notices.current?.scrollIntoView({ block: 'nearest' })
   }, [shown])
@@ -95,26 +98,19 @@ function Approval({
   }
 
   const approve = () => {
-    // One click is one request: a second click before the answer is ignored.
-    if (locked.current) return
-    locked.current = true
-    setBusy(true)
-    setProblem(null)
-    approveSongs(job.id, list.id, list.contentHash).then(
-      (next) => {
-        setBusy(false)
-        locked.current = false
-        onApproved(next)
+    void approval.send((listener) => approveSongs(job.id, list.id, list.contentHash, listener), {
+      went: (seen) => seen.approvedAt !== null,
+      done: (answer, seen) => {
+        const next = answer ?? seen
+        if (next !== null) onApproved(next)
       },
-      (error: unknown) => {
-        const found = approveRefusal(error)
+      describe: (error) => {
         // A refused approval is shown as it is: a superseded or expired list is never tried again.
+        const found = approveRefusal(error)
         setRefusal(found)
-        setProblem(found.text)
-        setBusy(false)
-        locked.current = false
+        return found.text
       },
-    )
+    })
   }
 
   if (list.status === 'approved') {
@@ -143,7 +139,7 @@ function Approval({
       <Ended
         title={expired ? t('songs.approval.expiredTitle') : t('songs.approval.stoppedTitle')}
         classId={classId}
-        error={pick.action.error}
+        pick={pick}
         extra={isPick ? <PickAgain pick={pick} /> : null}
       >
         {expired ? t('songs.approval.expiredText') : t('songs.approval.stoppedText')}
@@ -153,7 +149,9 @@ function Approval({
 
   const final = refusal?.final === true
   const replace = [...marks].sort((a, b) => a - b).map((position) => position - 1)
-  const busyNow = busy || pick.action.busy
+  // One of the two at a time: a new search stops this list, so it and an approval must not cross.
+  const mayApprove = !approval.busy && !pick.action.pending
+  const mayChange = !pick.action.busy && !approval.busy
   const expiry =
     list.expiresAt !== null ? (
       <p className="m-0 min-w-0 text-[0.8125rem] text-muted max-lg:flex-1" data-testid="expiry">
@@ -167,9 +165,10 @@ function Approval({
       data-testid={embedded ? 'inline-songs' : undefined}
     >
       <div className="flex min-w-0 flex-col gap-4">
+        <WriteUnknown write={approval} texts={{ late: 'unknown.approve.late', lost: 'unknown.approve.lost' }} params={{ button: t('songs.approval.approve') }} />
         <div ref={notices} className="flex flex-col gap-4 empty:hidden">
-          {problem !== null ? <Notice kind="error">{problem}</Notice> : null}
-          {pick.action.error ? <Notice kind="error">{pick.action.error}</Notice> : null}
+          {approval.error ? <Notice kind="error">{approval.error}</Notice> : null}
+          <StartNotice start={pick.action} classId={job.classId} />
           {refusal?.account === true ? (
             <p className="m-0">
               <Link to="/account">{t('job.goToAccount')}</Link>
@@ -207,7 +206,7 @@ function Approval({
           songs={list.songs}
           marks={isPick && !final ? marks : undefined}
           onToggle={isPick && !final ? toggle : undefined}
-          disabled={busyNow}
+          disabled={!mayChange}
         />
         <p className="m-0 text-[0.9375rem] text-muted">{t('songs.approval.privacy')}</p>
         {final ? (
@@ -230,9 +229,9 @@ function Approval({
             <div>
               <Button
                 variant="secondary"
-                disabled={busyNow || replace.length === 0}
+                disabled={!mayChange || replace.length === 0}
                 onClick={() => {
-                  pick.start(replace, note)
+                  pick.start(replace, note, t('songs.approval.askChanges'))
                 }}
               >
                 {t('songs.approval.askChanges')}
@@ -243,9 +242,9 @@ function Approval({
           <div>
             <Button
               variant="secondary"
-              disabled={busyNow}
+              disabled={!mayChange}
               onClick={() => {
-                pick.start(null, '')
+                pick.start(null, '', t('songs.approval.stopAndChange'))
               }}
             >
               {t('songs.approval.stopAndChange')}
@@ -256,7 +255,7 @@ function Approval({
       {final ? null : embedded ? (
         // Not sticky: the workspace has its own bottom bar for saving on a phone.
         <div className="flex flex-wrap items-center gap-3" role="group" aria-label={t('songs.approval.barLabel')}>
-          <Button disabled={busyNow} onClick={approve}>
+          <Button disabled={!mayApprove} onClick={approve}>
             {t('songs.approval.approve')}
           </Button>
           {expiry}
@@ -265,7 +264,7 @@ function Approval({
         <div className="min-w-0 lg:self-stretch">
           <StickyActionBar label={t('songs.approval.barLabel')} className="lg:rounded-3xl lg:p-5 lg:shadow-card">
             {expiry}
-            <Button disabled={busyNow} onClick={approve} className="w-full max-lg:w-auto max-lg:shrink-0">
+            <Button disabled={!mayApprove} onClick={approve} className="w-full max-lg:w-auto max-lg:shrink-0">
               {t('songs.approval.approve')}
             </Button>
           </StickyActionBar>

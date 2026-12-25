@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
 import { App } from '../App'
+import { SessionProvider } from '../auth/SessionContext'
 import { I18nProvider } from '../i18n/I18n'
 import { RouterProvider } from '../router/Router'
 import { SIGNED_IN, fakeApi, type Handler } from './fakeApi'
@@ -59,11 +60,13 @@ export async function open(url: string, routes: Record<string, Handler | object>
 
 /** One component in the providers it needs. */
 export async function mount(node: ReactNode, routes: Record<string, Handler | object>) {
-  const api = fakeApi(routes)
+  const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, ...routes })
   render(
-    <I18nProvider initial="en">
-      <RouterProvider initialLocation={{ pathname: '/en', search: '' }}>{node}</RouterProvider>
-    </I18nProvider>,
+    <SessionProvider>
+      <I18nProvider initial="en">
+        <RouterProvider initialLocation={{ pathname: '/en', search: '' }}>{node}</RouterProvider>
+      </I18nProvider>
+    </SessionProvider>,
   )
   await settle()
   return api

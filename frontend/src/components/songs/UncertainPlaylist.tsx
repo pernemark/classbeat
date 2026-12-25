@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ApiError } from '../../api/client'
-import { checkAgain, doItAnyway, type Operation } from '../../api/jobs'
+import type { Operation } from '../../api/jobs'
 import {
   playlistOutcome,
   playlistOverwriteWarning,
@@ -9,16 +8,13 @@ import {
   type PlaylistOutcome,
 } from '../../api/songMessages'
 import { useT } from '../../i18n/I18n'
-import { Notice, useAction } from '../forms'
+import { useDecision } from '../../hooks/useDecision'
+import { outcomeOf } from '../../lib/operationOutcome'
+import { DecisionNotice } from '../DecisionNotice'
+import { Notice } from '../forms'
 import { Button } from '../ui/button'
 
 export const PLAYLIST_OPERATIONS: readonly string[] = ['spotify_create_playlist', 'spotify_replace_items']
-
-function outcomeOf(operation: Operation, which: 'check' | 'anyway'): PlaylistOutcome {
-  if (operation.state === 'succeeded') return 'found'
-  if (operation.state === 'failed') return which === 'anyway' ? 'decided' : 'nothing'
-  return 'still_unsure'
-}
 
 function waitLeft(iso: string | null): number {
   if (iso === null) return 0
@@ -36,26 +32,17 @@ function Panel({
   const t = useT()
   const [outcome, setOutcome] = useState<PlaylistOutcome | null>(null)
   const [confirming, setConfirming] = useState(false)
-  const action = useAction()
-  const waiting = waitLeft(operation.actionableAt) > 0
-
-  const describe = (error: unknown): string => {
-    if (error instanceof ApiError && error.reason === 'call_may_be_running') {
-      return t('songs.uncertain.mayStillRunning')
-    }
-    if (error instanceof ApiError && error.status === 409) return t('songs.uncertain.alreadySettled')
-    return t('common.didNotWork')
-  }
-
-  const decide = (which: 'check' | 'anyway') => {
-    void action.run(async () => {
-      const result = await (which === 'check' ? checkAgain(operation.id) : doItAnyway(operation.id))
-      const next = outcomeOf(result, which)
+  const decision = useDecision({
+    onAnswer: (which, answered) => {
+      const next = outcomeOf(answered, which)
       setOutcome(next)
       setConfirming(false)
       onOutcome(next)
-    }, describe)
-  }
+    },
+    onSettled: () => undefined,
+    texts: { settled: 'songs.uncertain.alreadySettled', other: 'common.didNotWork', running: 'songs.uncertain.mayStillRunning' },
+  })
+  const waiting = waitLeft(operation.actionableAt) > 0
 
   return (
     <div className="flex flex-col gap-3" data-testid="uncertain-playlist">
@@ -68,25 +55,29 @@ function Panel({
       {waiting ? (
         <Notice>{t('songs.uncertain.waiting')}</Notice>
       ) : null}
-      {outcome !== null ? (
-        <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>{playlistOutcome(outcome)}</Notice>
-      ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <DecisionNotice
+        decision={decision}
+        outcome={
+          outcome === null ? null : (
+            <Notice kind={outcome === 'still_unsure' ? 'info' : 'success'}>{playlistOutcome(outcome)}</Notice>
+          )
+        }
+      />
       {confirming ? (
         <div className="flex flex-col gap-3" role="group" aria-label={t('songs.uncertain.confirm')}>
           <p className="m-0 text-text">{playlistOverwriteWarning()}</p>
           <div className="flex flex-wrap gap-3">
             <Button
-              disabled={action.busy || waiting}
+              disabled={decision.busy || waiting}
               onClick={() => {
-                decide('anyway')
+                decision.decide('anyway', operation)
               }}
             >
               {t('songs.uncertain.confirmYes')}
             </Button>
             <Button
               variant="secondary"
-              disabled={action.busy}
+              disabled={decision.busy}
               onClick={() => {
                 setConfirming(false)
               }}
@@ -98,16 +89,16 @@ function Panel({
       ) : (
         <div className="flex flex-wrap gap-3">
           <Button
-            disabled={action.busy || waiting}
+            disabled={decision.busy || waiting}
             onClick={() => {
-              decide('check')
+              decision.decide('check', operation)
             }}
           >
             {t('songs.uncertain.checkAgain')}
           </Button>
           <Button
             variant="secondary"
-            disabled={action.busy || waiting}
+            disabled={decision.busy || waiting}
             onClick={() => {
               setConfirming(true)
             }}

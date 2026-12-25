@@ -10,7 +10,7 @@ import { Choice } from './Choice'
 import { createError } from './createError'
 import { formGate, planJob } from './jobPlan'
 import { useBlockedToast } from '../start/useBlockedToast'
-import { startPlanned, type AttemptKeys } from './startJob'
+import { NEW_CLASS, startPlanned } from './startJob'
 import { SpotifyPrompt } from '../start/SpotifyPrompt'
 import { PlanNudge } from '../plans/PlanNudge'
 import { UpgradeLink } from '../plans/UpgradeLink'
@@ -23,11 +23,12 @@ import { RideCounts } from './RideCounts'
 import { StylePicker } from './StylePicker'
 import { summaryRows } from './summary'
 import { usePlanAllowance } from './usePlanAllowance'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
+import { useStart } from '../../hooks/useStart'
 import { FIELD_CARD, FieldCard } from '../start/FieldCard'
 import { cn } from '../../lib/cn'
 import { EFFORTS, sketchProfile } from '../../lib/sketch'
-import { newIdempotencyKey } from '../../lib/submittedInput'
 import { readPreset } from '../../lib/presets'
 import { useQuery, useRouter } from '../../router/Router'
 
@@ -47,7 +48,7 @@ export function AdvancedForm({
   const t = useT()
   const { navigate } = useRouter()
   const preset = readPreset(useQuery())
-  const action = useAction()
+  const action = useStart()
   const [title, setTitle] = useState('')
   const [playlist, setPlaylist] = useState('')
   // Playlist covers only for a user with a Spotify connection (#537); initials until they arrive.
@@ -82,9 +83,6 @@ export function AdvancedForm({
     ...(racesOn ? [] : [t('newclass.planLeavesOut.races')]),
     ...(ftpOn ? [] : [t('newclass.planLeavesOut.ftpTests')]),
   ])
-  // One key per user action: the same form values keep the key, so a repeated click or a retry
-  // after a lost answer returns the same job instead of starting a second one.
-  const attempt = useRef<{ fingerprint: string; keys: AttemptKeys } | null>(null)
   // A class with music needs Spotify (roadmap Amendment 25): say so before anything is sent.
   const gate = formGate({ music, noMusic, playlist, mixId, songs }, swedebeat)
   useBlockedToast(gate) // the button is disabled: say why and how to fix it (owner, 2026-11-28)
@@ -110,21 +108,19 @@ export function AdvancedForm({
       songs,
       mowlConnectionId: connection.id,
     })
-    const fingerprint = JSON.stringify(plan)
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, keys: { songs: newIdempotencyKey(), draft: newIdempotencyKey() } }
-    }
-    const keys = attempt.current.keys
     let asDraft = plan.kind === 'draft'
-    void action.run(
-      async () => {
-        const id = await startPlanned(plan, keys, () => {
+    void action.start({
+      scope: NEW_CLASS,
+      button: t('newclass.side.submit'),
+      task: (key, listener) =>
+        startPlanned(plan, key, listener, () => {
           asDraft = true
-        })
+        }),
+      done: (id) => {
         navigate(`/jobs/${id}`)
       },
-      (error) => (asDraft ? createError(t, error, noMusic) : startError(error)),
-    )
+      describe: (error) => (asDraft ? createError(t, error, noMusic) : startError(error)),
+    })
   }
 
   const summary = summaryRows(t, {
@@ -161,7 +157,7 @@ export function AdvancedForm({
       <div className="flex min-w-0 flex-col gap-5">
         <div ref={notices} className="flex flex-col gap-5 empty:hidden">
           {problem ? <Notice kind="error">{problem}</Notice> : null}
-          {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+          {problem ? null : <StartNotice start={action} />}
           {action.upgrade ? <UpgradeLink /> : null}
           <PlanNudge trigger="low" plan={plan} />
         </div>

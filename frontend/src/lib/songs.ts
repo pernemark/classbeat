@@ -100,13 +100,3 @@ export async function startAfterCancel<T>(start: () => Promise<T>): Promise<T> {
     }
   }
 }
-
-/** A short stable text for an idempotency scope (FNV-1a), so a changed request gets a new key. */
-export function digest(value: string): string {
-  let hash = 0x811c9dc5
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  return hash.toString(36)
-}

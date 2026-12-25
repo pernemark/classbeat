@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import { getJob } from '../../api/jobs'
-import { startStudioDesign } from '../../api/studioOutputs'
-import { studioError } from '../../api/studioSongs'
 import { useT } from '../../i18n/I18n'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
-import { useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
-import { recallStudioDesign, rememberStudioDesign } from './studioAction'
+import { recallStudioDesign } from './studioAction'
+import { useStudioDesign } from './useStudioDesign'
 
 /**
  * A studio class whose song list is approved but has no draft: the design never started (its
@@ -19,10 +16,9 @@ import { recallStudioDesign, rememberStudioDesign } from './studioAction'
  */
 export function StudioStartDesign({ summary }: { summary: ClassSummary }) {
   const t = useT()
-  const { navigate } = useRouter()
   const { jobId, revisionId, state } = summary.songs
   const [ranFailed, setRanFailed] = useState<{ jobId: string; ranAndFailed: boolean } | null>(null)
-  const action = useAction()
+  const { start, action } = useStudioDesign(summary.id)
   const approved = state === 'approved' && jobId !== null && revisionId !== null
 
   useEffect(() => {
@@ -48,21 +44,12 @@ export function StudioStartDesign({ summary }: { summary: ClassSummary }) {
   }, [approved, jobId, summary.id])
 
   if (!approved || ranFailed?.jobId !== jobId) return null
-  const scope = `studio-design.${revisionId}`
-  const start = () => {
-    void action.run(async () => {
-      const design = await startStudioDesign(summary.id, revisionId, actionKey(scope))
-      dropActionKey(scope)
-      rememberStudioDesign(summary.id, design.id)
-      navigate(`/jobs/${design.id}`)
-    }, studioError)
-  }
   return (
     <Card className="flex flex-col gap-3" data-testid="studio-start-design">
       <CardTitle>{ranFailed.ranAndFailed ? t('studio.designRunFailed') : t('studio.designFailed')}</CardTitle>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <StartNotice start={action} classId={summary.id} />
       <div>
-        <Button disabled={summary.openJob !== null || action.busy} onClick={start}>
+        <Button disabled={summary.openJob !== null || action.busy} onClick={() => { start(revisionId) }}>
           {t('studio.designRetry')}
         </Button>
       </div>

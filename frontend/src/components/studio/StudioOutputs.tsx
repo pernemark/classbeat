@@ -11,10 +11,11 @@ import {
   type Timeline,
 } from '../../api/studioOutputs'
 import { useT } from '../../i18n/I18n'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
 import { forgetOutputLimit } from './studioAction'
 import { useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { useStart } from '../../hooks/useStart'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import {
   changeSongsOffered,
@@ -87,7 +88,7 @@ export function StudioOutputs({
   // An output that went off after the page loaded is dropped from the choice (and MOWL goes with a mix that is off),
   // and so is the SwedeBeat playlist of a draft that repeats a song.
   const chosen = picked.filter((o) => allowed(o) && (o !== 'mowl' || offered.includes('swedebeat_mix')))
-  const action = useAction()
+  const action = useStart()
   const has = (output: Output) => chosen.includes(output)
   const djMix = has('swedebeat_mix')
   const publishes = has('swedebeat_playlist') || djMix
@@ -107,24 +108,24 @@ export function StudioOutputs({
   const reason = (answer.status === 'failed' ? answer.reason : (ahead?.refusal ?? null)) ?? actions.refused
   const replan = reason !== null && replanOffered(reason, djMix, mix, preview.suggestions)
   const busy = action.busy || actions.busy
-  const error = action.error ?? actions.error
   const summary =
     ready && djMix && ahead?.windows
       ? choiceSummary(ahead.windows, preview.suggestions, timeline.crossfades)
       : null
 
   const approve = () => {
-    const scope = `studio-outputs.${timeline.revisionId}.${timeline.contentHash}.${chosen.join('+')}`
-    void action.run(async () => {
-      const job = await chooseOutputs(
-        classId,
-        { revisionId: timeline.revisionId, contentHash: timeline.contentHash, outputs: chosen },
-        actionKey(scope),
-      )
-      dropActionKey(scope)
-      forgetOutputLimit(classId)
-      navigate(`/jobs/${job.id}`)
-    }, studioError)
+    const input = { revisionId: timeline.revisionId, contentHash: timeline.contentHash, outputs: chosen }
+    void action.start({
+      scope: `studio-outputs.${timeline.revisionId}`,
+      button: t('studio.consent.approve'),
+      unknown: 'unknown.start.outputs',
+      task: (key, listener) => chooseOutputs(classId, input, key, listener),
+      done: (job) => {
+        forgetOutputLimit(classId)
+        navigate(`/jobs/${job.id}`)
+      },
+      describe: studioError,
+    })
   }
 
   return (
@@ -180,9 +181,10 @@ export function StudioOutputs({
           classId={classId}
           answer={answer}
           reason={reason}
+          onRetry={preview.retry}
           replan={replan}
           changeSongs={reason !== null && changeSongsOffered(reason, replan)}
-          busy={busy || disabled}
+          busy={busy || disabled || action.pending}
           onReplan={actions.replan}
         />
       ) : null}
@@ -213,14 +215,15 @@ export function StudioOutputs({
         </div>
       )}
       {limitReached ? <Notice>{t('studio.os.limitReached')}</Notice> : null}
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
+      <StartNotice start={action} classId={classId} />
+      <StartNotice start={actions.start} classId={classId} />
       <div>
         {approving ? (
-          <Button disabled={disabled || busy || chosen.length === 0 || !ready} onClick={approve}>
+          <Button disabled={disabled || busy || actions.start.pending || chosen.length === 0 || !ready} onClick={approve}>
             {busy ? t('studio.consent.sending') : t('studio.consent.approve')}
           </Button>
         ) : (
-          <Button disabled={disabled || busy || chosen.length === 0 || step !== 'apply'} onClick={actions.apply}>
+          <Button disabled={disabled || busy || action.pending || chosen.length === 0 || step !== 'apply'} onClick={actions.apply}>
             {busy ? t('studio.mix.applying') : t('studio.mix.apply')}
           </Button>
         )}

@@ -1,0 +1,213 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { StartNotice } from '../components/StartNotice'
+import { ApiError } from '../api/client'
+import { ANSWER_TIMEOUT_MS, NoAnswerError, OutcomeUnknownError, type Listener } from '../api/deadline'
+import { I18nProvider } from '../i18n/I18n'
+import { RouterProvider } from '../router/Router'
+import { useStart, type StartOptions } from './useStart'
+
+// One start: which key each press sends, and what the page says and does when no answer comes. What the
+// server makes of a key is `jobs/user.py create`: the same key gives the same job, or refuses other choices.
+
+interface Call {
+  key: string
+  prepared: unknown
+  late: Listener
+  answer: (job: string) => void
+  refuse: (error: unknown) => void
+}
+const calls: Call[] = []
+const done = vi.fn()
+const LOST = 'We got no answer. It may have started anyway. Press Go again: if it did, you go to that one, and nothing starts twice.'
+
+function task(key: string, late: Listener, prepared: unknown): Promise<string> {
+  return new Promise((answer, refuse) => {
+    calls.push({ key, prepared, late, answer, refuse })
+  })
+}
+
+let options: Partial<StartOptions<string, unknown>> = {}
+
+function Page() {
+  const start = useStart()
+  const press = () => {
+    void start.start<string, unknown>({ scope: 'one', button: 'Go', task, done, describe: () => 'Refused.', ...options })
+  }
+  return (
+    <>
+      <button disabled={start.busy} onClick={press}>
+        Go
+      </button>
+      <button disabled={start.pending}>Other</button>
+      <StartNotice start={start} classId="c1" />
+    </>
+  )
+}
+
+const show = () =>
+  render(
+    <I18nProvider initial="en">
+      <RouterProvider>
+        <Page />
+      </RouterProvider>
+    </I18nProvider>,
+  )
+const tick = (what: () => void = () => undefined) =>
+  act(async () => {
+    what()
+    await vi.advanceTimersByTimeAsync(1)
+  })
+const go = () => tick(() => fireEvent.click(screen.getByRole('button', { name: 'Go' })))
+const answerLate = (nth: number) => tick(() => { calls[nth]?.late(true) })
+const loseIt = (nth: number) => tick(() => { calls[nth]?.refuse(new OutcomeUnknownError()) })
+const other = () => screen.getByRole('button', { name: 'Other' })
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  calls.length = 0
+  options = {}
+  done.mockClear()
+  window.sessionStorage.clear()
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+
+describe('a start with no answer', () => {
+  it('may be pressed again at once, with the same key, and goes to the job of the first', async () => {
+    show()
+    await go()
+    expect(screen.getByRole('button', { name: 'Go' })).toBeDisabled()
+    await answerLate(0)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(LOST)
+    await go()
+    expect(calls).toHaveLength(2)
+    expect(calls[1]?.key).toBe(calls[0]?.key)
+    await tick(() => { calls[1]?.answer('job-1') })
+    expect(done).toHaveBeenCalledExactlyOnceWith('job-1')
+  })
+
+  it('takes the first answer when it does come', async () => {
+    show()
+    await go()
+    await answerLate(0)
+    await tick(() => { calls[0]?.answer('job-1') })
+    expect(done).toHaveBeenCalledExactlyOnceWith('job-1')
+    expect(screen.queryByText(LOST)).toBeNull()
+  })
+
+  it('keeps other actions shut only while an answer can still come', async () => {
+    show()
+    await go()
+    await answerLate(0)
+    expect(other()).toBeDisabled()
+    await loseIt(0)
+    expect(other()).toBeEnabled()
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(LOST)
+  })
+
+  it('keeps the key over a reload of the page', async () => {
+    const { unmount } = show()
+    await go()
+    await loseIt(0)
+    unmount()
+    show()
+    await go()
+    expect(calls[1]?.key).toBe(calls[0]?.key)
+  })
+
+  it('keeps the key when the browser stores nothing', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    show()
+    await go()
+    await loseIt(0)
+    await go()
+    expect(calls[1]?.key).toBe(calls[0]?.key)
+    await tick(() => { calls[1]?.answer('job-1') })
+    await go()
+    expect(calls[2]?.key).not.toBe(calls[0]?.key)
+  })
+})
+
+describe('the key', () => {
+  it('is another one for the next start, once this one is known to have gone through', async () => {
+    show()
+    await go()
+    await tick(() => { calls[0]?.answer('job-1') })
+    await go()
+    expect(calls[1]?.key).not.toBe(calls[0]?.key)
+  })
+
+  it('stays when the server refuses, which writes nothing', async () => {
+    show()
+    await go()
+    await tick(() => { calls[0]?.refuse(new ApiError(409, 'open_job_limit', null, undefined)) })
+    expect(screen.getByText('Refused.')).toBeInTheDocument()
+    await go()
+    expect(calls[1]?.key).toBe(calls[0]?.key)
+  })
+
+  it('is refused with other choices when the first did start: says so, and only the next press starts another', async () => {
+    show()
+    await go()
+    await loseIt(0)
+    await go()
+    await tick(() => { calls[1]?.refuse(new ApiError(409, 'idempotency_mismatch', null, undefined)) })
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('An earlier try did start after all, with what you had chosen then.')
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('To start this one as well, press Go again.')
+    expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c1')
+    expect(screen.queryByText('Refused.')).toBeNull()
+    expect(done).not.toHaveBeenCalled()
+    await go()
+    expect(calls[2]?.key).not.toBe(calls[0]?.key)
+    expect(screen.queryByText(/An earlier try did start/)).toBeNull()
+  })
+})
+
+describe('what is read before the start', () => {
+  it('is not read again for the same choices, so that the repeat sends the same', async () => {
+    let read = 0
+    const prepare = vi.fn(() => Promise.resolve(++read))
+    options = { prepare, about: 'a' }
+    show()
+    await go()
+    await loseIt(0)
+    await go()
+    expect(prepare).toHaveBeenCalledTimes(1)
+    expect(calls.map((c) => c.prepared)).toEqual([1, 1])
+  })
+
+  it('is read again for other choices, and after the job started', async () => {
+    let read = 0
+    options = { prepare: () => Promise.resolve(++read), about: 'a' }
+    show()
+    await go()
+    await loseIt(0)
+    options = { ...options, about: 'b' }
+    await go()
+    await tick(() => { calls[1]?.answer('job-1') })
+    await go()
+    expect(calls.map((c) => c.prepared)).toEqual([1, 2, 3])
+  })
+
+  it('claims nothing about a start when it is what failed', async () => {
+    options = { prepare: () => Promise.reject(new NoAnswerError()) }
+    show()
+    await go()
+    expect(calls).toHaveLength(0)
+    expect(screen.queryByText(LOST)).toBeNull()
+    expect(screen.queryByText('Refused.')).toBeNull()
+    expect(screen.getByRole('alert')).not.toBeEmptyDOMElement()
+  })
+})
+
+it('waits as long as every other write', () => {
+  expect(ANSWER_TIMEOUT_MS).toBe(35_000)
+})

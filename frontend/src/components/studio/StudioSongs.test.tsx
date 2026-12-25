@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { decodeJob } from '../../api/jobs'
+import { SessionProvider } from '../../auth/SessionContext'
 import { fakeApi as fake, json, reason } from '../../test/fakeApi'
 import { CLASS_ID, JOB_ID, jobBody } from '../../test/jobFixtures'
 import { RouterProvider } from '../../router/Router'
@@ -79,6 +80,7 @@ function mount(state?: string) {
     <RouterProvider>
       <StudioSongs job={job(state)} />
     </RouterProvider>,
+    { wrapper: SessionProvider },
   )
 }
 
@@ -145,7 +147,7 @@ describe('StudioSongs', () => {
   it.each([
     ['list_has_gap', 409, 'still has a gap'],
     ['quota', 409, 'no room for this'],
-    ['idempotency_mismatch', 409, 'already used for something else'],
+    ['idempotency_mismatch', 409, 'An earlier try did start after all'],
   ])('words the refusal %s in plain text', async (code, status, words) => {
     fakeApi({ [`GET ${PATH}`]: view(), [`POST ${PATH}/undo`]: () => reason(status, code) })
     mount()

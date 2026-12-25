@@ -15,15 +15,21 @@ function focusIsFree(): boolean {
   return held === null || held === document.body || held.matches(':disabled')
 }
 
-/** The user is in a field of the same card, where Enter sent the form; not busy somewhere else on the page. */
+/**
+ * The user is still where the write was sent from: anywhere in the card of the notice (a field, where Enter
+ * sent the form). A notice outside every card (the page frame's, for what a menu or another card sent) knows
+ * no such place: there a focused button may be the one that sent it, and a field never is.
+ */
 function focusIsNear(box: HTMLElement): boolean {
-  return box.closest('section, form, [role="dialog"], main')?.contains(document.activeElement) === true
+  const card = box.closest('section, form, [role="dialog"], [role="region"]')
+  return card === null ? document.activeElement instanceof HTMLButtonElement : card.contains(document.activeElement)
 }
 
 /**
  * What a form says when the answer to a write is late or lost (`useWrite`). The whole text is one alert,
- * so a screen reader hears what to do as well. It takes the focus only where that takes it from nobody:
- * someone typing keeps their place, and it is scrolled into view when it is out of it. Shown again with another text, it is announced again.
+ * so a screen reader hears what to do as well. It takes the focus only where that takes it from nobody.
+ * Someone still at what sent the write keeps the focus and has the notice scrolled into view; the page of
+ * someone who went on elsewhere is not moved. Shown again with another text, it is announced again.
  */
 export function UnknownNotice({ children, actions, checking = false }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -33,7 +39,7 @@ export function UnknownNotice({ children, actions, checking = false }: Props) {
     const node = box.current
     if (node === null) return
     if (focusIsFree()) node.focus()
-    else if (document.activeElement instanceof HTMLButtonElement || focusIsNear(node)) {
+    else if (focusIsNear(node)) {
       // `nearest` does nothing when it is in view. At once, so there is no motion to reduce.
       node.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
     }
