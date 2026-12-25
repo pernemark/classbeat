@@ -258,6 +258,7 @@ describe('Stop never costs a finished list (#1665)', () => {
       routes: {
         [`GET ${CLASS_PATH}`]: list.cls,
         [`GET ${JOB}`]: list.job,
+        [`GET ${JOB}/events`]: openStream, // silent: only the stop's own reading can tell
         [`GET ${LIST_PATH}`]: listBody(),
         [`POST ${CANCEL}`]: () => {
           list.become()
@@ -266,7 +267,9 @@ describe('Stop never costs a finished list (#1665)', () => {
       },
     })
     renderAt(PAGE)
-    await screen.findByText('2 of 11 songs ready')
+    await waitFor(async () => {
+      expect(await stopButton()).toBeEnabled()
+    })
     fireEvent.click(await stopButton())
     expect(await screen.findByText('Ready to approve')).toBeInTheDocument()
     expect(await region().findByText(/Rolling/)).toBeInTheDocument()
@@ -281,6 +284,7 @@ describe('Stop never costs a finished list (#1665)', () => {
       routes: {
         [`GET ${CLASS_PATH}`]: list.cls,
         [`GET ${JOB}`]: list.job,
+        [`GET ${JOB}/events`]: openStream, // silent: only the stop's own reading can tell
         [`GET ${LIST_PATH}`]: listBody(),
         [`POST ${CANCEL}`]: () => {
           list.become()
@@ -289,7 +293,9 @@ describe('Stop never costs a finished list (#1665)', () => {
       },
     })
     renderAt(PAGE)
-    await screen.findByText('2 of 11 songs ready')
+    await waitFor(async () => {
+      expect(await stopButton()).toBeEnabled()
+    })
     fireEvent.click(await stopButton())
     expect(await screen.findByText('Ready to approve')).toBeInTheDocument()
     expect(api.to('POST', CANCEL)).toHaveLength(1)
