@@ -23,6 +23,7 @@ import { SpotifyWizard } from './SpotifyWizard'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { useRead } from '../../hooks/useRead'
+import { NoticeIcon } from '../NoticeIcon'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
 // sentences) and 9 (the consent). Nothing here prints a token, a Spotify id or a secret, and no
@@ -149,7 +150,8 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
         />
       ) : null}
       {connected && !changing && dialog === 'change' ? (
-        <div className="notice" role="group" aria-label={t('spot.changeConfirm')}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('spot.changeConfirm')}>
+          <NoticeIcon kind="warning" />
           <p>{t('spot.changeText')}</p>
           <p>{t('spot.changeAccount')}</p>
           <Details>
@@ -179,7 +181,8 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
         </div>
       ) : null}
       {dialog === 'disconnect' ? (
-        <div className="notice" role="group" aria-label={t('spot.disconnectConfirm')}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('spot.disconnectConfirm')}>
+          <NoticeIcon kind="warning" />
           <p>{t('spot.disconnectText')}</p>
           <Details>
             <p className="m-0">{t('spot.disconnectDeleted')}</p>

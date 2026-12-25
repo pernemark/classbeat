@@ -8,11 +8,16 @@ import type { Read } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { HandoffStatus } from '../classes/HandoffStatus'
 import { NotCurrent } from '../classes/ClassNotes'
-import { Notice } from '../forms'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 function Failure({ children }: { children: string }) {
-  return <Notice kind="error">{children}</Notice>
+  return (
+    <p className="notice" data-kind="error" role="alert">
+      <NoticeIcon kind="error" />
+      {children}
+    </p>
+  )
 }
 
 /** The notices under the composer class: the driver's, an older version's, and the reads that brought nothing. */

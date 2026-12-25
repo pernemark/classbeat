@@ -208,21 +208,27 @@ select {
   /* A long word breaks rather than leaving the box, at large text sizes. */
   overflow-wrap: anywhere;
   margin: 0 0 var(--cb-space-4);
-  padding: var(--cb-space-3);
+  padding: var(--cb-space-3) var(--cb-space-3) var(--cb-space-3) 2.75rem;
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-md);
   background: var(--cb-raised);
-}
-
-/* Room for the icon only where there is one. */
-.notice:has(> .notice__icon) {
-  padding-left: 2.75rem;
 }
 
 .notice__icon {
   position: absolute;
   top: calc(var(--cb-space-3) + 0.15em);
   left: var(--cb-space-3);
+}
+
+/* A warning, a confirmation among them. */
+.notice[data-kind='warning'] {
+  border: 2px solid var(--cb-text);
+  background: var(--cb-surface);
+}
+
+/* Inside a column that already spaces its parts. */
+.notice--flush {
+  margin: 0;
 }
 
 .notice[data-kind='success'] {

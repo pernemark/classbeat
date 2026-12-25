@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
+import { withoutComments } from '../test/withoutComments'
 
 // Vitest hands back an empty string for ?raw CSS imports, so the sources are read from disk.
 const srcDir = join(import.meta.dirname, '..')
@@ -24,10 +25,6 @@ for (const path of walk(srcDir)) {
 
 const COLOUR = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\(/i
 
-function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
-}
-
 describe('colour literals', () => {
   it('finds the sources it is meant to scan', () => {
     expect(Object.keys(sources).length).toBeGreaterThan(30)
@@ -43,11 +40,11 @@ describe('colour literals', () => {
   })
 
   it.each(Object.entries(sources))('%s has none', (_path, source) => {
-    expect(withoutComments(source)).not.toMatch(COLOUR)
+    expect(withoutComments(_path, source)).not.toMatch(COLOUR)
   })
 
   it('tailwind.css only points at tokens', () => {
-    expect(withoutComments(tailwindCss)).not.toMatch(COLOUR)
+    expect(withoutComments('tailwind.css', tailwindCss)).not.toMatch(COLOUR)
   })
 })
 
@@ -74,7 +71,7 @@ const PALETTE =
   /\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|decoration|divide|accent|caret|shadow|placeholder)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/
 
 function otherColour(name: string, source: string): string | null {
-  const code = withoutComments(source)
+  const code = withoutComments(name, source)
   if (name.endsWith('.css')) return CSS_KEYWORD.exec(code)?.[0] ?? null
   return STYLE_KEYWORD.exec(code)?.[0] ?? ARBITRARY.exec(code)?.[0] ?? PALETTE.exec(code)?.[0] ?? null
 }
@@ -107,7 +104,7 @@ describe('colour keywords and palette utilities', () => {
 
   it('the page shell files outside src have none either', () => {
     for (const file of [join(srcDir, '..', 'index.html'), join(srcDir, '..', 'public', 'theme-init.js')]) {
-      const code = withoutComments(readFileSync(file, 'utf8'))
+      const code = withoutComments(file, readFileSync(file, 'utf8'))
       expect(code, file).not.toMatch(COLOUR)
       expect(code, file).not.toMatch(/style\s*=/i)
     }

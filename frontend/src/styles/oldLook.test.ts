@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { withoutComments } from '../test/withoutComments'
 
 // ADR 0043 section 2: the violet look is removed, not renamed. Its colours and token names, the
 // gradients, the glow and the soft shadows must not come back in the frontend or in the mails.
@@ -59,8 +60,6 @@ const PLAIN_GRADIENTS: Record<string, number> = {
   'frontend/src/components/editor/spotify/SpotifyTimeline.tsx': 1,
 }
 
-const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
-
 describe('the old look', () => {
   it('the checker finds it', () => {
     for (const planted of ['#6D4AFF', 'rgb(161 47 196 / 0.55)', 'rgba(109, 74, 255, 1)', '#5b4bdb']) expect(OLD_COLOUR.test(planted), planted).toBe(true)
@@ -79,8 +78,20 @@ describe('the old look', () => {
     )
   })
 
+  it('finds it behind a /* or // that is not a comment', () => {
+    for (const [name, source] of [
+      ['a.ts', "const route = '/admin/*'\nconst x = '#6d4aff'\n/* end */\n"],
+      ['a.tsx', 'export const A = () => <p>// bg-warn-soft</p>\n'],
+      ['a.ts', 'const t = `https://x.test/* var(--cb-glow)`\n/* end */\n'],
+      ['a.css', ".a::after { content: '/*'; }\n.b { color: #6d4aff; }\n/* end */\n"],
+    ] as const) {
+      const code = withoutComments(name, source)
+      expect(OLD_COLOUR.test(code) || OLD_TOKEN.test(code), source).toBe(true)
+    }
+  })
+
   it.each(files)('%s holds none of it', (name, source) => {
-    const code = withoutComments(source)
+    const code = withoutComments(name, source)
     expect(OLD_COLOUR.exec(code)?.[0]).toBeUndefined()
     expect(OLD_TOKEN.exec(code)?.[0]).toBeUndefined()
     expect([...code.matchAll(/(?:linear|radial|conic)-gradient\(/g)]).toHaveLength(PLAIN_GRADIENTS[name] ?? 0)

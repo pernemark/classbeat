@@ -6,6 +6,7 @@ import { Notice, useAction } from '../forms'
 import { Button } from '../ui/button'
 import { Details } from '../ui/details'
 import { Switch } from '../ui/switch'
+import { NoticeIcon } from '../NoticeIcon'
 
 /**
  * The working-playlist consent (ADR 0009 section 9) as a switch. The exact sentence the server
@@ -57,7 +58,8 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
         {status.poolConsent ? t('consent.stateOn') : t('consent.stateOff')}
       </p>
       {confirming ? (
-        <div className="notice" role="group" aria-label={t('consent.confirmRevoke')}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('consent.confirmRevoke')}>
+          <NoticeIcon kind="warning" />
           <p>{t('consent.revokeText')}</p>
           <Details>
             <p className="m-0">{t('consent.revokeDetails')}</p>
