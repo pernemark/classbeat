@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { InterpretationItem } from '../../api/interpretationItems'
 import { I18nProvider } from '../../i18n/I18n'
+import type { RevisionState } from '../../hooks/useClassData'
 import type { ClassStep } from '../../lib/composer/classStep_policy'
 import type { SaveFlow } from '../classes/useSaveFlow'
 import { SaveArea } from './SaveArea'
@@ -28,10 +29,10 @@ const FLOW = {
 } as unknown as SaveFlow
 const SAVE: ClassStep = { kind: 'save', wait: null }
 
-function show(props: { notAsked?: readonly InterpretationItem[]; step?: ClassStep; flow?: SaveFlow }) {
+function show(props: { notAsked?: readonly InterpretationItem[]; step?: ClassStep; flow?: SaveFlow; version?: RevisionState }) {
   return render(
     <I18nProvider initial="en">
-      <SaveArea flow={props.flow ?? FLOW} step={props.step ?? SAVE} chip="draft" currentOrigin="design_with_songs" differed={false} notAsked={props.notAsked} />
+      <SaveArea flow={props.flow ?? FLOW} step={props.step ?? SAVE} chip="draft" currentOrigin="design_with_songs" version={props.version ?? { status: 'none' }} differed={false} notAsked={props.notAsked} />
     </I18nProvider>,
   )
 }
@@ -57,6 +58,14 @@ describe('SaveArea: Not as asked before Save', () => {
     expect(confirm).toHaveFocus()
     expect(screen.getByTestId('not-asked-before').closest('[role="group"]')).toBe(confirm)
   })
+})
+
+it.each<[string, RevisionState, string]>([
+  ['is being read', { status: 'loading' }, 'What is not as you asked has not been read yet.'],
+  ['could not be read', { status: 'failed', failure: 'failed', reading: false, retry: () => undefined }, 'We could not check what is not as you asked.'],
+])('says it in the confirmation when the version %s', (_, version, text) => {
+  show({ step: { kind: 'none' }, flow: { ...FLOW, mode: 'save' }, version })
+  expect(screen.getByRole('group', { name: 'Confirm' })).toHaveTextContent(text)
 })
 
 describe('SaveArea says nothing twice', () => {

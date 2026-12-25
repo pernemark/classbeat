@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings
 
-from classbeat.config_hosts import check_public_base_url, parse_networks
+from classbeat.config_hosts import SettingRefused, check_public_base_url, parse_networks
 from classbeat.emailnorm import normalize_email
 
 # ADR 0004 section 2: the id of the current KEK (the ``connection_kek`` secret file).
@@ -54,14 +54,14 @@ class AccountSettings(BaseSettings):
     @classmethod
     def _check_connection_kek_id(cls, value: str) -> str:
         if CONNECTION_KEK_ID.fullmatch(value) is None:
-            raise ValueError("connection_kek_id must match ^kek-[a-z0-9-]{1,28}$")
+            raise SettingRefused("connection_kek_id must match ^kek-[a-z0-9-]{1,28}$")
         return value
 
     @field_validator("signup_mode")
     @classmethod
     def _open_needs_public_signup(cls, value: str, info: ValidationInfo) -> str:
         if value == "open" and info.data.get("public_signup") is not True:
-            raise ValueError("signup_mode=open needs CLASSBEAT_PUBLIC_SIGNUP=true")
+            raise SettingRefused("signup_mode=open needs CLASSBEAT_PUBLIC_SIGNUP=true")
         return value
 
     @field_validator("public_base_url")
@@ -79,7 +79,7 @@ class AccountSettings(BaseSettings):
     @classmethod
     def _check_positive(cls, value: int, info: ValidationInfo) -> int:
         if value < 1:
-            raise ValueError(f"{info.field_name} must be at least 1")
+            raise SettingRefused(f"{info.field_name} must be at least 1")
         return value
 
     @property

@@ -14,6 +14,8 @@ from typing import Literal
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
+from classbeat.config_hosts import SettingRefused
+
 # A bare address (no display name, no angle brackets, no whitespace or control characters).
 SUPPORT_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
 
@@ -40,7 +42,7 @@ class MailSettings(BaseSettings):
     @classmethod
     def _check_mail_support_address(cls, value: str) -> str:
         if SUPPORT_ADDRESS.fullmatch(value) is None:
-            raise ValueError("mail_support_address must be a bare email address")
+            raise SettingRefused("mail_support_address must be a bare email address")
         return value
 
     @field_validator("smtp_ca_file", mode="before")
@@ -52,5 +54,5 @@ class MailSettings(BaseSettings):
     @classmethod
     def _check_smtp_port(cls, value: int) -> int:
         if not 1 <= value <= 65535:
-            raise ValueError("smtp_port must be between 1 and 65535")
+            raise SettingRefused("smtp_port must be between 1 and 65535")
         return value

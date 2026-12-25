@@ -14,6 +14,8 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
 
+from classbeat.config_hosts import SettingRefused
+
 
 class AgentSettings(BaseSettings):
     """The model provider and the limits of agent runs (ADR 0006), song picking and the Spotify
@@ -74,5 +76,5 @@ def check_model_api_key(value: SecretStr | None, name: str) -> SecretStr | None:
         return None  # the empty placeholder: no key
     # It goes into an HTTP header: no whitespace or control characters anywhere.
     if not key.isascii() or any(c.isspace() or not c.isprintable() for c in key):
-        raise ValueError(f"{name} has whitespace, control or non-ASCII characters")
+        raise SettingRefused(f"{name} has whitespace, control or non-ASCII characters")
     return value

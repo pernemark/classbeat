@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
 
+from classbeat.operator_words import SettingRefused
+
 if TYPE_CHECKING:
     from classbeat.config import Settings
 
@@ -23,7 +25,7 @@ TURNSTILE_SITE_KEY = re.compile(r"[A-Za-z0-9_-]{1,128}")
 def check_site_key(value: str | None) -> str | None:
     """The public site key, if set, has the allowed characters and length."""
     if value is not None and TURNSTILE_SITE_KEY.fullmatch(value) is None:
-        raise ValueError("turnstile_site_key must be 1 to 128 of A-Z, a-z, 0-9, _ and -")
+        raise SettingRefused("turnstile_site_key must be 1 to 128 of A-Z, a-z, 0-9, _ and -")
     return value
 
 
@@ -35,7 +37,7 @@ def check_secret_key(value: SecretStr | None) -> SecretStr | None:
     # The message names the file, never its content.
     bad = any(c.isspace() or not c.isprintable() for c in key)
     if len(key) > 1024 or not key.isascii() or bad:
-        raise ValueError("turnstile_secret_key has whitespace, control or non-ASCII characters")
+        raise SettingRefused("turnstile_secret_key has whitespace, control or non-ASCII characters")
     return value
 
 
@@ -45,18 +47,18 @@ def check_settings(settings: "Settings") -> None:
     example.com. On (and not the fake), both keys are needed."""
     if settings.environment == "prod":
         if settings.turnstile_fake:
-            raise ValueError("turnstile_fake is not allowed when environment is prod")
+            raise SettingRefused("turnstile_fake is not allowed when environment is prod")
         secret = settings.turnstile_secret_key
         for name, value in (
             ("turnstile_site_key", settings.turnstile_site_key),
             ("turnstile_secret_key", None if secret is None else secret.get_secret_value()),
         ):
             if value is not None and TURNSTILE_DUMMY_KEY.fullmatch(value) is not None:
-                raise ValueError(f"{name} is a Cloudflare test key, not allowed in prod")
+                raise SettingRefused(f"{name} is a Cloudflare test key, not allowed in prod")
     if settings.turnstile_enabled and not settings.turnstile_fake:
         if settings.turnstile_site_key is None:
-            raise ValueError("turnstile_enabled needs CLASSBEAT_TURNSTILE_SITE_KEY")
+            raise SettingRefused("turnstile_enabled needs CLASSBEAT_TURNSTILE_SITE_KEY")
         if settings.turnstile_secret_key is None:
-            raise ValueError(
+            raise SettingRefused(
                 "turnstile_enabled needs the turnstile_secret_key secret file (it is empty)"
             )

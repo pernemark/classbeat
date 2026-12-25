@@ -113,6 +113,23 @@ class ToolCalled(Payload):
         return self
 
 
+MAX_LIST_SONGS: Final = 40  # ``agent.schemas.MAX_SONGS``, not imported here (the agent imports us)
+SongCount = Annotated[int, Field(strict=True, ge=1, le=MAX_LIST_SONGS)]
+
+
+# ADR 0043 section 7 (#1665): the song at ``position`` (from 1) of a chosen list of ``of`` songs has
+# a timing. Whole numbers only (strict: no text or flag is read as one); never which song it is.
+class SongTimed(Payload):
+    position: SongCount
+    of: SongCount
+
+    @model_validator(mode="after")
+    def _in_the_list(self) -> "SongTimed":
+        if self.position > self.of:
+            raise ValueError("a position past the end of the list")
+        return self
+
+
 class RevisionCreated(Payload):
     revision_id: UUID
     kind: Literal["draft", "song_list", "swedebeat_match"]
@@ -152,12 +169,13 @@ class ExternalOperation(Payload):
     state: Literal["pending", "succeeded", "failed", "uncertain"]
 
 
-# ADR 0005 section 6; the same kinds as the ``job_events.kind`` check of migration 0004.
+# ADR 0005 section 6; the same kinds as the ``job_events.kind`` check (migrations 0004 and 0085).
 MODELS: Final[Mapping[str, type[Payload]]] = {
     "queued": Empty,
     "claimed": Claimed,
     "stage_started": StageStarted,
     "tool_called": ToolCalled,
+    "song_timed": SongTimed,
     "revision_created": RevisionCreated,
     "waiting_for_approval": WaitingForApproval,
     "approved": Empty,

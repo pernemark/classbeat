@@ -10,10 +10,11 @@ import uvicorn
 from fastapi import FastAPI
 
 from classbeat.cli import add_subcommands, run_command
-from classbeat.config import Settings
 from classbeat.egress import install_web_allowlist
 from classbeat.egress_gateway import install_swedebeat_gateway_origin
 from classbeat.log import configure_logging
+from classbeat.process_reports import take_process_reports
+from classbeat.settings_start import load_settings
 from classbeat.web import create_app
 
 # psycopg's async mode cannot run on the proactor loop uvicorn picks on Windows.
@@ -48,6 +49,9 @@ def server_config(app: FastAPI, host: str, port: int) -> uvicorn.Config:
         port=port,
         log_config=None,
         loop=UVICORN_LOOP,
+        # HTTP only: no route is a WebSocket, and uvicorn's WebSocket code would log the address
+        # of an upgrade request with its query (at DEBUG its headers too). It is answered as HTTP.
+        ws="none",
         access_log=False,
         proxy_headers=False,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
@@ -63,7 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     add_subcommands(parser)
     args = parser.parse_args(argv)
 
-    settings = Settings()
+    settings = load_settings()
     configure_logging(settings.log_level)
     if args.command is not None:
         return run_command(args, settings)
@@ -79,4 +83,5 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    take_process_reports()
     sys.exit(main())
