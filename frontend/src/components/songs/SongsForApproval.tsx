@@ -156,7 +156,7 @@ function Approval({
   const busyNow = busy || pick.action.busy
   const expiry =
     list.expiresAt !== null ? (
-      <p className="m-0 min-w-0 text-[0.8125rem] text-muted max-lg:flex-1" data-testid="expiry">
+      <p className="m-0 min-w-0 text-[0.8125rem] text-muted" data-testid="expiry">
         {t('songs.approval.expiry', { when: whenText(list.expiresAt) })}
       </p>
     ) : null
@@ -177,7 +177,7 @@ function Approval({
           ) : null}
         </div>
         <header className="flex flex-col items-start gap-4 rounded-3xl border border-line bg-surface p-4 sm:flex-row sm:items-end sm:p-6">
-          <CoverMosaic songs={list.songs} className={embedded ? 'size-28 shrink-0' : 'size-40 shrink-0 sm:size-48'} />
+          <CoverMosaic songs={list.songs} className={embedded ? 'size-28 shrink-0' : 'aspect-square h-auto w-[min(10rem,100%)] shrink-0 sm:size-48'} />
           <div className="flex min-w-0 flex-col gap-2">
             {/* The workspace page has its own h1 (the class title). */}
             <PageHeading

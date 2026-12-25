@@ -16,10 +16,12 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
       aria-current={active ? 'page' : undefined}
       aria-label={primary ? t(item.label) : undefined}
       className={cn(
-        'inline-flex min-h-11 min-w-11 items-center no-underline transition-colors duration-150',
+        'inline-flex items-center no-underline transition-colors duration-150',
+        // Large text must not push a tab off the bar: the tabs share the width, the labels stop
+        // growing with it, and the + keeps its size in px.
         primary
-          ? 'size-14 -mt-6 justify-center rounded-lg border-4 border-solid border-bg bg-action text-on-action'
-          : cn('flex-col justify-center gap-0.5 text-[0.6875rem]', active ? 'font-semibold text-tab-text shadow-[inset_0_3px_0_var(--cb-selected)]' : 'text-muted'),
+          ? '-mt-6 size-[min(3.5rem,56px)] shrink-0 justify-center rounded-lg border-4 border-solid border-bg bg-action text-on-action'
+          : cn('min-h-[max(2.75rem,44px)] min-w-0 flex-1 flex-col justify-center gap-0.5 text-[min(0.6875rem,3.4vw)]', active ? 'font-semibold text-tab-text shadow-[inset_0_3px_0_var(--cb-selected)]' : 'text-muted'),
       )}
     >
       <Icon aria-hidden="true" size={primary ? 28 : 22} strokeWidth={2} />
@@ -42,7 +44,7 @@ export function TabBar({ pathname }: { pathname: string }) {
       ref={ref}
       data-tab-bar=""
       aria-label={t('shell.nav.main')}
-      className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around border-t-2 border-text bg-surface px-2 pb-2"
+      className="fixed inset-x-0 bottom-0 z-30 flex items-end border-t-2 border-text bg-surface px-[4px] pb-[min(0.5rem,8px)]"
     >
       {TAB_ITEMS.map((item) => (
         <Tab key={item.to} item={item} pathname={pathname} />

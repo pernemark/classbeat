@@ -62,7 +62,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
   const unit = boxPx > 0 ? VIEW_W / boxPx : 1
   // Room under the axis for the grips, kept while the page is busy so that nothing jumps.
   const movable = blocks.slice(0, -1).filter((block) => actionsFor(blocks, marks, block.index).drag)
-  const LANE_Y = AXIS_Y + (movable.length > 0 ? GRIP_PX * unit + 4 : 8)
+  const LANE_Y = AXIS_Y + (movable.length > 0 ? GRIP_PX * unit + 4 : Math.max(8, 8 * unit + 2))
   const lane = songLane(boxPx)
   const H = LANE_Y + lane.height + 8
   const totalSec = totalMs / 1000
@@ -148,7 +148,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
               {mark?.anchors.start !== undefined || mark?.anchors.end !== undefined ? <Anchor x={x + 17} y={4} width={14} height={14} data-testid="mark-anchor" /> : null}
               {Object.keys(mark?.overrides ?? {}).length > 0 ? <Pencil x={x + 32} y={4} width={14} height={14} data-testid="mark-override" /> : null}
               {selected === block.index ? (
-                <circle data-testid="block-chosen" cx={x + widthOf(totalMs, block.endMs - block.startMs) / 2} cy={AXIS_Y + 4} r={4} className="fill-ride-ink stroke-none" />
+                <circle data-testid="block-chosen" cx={x + widthOf(totalMs, block.endMs - block.startMs) / 2} cy={AXIS_Y + 4 * unit} r={4 * unit} className="fill-ride-ink stroke-none" />
               ) : null}
             </g>
           )

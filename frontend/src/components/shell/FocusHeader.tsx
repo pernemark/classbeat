@@ -12,7 +12,7 @@ export function FocusHeader({ label }: { label: string }) {
         <BrandLink />
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center edge-control rounded-md bg-bg px-5 text-center leading-tight font-medium text-text no-underline hover:bg-raised max-sm:max-w-max max-sm:grow max-sm:basis-28 max-sm:justify-center max-sm:px-3 max-sm:text-sm"
+          className="inline-flex min-h-11 items-center edge-control rounded-md bg-bg px-5 text-center leading-tight font-medium text-text no-underline hover:bg-raised max-sm:max-w-max max-sm:grow max-sm:basis-[min(7rem,112px)] max-sm:justify-center max-sm:px-3 max-sm:text-sm"
         >
           {label}
         </Link>

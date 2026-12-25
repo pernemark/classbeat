@@ -138,7 +138,7 @@ function Shell({ children }: { children: ReactNode }) {
     return (
       <Frame
         top={
-          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg px-4 py-2">
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-[12px] border-b border-line bg-bg px-[min(1rem,16px)] py-2">
             <BrandLink />
             {menu}
           </header>

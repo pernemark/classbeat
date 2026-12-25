@@ -28,7 +28,7 @@ export function DeleteClassFromList({ summary, onDeleted }: { summary: ClassSumm
         </Button>
       </DialogTrigger>
       {/* DeleteClass's visible h2 is the dialog's one title; the dialog is named by it. */}
-      <DialogContent aria-labelledby="delete-title" className="[&>[role=region]]:border-0 [&>[role=region]]:p-0">
+      <DialogContent aria-labelledby="delete-title" className="[&>[role=region]]:border-0 [&>[role=region]]:p-0 [&_h2]:pr-[min(2.5rem,44px)]">
         <DialogDescription className="sr-only">{summary.title}</DialogDescription>
         <DeleteClass
           summary={summary}

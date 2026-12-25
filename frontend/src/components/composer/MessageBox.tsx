@@ -89,7 +89,7 @@ export function MessageBox({
           type="button"
           aria-label={t('cw.chat.addMusic')}
           onClick={addMusic}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center edge-control rounded-md bg-surface text-action-outline hover:bg-raised"
+          className="inline-flex size-[min(3rem,48px)] shrink-0 cursor-pointer items-center justify-center edge-control rounded-md bg-surface text-action-outline hover:bg-raised"
         >
           <Plus aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>
@@ -97,7 +97,7 @@ export function MessageBox({
           type="submit"
           aria-label={t('cw.chat.send')}
           disabled={busy || blocked !== null}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-action-solid text-on-action-solid enabled:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
+          className="inline-flex size-[min(3rem,48px)] shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-action-solid text-on-action-solid enabled:hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
         >
           <ArrowRight aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>

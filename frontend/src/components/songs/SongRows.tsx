@@ -9,7 +9,7 @@ import { TimingMark } from './TimingMark'
 
 const LIST = 'song-list m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface p-0'
 // On a phone the action drops under the text, so a long title keeps the whole width of the row.
-const ROW = 'gap-3 px-4 max-sm:flex-wrap sm:gap-4 sm:px-5'
+const ROW = 'gap-[min(0.75rem,3vw)] px-[min(1rem,4vw)] max-sm:flex-wrap sm:gap-4 sm:px-5'
 
 /**
  * The songs of a list as numbered `ListRow`s (ADR 0028 section 2): the number and album cover,
@@ -41,13 +41,13 @@ export function SongRows({
           data-testid="song"
           className={ROW}
           leading={
-            <span className="flex shrink-0 items-center gap-3">
-              <span className="w-6 text-right text-muted">{song.position}</span>
+            <span className="flex shrink-0 items-center gap-[min(0.75rem,2vw)]">
+              <span className="w-[min(1.5rem,7vw)] text-right text-muted">{song.position}</span>
               <CoverArt src={song.cover} label={song.title} />
             </span>
           }
           title={
-            <span className="break-words" data-testid="song-title">
+            <span className="min-w-0 break-words wrap-anywhere" data-testid="song-title">
               {song.title}
             </span>
           }

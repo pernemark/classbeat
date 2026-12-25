@@ -62,8 +62,9 @@ export function FooterLanguage({ ready, offered }: { ready: boolean; offered: re
   const inHeader = usePickerInHeader()
   if (ready ? inHeader || offeredLanguages(offered).length < 2 : LOCALES.length < 2) return null
   return (
-    <div className="mb-3 flex items-center gap-2 min-[35rem]:hidden">
-      <Globe aria-hidden="true" size={20} className="shrink-0" />
+    <div data-testid="footer-language" className="mb-3 flex items-center gap-2 min-[35rem]:hidden">
+      {/* Unseen until the picker is there (and always without scripts): a globe alone says nothing. */}
+      <Globe aria-hidden="true" size={20} className={ready ? 'shrink-0' : 'invisible shrink-0'} />
       {ready ? <LanguagePicker offered={offered} /> : <LanguagePickerRoom />}
     </div>
   )

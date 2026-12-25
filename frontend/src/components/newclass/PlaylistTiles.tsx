@@ -56,7 +56,7 @@ export function PlaylistTiles({
         role="radiogroup"
         aria-labelledby={`${group}-label`}
         aria-describedby={`${group}-hint`}
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+        className="grid grid-cols-[repeat(auto-fill,minmax(min(7rem,100%),1fr))] gap-3 sm:grid-cols-3"
       >
         {playlists.map((p) => {
           const name = p.name || t('newclass.untitledPlaylist')

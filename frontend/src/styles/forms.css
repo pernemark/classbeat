@@ -50,7 +50,8 @@
 
 .card {
   max-width: 28rem;
-  padding: var(--cb-space-5);
+  /* The room around stops growing with the text on a narrow screen (cards, panels). */
+  padding: min(var(--cb-space-5), 6.5vw);
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-lg);
   background: var(--cb-surface);
@@ -81,6 +82,8 @@
 
 .stack {
   display: grid;
+  /* Not the implicit `auto` column: a card's longest word would be the column's least width. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--cb-space-5);
   max-width: 40rem;
 }
@@ -91,7 +94,7 @@
      otherwise be the column's minimum and push the panel wider than a 320 px screen. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--cb-space-3);
-  padding: var(--cb-space-5);
+  padding: min(var(--cb-space-5), 6.5vw);
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-lg);
   background: var(--cb-surface);
@@ -214,7 +217,10 @@ select {
   /* A long word breaks rather than leaving the box, at large text sizes. */
   overflow-wrap: anywhere;
   margin: 0 0 var(--cb-space-4);
-  padding: var(--cb-space-3) var(--cb-space-3) var(--cb-space-3) 2.75rem;
+  /* The room around the words stops growing with the text on a narrow screen. */
+  --notice-pad: min(var(--cb-space-3), 4vw);
+  --notice-indent: min(2.75rem, 13vw);
+  padding: var(--notice-pad) var(--notice-pad) var(--notice-pad) var(--notice-indent);
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-md);
   background: var(--cb-raised);
@@ -227,13 +233,13 @@ select {
 
 .notice__icon {
   position: absolute;
-  top: calc(var(--cb-space-3) + 0.15em);
-  left: var(--cb-space-3);
+  top: calc(var(--notice-pad) + 0.15em);
+  left: var(--notice-pad);
 }
 
 /* A notice's buttons take its whole width, not only the column beside the icon. */
 .notice > :is(div, p):has(> button) {
-  margin-left: calc(var(--cb-space-3) - 2.75rem);
+  margin-left: calc(var(--notice-pad) - var(--notice-indent));
 }
 
 /* A warning, a confirmation among them. */
@@ -341,13 +347,13 @@ select {
   inset: 0;
   display: grid;
   place-items: center;
-  padding: var(--cb-space-4);
+  padding: min(var(--cb-space-4), 4vw);
   background: var(--cb-scrim);
 }
 
 .dialog {
   width: min(28rem, 100%);
-  padding: var(--cb-space-5);
+  padding: min(var(--cb-space-5), 6.5vw);
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-md);
   background: var(--cb-surface);

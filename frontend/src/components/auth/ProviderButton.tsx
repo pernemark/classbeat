@@ -37,10 +37,18 @@ function GitHub() {
   )
 }
 
-const LOOK: Record<string, { mark: () => ReactNode; className: string }> = {
-  google: { mark: Google, className: 'border-google-line bg-google-bg text-google-text' },
-  microsoft: { mark: Microsoft, className: 'border-transparent bg-microsoft-bg text-microsoft-text' },
-  github: { mark: GitHub, className: 'border-line bg-raised text-text' },
+// The space between logo and text, the same at every width and text size (so in px):
+// - Google, web: 12px before the logo, 10px between logo and text, 12px after the text
+//   (developers.google.com/identity/branding-guidelines).
+// - Microsoft: 12px, 12px, 12px (the redlines on learn.microsoft.com/en-us/entra/identity-platform/
+//   howto-add-branding-in-apps).
+// - GitHub publishes no button spacing (brand.github.com/foundations/logo): 12px, our choice.
+// The room at the two ends is never under 12px. Logo and label are centred together; a label that wraps
+// is set from the left, or its centred lines would stand further from the logo than the rule says.
+const LOOK: Record<string, { mark: () => ReactNode; gap: string; className: string }> = {
+  google: { mark: Google, gap: 'gap-[10px]', className: 'border-google-line bg-google-bg text-google-text' },
+  microsoft: { mark: Microsoft, gap: 'gap-[12px]', className: 'border-transparent bg-microsoft-bg text-microsoft-text' },
+  github: { mark: GitHub, gap: 'gap-[12px]', className: 'border-line bg-raised text-text' },
 }
 
 /** A "Continue with <provider>" button with the provider's logo and colours. */
@@ -56,8 +64,9 @@ export function ProviderButton({
     <button
       type="button"
       className={cn(
-        'inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full border px-5 max-[22.5rem]:gap-2 max-[22.5rem]:px-3 text-[0.9375rem] font-medium transition-opacity duration-150 hover:opacity-90',
+        'inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full border px-5 text-left max-[22.5rem]:px-[12px] text-[0.9375rem] font-medium transition-opacity duration-150 hover:opacity-90',
         'disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        look?.gap ?? 'gap-[12px]',
         look?.className ?? 'border-line bg-raised text-text',
         className,
       )}

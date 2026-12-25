@@ -14,6 +14,23 @@ body {
   font-size: var(--cb-text-base);
   line-height: var(--cb-leading-base);
   -webkit-text-size-adjust: 100%;
+  /* A word longer than its box breaks rather than leaving it (large text on a narrow screen). */
+  overflow-wrap: break-word;
+}
+
+/* And where a box would otherwise be as wide as its longest word: the account pages' buttons, disclosure
+   rows, term lists and a fieldset, whose own least width is its content's. (Not every button: in a table
+   cell a button would then shrink to one letter a line.) */
+.button,
+summary,
+label,
+dt,
+dd {
+  overflow-wrap: anywhere;
+}
+
+fieldset {
+  min-width: 0;
 }
 
 :focus-visible {

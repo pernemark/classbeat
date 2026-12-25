@@ -30,8 +30,8 @@ function accountArea(page: Page) {
     page.locator('header nav:has(a[href$="/signin"])'),
     page.locator('[data-testid="picker-placeholder"]'),
     page.locator('header select'),
-    // on a phone the picker is in the footer (ADR 0043), with the same room kept for it
-    page.locator('footer select'),
+    // on a phone the picker and its globe are in the footer (ADR 0043), with the same room kept for them
+    page.locator('[data-testid="footer-language"]'),
   ]
 }
 

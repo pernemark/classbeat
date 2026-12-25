@@ -72,7 +72,7 @@ export function DialogContent({
         ref={setNode}
         aria-modal="true"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto edge-control rounded-lg bg-surface p-5 text-text',
+          'fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] w-[min(28rem,calc(100%-min(2rem,24px)))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto edge-control rounded-lg bg-surface p-[min(1.25rem,6.5vw)] text-text',
           className,
         )}
         onKeyDown={(event) => {
@@ -110,7 +110,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label={t('dialog.close')}
-          className="absolute top-3 right-3 inline-flex size-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-text hover:bg-raised"
+          className="absolute top-3 right-[min(0.75rem,8px)] inline-flex size-[min(2.75rem,48px)] cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-text hover:bg-raised"
         >
           <X aria-hidden="true" size={20} strokeWidth={2} />
         </DialogPrimitive.Close>
@@ -120,7 +120,7 @@ export function DialogContent({
 }
 
 export function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn('m-0 mb-2 pr-10 font-display text-xl font-bold', className)} {...props} />
+  return <DialogPrimitive.Title className={cn('m-0 mb-2 pr-[min(2.5rem,44px)] font-display text-xl font-bold', className)} {...props} />
 }
 
 export function DialogDescription({ className, ...props }: ComponentProps<typeof DialogPrimitive.Description>) {

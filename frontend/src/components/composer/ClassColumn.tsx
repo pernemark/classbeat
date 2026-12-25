@@ -57,7 +57,7 @@ export function ClassColumn(p: ClassColumnProps) {
       <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
         {/* The length, then the state, on one row beside the menu: a long state wraps inside its chip. */}
-        <div className="flex min-h-11 min-w-0 items-center gap-2 lg:flex-wrap">
+        <div className="flex min-h-11 min-w-0 items-center gap-2 max-[18rem]:flex-wrap lg:flex-wrap">
           {seconds > 0 ? <span className="shrink-0 whitespace-nowrap text-muted">{lengthLabel(seconds)}</span> : null}
           <StateChip state={p.chip.state} summary={p.summary} />
         </div>
