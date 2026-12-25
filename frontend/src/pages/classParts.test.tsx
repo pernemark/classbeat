@@ -334,6 +334,24 @@ describe('where a press cannot be made', () => {
     expect(writes()).toEqual([])
   })
 
+  it('a press that waits when a save begins is dropped, and never made after it', async () => {
+    const wait = later()
+    const server = draftServer()
+    const { writes } = await page(server, { [`POST ${EDITS}`]: wait.handler })
+    await goTo('Climb')
+    tap(HARDER)
+    tap(LONGER)
+    await settle()
+    await press('Save to MOWL')
+    await press('Cancel')
+    await wait.give(await server.change(zone(6) as never))
+    await settle()
+    await settle()
+    expect(writes()).toHaveLength(1)
+    expect(server.state.current).toBe(1)
+    expect(value('length')).toBe('15:00')
+  })
+
   it('an older version has none', async () => {
     const server = draftServer()
     await page(server)

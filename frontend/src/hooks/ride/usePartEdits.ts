@@ -160,11 +160,15 @@ export function usePartEdits(p: {
   )
 
   // One at a time, and only on a class that is read whole: the version, its locks and its undo.
-  const ready = fresh && !p.saving && !writing && (sent === null || landed)
+  const blocked = p.saving || summary.openJob !== null
+  const ready = fresh && !blocked && !writing && (sent === null || landed)
   const next = queue[0]
   useEffect(() => {
-    if (ready && next !== undefined) start(next)
-  }, [ready, next, start])
+    if (next === undefined) return
+    // A save began: what waited is not made after it, when nobody looks for it any more.
+    if (blocked) dispatch({ type: 'stopped', problem: { kind: 'refused', act: next, why: refusalText('class_busy'), offer: false } })
+    else if (ready) start(next)
+  }, [blocked, ready, next, start])
 
   const base = sent === null || landed || sent.how === 'unknown' ? { blocks, marks } : sent
   const presses = [...(sent !== null && !landed && sent.how !== 'unknown' ? [sent.act] : []), ...queue].filter((a): a is Press => a.kind !== 'undo')
