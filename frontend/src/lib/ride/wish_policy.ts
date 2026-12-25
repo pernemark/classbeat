@@ -21,7 +21,7 @@ export interface WishBox {
   wishes: readonly PartWish[]
   /** That sentence, exactly as it was written; empty when there is none. */
   written: string
-  /** A wish the instructor then changed by hand is still in the text. */
+  /** The text holds a wish that is not `written`: changed by hand, or refused and brought back. */
   kept: boolean
   /** The version the wishes are about. */
   version: string
@@ -42,6 +42,11 @@ export function typed(box: WishBox, text: string): WishBox {
   if (text.trim() === '') return { ...EMPTY_BOX, text }
   if (box.written === '' || text.includes(box.written)) return { ...box, text }
   return { ...box, text, wishes: [], written: '', kept: true }
+}
+
+/** The text of a message that was refused comes back into an empty box; it is an unsent wish again. */
+export function broughtBack(box: WishBox, text: string): WishBox {
+  return box.text.trim() === '' ? { ...EMPTY_BOX, text, kept: text.trim() !== '' } : box
 }
 
 /** The box after `text` was stored; a box that says something else by now stays. */

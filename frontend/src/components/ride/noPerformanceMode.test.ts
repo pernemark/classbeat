@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 // full screen, no wake lock and no real-time run. ADR 0042's editor keeps its transports
 // (components/editor and preview are not read here).
 const root = join(import.meta.dirname, '..', '..')
-const WHERE = ['components/ride', 'components/classes', 'components/composer', 'lib/ride']
+const WHERE = ['components/ride', 'components/classes', 'components/composer', 'lib/ride', 'hooks/ride']
 const files = WHERE.flatMap((dir) =>
   readdirSync(join(root, dir))
     .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
@@ -54,8 +54,9 @@ describe('no class-performance mode on the class pages', () => {
     }
   })
 
+  // The edits of its parts do (hooks/ride): they are the instructor's own presses, never a rehearsal's.
   it('the ride asks the server for nothing', () => {
-    const ride = files.filter(([name]) => name.includes('ride'))
+    const ride = files.filter(([name]) => name.includes('ride') && !name.startsWith('hooks/ride/'))
     expect(ride.filter(([, source]) => /\bfetch\(|XMLHttpRequest|sendBeacon|EventSource|api\/client|new Audio\(|<audio/.test(source)).map(([name]) => name)).toEqual([])
   })
 })

@@ -38,6 +38,8 @@ TWO = {
     ]
 }
 
+SHORT = {"segments": [{"kind": "main", "intervals": [interval(90), interval(1)]}]}
+
 REFUSALS: list[tuple[str, Callable[[], Any]]] = [
     ("invalid_input", lambda: policy.split(CONTENT, 6, 10)),  # no such block
     ("invalid_input", lambda: policy.split(CONTENT, -1, 10)),
@@ -63,14 +65,19 @@ REFUSALS: list[tuple[str, Callable[[], Any]]] = [
     ("block_locked", lambda: policy.duration(CONTENT, TOTAL + 5, timing_locked={0, 1, 3, 4, 5})),
     # ``together``: the second step is the one refused each time, so nothing of the first is kept
     ("block_too_short", lambda: policy.together(TWO, [Shift(1, 30), Shift(0, 90)])),  # clamped
-    ("block_too_short", lambda: policy.together(TWO, [Shift(1, 99), Shift(1, 30)])),  # to nothing
+    (
+        "block_too_short",  # clamped to nothing
+        lambda: policy.together(SHORT, [Value(0, "zone", 3), Shift(0, 30)]),
+    ),
     ("block_locked", lambda: policy.together(TWO, [Shift(1, 5), Shift(0, 5)], timing_locked={0})),
     (
         "block_locked",
         lambda: policy.together(TWO, [Value(0, "zone", 3), Value(1, "zone", 3)], (), {1}),
     ),
     ("nothing_changed", lambda: policy.together(TWO, [Value(0, "zone", 3), Value(1, "zone", 2)])),
-    ("nothing_changed", lambda: policy.together(TWO, [Shift(1, 5), Shift(1, -5)])),
+    ("nothing_changed", lambda: policy.together(TWO, [Value(0, "zone", 3), Shift(1, 0)])),
+    ("invalid_input", lambda: policy.together(TWO, [Shift(1, 5), Shift(1, 5)])),  # twice
+    ("invalid_input", lambda: policy.together(TWO, [Value(0, "zone", 3), Value(0, "zone", 4)])),
     ("nothing_changed", lambda: policy.together(TWO, [])),
     ("invalid_input", lambda: policy.together(TWO, [Value(0, "zone", 3), Value(3, "zone", 3)])),
 ]
@@ -129,3 +136,17 @@ def test_together_sets_several_blocks() -> None:
     first, second, _ = (b.interval for b in policy.blocks(made.content))
     assert (first["zone"], second["standing"]) == (3, True)
     assert lengths(made.content) == lengths(TWO)
+
+
+def test_together_copies_the_content_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    copies: list[object] = []
+    real = copy.deepcopy
+
+    def counted(value: Any, *args: Any) -> Any:
+        if isinstance(value, dict) and "segments" in value:
+            copies.append(value)
+        return real(value, *args)
+
+    monkeypatch.setattr(policy.copy, "deepcopy", counted)
+    policy.together(FULL, [Value(n, "zone", 3) for n in range(60)])
+    assert len(copies) == 1

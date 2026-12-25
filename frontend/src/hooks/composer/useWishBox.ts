@@ -3,7 +3,7 @@ import type { DraftSegment } from '../../api/draftTypes'
 import { blocksOf, shapeKey, viewOf } from '../../lib/ride/part_model'
 import type { Press } from '../../lib/ride/partEdit_policy'
 import { wishSentence, type PartNames } from '../../lib/ride/partWords'
-import { EMPTY_BOX, hasWish, pressed, sent, typed, wishesFor, type WishBox } from '../../lib/ride/wish_policy'
+import { EMPTY_BOX, broughtBack, hasWish, pressed, sent, typed, wishesFor, type WishBox } from '../../lib/ride/wish_policy'
 
 /**
  * The text of the composer's message box, and the wish the controls under the ride write in it (ADR 0043
@@ -17,7 +17,7 @@ export function useWishBox(segments: readonly DraftSegment[] | null, restore: { 
   useEffect(() => {
     if (restore === null || restored.current === restore.id) return
     restored.current = restore.id
-    setBox((now) => (now.text.trim() === '' ? typed(EMPTY_BOX, restore.text) : now))
+    setBox((now) => broughtBack(now, restore.text))
   }, [restore])
   const type = useCallback((text: string | ((now: string) => string)) => {
     setBox((now) => typed(now, typeof text === 'string' ? text : text(now.text)))

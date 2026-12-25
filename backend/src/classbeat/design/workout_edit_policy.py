@@ -126,6 +126,15 @@ def drag(
     """Move the end of block ``at`` by ``delta_sec`` (module docstring)."""
     out = copy.deepcopy(content)
     flat = _flat(out)
+    if _shift(flat, at, delta_sec, timing_locked) == 0:
+        raise EditRefused("nothing_changed")
+    return Edited(out, _same(len(flat)))
+
+
+def _shift(
+    flat: list[dict[str, Any]], at: int, delta_sec: int, timing_locked: Collection[int]
+) -> int:
+    """``drag`` on ``flat`` in place, clamped: the seconds the end moved."""
     if not 0 <= at < len(flat) - 1:
         raise EditRefused("invalid_input")
     for n in (at, at + 1):
@@ -134,11 +143,9 @@ def drag(
     low = max(min_sec(flat, at) - left["sec"], right["sec"] - MAX_SEC)
     high = min(MAX_SEC - left["sec"], right["sec"] - min_sec(flat, at + 1))
     delta = max(low, min(high, delta_sec))
-    if delta == 0:
-        raise EditRefused("nothing_changed")
     left["sec"] += delta
     right["sec"] -= delta
-    return Edited(out, _same(len(flat)))
+    return delta
 
 
 def move(
@@ -217,20 +224,31 @@ def set_attribute(
     attribute_locked: Collection[int] = (),
 ) -> Edited:
     """Set one attribute of block ``at``; never its timing."""
-    if field not in ATTRIBUTES:
+    out = copy.deepcopy(content)
+    flat = _flat(out)
+    _set(flat, at, field, value, attribute_locked)
+    return Edited(out, _same(len(flat)))
+
+
+def _set(
+    flat: list[dict[str, Any]],
+    at: int,
+    field: str,
+    value: object,
+    attribute_locked: Collection[int],
+) -> None:
+    """``set_attribute`` on ``flat`` in place."""
+    if field not in ATTRIBUTES or not 0 <= at < len(flat):
         raise EditRefused("invalid_input")
-    block = _at(content, at)
     if at in attribute_locked:
         raise EditRefused("block_locked")
-    out = copy.deepcopy(content)
-    interval = out["segments"][block.segment]["intervals"][block.index]
+    interval = flat[at]
     if interval.get(field, "" if field == "cue" else None) == value:
         raise EditRefused("nothing_changed")
     if value is None:
         interval.pop(field, None)  # no game: the stored form omits it
     else:
         interval[field] = copy.deepcopy(value)
-    return Edited(out, _same(len(_flat(out))))
 
 
 def duration(
@@ -253,20 +271,6 @@ def duration(
     raise EditRefused("block_locked")
 
 
-def _whole_drag(content: dict[str, Any], step: Shift, timing_locked: Collection[int]) -> Edited:
-    """``drag`` by exactly ``step.delta_sec``; one it would clamp is ``block_too_short``."""
-    try:
-        made = drag(content, step.at, step.delta_sec, timing_locked)
-    except EditRefused as refused:
-        if refused.reason == "nothing_changed" and step.delta_sec != 0:
-            raise EditRefused("block_too_short") from None
-        raise
-    moved = _flat(made.content)[step.at]["sec"] - _flat(content)[step.at]["sec"]
-    if moved != step.delta_sec:
-        raise EditRefused("block_too_short")
-    return made
-
-
 def together(
     content: dict[str, Any],
     steps: Sequence[Shift | Value],
@@ -274,14 +278,23 @@ def together(
     attribute_locked: Collection[int] = (),
 ) -> Edited:
     """``steps`` in order, each on the result of the one before, as one edit (module docstring).
-    No step adds or removes a block, so an index names the same block in every step."""
-    out = content
+    No step adds or removes a block, so an index names the same block in every step. A block's end
+    is dragged once and each of its fields is set once (``invalid_input``): one value replaced, one
+    override. The content is copied once, and a refusal leaves it as it was."""
+    named = [(step.at, step.field if isinstance(step, Value) else "boundary") for step in steps]
+    if len(set(named)) != len(named):
+        raise EditRefused("invalid_input")
+    if not steps:
+        raise EditRefused("nothing_changed")
+    out = copy.deepcopy(content)
+    flat = _flat(out)
     for step in steps:
         if isinstance(step, Value):
-            made = set_attribute(out, step.at, step.field, step.value, attribute_locked)
-        else:
-            made = _whole_drag(out, step, timing_locked)
-        out = made.content
-    if out == content:
-        raise EditRefused("nothing_changed")
-    return Edited(out, _same(len(_flat(out))))
+            _set(flat, step.at, step.field, step.value, attribute_locked)
+            continue
+        moved = _shift(flat, step.at, step.delta_sec, timing_locked)
+        if step.delta_sec == 0:
+            raise EditRefused("nothing_changed")
+        if moved != step.delta_sec:  # clamped: less than was asked
+            raise EditRefused("block_too_short")
+    return Edited(out, _same(len(flat)))

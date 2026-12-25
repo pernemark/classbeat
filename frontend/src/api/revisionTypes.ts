@@ -82,6 +82,8 @@ export interface Revision extends RevisionSummary, DraftContent {
   raw: unknown
   /** How the request behind this version was read (ADR 0029 section 4); null when none was recorded. */
   interpretation: InterpretationItem[] | null
+  /** The id the page that made this edit gave it (`postPartEdit`); null for every other version. */
+  editId: string | null
 }
 
 /** The backend's change summary of one answer (classbeat.design.diff); every part is optional. */

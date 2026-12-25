@@ -32,6 +32,9 @@ export function pressName(press: Press, part: string): string {
   return `${part}: ${t(press.on ? 'wish.standing' : 'wish.seated')}`
 }
 
+/** Finds the control of a press under the ride (`PartControls`): `data-press`. */
+export const pressId = (press: Press): string => (press.kind === 'standing' ? 'standing' : `${press.kind}${press.by === 1 ? '+' : '-'}`)
+
 const WHY: Record<Off, CatalogueKey> = {
   short: 'part.no.short',
   nextShort: 'part.no.nextShort',

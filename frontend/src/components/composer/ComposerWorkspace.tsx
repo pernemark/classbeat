@@ -119,7 +119,8 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
 
   const edits = usePartEdits({
     summary,
-    revision: current.status === 'ready' && viewingId === summary.currentRevisionId ? current.revision : null,
+    version: current,
+    read,
     current: viewingId === summary.currentRevisionId,
     beforeApproval: currentOrigin === SKETCH || chip.state === 'ready',
     saving: chip.state === 'saving' || save.mode !== null || save.action.busy,

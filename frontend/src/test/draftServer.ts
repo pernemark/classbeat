@@ -34,13 +34,13 @@ function applied(content: Content, edit: Edit): Content {
 }
 
 export function draftServer(cls: Record<string, unknown> = {}, origin = 'design_draft') {
-  const revisions = [{ content: CONTENT, parent: null as number | null, origin }]
+  const revisions = [{ content: CONTENT, parent: null as number | null, origin, editId: null as string | null }]
   const state = { current: 0, cls, records: [] as unknown[] }
   /** Stores the edit as the server does; its answer, or the refusal of a base that is not current. */
   const store: Handler = (body) => {
-    const { base_revision_id: base, edit } = body as { base_revision_id: string; edit: Edit }
-    if (base !== idOf(state.current)) return stale()
-    revisions.push({ content: applied(revisions[state.current]!.content, edit), parent: state.current, origin: 'user_edit' })
+    const { base_revision_id: base, edit, edit_id: editId = null } = body as { base_revision_id: string; edit: Edit; edit_id?: string }
+    if (base !== idOf(state.current) || (editId !== null && revisions.some((r) => r.editId === editId))) return stale()
+    revisions.push({ content: applied(revisions[state.current]!.content, edit), parent: state.current, origin: 'user_edit', editId })
     state.current = revisions.length - 1
     return json({ revision_id: idOf(state.current), number: state.current + 1, content_hash: 'ab', records: [], unapplied: [], orphaned: [], hints: [] })
   }
@@ -67,7 +67,7 @@ export function draftServer(cls: Record<string, unknown> = {}, origin = 'design_
     [`POST ${CURRENT}`]: pick,
   }
   for (let n = 0; n < 10; n += 1) {
-    routes[`GET ${CLASS_PATH}/revisions/${idOf(n)}`] = () => ({ ...row(n), kind: 'draft', content: revisions[n]!.content, unknown_bpm: [], provenance: { origin: revisions[n]!.origin } })
+    routes[`GET ${CLASS_PATH}/revisions/${idOf(n)}`] = () => ({ ...row(n), kind: 'draft', content: revisions[n]!.content, unknown_bpm: [], provenance: { origin: revisions[n]!.origin, edit_id: revisions[n]!.editId } })
   }
   return { routes, state, revisions, store, stale, change: (edit: Edit) => store({ base_revision_id: idOf(state.current), edit }, new Headers()) }
 }

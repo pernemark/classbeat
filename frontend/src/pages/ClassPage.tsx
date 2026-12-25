@@ -55,7 +55,7 @@ function ClassView({ classId }: { classId: string }) {
       {isComposer && flag !== 'loading' ? (
         <ComposerWorkspace classId={classId} data={state.data} reload={reload} onDeleted={setDeleted} read={{ failure: state.failure, reading: state.reading, behind, changed }} flag={flag} onRetryFlag={retry} />
       ) : (
-        <ClassBody classId={classId} data={state.data} reload={reload} onDeleted={setDeleted} />
+        <ClassBody classId={classId} data={state.data} read={state} reload={reload} onDeleted={setDeleted} />
       )}
     </>
   )

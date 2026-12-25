@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Press } from './partEdit_policy'
 import { askFor, wishSentence } from './partWords'
-import { EMPTY_BOX, hasWish, pressed, sent, typed, wished, wishesFor, wishOff, type WishBox } from './wish_policy'
+import { EMPTY_BOX, broughtBack, hasWish, pressed, sent, typed, wished, wishesFor, wishOff, type WishBox } from './wish_policy'
 
 const VIEW = { sec: 480, top: 4, standing: true }
 const NAMES = { names: ['Warm up', 'Climb 2', 'Breathe', 'Breathe'], starts: [0, 300, 780, 900] }
@@ -52,6 +52,13 @@ describe('presses before an approval are one sentence in the message box', () =>
     const box = all([longer])
     expect(sent(box, box.text)).toEqual(EMPTY_BOX)
     expect(sent(press(box, harder), box.text).text).toBe('Climb 2: 30 seconds longer, one zone harder.')
+  })
+
+  it('is an unsent wish again when its message was refused and its text comes back', () => {
+    const back = broughtBack(sent(all([longer]), all([longer]).text), 'Climb 2: 30 seconds longer.')
+    expect([back.text, hasWish(back)]).toEqual(['Climb 2: 30 seconds longer.', true])
+    expect(broughtBack(all([harder]), 'Old').text).toBe('Climb 2: one zone harder.')
+    expect(press(back, harder).text).toBe('Climb 2: 30 seconds longer. Climb 2: one zone harder.')
   })
 
   it('names two parts in their order, and says where a name that is used twice starts', () => {

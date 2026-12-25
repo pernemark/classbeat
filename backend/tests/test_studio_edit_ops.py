@@ -203,6 +203,11 @@ def test_steps_are_two_to_128_drags_and_sets_only(parts: list[dict[str, Any]]) -
         op(steps(*parts))
 
 
+def test_steps_that_name_a_field_twice_are_refused() -> None:
+    raw = steps(step("zone", 1, 6), step("zone", 1, 7))
+    assert reason(STATE, raw) == "invalid_input"
+
+
 def test_steps_with_a_value_the_schema_refuses_are_refused_whole() -> None:
     raw = steps(step("standing", 1, True), step("zone", 2, 9))
     assert reason(STATE, raw) in {"invalid_input", "invalid_edit"}

@@ -3,6 +3,7 @@
 /** Why the controls are not there, in words of their own (`part.off.*`). */
 export type NoControls =
   | 'busy' // a job of the class is open, or a save of it is about to start
+  | 'unread' // the class could not be read after a press
   | 'soundless'
   | 'running'
   | 'older' // a Spotify draft with no map to check an edit against
@@ -27,8 +28,8 @@ export interface ModeInput {
   busy: boolean
   running: boolean
   soundless: boolean
-  /** The server's answer about direct edits (`GET /overlay`): not read yet, ready, or its reason for no. */
-  edits: 'unread' | 'ready' | { reason: string }
+  /** The server's answer about direct edits (`GET /overlay`): not read yet, not to be read after a press, ready, or its reason for no. */
+  edits: 'unread' | 'failed' | 'ready' | { reason: string }
 }
 
 const REASONS: Record<string, NoControls> = {
@@ -45,5 +46,6 @@ export function partMode(p: ModeInput): PartMode {
   if (p.soundless) return { kind: 'off', why: 'soundless' }
   if (p.busy) return { kind: 'off', why: 'busy' }
   if (p.edits === 'unread') return { kind: 'none' }
+  if (p.edits === 'failed') return { kind: 'off', why: 'unread' }
   return p.edits === 'ready' ? { kind: 'edit' } : { kind: 'off', why: REASONS[p.edits.reason] ?? 'other' }
 }

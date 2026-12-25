@@ -19,6 +19,7 @@ import { RideStateContext } from './rideContext'
 
 const NONE: Record<NoControls, CatalogueKey> = {
   busy: 'part.off.busy',
+  unread: 'part.off.unread',
   soundless: 'part.off.soundless',
   running: 'part.off.running',
   older: 'part.off.older',
@@ -73,11 +74,11 @@ export function PartTools({
   const place = placeAt(state.ride, state.at)
   if (place === null) return null
   const { mode } = edits
-  if (edits.unread?.failure != null && mode.kind !== 'edit') {
+  if (edits.unread !== null) {
     return <ReadFailed failure={edits.unread.failure} reading={edits.unread.reading} onRetry={edits.unread.retry} />
   }
   if (mode.kind === 'none') return null
-  if (mode.kind === 'off' && mode.why !== 'busy') {
+  if (mode.kind === 'off' && mode.why !== 'busy' && mode.why !== 'unread') {
     return (
       <p className="m-0 text-[0.9375rem] text-muted" data-testid="part-off">
         {t(NONE[mode.why])}
@@ -124,7 +125,7 @@ export function PartTools({
     )
   }
 
-  // While a job runs the class is not editable, but its values stand.
+  // While a job runs, or until the class is read, nothing can be changed, but its values stand.
   const view = (edits.blocks.length > 0 ? viewOf(edits.blocks, part) : null) ?? viewOf(blocksOf(segments), part)
   if (view === null) return null
   return (

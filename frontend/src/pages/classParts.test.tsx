@@ -22,8 +22,11 @@ afterEach(() => {
 async function page(server: Server = draftServer(), more: Record<string, Handler | object> = {}) {
   const api = await open(PAGE, { ...server.routes, ...more })
   await settle()
-  const writes = () => api.calls.filter((c) => c.method !== 'GET').map((c) => [c.path, c.body])
-  return { api, writes, server }
+  /** Without the page's own id of an edit, a new one each time (`editIds`). */
+  const posts = () => api.calls.filter((c) => c.method !== 'GET')
+  const writes = () => posts().map((c) => [c.path, Object.fromEntries(Object.entries(c.body as object).filter(([k]) => k !== 'edit_id'))])
+  const editIds = () => posts().filter((c) => c.path === EDITS).map((c) => (c.body as { edit_id: string }).edit_id)
+  return { api, writes, editIds, server }
 }
 const button = (name: string) => screen.getByRole('button', { name })
 /** Presses and does not wait. */
@@ -239,7 +242,7 @@ describe('an answer that does not come', () => {
   it('says so when the class does not have it, and lets the user press again on the same base', async () => {
     const server = draftServer()
     let calls = 0
-    const { writes } = await page(server, { [`POST ${EDITS}`]: (body: unknown, headers: Headers) => (calls++ === 0 ? lost(body, headers) : server.store(body, headers)) })
+    const { writes, editIds } = await page(server, { [`POST ${EDITS}`]: (body: unknown, headers: Headers) => (calls++ === 0 ? lost(body, headers) : server.store(body, headers)) })
     await goTo('Climb')
     tap(HARDER)
     tap(LONGER)
@@ -247,10 +250,14 @@ describe('an answer that does not come', () => {
     await settle()
     expect(writes()).toHaveLength(1)
     expect(outcome()).toHaveTextContent('No answer came for “Climb: one zone harder”, and the class does not have it.')
-    expect(outcome()).toHaveTextContent('it is never made twice')
+    expect(outcome()).toHaveTextContent('If you press again now, it is made once only.')
+    expect(outcome()).toHaveTextContent('1 press after it was not made either.')
     await press(HARDER)
     expect(writes()).toEqual([base(0, zone(6)), base(0, zone(6))])
+    expect(new Set(editIds()).size).toBe(1) // the same press on the same version is the same edit
     expect(server.revisions).toHaveLength(2)
+    await press(HARDER)
+    expect(new Set(editIds()).size).toBe(2)
   })
 
   it('takes a late one: the page says it is waiting, and the edit counts when it comes', async () => {
@@ -403,5 +410,350 @@ describe('where a press cannot be made', () => {
   it('the full editor stays at its address', async () => {
     await page()
     expect(screen.getByRole('link', { name: 'Fine-tune' })).toHaveAttribute('href', `/en${PAGE}/edit`)
+  })
+})
+
+const OTHER_TAB = { op: 'set', block: 0, field: 'zone', value: 3 } as const
+const LOST_AND_STORED = (server: Server): Handler => (body, headers) => {
+  void server.store(body, headers)
+  return lost(body, headers)
+}
+
+describe('two tabs and a lost answer', () => {
+  it('a press that was never stored is not claimed, and another tab’s change is not taken back', async () => {
+    const server = draftServer()
+    const { writes } = await page(server, { [`POST ${EDITS}`]: lost })
+    await goTo('Climb')
+    server.change(OTHER_TAB)
+    tap(HARDER)
+    tap(LONGER)
+    await settle()
+    await settle()
+    expect(outcome()).toHaveTextContent('No answer came for “Climb: one zone harder”. The class has another version now, and this is it.')
+    expect(outcome()).toHaveTextContent('1 press after it was not made either.')
+    expect(value('effort')).toBe('Zone 5')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    expect(screen.queryByTestId('ride-ghost')).toBeNull()
+    expect([writes().length, server.state.current]).toEqual([1, 1])
+  })
+
+  it('nor one that was stored before the other tab changed the class again', async () => {
+    const server = draftServer()
+    await page(server, {
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        void server.store(body, headers)
+        server.change(OTHER_TAB)
+        return lost(body, headers)
+      },
+    })
+    await goTo('Climb')
+    await press(HARDER)
+    expect(outcome()).toHaveTextContent('The class has another version now')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+
+  it('an answered one that another tab changed again says both, and drops what waits', async () => {
+    const server = draftServer()
+    const { writes } = await page(server, {
+      [`POST ${EDITS}`]: async (body: unknown, headers: Headers) => {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const answer = server.store(body, headers)
+        server.change(OTHER_TAB)
+        return answer
+      },
+    })
+    await goTo('Climb')
+    tap(HARDER)
+    tap(LONGER)
+    await pass(200)
+    await settle()
+    await settle()
+    expect(outcome()).toHaveTextContent('Made: “Climb: one zone harder”. The class was changed again somewhere else since')
+    expect(outcome()).toHaveTextContent('1 press after it was not made either.')
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('knows its own by its id also where the server set the boundary on the beat', async () => {
+    const server = draftServer()
+    await page(server, {
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        const { edit } = body as { edit: { steps: { delta_sec: number }[] } }
+        for (const step of edit.steps) step.delta_sec += 4
+        void server.store(body, headers)
+        return lost(body, headers)
+      },
+    })
+    await goTo('Climb')
+    await press(LONGER)
+    expect(outcome()).toHaveTextContent('Climb is 34 seconds longer. The change is set on the beat.')
+    expect(button('Undo')).toBeInTheDocument()
+  })
+
+  const lostUndo = async (what: (server: Server, body: unknown, headers: Headers) => void) => {
+    const server = draftServer()
+    const pick: Handler = (body, headers) => {
+      what(server, body, headers)
+      return lost(body, headers)
+    }
+    await page(server, { [`POST ${CURRENT}`]: pick })
+    await goTo('Climb')
+    await press(HARDER)
+    await press('Undo')
+    return server
+  }
+  it('a lost undo that was made is found', async () => {
+    const server = await lostUndo((s, body, headers) => void (s.routes[`POST ${CURRENT}`] as Handler)(body, headers))
+    expect(server.state.current).toBe(0)
+    expect(outcome()).toHaveTextContent('Undone.')
+  })
+  it('one that was not made says so', async () => {
+    await lostUndo(() => undefined)
+    expect(outcome()).toHaveTextContent('No answer came for “Undo”, and the class does not have it.')
+  })
+  it('one the class has moved past is not claimed', async () => {
+    await lostUndo((s) => void s.change(OTHER_TAB))
+    expect(outcome()).toHaveTextContent('No answer came for “Undo”. The class has another version now')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
+})
+
+describe('every state after a press ends, whatever its reads do', () => {
+  const CLASS = `GET ${CLASS_PATH}`
+  const OVERLAY = `GET ${CLASS_PATH}/overlay`
+  const VERSION = `GET ${CLASS_PATH}/revisions/${idOf(1)}`
+  const cut: Record<string, Handler> = { fails: () => json({}, 500), 'gets no answer': () => new Promise(() => undefined) }
+
+  const sentAs: Record<string, { post: (server: Server) => Handler; said: string; after: string }> = {
+    answered: { post: (s) => s.store, said: '“Climb: one zone harder” is stored, but the class could not be read again.', after: 'Climb is one zone harder.' },
+    lost: { post: LOST_AND_STORED, said: 'No answer came for “Climb: one zone harder”, and the class could not be read.', after: 'Climb is one zone harder.' },
+    stale: {
+      post: (s) => (body, headers) => {
+        if (s.revisions.length === 1) s.change(OTHER_TAB)
+        return s.store(body, headers)
+      },
+      said: 'Not made: “Climb: one zone harder”. The class was changed somewhere else, and it could not be read.',
+      after: 'Not made: “Climb: one zone harder”. The class was changed somewhere else',
+    },
+  }
+  const cases = Object.keys(sentAs).flatMap((how) => [CLASS, VERSION, OVERLAY].flatMap((read) => Object.keys(cut).map((way) => [how, read, way] as const)))
+
+  it.each(cases)('%s, and then %s %s', async (how, read, way) => {
+    const { post, said, after } = sentAs[how]!
+    const server = draftServer()
+    let broken = false
+    let first = true
+    const whole = server.routes[read] as Handler
+    const { writes } = await page(server, {
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        if (!first) return server.store(body, headers)
+        first = false
+        broken = true
+        return post(server)(body, headers)
+      },
+      [read]: (body: unknown, headers: Headers) => (broken ? cut[way]!(body, headers) : whole(body, headers)),
+    })
+    await goTo('Climb')
+    await press(HARDER)
+    await pass(80_000) // past every deadline
+    await settle()
+    expect(outcome()).toHaveTextContent(said)
+    // Off, with its reason: nothing is kept to be made at some later time.
+    expect(button(HARDER)).toHaveAccessibleDescription(/once the class has been read/)
+    tap(HARDER)
+    await settle()
+    expect(writes()).toHaveLength(1)
+    broken = false
+    await press('Look again')
+    await settle()
+    expect(outcome()).toHaveTextContent(after)
+    const effort = value('effort')
+    await press(HARDER)
+    expect(writes()).toHaveLength(2)
+    expect(value('effort')).not.toBe(effort)
+  })
+
+  it('a read that fails again after Look again says so again', async () => {
+    const server = draftServer()
+    let broken = false
+    const overlay = server.routes[OVERLAY] as Handler
+    await page(server, {
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        broken = true
+        return server.store(body, headers)
+      },
+      [OVERLAY]: (body: unknown, headers: Headers) => (broken ? json({}, 500) : overlay(body, headers)),
+    })
+    await goTo('Climb')
+    await press(HARDER)
+    await press('Look again')
+    expect(outcome()).toHaveTextContent('could not be read again')
+    expect(button('Look again')).toBeInTheDocument()
+  })
+
+  it('presses that waited are not made once the class can be read again', async () => {
+    const server = draftServer()
+    let broken = false
+    const overlay = server.routes[OVERLAY] as Handler
+    const { writes } = await page(server, {
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        broken = true
+        return server.store(body, headers)
+      },
+      [OVERLAY]: (body: unknown, headers: Headers) => (broken ? json({}, 500) : overlay(body, headers)),
+    })
+    await goTo('Climb')
+    tap(HARDER)
+    tap(LONGER)
+    await settle()
+    await settle()
+    expect(outcome()).toHaveTextContent('1 press after it was not made either.')
+    broken = false
+    await press('Look again')
+    await pass(1000)
+    expect(writes()).toHaveLength(1)
+  })
+
+  it.each([
+    ['refused', 'Not made: “Climb: one zone harder”. That block is locked.', () => json({ detail: { reason: 'block_locked' } }, 409)],
+    ['stale', 'The class does not have it', (server: Server) => server.stale()],
+    ['lost for good', 'and the class does not have it.', () => Promise.reject(new TypeError('gone'))],
+  ] as const)('a late answer: %s', async (how, text, answer) => {
+    const server = draftServer()
+    const wait: { give?: () => void } = {}
+    const { writes } = await page(server, {
+      [`POST ${EDITS}`]: () =>
+        new Promise((resolve, reject) => {
+          wait.give = () => void Promise.resolve(answer(server)).then(resolve, reject)
+        }),
+    })
+    await goTo('Climb')
+    tap(HARDER)
+    await pass(36_000)
+    await settle()
+    expect(outcome()).toHaveTextContent('No answer came')
+    wait.give?.()
+    await settle()
+    await settle()
+    expect(outcome()).toHaveTextContent(how === 'stale' ? 'The class was changed somewhere else' : text)
+    expect(screen.queryByText('Storing')).toBeNull()
+    expect(button(HARDER)).toHaveAttribute('aria-disabled', 'false')
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('a session that cannot be read before the press sends nothing, and the next press works', async () => {
+    const server = draftServer()
+    let broken = false
+    const session = server.routes['GET /api/auth/session'] as object
+    const { writes } = await page(server, { 'GET /api/auth/session': () => (broken ? Promise.reject(new TypeError('gone')) : session) })
+    await goTo('Climb')
+    await press(HARDER) // uses up the token the page has
+    broken = true
+    await press(HARDER)
+    expect(writes()).toHaveLength(1)
+    expect(outcome()).toHaveTextContent('Not made: “Climb: one zone harder”.')
+    broken = false
+    await press(HARDER)
+    expect(writes()).toHaveLength(2)
+  })
+
+  it('a draft that takes no edits after the press: the page says why', async () => {
+    const server = draftServer()
+    let changed = false
+    const overlay = server.routes[OVERLAY] as Handler
+    await page(server, {
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        changed = true
+        return server.store(body, headers)
+      },
+      [OVERLAY]: (body: unknown, headers: Headers) => (changed ? json({ detail: { reason: 'music_changed' } }, 409) : overlay(body, headers)),
+    })
+    await goTo('Climb')
+    await press(HARDER)
+    expect(screen.getByTestId('part-off')).toHaveTextContent('The analysis of this class’s music has expired')
+  })
+
+  it('a job that opens after the press: it does not say Storing while the job runs', async () => {
+    const server = draftServer()
+    const JOB = { id: 'b1111111-1111-4111-8111-111111111111', kind: 'save_workout', state: 'running' }
+    await page(server, {
+      [`GET /api/jobs/${JOB.id}`]: () => new Promise(() => undefined),
+      [`GET /api/jobs/${JOB.id}/events`]: () => new Promise(() => undefined),
+      [`POST ${EDITS}`]: (body: unknown, headers: Headers) => {
+        const answer = server.store(body, headers)
+        server.state.cls = { open_job_id: JOB.id, open_job: JOB }
+        return answer
+      },
+    })
+    await goTo('Climb')
+    await press(HARDER)
+    expect(screen.queryByText('Storing')).toBeNull()
+    expect(value('effort')).toBe('Zone 6')
+  })
+
+  it('reads that never agree on the version stop, and can be asked for again', async () => {
+    const server = draftServer()
+    let apart = true
+    const overlay = server.routes[OVERLAY] as Handler
+    const { api } = await page(server, {
+      [OVERLAY]: async (body: unknown, headers: Headers) => ({ ...((await overlay(body, headers)) as object), ...(apart ? { revision_id: idOf(7) } : {}) }),
+    })
+    await pass(5000)
+    await settle()
+    expect(screen.queryByTestId('part-controls')).toBeNull()
+    const asked = api.to('GET', `${CLASS_PATH}/overlay`).length
+    expect(asked).toBeLessThan(8)
+    await pass(60_000)
+    expect(api.to('GET', `${CLASS_PATH}/overlay`)).toHaveLength(asked)
+    apart = false
+    await press('Try again')
+    expect(screen.getByTestId('part-controls')).toBeInTheDocument()
+  })
+})
+
+describe('the ninth press, and the keyboard', () => {
+  it('says that a press was not taken when as many as may wait do', async () => {
+    const wait = later()
+    const { writes } = await page(draftServer(), { [`POST ${EDITS}`]: wait.handler })
+    await goTo('Climb')
+    tap('Climb: one zone easier')
+    for (let i = 0; i < 8; i += 1) tap(i % 2 ? 'Climb: one zone easier' : HARDER)
+    expect(outcome()).toHaveTextContent('Storing')
+    expect(outcome()).not.toHaveTextContent('not taken')
+    tap(HARDER)
+    expect(outcome()).toHaveTextContent('The last press was not taken')
+    await settle()
+    expect(writes()).toHaveLength(1)
+  })
+
+  it('the control of the press takes the focus when Undo goes away under it', async () => {
+    await page()
+    await goTo('Climb')
+    await press(HARDER)
+    button('Undo').focus()
+    await press('Undo')
+    expect(button(HARDER)).toHaveFocus()
+  })
+
+  it('and when Make it now does', async () => {
+    const { server } = await page()
+    await goTo('Climb')
+    server.change(OTHER_TAB)
+    await press(HARDER)
+    button('Make it now').focus()
+    await press('Make it now')
+    expect(button(HARDER)).toHaveFocus()
+  })
+
+  it('but never from where the user went meanwhile', async () => {
+    await page()
+    await goTo('Climb')
+    await press(HARDER)
+    const box = screen.getByLabelText('What should change?', { exact: false })
+    button('Undo').focus()
+    tap('Undo')
+    box.focus()
+    await settle()
+    await settle()
+    expect(box).toHaveFocus()
   })
 })

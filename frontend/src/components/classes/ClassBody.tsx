@@ -20,11 +20,12 @@ import { useArriving } from '../../hooks/useArriving'
 import { ClassReads } from './ClassReads'
 import { readingOf, requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
-import { Workspace, type WorkspaceTab } from './Workspace'
-import { CHANGE_SONGS_ID, ChangeSongs } from '../songs/ChangeSongs'
-import { useGoToPanel } from '../../hooks/useGoToPanel'
+import { Workspace } from './Workspace'
+import { ChangeSongs } from '../songs/ChangeSongs'
+import { useClassPanels } from '../../hooks/useClassPanels'
 import { usePartEdits } from '../../hooks/ride/usePartEdits'
 import { ClassParts } from './ClassParts'
+import type { ReadFailure } from '../../lib/readState'
 import { useUseRevision } from '../../hooks/useUseRevision'
 import { useApprovedSongs } from '../../hooks/useApprovedSongs'
 import { useHandoff } from '../../hooks/useHandoff'
@@ -53,11 +54,14 @@ const UncertainPlayer = lazy(() =>
 export function ClassBody({
   classId,
   data,
+  read,
   reload,
   onDeleted,
 }: {
   classId: string
   data: ClassData
+  /** The newest read of the class: with a `failure`, `data` is from before it. */
+  read: { failure: ReadFailure | null; reading: boolean }
   reload: () => void
   onDeleted: (deleted: Deleted) => void
 }) {
@@ -67,11 +71,10 @@ export function ClassBody({
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
   // A chosen version that is gone after a reload falls back to the current one.
-  const viewingId =
-    chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
+  const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
   const version = useRevision(classId, viewingId)
   const current = viewingId === summary.currentRevisionId
-  const edits = usePartEdits({ summary, revision: version.status === 'ready' && current ? version.revision : null, current, beforeApproval: false, saving: save.mode !== null || save.action.busy, reload })
+  const edits = usePartEdits({ summary, version, current, read, beforeApproval: false, saving: save.mode !== null || save.action.busy, reload })
   const shown = edits.showing(version)
   const busy = summary.openJob !== null
   const [deleting, setDeleting] = useState(false)
@@ -89,24 +92,13 @@ export function ClassBody({
   const legacySongs = kind === 'other'
   const songs = useApprovedSongs(classId, summary, legacySongs)
   // A soundless class has no songs to change (#530).
-  const canChangeSongs =
-    legacySongs &&
-    !summary.soundless && summary.songs.state === 'approved' && summary.songs.revisionId !== null
+  const canChangeSongs = legacySongs && !summary.soundless && summary.songs.state === 'approved' && summary.songs.revisionId !== null
   const handoff = useHandoff(summary, reload)
   const { design, planning, early } = classDesign(summary)
-  const [tab, setTab] = useState<WorkspaceTab>(summary.currentRevisionId === null && design === null ? 'chat' : 'class')
+  const { tab, setTab, goTo, toSongs, asked, ask } = useClassPanels(summary.currentRevisionId === null && design === null ? 'chat' : 'class')
   const [designed, setDesigned] = useState(false)
   // The first design finished in front of the instructor: its chart takes the placeholder's place, once.
   const arriving = useArriving(summary)
-  const goTo = useGoToPanel(tab, setTab)
-  const [asked, setAsked] = useState<{ text: string } | null>(null)
-  const ask = (text: string) => {
-    setAsked({ text })
-    setTab('chat')
-  }
-  const toSongs = () => {
-    goTo(CHANGE_SONGS_ID)
-  }
   const { use, error: useError, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
     setChosen(null)
   })

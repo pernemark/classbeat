@@ -32,7 +32,7 @@ it('an undo pressed as the class moves to another version takes back nothing', a
   const theirs = await read()
   server.state.current = 1
   const hook = renderHook(
-    (p: { summary: ClassSummary; revision: Revision }) => usePartEdits({ ...p, current: true, beforeApproval: false, saving: false, reload: () => undefined }),
+    (p: { summary: ClassSummary; revision: Revision }) => usePartEdits({ summary: p.summary, version: { status: 'ready', revision: p.revision }, read: { failure: null, reading: false }, current: true, beforeApproval: false, saving: false, reload: () => undefined }),
     { initialProps: mine },
   )
   await settle()

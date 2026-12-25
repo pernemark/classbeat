@@ -4,7 +4,7 @@ import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
 import type { PartView } from '../../lib/ride/part_model'
 import type { Off, Press } from '../../lib/ride/partEdit_policy'
-import { offText, pressName, type Control } from '../../lib/ride/partWords'
+import { offText, pressId, pressName, type Control } from '../../lib/ride/partWords'
 import { clock } from '../../lib/workout'
 
 /** A key that is held down presses once: every press may be a revision of its own. */
@@ -92,6 +92,7 @@ export function PartControls({
         onPress(press)
       })}
       aria-label={pressName(press, name)}
+      data-press={pressId(press)}
       className={cn(LOOK, 'inline-flex w-12 shrink-0 items-center justify-center p-0')}
     >
       {icon}
@@ -120,6 +121,7 @@ export function PartControls({
             onPress(standing)
           })}
           className={wide}
+          data-press={pressId(standing)}
           data-testid="part-standing"
         >
           {t(view.standing ? 'part.sit' : 'part.stand')}{' '}

@@ -35,6 +35,7 @@ const revision: Revision = {
   notesUseCurrentRules: false,
   raw: {},
   interpretation: null,
+  editId: null,
 }
 
 const wrap = (pageTitle?: string, name = revision.name) =>

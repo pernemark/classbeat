@@ -11,6 +11,7 @@ describe('what the controls under the ride do for a class', () => {
     ['an older version', { current: false }, { kind: 'none' }],
     ['an older version of a class that waits', { current: false, beforeApproval: true }, { kind: 'none' }],
     ['not known yet', { edits: 'unread' }, { kind: 'none' }],
+    ['a class that could not be read after a press', { edits: 'failed' }, { kind: 'off', why: 'unread' }],
     ['a job', { busy: true }, { kind: 'off', why: 'busy' }],
     ['a running class', { running: true, edits: 'unread' }, { kind: 'off', why: 'running' }],
     ['a class with no music', { soundless: true, edits: 'unread' }, { kind: 'off', why: 'soundless' }],

@@ -174,11 +174,11 @@ export async function postEdit(classId: string, baseRevisionId: string, edit: Ed
 }
 
 /**
- * The same edit from the class page, whose answer is waited for however long it takes. Sent twice it is
- * stored once: the second finds another current version than its base and is refused `stale_revision`.
+ * The same edit from the class page, whose answer is waited for however long it takes. `editId` is the page's
+ * own id of it: the version it makes keeps it (`Revision.editId`), and the server never stores it twice.
  */
-export async function postPartEdit(classId: string, baseRevisionId: string, edit: EditOp, listener: Listener): Promise<EditResult> {
-  return decodeEditResult(await postListening(`${base(classId)}/edits`, editBody(baseRevisionId, edit), listener))
+export async function postPartEdit(classId: string, baseRevisionId: string, edit: EditOp, editId: string, listener: Listener): Promise<EditResult> {
+  return decodeEditResult(await postListening(`${base(classId)}/edits`, { ...editBody(baseRevisionId, edit), edit_id: editId }, listener))
 }
 
 const stepBody = (step: EditStep, expectedCurrentId: string) => ({
@@ -187,7 +187,7 @@ const stepBody = (step: EditStep, expectedCurrentId: string) => ({
   expected_current_id: expectedCurrentId,
 })
 
-/** `pickStep` from the class page; sent twice it is one undo, as `postPartEdit` is one edit. */
+/** `pickStep` from the class page, whose answer is waited for however long it takes. */
 export async function undoPartEdit(classId: string, step: EditStep, expectedCurrentId: string, listener: Listener): Promise<void> {
   await postListening(`${base(classId)}/current`, stepBody(step, expectedCurrentId), listener)
 }

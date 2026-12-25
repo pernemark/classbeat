@@ -177,8 +177,13 @@ PIN_OPS = frozenset({"pin_set", "pin_confirm", "pin_clear"})
 
 
 class EditIn(BaseModel):
+    """``edit_id``: the browser's own id of this edit, sent again with it. The revision it makes
+    keeps it, so the page can tell after a lost answer whether that revision is its own, and an id
+    the class has already is never stored twice (#1661)."""
+
     model_config = ConfigDict(extra="forbid")
     base_revision_id: UUID
+    edit_id: UUID | None = None
     edit: Edit
 
 
