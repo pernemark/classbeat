@@ -50,6 +50,7 @@ export function StudioSpotifySync({ classId, revisionId, target }: { classId: st
   const again = useCheckedWrite<SyncStatus | null>({
     read: async () => (await getSpotifySync(classId, revisionId))?.[target] ?? null,
     show,
+    holdBack: 'left',
   })
   const shown = status?.key === key ? status.value : null
 

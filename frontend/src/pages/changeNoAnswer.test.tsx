@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { timing } from '../components/swedebeat/useNextStep'
 import { classBody, classRoutes, REV1 } from '../test/classFixtures'
-import { json, reason, type Handler } from '../test/fakeApi'
+import { goTo, heldSession } from '../test/adminLeaving'
+import { SIGNED_IN, json, reason, type Handler } from '../test/fakeApi'
 import { CLASS_ID, JOB_ID, jobBody, openStream } from '../test/jobFixtures'
 import { DRAFT_MIX, PREVIEW_PATH, previewBody } from '../test/mixFixtures'
 import { firstThen, lost, never, open, pass, press, settle } from '../test/openApp'
@@ -40,6 +41,8 @@ interface Case {
   look: string
   /** Not sent again before the state was read. */
   sure?: boolean
+  /** A stop: who left the page still wants it. */
+  stop?: boolean
   went: () => void
 }
 
@@ -118,6 +121,7 @@ const CASES: Case[] = [
     read: JOB,
     to: `${JOB}/cancel`,
     button: 'Stop designing',
+    stop: true,
     ...WRITE,
     went: () => { expect(screen.getByTestId('progress')).toHaveTextContent('Stopping.') },
   },
@@ -138,6 +142,7 @@ const CASES: Case[] = [
     read: JOB,
     to: `${JOB}/cancel`,
     button: 'Try again later',
+    stop: true,
     ...WRITE,
     went: () => { expect(screen.getByText(/Stopped\. Nothing was changed\./)).toBeInTheDocument() },
   },
@@ -223,7 +228,12 @@ afterEach(() => {
 })
 
 /** The page with its change sent; `then` says what became of it on the server and with the answer. */
-async function begin(one: Case, then: (server: { went: boolean; down: boolean }) => ReturnType<Handler>) {
+async function begin(
+  one: Case,
+  then: (server: { went: boolean; down: boolean }) => ReturnType<Handler>,
+  session = heldSession(SIGNED_IN),
+  hold = false,
+) {
   const server = { went: false, down: false }
   const routes = one.routes(() => server.went)
   const reading = routes[`GET ${one.read}`]!
@@ -232,9 +242,11 @@ async function begin(one: Case, then: (server: { went: boolean; down: boolean })
     [`GET ${one.read}`]: (body, headers) =>
       server.down ? reason(503, 'x') : typeof reading === 'function' ? (reading as Handler)(body, headers) : reading,
     [`POST ${one.to}`]: () => then(server),
+    'GET /api/auth/session': session.route,
   })
   await pass(1000)
   await one.before?.()
+  if (hold) session.hold()
   await press(one.button)
   return { server, sent: () => api.to('POST', one.to).length }
 }
@@ -279,6 +291,25 @@ describe.each(CASES)('$name', (one) => {
     })
     one.went()
     expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(sent()).toBe(1)
+  })
+})
+
+describe.each(CASES)('$name, left during the session read before it', (one) => {
+  it(one.stop ? 'is sent all the same: it stops something' : 'is not sent', async () => {
+    const session = heldSession(SIGNED_IN)
+    const { sent } = await begin(one, () => reason(409, 'x'), session, true)
+    await goTo('/en/nowhere')
+    await session.give()
+    await pass(1000)
+    expect(sent()).toBe(one.stop ? 1 : 0)
+  })
+
+  it('is sent when the page stays', async () => {
+    const session = heldSession(SIGNED_IN)
+    const { sent } = await begin(one, () => reason(409, 'x'), session, true)
+    expect(sent()).toBe(0)
+    await session.give()
     expect(sent()).toBe(1)
   })
 })

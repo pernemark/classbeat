@@ -49,7 +49,7 @@ export function MatchCard({
   const [planned, setPlanned] = useState<number | null>(null)
   const [reconnect, setReconnect] = useState(false)
   // Approving the same match again changes nothing (`classes/selection.py`), and the class says whether it is.
-  const approve = useCheckedWrite<ClassSummary>({ read: () => getClass(summary.id) })
+  const approve = useCheckedWrite<ClassSummary>({ read: () => getClass(summary.id), holdBack: 'left' })
   const replace = useStart()
   const { navigate } = useRouter()
 

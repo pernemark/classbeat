@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
@@ -7,7 +7,8 @@ import { UncertainAttach } from '../components/classes/UncertainAttach'
 import { UncertainWrite } from '../components/classes/UncertainWrite'
 import { UncertainPlayer } from '../components/player/UncertainPlayer'
 import { UncertainPlaylist } from '../components/songs/UncertainPlaylist'
-import { json, reason, type Handler } from '../test/fakeApi'
+import { goTo, heldSession } from '../test/adminLeaving'
+import { SIGNED_IN, json, reason, type Handler } from '../test/fakeApi'
 import { CLASS_ID, JOB_ID, OPERATION_ID } from '../test/jobFixtures'
 import { firstThen, later, lost, mount, never, pass, press, settle } from '../test/openApp'
 
@@ -69,12 +70,37 @@ const button = (name: string) => screen.getByRole('button', { name })
 beforeEach(() => {
   vi.useFakeTimers()
   over.mockClear()
+  window.history.replaceState(null, '', '/en/classes/c1')
 })
 afterEach(() => {
   vi.useRealTimers()
 })
 
 describe.each(PANELS)('$name', (one) => {
+  it.each([['Check again', null], ['Do it anyway', one.yes]])('%s: is not decided when the page is left during the session read before it', async (first, yes) => {
+    const session = heldSession(SIGNED_IN)
+    const { sent } = await panel(one, { [CHECK]: lost, [ANYWAY]: lost, 'GET /api/auth/session': session.route })
+    if (yes !== null) await press(first)
+    session.hold()
+    await press(yes ?? first)
+    await goTo('/en/nowhere')
+    cleanup() // the panel is mounted alone, without the pages
+    await session.give()
+    expect(sent()).toEqual([])
+  })
+
+  it('is decided after that read when the panel was only closed, and when it stays', async () => {
+    for (const close of [cleanup, () => undefined]) {
+      const session = heldSession(SIGNED_IN)
+      const { sent } = await panel(one, { [CHECK]: lost, 'GET /api/auth/session': session.route })
+      session.hold()
+      await press('Check again')
+      close()
+      await session.give()
+      expect(sent()).toEqual(['check-again'])
+    }
+  })
+
   it('is not decided twice while the first answer can still come', async () => {
     const { sent } = await panel(one, { [ANYWAY]: never, [CHECK]: never })
     await press('Do it anyway')

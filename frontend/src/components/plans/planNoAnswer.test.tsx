@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
+import { goTo, heldSession } from '../../test/adminLeaving'
 import { PLAN_FREE, SIGNED_IN, json, reason, type Handler } from '../../test/fakeApi'
 import { firstThen, later, lost, open, pass, settle } from '../../test/openApp'
 
@@ -60,6 +61,38 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   sessionStorage.clear()
+})
+
+describe('an order that waits for the session read before it', () => {
+  const ordered = async (leave: () => Promise<void>) => {
+    const session = heldSession(SIGNED_IN)
+    const sent = await show(NONE, { [CHECKOUT]: BOUGHT, 'GET /api/auth/session': session.route })
+    await click('Buy Individual')
+    session.hold()
+    await click('Confirm')
+    expect(sent(CHECKOUT)).toHaveLength(0)
+    await leave()
+    await session.give()
+    await settle()
+    return sent(CHECKOUT).length
+  }
+
+  it('is placed when the page stays', async () => {
+    expect(await ordered(() => Promise.resolve())).toBe(1)
+    expect(screen.getByText('Done. Your plan is now Individual.')).toBeInTheDocument()
+  })
+
+  it('is not placed when the page is left', async () => {
+    expect(await ordered(() => goTo('/en/nowhere'))).toBe(0)
+  })
+
+  it('is not placed when another part of the account page is opened: its key is gone by then', async () => {
+    expect(await ordered(async () => {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Appearance' }))
+      await settle()
+      expect(screen.queryByTestId('plan-options')).toBeNull()
+    })).toBe(0)
+  })
 })
 
 describe('a buy with no answer', () => {

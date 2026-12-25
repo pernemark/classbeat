@@ -58,15 +58,14 @@ const isUnsent = (error: unknown) => error instanceof NoAnswerError || error ins
  *
  * The key is the press's own, read at once: a press that a newer one replaced while it was preparing, or whose
  * page was left meanwhile, starts nothing. The key was perhaps dropped by then, and another one would start a
- * second job. Only the last wait, for the CSRF token (`api/client.ts` `send`), does not look: a page left during
- * that one still sends what was pressed, once, under its key.
+ * second job. The same holds for the last wait, for the session read right before the request (`holdBack`).
  *
  * The key does not depend on what the user chose. A press with other choices after a lost one is then
  * refused (`idempotency_mismatch`) when the first did start, instead of starting a second job: the user is
  * told so (`other`), and only the press after that, which knows, starts another.
  */
 export function useStart() {
-  const write = useWrite({ repeat: true })
+  const write = useWrite({ repeat: true, holdBack: 'left' })
   const { send } = write
   const [asked, setAsked] = useState<{ button: string; unknown: CatalogueKey }>({ button: '', unknown: 'unknown.start' })
   const [earlier, setEarlier] = useState<Earlier | null>(null)

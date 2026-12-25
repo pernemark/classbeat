@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Listener } from './deadline'
 import { DEFAULT_OUTPUTS, toggleOutput } from './studioOutputs'
 
 describe('the output choice', () => {
@@ -27,11 +28,11 @@ describe('a job a studio route started', () => {
       'POST /api/classes/c1/outputs': () => json(started, 201),
       'POST /api/classes/c1/studio-songs/r1/design': () => json({ ...started, kind: 'studio_design' }, 201),
     })
-    const outputs = await chooseOutputs('c1', { revisionId: 'r1', contentHash: 'ab'.repeat(32), outputs: ['spotify_playlist'] }, 'k'.repeat(20), vi.fn())
+    const outputs = await chooseOutputs('c1', { revisionId: 'r1', contentHash: 'ab'.repeat(32), outputs: ['spotify_playlist'] }, 'k'.repeat(20), vi.fn<Listener>())
     expect(outputs.kind).toBe('produce_outputs')
     // The draft the page showed is also the base, so a class that moved is a `stale_revision`, not an approval of the wrong draft.
     expect(api.to('POST', '/api/classes/c1/outputs')[0]?.body).toMatchObject({ revision_id: 'r1', base_revision_id: 'r1' })
     expect(outputs.id).toBe(started.job_id)
-    expect((await startStudioDesign('c1', 'r1', 'k'.repeat(20), vi.fn())).id).toBe(started.job_id)
+    expect((await startStudioDesign('c1', 'r1', 'k'.repeat(20), vi.fn<Listener>())).id).toBe(started.job_id)
   })
 })

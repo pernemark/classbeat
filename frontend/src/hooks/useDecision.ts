@@ -28,7 +28,7 @@ export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
   const asked = useRef('')
   const presses = useRef(0)
   const [gone, setGone] = useState<CatalogueKey | null>(null)
-  const write = useCheckedWrite<Operation | null>({ read: () => getOperation(asked.current), sure: true })
+  const write = useCheckedWrite<Operation | null>({ read: () => getOperation(asked.current), sure: true, holdBack: 'left' })
 
   const decide = (which: Decision, operation: Operation) => {
     asked.current = operation.id

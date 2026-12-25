@@ -52,6 +52,7 @@ export function useOutputAction(
     },
     show: onChange,
     sure: true,
+    holdBack: 'left',
   })
   const press = (action: Pressed, onDone: () => void) => {
     void write.send((listener) => SENT[action](classId, status, listener), {
