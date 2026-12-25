@@ -17,8 +17,9 @@ import { signedInOf, type SignedIn } from './signedIn'
 export type { CaptchaAction, CaptchaConfig } from './captcha'
 
 // Endpoints of ADR 0003 (backend/src/classbeat/auth/*_routes.py); two-factor and "confirm it is you"
-// are in `mfa.ts`, devices in `devices.ts`, export and deletion in `accountData.ts`. Every answer is decoded and checked here, so pages only see typed values. A write that
-// takes a `Listener` is never given up once sent (`deadline.ts`); its page says what may have happened.
+// are in `mfa.ts`, devices in `devices.ts`, export and deletion in `accountData.ts`. Every answer is
+// decoded and checked here, so pages only see typed values. A write that takes a `Listener` is never
+// given up once sent (`deadline.ts`); its page says what may have happened.
 
 export interface SessionUser {
   id: string
