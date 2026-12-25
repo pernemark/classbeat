@@ -6,7 +6,7 @@ here; the non-secret field groups are pure mixins in ``config_accounts``, ``conf
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal, LiteralString
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr, ValidationInfo, field_validator, model_validator
@@ -41,13 +41,9 @@ from classbeat.config_roles import (  # noqa: F401 (re-exported from classbeat.c
     model_sdk_environment_problems,
     worker_model_providers,
 )
-from classbeat.config_secret_files import (  # noqa: F401 (re-exported from classbeat.config)
-    BYTE_EXACT_SECRET_FIELDS,
+from classbeat.config_secret_files import (
     OPTIONAL_SECRET_FILE_FIELDS,
-    SECRET_FILE_FIELDS,
     SECRET_FILE_VARIABLES,
-    read_secret_files,
-    read_settings_secret_files,
 )
 from classbeat.config_secrets import (  # noqa: F401 (re-exported from classbeat.config)
     DEFAULT_SECRETS_DIR,
@@ -71,6 +67,43 @@ from classbeat.config_turnstile import check_settings as check_turnstile_setting
 from classbeat.operator_words import SettingRefused, field_of
 from classbeat.spotdown.key_policy import check_key as check_spotdown_service_key
 from classbeat.swedebeat_gateway.key_policy import check_key as check_swedebeat_gateway_key
+
+# Fields read from secret files, and never from the environment.
+SECRET_FILE_FIELDS: Final = (
+    "database_password",
+    "database_owner_password",
+    "database_maint_password",
+    "app_secret_key",
+    "smtp_password",
+    "oauth_google_client_secret",
+    "oauth_github_client_secret",
+    "oauth_microsoft_client_secret",
+    "anthropic_api_key",
+    "openai_api_key",
+    "deepseek_api_key",
+    "swedebeat_gateway_key",
+    "spotdown_service_key",
+    "turnstile_secret_key",
+    "paddle_webhook_secret",
+)
+# Read by the SQL init scripts too, with the same bytes (tests/test_roles_script.py): kept exact.
+BYTE_EXACT_SECRET_FIELDS = frozenset(
+    {"database_password", "database_owner_password", "database_maint_password"}
+)
+
+
+def read_secret_files(
+    directory: Path, names: tuple[LiteralString, ...], optional: frozenset[str] = frozenset()
+) -> dict[str, str]:
+    """``classbeat.config_secrets.read_files`` with the database passwords read byte for byte
+    (``BYTE_EXACT_SECRET_FIELDS``): missing files are skipped, an unreadable one of a name in
+    ``optional`` is not set (with a warning naming the field), any other unreadable one raises."""
+    return read_files(directory, names, optional=optional, byte_exact=BYTE_EXACT_SECRET_FIELDS)
+
+
+def _read_settings_secret_files() -> dict[str, str]:
+    found = read_secret_files(secrets_dir(), SECRET_FILE_FIELDS, OPTIONAL_SECRET_FILE_FIELDS)
+    return with_file_variables(found, SECRET_FILE_VARIABLES, OPTIONAL_SECRET_FILE_FIELDS)
 
 
 class Settings(
@@ -170,7 +203,7 @@ class Settings(
         return (
             init_settings,
             WithoutSecretsSource(env_settings, SECRET_FILE_FIELDS),
-            SecretFilesSettingsSource(settings_cls, read_settings_secret_files),
+            SecretFilesSettingsSource(settings_cls, _read_settings_secret_files),
         )
 
     @field_validator("log_level", mode="before")
