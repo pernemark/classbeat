@@ -72,26 +72,28 @@ function Said({ edits, names, behind, onAsk }: Props) {
         {t('part.ask')}
       </Button>
     )
-  if (edits.waiting || outcome === null) {
-    // The same place says that something is on its way, so that the page under it does not jump.
+  if (edits.waiting || outcome === null || outcome.kind === 'done') {
+    // One status for all of it, so that each is read out, and the page under it does not jump when the message
+    // comes. What is in it is made anew each time: a line that is reused moves from one layout to the next.
+    const done = edits.waiting || outcome?.kind !== 'done' ? null : outcome
     return (
       <div role="status" className="empty:hidden" data-testid="part-outcome">
-        {edits.waiting ? <p className="m-0 flex min-h-11 items-center text-[0.9375rem] text-muted">{t(edits.full ? 'part.wait.full' : 'part.wait')}</p> : null}
-      </div>
-    )
-  }
-  if (outcome.kind === 'done') {
-    const { act, before, after } = outcome
-    return (
-      <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="part-outcome">
-        <p className="m-0 min-w-0 flex-1 basis-56 text-[0.9375rem]">
-          {act.kind === 'undo' ? t('part.did.undone') : didText(act, before, after, names)}
-          {behind ? ` ${t('part.mowl')}` : ''}
-        </p>
-        {act.kind === 'undo' ? null : (
-          <Button variant="secondary" onClick={edits.undo}>
-            {t('part.undo')}
-          </Button>
+        {edits.waiting ? (
+          <p key="storing" className="m-0 flex min-h-11 items-center text-[0.9375rem] text-muted">
+            {t(edits.full ? 'part.wait.full' : 'part.wait')}
+          </p>
+        ) : done === null ? null : (
+          <div key="done" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="m-0 min-w-0 flex-1 basis-56 text-[0.9375rem]">
+              {done.act.kind === 'undo' ? t('part.did.undone') : didText(done.act, done.before, done.after, names)}
+              {behind ? ` ${t('part.mowl')}` : ''}
+            </p>
+            {done.act.kind === 'undo' ? null : (
+              <Button variant="secondary" onClick={edits.undo}>
+                {t('part.undo')}
+              </Button>
+            )}
+          </div>
         )}
       </div>
     )

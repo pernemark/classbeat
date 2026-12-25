@@ -846,8 +846,22 @@ the studio parts taken out.
   hard blocks stays easy. **Position** is `standing` on the last of the hardest blocks, or off on all.
 - **Presses in quick succession** wait for each other. Each is worked out on the class the one before it made,
   after that class was read, and sent with it as `base_revision_id`. A refusal, a stale answer or a lost one
-  throws away those that wait. They are held in the page, at most eight.
-- **A lost answer.** The page reads the class before anything else is sent. A current revision whose parent is
-  the press's base is the press; else the page says that the class does not have it. Sent again on the same
-  base it can be stored once only: the base check in the transaction refuses the second.
+  throws away those that wait. They are held in the page, at most eight; the page says when one more is not taken.
+- **A lost answer.** Each edit carries the page's own id of it (`edit_id`, optional on `POST /edits`), and the revision it makes
+  keeps it in `provenance` (no migration) and answers it. After an answer that is lost, late or a 5xx the page reads the class before
+  anything else is sent, and says what that read shows:
+  - the current version carries the press's id: the press was made, with its Undo;
+  - the current version is still the press's base: it was not made;
+  - any other version: the class has another version now. The page shows it, offers no Undo and drops the presses that wait.
+
+  A version made on the same base is not enough: another tab may have made it. Comparing the content is not enough either: the server
+  may set a dragged boundary on the beat, and two tabs can make the same change. An undo makes no version; the class at the version the
+  undo goes to is what it asked for, so that is its proof.
+- **Sent again.** A press made again on the same version after its answer was lost has the same id, and the server refuses an id the
+  class already has a revision of (`stale_revision`), also when that revision was undone since. So a press and its repeat are stored
+  once. The exception: a request that was lost on its way and that nobody repeats is stored if it arrives while its base is the
+  current version, however late. It is then an ordinary edit with its own undo.
+- **Every read after a press ends.** The class, its version and `GET /overlay` each have a deadline. When one fails the controls are
+  off and say so, the presses that wait are dropped, and "Look again" reads everything that is missing.
+- **`steps` names each field of a block, and each block's end, once** (`invalid_input`), so one value is replaced by one override.
 - **Before the approval** section 4 stands: nothing is edited. The controls write a sentence in the message box.
