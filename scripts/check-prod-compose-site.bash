@@ -130,7 +130,7 @@ site_verdict() {
     kind == "B" {
       if (name == "server") nserver++
       else if (name == "map") { nmap++; if (NF != 5 || $4 != "$request_uri" || $5 != "$classbeat_path") bad("one map only, of $request_uri to $classbeat_path: " logrule) }
-      else { fin(); inloc = 1; buf = 0; rt = 0; sse = (index(args, "events") > 0) }
+      else { fin(); inloc = 1; path = $NF; buf = 0; rt = 0; sse = (index(args, "events") > 0) }
       next
     }
     kind == "E" { fin(); next }
@@ -154,6 +154,7 @@ site_verdict() {
     name == "access_log" { nlog++; if (ctx != "server" || NF != 5 || $4 != "/config/log/nginx/classbeat.access.log" || $5 != "classbeat_noquery") badaccess = 1 }
     name == "error_log" { nerr++; if (ctx != "server" || NF != 5 || $4 != "/dev/null" || $5 != "emerg") baderr = 1 }
     (name == "root" || name == "alias") && (args !~ /^\/config\/www(\/[A-Za-z0-9._-]+)*\/?$/ || index(args, "..")) { bad("line " at ": files are served from /config/www only: another folder can hold the logs") }
+    name == "alias" && args ~ /\/$/ && path !~ /\/$/ { bad("line " at ": a location with an alias ends in a slash, like its folder") }
     name == "proxy_cache" && args != "off" { bad("proxy_cache off only: a cache keeps the address of a request on disk") }
     index(args, "proxy_add_x_forwarded_for") { bad("never append to a visitor X-Forwarded-For (no proxy_add_x_forwarded_for)") }
     name == "proxy_set_header" {

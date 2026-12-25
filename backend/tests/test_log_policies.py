@@ -12,11 +12,13 @@ import psycopg
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+import log_scan
 from classbeat.log import JsonFormatter, configure_logging
 from classbeat.log_error_policy import MAX_ERRORS, MAX_PLACES, error_chain, error_trace
 from classbeat.log_path_policy import method_word, path_only, request_fields
 from classbeat.operator_words import SettingRefused
 from log_scan import log_calls
+from log_scan_names import CALLS, OF_ANYTHING, PAIRS
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "classbeat"
 MARK = "mk5d1c"
@@ -195,6 +197,22 @@ def test_our_own_lines_are_given_nothing_that_holds_a_text() -> None:
     assert seen > 180
 
 
+@pytest.mark.parametrize("entry", sorted(PAIRS | CALLS | OF_ANYTHING))
+def test_the_lists_hold_only_what_a_log_call_of_today_uses(
+    entry: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("PAIRS", "CALLS", "OF_ANYTHING"):
+        monkeypatch.setattr(log_scan, name, getattr(log_scan, name) - {entry})
+    sources = (path.read_text("utf-8") for path in SRC.rglob("*.py"))
+    assert any(
+        log_calls(ast.parse(source))[1] for source in sources if entry in source.replace('"', "'")
+    ), f"no log call needs {entry}: take it off the list"
+
+
+def test_a_value_is_listed_with_the_object_it_is_read_from() -> None:
+    assert all("." in pair or "[" in pair for pair in PAIRS)
+
+
 # How an error's text, or a request, can be written in the code, each inside ``except ... as exc``.
 SPELLINGS = (
     'logger.error("failed: %s", str(exc))',
@@ -302,7 +320,33 @@ SPELLINGS = (
             f'part = {read}\n    logger.info("got %s", part)',
         )
     ),
-    # What is read of anything else by a name that is not listed.
+    # What is read of anything else, or of an error, and is not listed with that object.
+    *(
+        line
+        for read in (
+            "invite.code",
+            "flow.state",
+            "user.name",
+            "x.why",
+            "exc.why",
+            "exc.category",
+            "answer.status_code",
+            "self.kind.name",
+            "getattr(invite, 'code')",
+            "settings.MODEL_KEY",
+            "answer.__name__",
+            "load().__name__",
+            "answer['rounds']",
+            "answer.get('rounds')",
+            "str(invite.id)",
+            "str(answer.session_id)",
+        )
+        for line in (
+            f'logger.info("got %s", {read})',
+            f'logger.info("got", extra={{"what": {read}}})',
+            f'part = {read}\n    logger.info("got %s", part)',
+        )
+    ),
     'logger.info("got %s", answer.body)',
     'logger.info("got %s", answer["body"])',
     'text = answer.body\n    logger.info("got %s", text)',
@@ -327,13 +371,14 @@ def test_the_scan_knows_an_error_that_was_not_caught_here() -> None:
         'logger.error("failed: %s", exc)',
         'logger.error("failed: %s", type(exc).__name__, exc_info=exc)',
         'logger.exception("failed %d of %d", count, len(rows))',
-        'logger.error("failed", extra={"job_id": str(lease.job_id), "error": exc})',
-        'logger.error("failed: %s", exc.category)',
+        'logger.error("failed", extra={"job_id": str(run.lease.job_id), "error": exc})',
+        'logger.error("failed: %s", failure.category)',
+        'failure = exc\n    logger.error("failed: %s", failure.category)',
         'raised = exc\n    logger.error("failed: %s", raised)',
         'cause = exc.__cause__ or exc\n    logger.error("failed: %s", cause, exc_info=cause)',
         'status = exc.status_code\n    logger.error("failed: %s", status)',
         'kind = classify(exc)\n    logger.error("failed: %s", kind)',
-        'logger.error("got %s", answer.status_code, extra=request_fields(request.scope))',
+        'logger.error("got %s", response.status_code, extra=request_fields(request.scope))',
     ],
 )
 def test_the_scan_takes_an_error_itself_its_type_and_fixed_words(line: str) -> None:

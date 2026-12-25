@@ -181,17 +181,19 @@ for m in 'alias \/config\/log\/nginx\/;' 'root \/config\/log;' 'root \/config;' 
   'root "\/config\/log";' 'alias \/config\/$arg_f;' 'root log;' 'alias \/var\/log\/nginx\/;'; do
   expect_site_refused 's/^( *)location \/ \{$/\1location \/files\/ { '"$m"' }\n&/' 'files are served from /config/www only'
 done
+for m in '\/files' '= \/files' '^~ \/files' '"\/files"' '~ ^\/files'; do
+  expect_site_refused 's/^( *)location \/ \{$/\1location '"$m"' { alias \/config\/www\/files\/; }\n&/' 'a location with an alias ends in a slash, like its folder'
+done
 expect_site_refused 's/proxy_cache off;/proxy_cache mine;/' 'proxy_cache off only'
 expect_site_refused '/^log_format /i\proxy_cache_path /config/cache keys_zone=mine:1m;' 'a directive the check does not know'
 # The refusal names the line, and no word of the file.
 word="CANARY$RANDOM$RANDOM"
 expect_site_refused 's/^    server_tokens off;$/&\n    '"$word"' "'"$word"'";/' "line $(( $(grep -n '^    server_tokens off;$' "$site" | cut -d: -f1) + 1 )): a directive the check does not know"
-if grep -qF -- "$word" "$tmp/site-refuse.log"; then
-  echo "check-prod-compose: self-test: the refusal of a site config quotes the file" >&2; exit 1
-fi
+! grep -qF -- "$word" "$tmp/site-refuse.log" \
+  || { echo "check-prod-compose: self-test: the refusal of a site config quotes the file" >&2; exit 1; }
 # An owner's sound file: what the runbook (sections 6b, 6c, 7 and 8) says is theirs to change.
 for m in \
-  's/^( *)location \/ \{$/\1location \/files\/ { alias \/config\/www\/files\/; }\n\1location = \/mine.txt { root \/config\/www; }\n&/' \
+  's/^( *)location \/ \{$/\1location \/files\/ { alias \/config\/www\/files\/; }\n\1location = \/mine.txt { root \/config\/www; }\n\1location ^~ \/b\/ { alias "\/config\/www\/"; }\n\1location = \/a.txt { alias \/config\/www\/a.txt; }\n&/' \
   's/^    listen 443 .*$/    listen 443 ssl default_server backlog=512;/' \
   's/^    server_name .*$/    server_name ride.example.test;/' \
   's/^    set \$upstream_classbeat .*$/    set $upstream_classbeat 127.0.0.1;/; s/:8000;/:8080;/' \

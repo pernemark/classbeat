@@ -679,7 +679,9 @@ the server's own address. It does not look at any firewall. The hop from swag to
 
    What is yours to change: `server_name`, the name or address and the port of the app, the Cloudflare
    lines (both or neither), options of `listen`, headers of your own at server level, a `location` of
-   your own (files only from `/config/www`: another folder can hold the logs) and the settings just named.
+   your own (files only from `/config/www`: another folder can hold the logs; a location with an `alias`
+   ends in a slash, like its folder: `location /files/ { alias /config/www/files/; }`) and the settings
+   just named.
 6. **Access-log retention: 30 days (required; the privacy notice at `/privacy` says so).** The log
    holds each visitor's IP address, and the sample sets no retention itself. The release ships the
    rule (`swag-classbeat-logrotate.conf`: `daily`, `rotate 29`, `maxage 30`; the current file holds
@@ -1041,7 +1043,8 @@ keep the old one until the check passes:
      `add_header` of your own at server level;
    - limits, timeouts, TLS and access lines you added (`limit_req`, `allow`, `auth_basic` and the like);
    - options you added to the `listen` lines, and any `location` of your own (it sets no
-     `proxy_set_header`, `add_header` or log; files it serves are under `/config/www`).
+     `proxy_set_header`, `add_header` or log; files it serves are under `/config/www`,
+     and with an `alias` it ends in a slash, like its folder).
 
    Not the old `map`, `log_format`, `access_log` or `error_log`: those are the new sample's.
 3. `PROD_CHECK_SWAG_CONF=/opt/classbeat/site-new.conf ./check-prod-compose.sh`. If it refuses the file,
