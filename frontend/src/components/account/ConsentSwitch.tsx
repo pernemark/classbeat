@@ -7,6 +7,7 @@ import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Details } from '../ui/details'
 import { Switch } from '../ui/switch'
+import { NoticeIcon } from '../NoticeIcon'
 import { WriteUnknown } from '../WriteUnknown'
 
 /**
@@ -62,13 +63,15 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
         {status.poolConsent ? t('consent.stateOn') : t('consent.stateOff')}
       </p>
       {confirming ? (
-        <div className="notice" role="group" aria-label={t('consent.confirmRevoke')}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('consent.confirmRevoke')}>
+          <NoticeIcon kind="warning" />
           <p>{t('consent.revokeText')}</p>
           <Details>
             <p className="m-0">{t('consent.revokeDetails')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={action.busy}
               onClick={() => {
                 save(false)

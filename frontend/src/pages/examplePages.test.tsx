@@ -28,8 +28,8 @@ describe.each(EXAMPLES.map((e) => [e.slug, e] as const))('/examples/%s', (slug, 
     const chart = screen.getByRole('img', { name: new RegExp(clock(seconds)) })
     expect(chart.tagName.toLowerCase()).toBe('svg')
     const last = bars().at(-1)
-    expect(Number(last?.getAttribute('x')) + Number(last?.getAttribute('width')) + 1).toBeCloseTo(600, 5)
-    expect(bars().reduce((sum, b) => sum + Number(b.getAttribute('width')) + 1, 0)).toBeCloseTo(600 - 34, 5)
+    expect(Number(last?.getAttribute('data-x1'))).toBeCloseTo(1000, 5)
+    expect(bars().reduce((sum, b) => sum + Number(b.getAttribute('data-x1')) - Number(b.getAttribute('data-x0')), 0)).toBeCloseTo(1000, 5)
   })
 
   it('has a table that matches the chart bar for bar', () => {
@@ -64,11 +64,11 @@ describe('/examples', () => {
       const example = EXAMPLES[i]
       if (!example) throw new Error('no example')
       expect(within(card as HTMLElement).getByRole('link').getAttribute('href')).toBe(`/en/examples/${example.slug}`)
-      const rects = [...card.querySelectorAll('svg rect')]
+      const rects = [...card.querySelectorAll('svg .ride-bar')]
       const flat = exampleProfile(example)
       expect(rects).toHaveLength(flat.length)
       flat.forEach(([zone], j) => {
-        expect(rects[j]?.getAttribute('class')).toBe(zoneFill(zone))
+        expect(rects[j]?.getAttribute('class')).toBe(`ride-bar ${zoneFill(zone)}`)
       })
       const label = card.querySelector('svg')?.getAttribute('aria-label') ?? ''
       expect(label).toContain(String(flat.length))

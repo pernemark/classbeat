@@ -155,7 +155,7 @@ export function Unanswered({
   if (job.state === 'failed') {
     const sentence = reviseFailureText(job.errorCategory, songs === 'soundless')
     return (
-      <p className="chat__outcome" role="alert">
+      <Notice kind="error">
         {sentence}{' '}
         {job.errorCategory === 'not_connected' ||
         job.errorCategory === 'needs_reconnect' ||
@@ -163,7 +163,7 @@ export function Unanswered({
         job.errorCategory === 'decrypt_failed' ? (
           <Link to="/account">{t('class.goToAccount')}</Link>
         ) : null}
-      </p>
+      </Notice>
     )
   }
   if (job.state === 'cancelled' || job.state === 'expired') {

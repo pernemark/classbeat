@@ -2186,7 +2186,7 @@ export const en = {
   'account.signOut': 'Sign out',
   'account.language': 'Language',
   'account.theme': 'Theme',
-  'account.themeHelp': 'Dark is the default. Same as device follows your phone or computer.',
+  'account.themeHelp': 'Until you choose Dark or Light, the theme follows your phone or computer.',
   // ADR 0019: passkeys (#777).
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'These can also sign in. Remove any you do not recognise.',

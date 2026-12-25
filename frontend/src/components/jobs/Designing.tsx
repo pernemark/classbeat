@@ -88,7 +88,7 @@ export function Designing({
   )
   return (
     <Panel
-      className={`flex w-full flex-col gap-5 rounded-3xl p-6 shadow-card ${embedded ? '' : 'mx-auto max-w-2xl'}`}
+      className={`flex w-full flex-col gap-5 rounded-3xl p-6 ${embedded ? '' : 'mx-auto max-w-2xl'}`}
       role="region"
       aria-labelledby="designing-title"
     >

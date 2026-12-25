@@ -1,12 +1,18 @@
-// A placeholder class profile on the stage while the class is being made (ADR 0013 section 5).
-// The bars are a fixed, invented silhouette in brand tints: it says nothing about the
-// class. It pulses and its bars move like an equaliser (motion-app.css); still under reduced motion.
+// A placeholder ride while the class is being made (ADR 0013 section 5): a fixed, invented shape with a
+// dashed outline, which says nothing about the class. It pulses and breathes from its foot
+// (motion-app.css); still under reduced motion.
 
 import { cn } from '../../lib/cn'
+import { rideShape } from '../../lib/rideShape'
+import { RideDrawing } from '../ride/RideDrawing'
 
 const HEIGHTS = [22, 30, 38, 30, 46, 54, 38, 62, 46, 70, 54, 38, 30, 22]
+const SHAPE = rideShape(
+  HEIGHTS.map((h) => ({ length: 1, level: h / 80 })),
+  { width: 200, base: 80, rise: 80, slant: 1.5 },
+)
 
-/** `onStage`: the same silhouette in the stage's own colours, opaque and still, to lie over a chart. */
+/** `onStage`: the same ride on the chart's own ground, opaque and still, to lie over a chart. */
 export function GhostProfile({ onStage = false }: { onStage?: boolean }) {
   return (
     <svg
@@ -19,18 +25,7 @@ export function GhostProfile({ onStage = false }: { onStage?: boolean }) {
         onStage && 'h-full rounded-none bg-ride-ground motion-safe:animate-none',
       )}
     >
-      {HEIGHTS.map((h, i) => (
-        <rect
-          key={i}
-          x={i * (200 / HEIGHTS.length)}
-          y={80 - h}
-          width={200 / HEIGHTS.length - 1}
-          height={h}
-          className={
-            onStage ? (i % 3 === 1 ? 'fill-ride-bar/40' : 'fill-ride-grid') : i % 3 === 1 ? 'fill-ride-ghost/30' : 'fill-ride-ghost/15'
-          }
-        />
-      ))}
+      <RideDrawing shape={SHAPE} dashed fill={() => 'fill-ride-bar'} />
     </svg>
   )
 }

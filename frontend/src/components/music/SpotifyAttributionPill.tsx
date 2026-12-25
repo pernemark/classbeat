@@ -10,7 +10,7 @@ export function SpotifyAttributionPill() {
   return (
     <div
       data-testid="spotify-attribution-pill"
-      className="flex w-fit max-w-full flex-wrap items-center gap-x-3 rounded-full border border-line bg-surface px-5"
+      className="flex w-fit max-w-full flex-wrap items-center gap-x-3 rounded-md border border-line bg-surface px-5"
     >
       <SpotifyAttribution />
       <span className="py-3 text-sm text-muted">{t('music.page.attribution')}</span>

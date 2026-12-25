@@ -96,7 +96,7 @@ export function observe(): void {
 
 /**
  * A full-page screenshot resizes the view inside Chromium (`captureBeyondViewport`), and in the frame
- * after it Chromium can report a shift of something that never moved (#1614: the hero's flywheel
+ * after it Chromium can report a shift of something that never moved (#1614: the hero's flywheel, since removed,
  * "moving" 0.1072 from the page's corner to its place). The window kept here, with the resize's time
  * in `lastInputTime`, lets `seen` drop what the screenshot caused. It ends two animation frames after
  * the screenshot, so the frame that restores the view is inside it.
@@ -151,12 +151,7 @@ export async function boxes(page: Page) {
   })
 }
 
-/** The colour the first stop of each zone gradient resolves to: the bars' zone colours. */
+/** The colour each bar of a ride is filled with: its zone colour. */
 export async function zoneColours(page: Page): Promise<string[]> {
-  return page.evaluate(() =>
-    [...document.querySelectorAll('#root svg linearGradient')].map((g) => {
-      const stop = g.querySelector('stop')
-      return stop ? getComputedStyle(stop).stopColor : ''
-    }),
-  )
+  return page.evaluate(() => [...document.querySelectorAll('#root svg .ride-bar')].map((bar) => getComputedStyle(bar).fill))
 }

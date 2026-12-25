@@ -16,9 +16,8 @@
   scale: 0.97;
 }
 
-/* Bars that beat or grow do it from their foot (the placeholder profile's; the logo's own bars set
-   theirs) or from their left end (time in each zone). */
-.ghost-bars rect {
+/* Bars that beat or grow do it from their foot (the placeholder profile's) or from their left end (time in each zone). */
+.ghost-bars .ride-drawing {
   transform-box: fill-box;
   transform-origin: 50% 100%;
 }
@@ -37,25 +36,12 @@
   }
 }
 
-/* A draft's ghost profile: still by default; the sweep is added under no-preference below. */
-.ghost-shimmer {
-  background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--cb-meter-to) 16%, transparent) 50%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  background-position: 200% 0;
-}
-
 /* A segmented control's one pill (SegmentedControl places it). While it is up, the checked option
    gives its own fill and underline to it; without it the option keeps them. */
 .seg-pill {
   position: absolute;
-  border-radius: var(--cb-radius-full);
-  background: var(--cb-surface);
-  box-shadow: inset 0 -2px 0 var(--cb-tab-mark);
+  border-radius: var(--cb-radius-sm);
+  background: var(--cb-selected);
   pointer-events: none;
 }
 .seg-pill[data-disabled] {
@@ -63,7 +49,6 @@
 }
 [data-pill] > [role='radio'][aria-checked='true'] {
   background-color: transparent;
-  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -98,22 +83,11 @@
     animation: menu-grow 0.25s var(--cb-ease);
   }
 
-  /* A draft's ghost profile shimmers slowly. */
-  .ghost-shimmer {
-    animation: ghost-sweep 2.4s linear infinite;
-  }
-
-  /* The logo's bars beat while the pointer is on the brand link. */
-  @media (hover: hover) {
-    .brand-link:hover .logo__bar {
-      animation: bar-beat 0.9s ease-in-out infinite;
-    }
-    .brand-link:hover .logo__bar:nth-child(2) {
-      animation-delay: -0.3s;
-    }
-    .brand-link:hover .logo__bar:nth-child(3) {
-      animation-delay: -0.6s;
-    }
+  /* A draft's ghost profile breathes slowly. */
+  .ghost-shimmer .ride-drawing {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: ride-breathe 3.6s ease-in-out infinite;
   }
 
   /* Rows of a class list slide up one after another when the list is first shown. */
@@ -156,18 +130,10 @@
     animation-delay: 200ms;
   }
 
-  /* While a class is being made: the placeholder profile moves like an equaliser. */
-  .ghost-bars rect {
-    animation: bar-beat 1.6s ease-in-out infinite;
-  }
-  .ghost-bars rect:nth-child(3n + 1) {
-    animation-delay: -0.5s;
-  }
-  .ghost-bars rect:nth-child(3n + 2) {
-    animation-delay: -1.1s;
-  }
-  .ghost-bars rect:nth-child(even) {
-    animation-duration: 2.1s;
+  /* While a class is being made: the placeholder ride rises and falls from its foot, as one, so that
+     its outline stays on its bars. */
+  .ghost-bars .ride-drawing {
+    animation: ride-breathe 2.1s ease-in-out infinite;
   }
   /* A finished step's tick pops in. */
   .check-pop {
@@ -203,14 +169,14 @@
     scale: 0.78;
   }
 }
+@keyframes ride-breathe {
+  50% {
+    transform: scaleY(0.82);
+  }
+}
 @keyframes bar-beat {
   50% {
     transform: scaleY(0.5);
-  }
-}
-@keyframes ghost-sweep {
-  to {
-    background-position: -200% 0;
   }
 }
 @keyframes row-in {

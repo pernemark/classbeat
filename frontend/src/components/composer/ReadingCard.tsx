@@ -35,7 +35,7 @@ function Question({
             onClick={() => {
               setKept(true)
             }}
-            className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-action-outline bg-surface px-4 text-sm font-semibold text-action-outline"
+            className="inline-flex min-h-11 cursor-pointer items-center rounded-md border-2 border-solid border-action-outline bg-surface hover:bg-raised px-4 text-sm font-semibold text-action-outline"
           >
             {t('cw.answer.keep', { answer: assumed })}
           </button>
@@ -51,7 +51,7 @@ function Question({
                 if (stored) setKept(true)
               })
             }}
-            className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line bg-surface px-4 text-sm text-text disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 cursor-pointer items-center edge-control rounded-md bg-surface px-4 text-sm text-text hover:bg-raised disabled:cursor-not-allowed disabled:border-line disabled:text-muted"
           >
             {answer.label}
           </button>

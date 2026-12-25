@@ -1,10 +1,12 @@
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
+import { rideShape } from '../../lib/rideShape'
 import { MAX_LEVEL } from '../../lib/sketch'
+import { RideDrawing } from '../ride/RideDrawing'
 
 /**
- * The sketch on the stage: bars whose height is a relative level, all in one neutral colour. No
- * zone colour, number or name, because the sketch does not know the zones (see lib/sketch.ts).
+ * The sketch: a rough ride (a dashed outline) whose heights are relative levels, all in one neutral
+ * colour. No zone colour, number or name, because the sketch does not know the zones (see lib/sketch.ts).
  */
 export function SketchBars({
   profile,
@@ -17,8 +19,11 @@ export function SketchBars({
   className?: string
 }) {
   const t = useT()
-  const total = profile.reduce((sum, [, sec]) => sum + sec, 0)
-  let at = 0
+  const total = profile.reduce((sum, [, sec]) => sum + (Number.isFinite(sec) && sec > 0 ? sec : 0), 0)
+  const shape = rideShape(
+    profile.map(([level, sec]) => ({ length: sec, level: (6 + (level / MAX_LEVEL) * 44) / 56 })),
+    { width: 200, base: 56, rise: 56, slant: 0.8 },
+  )
   return (
     <svg
       role="img"
@@ -27,23 +32,7 @@ export function SketchBars({
       preserveAspectRatio="none"
       className={cn('block h-14 w-full rounded-md bg-ride-ground', className)}
     >
-      {total > 0
-        ? profile.map(([level, sec], i) => {
-            const x = (at / total) * 200
-            at += sec
-            const height = 6 + (level / MAX_LEVEL) * 44
-            return (
-              <rect
-                key={i}
-                x={x}
-                y={56 - height}
-                width={Math.max((sec / total) * 200 - 0.5, 0.5)}
-                height={height}
-                className="fill-ride-bar"
-              />
-            )
-          })
-        : null}
+      <RideDrawing shape={shape} dashed fill={() => 'fill-ride-bar'} />
     </svg>
   )
 }

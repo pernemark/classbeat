@@ -177,7 +177,7 @@ export function MowlQr({
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {ticket ? (
         <>
-          <div className="rounded-2xl bg-mark p-[3px] shadow-lift-mark">
+          <div className="rounded-2xl bg-mark p-[3px]">
             <div className="rounded-[calc(var(--cb-radius-lg)-0.25rem)] bg-[var(--cb-paper)] p-3.5">
               <img className="qr" src={ticket.image} alt={t('mowlqr.alt')} />
             </div>

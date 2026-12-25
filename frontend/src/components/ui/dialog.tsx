@@ -72,7 +72,7 @@ export function DialogContent({
         ref={setNode}
         aria-modal="true"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-surface p-5 text-text',
+          'fixed top-1/2 left-1/2 z-50 max-h-[calc(100%-2rem)] w-[min(28rem,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto edge-control rounded-lg bg-surface p-5 text-text',
           className,
         )}
         onKeyDown={(event) => {
@@ -110,7 +110,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label={t('dialog.close')}
-          className="absolute top-3 right-3 inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted hover:bg-raised"
+          className="absolute top-3 right-3 inline-flex size-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-text hover:bg-raised"
         >
           <X aria-hidden="true" size={20} strokeWidth={2} />
         </DialogPrimitive.Close>

@@ -4,21 +4,16 @@ import { Link } from '../../router/Router'
 import { Button } from '../ui/button'
 
 /**
- * Home's hero card (ADR 0013, Afterburn A3): a 28 px card with the heat line on top and the one
- * "Design a class" action. The top bar already has New class from 640 px, so there the button is
- * the outlined heat variant; on a phone it is the primary.
+ * Home's one "Design a class" action, large and on the page's ground (ADR 0043 section 2). The top
+ * bar already has New class from 640 px, so there the button is outlined; on a phone it is primary.
  */
 export function HomeHero() {
   const t = useT()
   return (
-    <section
-      aria-label={t('home.design.button')}
-      className="relative flex flex-col gap-5 overflow-hidden rounded-xl border border-line bg-surface p-6 shadow-card sm:p-8"
-    >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-mark" />
+    <section aria-label={t('home.design.button')} className="flex flex-col">
       <Button
         asChild
-        className="min-h-13 w-full px-7 text-base font-bold sm:w-fit sm:border-2 sm:border-action-frame sm:text-text sm:shadow-none"
+        className="min-h-14 w-full px-8 text-[1.0625rem] font-bold sm:w-fit sm:border-edge sm:bg-bg sm:text-text sm:hover:bg-raised"
       >
         <Link to="/classes/new">
           <Plus aria-hidden="true" size={18} strokeWidth={2.5} />

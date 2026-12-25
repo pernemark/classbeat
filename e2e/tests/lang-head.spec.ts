@@ -127,9 +127,9 @@ test.describe('pages that are not for search', () => {
     const preview = await request.get('/img/og-share.jpg')
     expect(preview.status()).toBe(200)
     expect(preview.headers()['content-type']).toBe('image/jpeg')
-    const hero = await request.get('/img/hero-light-1600.avif')
-    expect(hero.status()).toBe(200)
-    expect(hero.headers()['content-type']).toBe('image/avif')
+    const picture = await request.get('/img/auth-panel-light-960.avif')
+    expect(picture.status()).toBe(200)
+    expect(picture.headers()['content-type']).toBe('image/avif')
   })
 
   test('an unknown language is a 404 that still serves the app', async ({ page, request }) => {

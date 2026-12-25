@@ -19,6 +19,7 @@ import { useDecision } from '../../hooks/useDecision'
 import { outcomeOf } from '../../lib/operationOutcome'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 function kindOf(operation: Operation): WriteKind | null {
   if (operation.kind === SAVE_OPERATION) return 'save'
@@ -112,7 +113,7 @@ function Panel({
         }
       />
       {!confirming ? (
-        <p>
+        <p className="flex flex-wrap gap-2">
           <Button
             
             disabled={decision.busy || waiting}
@@ -133,26 +134,28 @@ function Panel({
           </Button>
         </p>
       ) : (
-        <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           <p>{kind === 'save' ? duplicateWarning() : overwriteWarning()}</p>
-          <Button
-            
-            disabled={decision.busy || waiting}
-            onClick={() => {
-              decision.decide('anyway', operation)
-            }}
-          >
-            {kind === 'save' ? t('class.write.notSaved') : t('class.write.notUpdated')}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={decision.busy}
-            onClick={() => {
-              setConfirming(false)
-            }}
-          >
-            {t('class.cancel')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={decision.busy || waiting}
+              onClick={() => {
+                decision.decide('anyway', operation)
+              }}
+            >
+              {kind === 'save' ? t('class.write.notSaved') : t('class.write.notUpdated')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={decision.busy}
+              onClick={() => {
+                setConfirming(false)
+              }}
+            >
+              {t('class.cancel')}
+            </Button>
+          </div>
         </div>
       )}
     </div>

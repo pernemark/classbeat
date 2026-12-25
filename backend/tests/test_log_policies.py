@@ -193,7 +193,10 @@ def test_our_own_lines_are_given_nothing_that_holds_a_text() -> None:
     for path in SRC.rglob("*.py"):
         calls, refused = log_calls(ast.parse(path.read_text("utf-8")))
         seen += calls
-        assert not refused, f"{path}: {refused}"
+        assert not refused, (
+            f"{path}: {refused}. List the value in backend/tests/log_scan_names.py "
+            "if it is a kind, a state, an id or a number, or log another one."
+        )
     assert seen > 180
 
 

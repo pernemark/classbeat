@@ -58,7 +58,7 @@ describe('prerender-safe components', () => {
       expect(out).not.toContain('style=')
       expect(out).toContain('<svg')
     }
-    expect(html(<ProfileChart segments={segments} title="Climb" songs={null} />)).toContain('stop-color:var(--cb-zone-2)')
+    expect(html(<ProfileChart segments={segments} title="Climb" songs={null} />)).toContain('class="ride-bar fill-zone-2"')
   })
 
   it('size the zone-time bar by an SVG width', () => {
@@ -83,7 +83,7 @@ describe('prerender-safe components', () => {
     expect(typeof document).toBe('undefined')
     expect(resolvedTheme()).toBe('dark')
     expect(html(<CookieNotice />)).not.toContain('cookie-notice')
-    expect(() => html(<SlotPicture slot="hero" sizes="100vw" />)).not.toThrow()
+    expect(() => html(<SlotPicture slot="authPanel" sizes="100vw" />)).not.toThrow()
   })
 
   it('import no runtime code from an API client module', () => {

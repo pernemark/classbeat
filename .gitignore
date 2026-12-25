@@ -16,6 +16,8 @@ __pycache__/
 .mypy_cache/
 .coverage
 htmlcov/
+# scripts/check-prod-compose.sh's temporary folder, left behind if it is killed
+.prod-check.*/
 dist/
 build/
 

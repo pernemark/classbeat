@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 const BITS = 10
 
 /**
- * A small burst of zone-coloured bits around good news, played once when it is first shown
+ * A small burst of small bits of ink around good news, played once when it is first shown
  * (motion-app.css). Decorative; under reduced motion nothing is drawn. The news itself is `children`.
  */
 export function Cheer({ children }: { children: ReactNode }) {

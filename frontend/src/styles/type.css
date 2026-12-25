@@ -1,0 +1,58 @@
+/*
+ * Display type (ADR 0043 section 2): Archivo set narrow at weight 800, for titles and large numbers.
+ * The width, hyphens and breaking are in tailwind.css. These rules are not in a layer on purpose: they
+ * win over the weight, leading and size utilities a component names, so the look is set here alone.
+ * A `text-*` utility on a `font-display` element picks the display step of the same name.
+ */
+
+.font-display,
+.panel__title,
+.card__title,
+.stack > h1,
+.class-page > h1,
+.dialog h2,
+.draft__title {
+  font-family: var(--cb-font-display);
+  font-stretch: var(--cb-font-stretch-display);
+  font-weight: var(--cb-weight-display);
+  line-height: var(--cb-leading-display);
+  /* Set narrow, the words run together: no negative tracking, and a wider space between them. */
+  letter-spacing: normal;
+  word-spacing: var(--cb-word-spacing-display);
+  text-wrap: balance;
+}
+
+.font-display.text-base {
+  font-size: var(--cb-text-lg);
+}
+
+.font-display.text-lg,
+.draft__title {
+  font-size: var(--cb-display-sm);
+}
+
+.font-display.text-xl,
+.panel__title,
+.dialog h2 {
+  font-size: var(--cb-display-md);
+}
+
+.font-display.text-2xl,
+.card__title,
+.class-page > h1,
+.stack > h1 {
+  font-size: var(--cb-display-lg);
+}
+
+.font-display.text-3xl {
+  font-size: var(--cb-display-xl);
+}
+
+.font-display.text-4xl {
+  font-size: var(--cb-display-page);
+}
+
+/* Small text is never set narrow (the account's address on a phone). */
+.font-display.text-sm {
+  font-stretch: 100%;
+}

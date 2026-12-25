@@ -24,7 +24,7 @@ export function OneStepLeft({
     <section
       aria-label={t('conn.oneStep.title', { name: missing })}
       data-testid="one-step-left"
-      className="flex flex-wrap items-center gap-5 rounded-xl border border-line bg-surface p-5 shadow-card sm:px-6"
+      className="flex flex-wrap items-center gap-5 rounded-xl border border-line bg-surface p-5 sm:px-6"
     >
       <span
         aria-hidden="true"

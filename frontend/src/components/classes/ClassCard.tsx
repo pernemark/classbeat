@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import { useT } from '../../i18n/I18n'
 import { classStatus } from '../../lib/classCards'
+import { cn } from '../../lib/cn'
 import { hasVersion } from '../../lib/classesView'
 import { Link } from '../../router/Router'
 import { Chip } from '../ui/chip'
@@ -14,18 +15,28 @@ import { MiniProfile } from './MiniProfile'
  * a ghost profile and "Continue". The title is the card's link, stretched over the card; the
  * actions sit above it.
  */
-export function ClassCard({ cls, actions }: { cls: ClassSummary; actions?: ReactNode }) {
+export function ClassCard({
+  cls,
+  actions,
+  corner,
+}: {
+  cls: ClassSummary
+  actions?: ReactNode
+  /** A quiet 44 px control in the card's top right corner, away from the way in. */
+  corner?: ReactNode
+}) {
   const t = useT()
   const status = classStatus(cls)
   const versioned = hasVersion(cls)
   return (
-    <li className="glow-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+    <li className="glow-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface">
+      {corner ? <div className="absolute top-0.5 right-0.5 z-10">{corner}</div> : null}
       {versioned ? (
-        <div className="bg-ride-ground p-4 pb-0">
+        <div className={cn('bg-ride-ground px-4', corner ? 'pt-12' : 'pt-4')}>
           <MiniProfile profile={cls.profile} motion="hover" className="h-24 rounded-b-none" />
         </div>
       ) : (
-        <GhostProfile className="rounded-b-none" />
+        <GhostProfile className={cn('rounded-b-none', corner && 'h-36 pt-12')} />
       )}
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -38,7 +49,7 @@ export function ClassCard({ cls, actions }: { cls: ClassSummary; actions?: React
             </span>
           )}
         </div>
-        <h3 className="m-0 text-base leading-snug font-semibold wrap-anywhere">
+        <h3 className="m-0 font-display text-xl wrap-anywhere">
           <Link
             to={`/classes/${cls.id}`}
             className="text-text no-underline after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:underline"

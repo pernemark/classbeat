@@ -41,7 +41,7 @@ export function StudioSongRow({
             {t('studio.facts', { duration: minutes(swedebeat.durationSec), bpm: Math.round(swedebeat.bpm) })}
           </p>
         ) : null}
-        {song.gap ? <p className="m-0 text-[0.9375rem] text-bad">{t('studio.gapText')}</p> : null}
+        {song.gap ? <p className="m-0 text-[0.9375rem] font-bold">{t('studio.gapText')}</p> : null}
         {swap !== null ? (
           <div className="mt-1" data-testid="studio-swap">
             <p className="m-0 break-words text-[0.9375rem] text-text">

@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PHONE_MEDIA } from '../components/imagery/imageSlots'
 
 // Issue 1273: on a phone the cookie notice is a bar that takes room (the Landing hero, the end of the
 // page and the other fixed bottom bars leave it free), not a card floating over the page, which could
 // cover the hero's sign-up button. The browser check is e2e/tests/cookie-notice-phone.spec.ts; this
 // test keeps the shape of the rules so a later edit cannot quietly bring the floating card back.
 const dir = import.meta.dirname
+// The phone breakpoint: the Landing hero's (hero.css) and the notice's.
+const PHONE_MEDIA = '(max-width: 40rem)'
 const css = readFileSync(join(dir, 'app.css'), 'utf8')
 const phone = PHONE_MEDIA.replace(/^\(|\)$/g, '')
 const start = css.indexOf(`@media (${phone}) {\n  :root {`)
@@ -27,7 +28,7 @@ function rule(selector: string): string {
 
 describe('the cookie notice on a phone', () => {
   it('uses the same breakpoint as the Landing hero, so the two never disagree', () => {
-    expect(PHONE_MEDIA).toBe('(max-width: 40rem)')
+    expect(readFileSync(join(dir, 'hero.css'), 'utf8')).toContain(`@media ${PHONE_MEDIA} {`)
     expect(css).not.toContain('639px')
   })
 

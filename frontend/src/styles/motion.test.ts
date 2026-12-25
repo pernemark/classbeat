@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // ADR 0013 section 2, amendment of 2026-11-11: the rules motion follows, checked on the sheets.
-const SHEETS = ['motion.css', 'flywheel.css', 'motion-app.css', 'motion-feedback.css', 'motion-class.css'] as const
+const SHEETS = ['motion.css', 'motion-app.css', 'motion-feedback.css', 'motion-class.css'] as const
 const css = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The sheet without its `@media <query> { … }` blocks (nested braces included). */
@@ -31,7 +31,7 @@ function keyframes(sheet: string, name: string): string | undefined {
 describe('reduced motion', () => {
   it.each(SHEETS)('%s starts an animation only under prefers-reduced-motion: no-preference', (name) => {
     // Everywhere else in the sheet, before or after that block, an animation may only be declared
-    // paused (the flywheel's still frame), and no scroll timeline may be set.
+    // paused, and no scroll timeline may be set.
     const calm = without(css(name), 'prefers-reduced-motion: no-preference')
     expect(calm.length).toBeLessThan(css(name).length)
     for (const rule of calm.match(/animation:[^;]+;/g) ?? []) expect(rule, name).toMatch(/\bpaused;$/)
@@ -42,18 +42,6 @@ describe('reduced motion', () => {
     const sheet = '@media (prefers-reduced-motion: no-preference) {\n  .a {\n    animation: x 1s;\n  }\n}\n.b {\n  animation: x 1s;\n}\n'
     expect(without(sheet, 'prefers-reduced-motion: no-preference')).toBe('\n.b {\n  animation: x 1s;\n}\n')
   })
-
-  it('keeps the flywheel a still picture: its wave stays paused at its phase, at its own length', () => {
-    // tailwind.css cuts every animation to 0.01 ms and one round under reduced motion. The paused
-    // wave needs its real length and its endless rounds for a negative delay to be a phase.
-    const sheet = css('flywheel.css')
-    const wave = /animation: fw-wave ([\d.]+s) [^;]*\bpaused;/.exec(sheet)?.[1]
-    expect(wave).toBeDefined()
-    const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(sheet)?.[1] ?? ''
-    expect(reduced).toContain('.flywheel__bars rect')
-    expect(reduced).toContain(`animation-duration: ${String(wave)} !important;`)
-    expect(reduced).toContain('animation-iteration-count: infinite !important;')
-  })
 })
 
 describe('what an entrance may change', () => {
@@ -62,7 +50,7 @@ describe('what an entrance may change', () => {
   it('moves text and never fades or recolours it: only pictures change opacity', () => {
     // A block can rest half-way through its entrance (at the bottom edge of the screen, or in the
     // first frames of a list), so these keyframes must leave contrast alone. The others belong to
-    // pictures: the playhead and veil, the dot, the flywheel, the burst.
+    // pictures: the playhead and veil, the dot, the burst.
     for (const name of ['reveal-in', 'card-arrive', 'badge-fill', 'row-in', 'notice-pop', 'check-pop', 'chart-in', 'draw-in', 'menu-grow']) {
       const body = keyframes(all, name)
       expect(body, name).toBeDefined()
@@ -78,7 +66,7 @@ describe('what an entrance may change', () => {
     // The plot is ProfileChart's outer <svg>, named so that no icon inside it is drawn in too.
     const chart = readFileSync(join(import.meta.dirname, '../components/classes/ProfileChart.tsx'), 'utf8')
     expect(chart.match(/profile-plot/g)).toHaveLength(1)
-    expect(chart).toMatch(/<svg viewBox=[^>]*className="profile-plot /)
+    expect(chart).toMatch(/<svg className="profile-plot /)
     // The example page asks for it by wrapping its chart.
     const page = readFileSync(join(import.meta.dirname, '../pages/ExamplePage.tsx'), 'utf8')
     expect(page).toMatch(/<div className="draw-in-plot">\s*<ProfileChart /)
@@ -104,10 +92,10 @@ describe('what an entrance may change', () => {
     expect(sheet).toMatch(/\.fill-step:not\(:last-child\)::before,\s*\.fill-step:not\(:last-child\)::after \{[^}]*background: var\(--cb-line\);/)
   })
 
-  it('lights a card under its text, not over it', () => {
+  it('lays no light or shadow on a card: its edge turns to ink (ADR 0043)', () => {
     const sheet = css('motion.css')
-    expect(/\.glow-card \{[^}]*isolation: isolate;/.test(sheet)).toBe(true)
-    expect(/\.glow-card::before \{[^}]*z-index: -1;/.test(sheet)).toBe(true)
+    expect(sheet).not.toMatch(/\.glow-card::before|box-shadow: 0 18px/)
+    expect(sheet).toMatch(/\.glow-card:hover \{\s*border-color: var\(--cb-edge-hover\);/)
   })
 })
 
@@ -129,10 +117,8 @@ describe('the control transitions', () => {
   it('hands the selected look to the pill only while the pill is up', () => {
     const override = /\[data-pill\] > \[role='radio'\]\[aria-checked='true'\] \{([^}]*)\}/.exec(calm)?.[1]
     expect(override).toContain('background-color: transparent;')
-    expect(override).toContain('box-shadow: none;')
     const pill = /\n\.seg-pill \{([^}]*)\}/.exec(calm)?.[1]
-    expect(pill).toContain('background: var(--cb-surface);')
-    expect(pill).toContain('box-shadow: inset 0 -2px 0 var(--cb-tab-mark);')
+    expect(pill).toContain('background: var(--cb-selected);')
   })
 
   it('grows a menu from the corner at its button', () => {
@@ -172,7 +158,7 @@ describe('the arriving class', () => {
 
   it('wipes only a seen chart: before that the placeholder rests', () => {
     expect(sheet).not.toMatch(/\[data-arrival\] \.(profile-plot|chart-ghost) \{[^}]*wipe/)
-    expect(sheet).toMatch(/\.chart-ghost \.ghost-bars rect \{\s*animation: none;/)
+    expect(sheet).toMatch(/\.chart-ghost \.ghost-bars \.ride-drawing \{\s*animation: none;/)
   })
 
   it('prints the chart, not the placeholder', () => {
@@ -211,7 +197,6 @@ describe('the public pages', () => {
       'pages/ExamplePage.tsx',
       'components/landing/LandingHero.tsx',
       'components/landing/HowItWorks.tsx',
-      'components/landing/Flywheel.tsx',
       'components/classes/MiniProfile.tsx',
     ]) {
       expect(source(path), path).not.toMatch(/useEffect|useLayoutEffect|IntersectionObserver|setAttribute|classList/)

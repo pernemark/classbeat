@@ -9,7 +9,6 @@ import type { CatalogueKey } from '../../i18n/en'
 
 export type ImageTheme = 'dark' | 'light'
 export type SlotId =
-  | 'hero'
   | 'stepDescribe'
   | 'stepApprove'
   | 'stepSave'
@@ -33,16 +32,11 @@ export interface ImageSet {
 export interface Slot {
   /** The picture per theme. A theme without a set follows `onDark`. */
   sets: Partial<Record<ImageTheme, ImageSet>>
-  /** A narrower crop for a phone (`PHONE_MEDIA`), per theme; without one the phone gets `sets`. */
-  phone?: Partial<Record<ImageTheme, ImageSet>>
   /** Dark theme with no dark picture: `dim` shows the light one under the dark dim, `hide` shows nothing. */
   onDark: 'dim' | 'hide'
   /** The alt text, or null when the picture is decorative (empty alt, hidden from assistive tech). */
   alt: CatalogueKey | null
 }
-
-/** Where a phone stops getting the wide picture; imagery.css uses the same width (a test checks). */
-export const PHONE_MEDIA = '(max-width: 40rem)'
 
 export const IMG_DIR = '/img'
 /** Best format first: the browser takes the first `<source>` it can decode. */
@@ -66,15 +60,6 @@ const both = (name: string, sizes: [Size, Size]) => ({
 })
 
 export const SLOTS: Record<SlotId, Slot> = {
-  hero: {
-    sets: { dark: set('hero-dark', [960, 540], [1600, 900]), light: set('hero-light', [960, 540], [1600, 900]) },
-    phone: {
-      dark: set('hero-dark-phone', [480, 600], [752, 940]),
-      light: set('hero-light-phone', [480, 600], [752, 940]),
-    },
-    onDark: 'hide',
-    alt: null,
-  },
   stepDescribe: {
     sets: both('step-describe', CARD),
     onDark: 'dim',
@@ -106,7 +91,6 @@ export const SLOTS: Record<SlotId, Slot> = {
 
 export interface ResolvedSlot {
   set: ImageSet
-  phone: ImageSet | undefined
   /** The light picture is shown on the dark page, under the dim. */
   dimmed: boolean
   alt: CatalogueKey | null
@@ -116,10 +100,10 @@ export interface ResolvedSlot {
 export function resolveSlot(id: SlotId, theme: ImageTheme): ResolvedSlot | null {
   const slot = SLOTS[id]
   const own = slot.sets[theme]
-  if (own) return { set: own, phone: slot.phone?.[theme], dimmed: false, alt: slot.alt }
+  if (own) return { set: own, dimmed: false, alt: slot.alt }
   const light = slot.sets.light
   if (theme === 'dark' && light && slot.onDark === 'dim') {
-    return { set: light, phone: slot.phone?.light, dimmed: true, alt: slot.alt }
+    return { set: light, dimmed: true, alt: slot.alt }
   }
   return null
 }

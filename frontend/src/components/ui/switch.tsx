@@ -7,8 +7,8 @@ export function Switch({ className, ...props }: ComponentProps<typeof SwitchPrim
   return (
     <SwitchPrimitive.Root
       className={cn(
-        'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-0 bg-line p-0.5 transition-colors duration-150 before:absolute before:-inset-2 before:content-[""]',
-        'data-[state=checked]:bg-selected disabled:cursor-not-allowed disabled:opacity-50',
+        'relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-solid border-edge bg-bg p-0.5 transition-colors duration-150 before:absolute before:-inset-2 before:content-[""]',
+        'data-[state=checked]:border-selected data-[state=checked]:bg-selected disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}

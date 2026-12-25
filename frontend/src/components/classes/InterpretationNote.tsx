@@ -7,7 +7,7 @@ function Part({ title, lines }: { title: string; lines: NoteLine[] }) {
   if (lines.length === 0) return null
   return (
     <section aria-label={title} className="flex flex-col gap-1">
-      <h4 className="m-0 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h4>
+      <h4 className="m-0 text-sm font-semibold text-muted">{title}</h4>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {lines.map((line) => (
           <li key={line.id} className="m-0">

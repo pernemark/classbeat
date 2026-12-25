@@ -37,10 +37,10 @@ export function DesigningSteps({
             className={`flex items-center gap-3 text-[0.9375rem] ${now ? 'font-medium text-text' : 'text-muted'}`}
           >
             {done ? (
-              <Check aria-hidden="true" size={18} className="check-pop shrink-0 text-ok" />
+              <Check aria-hidden="true" size={18} className="check-pop shrink-0 text-text" />
             ) : now ? (
               <span aria-hidden="true" className="flex size-[18px] shrink-0 items-center justify-center">
-                <span className="size-3 rounded-full bg-meter shadow-lift-progress motion-safe:animate-pulse" />
+                <span className="size-3 rounded-full bg-meter motion-safe:animate-pulse" />
               </span>
             ) : (
               <Circle aria-hidden="true" size={18} className="shrink-0" />

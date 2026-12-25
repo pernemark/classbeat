@@ -117,9 +117,10 @@ describe('account tabs', () => {
     // Changing the address is not part of the header: it sits in Sign-in and security.
     expect(screen.queryByLabelText('New email address')).toBeNull()
     const list = screen.getByRole('tablist', { name: 'Account' })
-    // The tab list scrolls sideways on a phone instead of wrapping or widening the page.
-    expect(list).toHaveClass('overflow-x-auto')
-    for (const tab of within(list).getAllByRole('tab')) expect(tab).toHaveClass('whitespace-nowrap')
+    // On a phone two rows of equal cells, every tab in view and its words wrapping inside it (ADR 0043);
+    // that nothing is cut off needs layout: e2e/tests/account-tabs-phone.spec.ts.
+    expect(list).toHaveClass('max-sm:grid', 'max-sm:grid-cols-3')
+    for (const tab of within(list).getAllByRole('tab')) expect(tab).toHaveClass('max-sm:whitespace-normal')
   })
 })
 
