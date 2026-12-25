@@ -11,6 +11,8 @@ from pydantic import SecretStr
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
+from classbeat.operator_words import SettingRefused
+
 DATABASE_DRIVER: Final = "postgresql+psycopg"
 
 
@@ -20,10 +22,11 @@ def check_database_url(value: SecretStr | None, field_name: str) -> SecretStr | 
         return None
     try:
         url = make_url(value.get_secret_value())
-    except ArgumentError:
-        raise ValueError(f"{field_name} is not a valid database URL") from None
+    except (ArgumentError, ValueError):
+        # A port that is no number is a ValueError, whose text quotes that part of the URL.
+        raise SettingRefused(f"{field_name} is not a valid database URL") from None
     if url.drivername != DATABASE_DRIVER:
-        raise ValueError(f"{field_name} must use the {DATABASE_DRIVER}:// scheme")
+        raise SettingRefused(f"{field_name} must use the {DATABASE_DRIVER}:// scheme")
     return value
 
 

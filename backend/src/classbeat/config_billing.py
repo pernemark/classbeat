@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
 
+from classbeat.operator_words import SettingRefused
+
 if TYPE_CHECKING:
     from classbeat.config import Settings
 
@@ -34,7 +36,7 @@ def check_secret(value: SecretStr | None) -> SecretStr | None:
     if not 1 <= len(found) <= MAX_SECRETS or any(
         len(s) > 256 or not s.isascii() or not s.isprintable() or " " in s for s in found
     ):
-        raise ValueError("paddle_webhook_secret must hold 1 to 4 printable ASCII lines")
+        raise SettingRefused("paddle_webhook_secret must hold 1 to 4 printable ASCII lines")
     return value
 
 
@@ -53,8 +55,8 @@ def webhook_secrets(settings: "Settings") -> list[str]:
 def check_settings(settings: "Settings") -> None:
     provider = settings.billing_provider
     if provider == "fake_paddle" and settings.environment == "prod":
-        raise ValueError("billing_provider fake_paddle is not allowed when environment is prod")
+        raise SettingRefused("billing_provider fake_paddle is not allowed when environment is prod")
     if provider != "dummy" and settings.paddle_webhook_secret is None:
-        raise ValueError(
+        raise SettingRefused(
             f"billing_provider {provider} needs the paddle_webhook_secret secret file (it is empty)"
         )

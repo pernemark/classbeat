@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from classbeat.config import MIN_APP_SECRET_BYTES, Settings
+from classbeat.operator_words import AppSecretMissing, SettingRefused
 
 HKDF_SALT = b"classbeat-v1"
 KEY_LENGTH = 32
@@ -58,7 +59,9 @@ class Keys:
     @classmethod
     def from_secret(cls, secret: bytes) -> "Keys":
         if len(secret) < MIN_APP_SECRET_BYTES:
-            raise ValueError(f"app_secret_key must be at least {MIN_APP_SECRET_BYTES} bytes long")
+            raise SettingRefused(
+                f"app_secret_key must be at least {MIN_APP_SECRET_BYTES} bytes long"
+            )
         return cls(
             csrf=derive_key(secret, "csrf"),
             rate_limit=derive_key(secret, "rate-limit"),
@@ -74,7 +77,7 @@ class Keys:
     @classmethod
     def from_settings(cls, settings: Settings) -> "Keys":
         if settings.app_secret_key is None:
-            raise RuntimeError(
+            raise AppSecretMissing(
                 "the app_secret_key secret file is missing "
                 "(scripts/worktree.sh init creates it; see ADR 0003 section 8)"
             )

@@ -15,6 +15,7 @@ from typing import Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
+from classbeat.config_hosts import SettingRefused
 from classbeat.config_turnstile import check_site_key as check_turnstile_site_key
 from classbeat.player.base_url_policy import player_base_url as check_player_base_url
 from classbeat.spotdown.url_policy import spotdown_url as check_spotdown_url
@@ -36,7 +37,9 @@ PLAYER_REDIRECT_MAX = 512
 
 def check_player_client_id(value: str | None) -> str | None:
     if value is not None and not _PLAYER_CLIENT_ID.fullmatch(value):
-        raise ValueError("oidc_player_client_id must be 1 to 128 letters, digits, '.', '_' or '-'")
+        raise SettingRefused(
+            "oidc_player_client_id must be 1 to 128 letters, digits, '.', '_' or '-'"
+        )
     return value
 
 
@@ -50,7 +53,7 @@ def check_player_redirect_uri(value: str | None) -> str | None:
     )
     host = parts["host"].lower() if parts else None
     if parts is None or not (parts["scheme"] == "https" or host in _LOOPBACK_HOSTS):
-        raise ValueError(
+        raise SettingRefused(
             "oidc_player_redirect_uri must be an absolute https URL without a fragment"
         )
     return value
@@ -161,7 +164,7 @@ class FeatureSettings(BaseSettings):
     @classmethod
     def _refuse_real_paddle(cls, value: str) -> str:
         if value == "paddle":
-            raise ValueError(
+            raise SettingRefused(
                 "billing_provider cannot be paddle: the real Paddle client is not written yet"
             )
         return value
@@ -170,7 +173,9 @@ class FeatureSettings(BaseSettings):
     @classmethod
     def _refuse_billing_on(cls, value: bool) -> bool:
         if value:
-            raise ValueError("billing_enabled cannot be true: there is no real billing provider")
+            raise SettingRefused(
+                "billing_enabled cannot be true: there is no real billing provider"
+            )
         return value
 
     @field_validator("turnstile_site_key")

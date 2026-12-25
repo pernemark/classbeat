@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 from urllib.parse import SplitResult, urlsplit
 
+from classbeat.operator_words import SettingRefused
 from classbeat.player.base_url_policy import PlayerUrlRefused, player_base_url
 
 URL_MAX: Final = 300
@@ -35,7 +36,7 @@ _NAME: Final = "swedebeat_gateway_url"
 Scheme = Literal["http", "https"]
 
 
-class GatewayUrlRefused(ValueError):
+class GatewayUrlRefused(SettingRefused):
     """``CLASSBEAT_SWEDEBEAT_GATEWAY_URL`` breaks a rule; the message names it, never the value."""
 
     def __init__(self, rule: str) -> None:
