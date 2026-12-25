@@ -11,10 +11,12 @@ import pytest
 from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
-from classbeat.design import DESIGN_DRAFT, INTERPRET_REQUEST, REVISE_DRAFT, revise
+from classbeat.db import user_session
+from classbeat.design import DESIGN_DRAFT, INTERPRET_REQUEST, REVISE_DRAFT, revise, without_mowl
 from classbeat.design.interpret_kind import InterpretRequestInput
 from classbeat.design.kind import DesignDraftInput
 from classbeat.design.revise_input import ReviseDraftInput
+from classbeat.design.without_mowl import WithoutMowlGate
 from classbeat.jobs import JobFailure, JobKind, JobRun, KindRegistry, queue, settle
 from classbeat.jobs import kinds as job_kinds
 from classbeat.jobs.bound_admit import bound_admit
@@ -166,3 +168,23 @@ async def test_the_worker_refuses_a_change_of_no_sketch_without_a_connection(
     with pytest.raises(JobFailure) as ended:
         await revise.run(cast(JobRun, SimpleNamespace(input=given, approved=False)))
     assert ended.value.category == "not_connected"
+
+
+async def test_the_sketchs_own_admission_asks_the_setting_too(alone: AloneEnv) -> None:
+    """The hand-off asks first; if the setting closes between the two, ``admit`` still refuses."""
+    class_id, _ = await alone.read()
+    given = DesignDraftInput.model_validate(
+        {
+            "class_id": str(class_id),
+            "brief": alone.ienv.interpretation(class_id)["brief"],
+            "music": {"source": "none"},
+            "mode": "sketch",
+        }
+    )
+    ctx, factory = make_context(alone.renv.owner), alone.renv.denv.ops.factory
+    assert DESIGN_DRAFT.admit is not None
+    for setting, reason in (("invite_only", None), ("never", "not_connected")):
+        without_mowl.configure(WithoutMowlGate(cast(Any, setting), "invite"))
+        async with user_session(factory, ctx) as db:
+            answer = await DESIGN_DRAFT.admit(db, ctx, given)
+        assert (answer.reason if isinstance(answer, Refused) else None) == reason
