@@ -144,6 +144,7 @@ NOT_EXPORTED: dict[str, str] = {
     "auth_tokens": "single-use reset, email-change and revert tokens (hash only), at most 7 days",
     "oauth_flows": "in-flight sign-in flows: state hashes and a PKCE verifier, short-lived",
     "rate_limits": "counters keyed by an HMAC of the bucket; no user column",
+    "replaced_tokens": "hashes of session tokens replaced in the last 20 minutes",
     "webauthn_challenges": "in-flight passkey ceremonies: a nonce and a flow hash, five minutes",
     "oidc_requests": "in-flight player sign-in requests: no user, ten minutes (ADR 0034)",
     "oidc_codes": "single-use player sign-in codes (hash only), sixty seconds",

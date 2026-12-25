@@ -37,13 +37,13 @@ from classbeat.auth.mfa_schema import (
 )
 from classbeat.auth.notices import notify_mfa_failures, notify_totp_enrolled
 from classbeat.auth.ratelimit import RateLimited, RateLimiter, mfa_buckets
+from classbeat.auth.session_rotation import rotate_session
 from classbeat.auth.sessions import (
     IssuedSession,
     SessionGone,
     SessionInfo,
     clear_mfa,
     revoke_user_sessions,
-    rotate_session,
 )
 from classbeat.auth.totp_keys import TotpUnreadable
 from classbeat.auth.userlock import lock_user

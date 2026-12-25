@@ -57,6 +57,11 @@ async def seed(env: Env) -> None:
         "('w1', 'sign_in', false, '-1 second'), ('w2', 'sign_in', false, '5 minutes'), "
         "('w3', 'register', true, '-1 second'), ('w4', 'register', true, '5 minutes')"
         ") AS w (flow, purpose, bound, ttl) WHERE s.token_hash = 'c'",
+        # #1695: a replaced token past its time, and one that still counts.
+        "INSERT INTO replaced_tokens (token_hash, session_id, expires_at) "
+        "SELECT sha256(w.token::bytea), s.id, now() + w.ttl::interval FROM sessions s, "
+        "(VALUES ('r1', '-1 second'), ('r2', '5 minutes')) AS w (token, ttl) "
+        "WHERE s.token_hash = 'c'",
         "INSERT INTO webauthn_credentials (user_id, credential_id, public_key, backup_eligible, "
         "backup_state, label, last_used_at) SELECT id, 'k', 'p', false, false, 'Old key', "
         "now() - interval '400 days' FROM users",
@@ -111,6 +116,7 @@ async def test_purge_deletes_what_is_expired_or_used_and_keeps_the_rest(env: Env
         "preview_stray_dirs": 0,
         "oidc_requests": 0,  # planted in test_oidc_purge.py
         "oidc_codes": 0,
+        "replaced_tokens": 1,
     }
     assert await env.scalar("SELECT count(*) FROM sessions") == 1
     assert await env.scalar("SELECT ip FROM sessions") is None  # cleared after 30 days
@@ -123,6 +129,8 @@ async def test_purge_deletes_what_is_expired_or_used_and_keeps_the_rest(env: Env
     assert await env.scalar("SELECT count(*) FROM rate_limits") == 1
     live = await remaining(env, "encode(flow_hash, 'hex')", "webauthn_challenges")
     assert live == {hashlib.sha256(flow).hexdigest() for flow in (b"w2", b"w4")}
+    kept = await remaining(env, "encode(token_hash, 'hex')", "replaced_tokens")
+    assert kept == {hashlib.sha256(b"r2").hexdigest()}
     assert await env.scalar("SELECT count(*) FROM webauthn_credentials") == 1
     assert await env.scalar("SELECT count(*) FROM users") == 1  # users are never purged
 

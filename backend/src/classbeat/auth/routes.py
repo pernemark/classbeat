@@ -24,10 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from classbeat.auth.activity import OTHER_SESSION_KEY
 from classbeat.auth.captcha import captcha_config
 from classbeat.auth.cookies import CSRF_COOKIE, clear_session_cookie, set_csrf_cookie
-from classbeat.auth.deps import current_session, request_ip, require_user
+from classbeat.auth.deps import current_session, request_ip, request_session_token, require_user
 from classbeat.auth.events import record_event
 from classbeat.auth.middleware import csrf_token_for_session
 from classbeat.auth.oidc.code_store import revoke_codes
+from classbeat.auth.replaced_tokens import end_replacement, replacement_owner
 from classbeat.auth.session_list import list_sessions
 from classbeat.auth.sessions import SessionInfo, revoke_session, revoke_user_sessions
 from classbeat.auth.userlock import lock_user
@@ -116,6 +117,28 @@ async def _record_sign_out(
         logger.warning("sign-out event write failed: %s", describe_database_error(exc))
     except Exception as exc:  # the class only: a message may hold values
         logger.warning("sign-out event write failed: %s", type(exc).__name__)
+
+
+async def end_replaced_session(
+    request: Request, info: Annotated[SessionInfo | None, Depends(current_session)]
+) -> bool:
+    """A sign-out sent with a token that a rotation replaced a moment ago (#1695): end the session
+    that took its place, so the cookie still on its way to the browser is dead when it arrives. True
+    when it ended one. It signs nobody in: the request stays anonymous, and no other session of the
+    user is touched. Nothing to do for a request with a valid session."""
+    token = request_session_token(request)
+    if info is not None or not token:
+        return False
+    async with system_session(_factory(request)) as db:
+        owner = await replacement_owner(db, token)
+        if owner is None:
+            return False
+        await lock_user(db, owner)
+        ended = await end_replacement(db, token)
+        if ended is not None:
+            detail: dict[str, object] = {"session_id": str(ended)}
+            await _record_sign_out(db, "sign_out", owner, request_ip(request), detail)
+    return ended is not None
 
 
 def _captcha(request: Request) -> CaptchaOut | None:
@@ -207,13 +230,15 @@ async def delete_session(
     async with system_session(_factory(request)) as db:
         # The user row lock first, as on every revoke path (ADR 0019 section 6; see ``logout``).
         await lock_user(db, ctx.user_id)
-        deleted = await revoke_session(db, ctx.user_id, target)
-        if deleted:
-            detail: dict[str, object] = {"session_id": str(target)}
+        ended = target if await revoke_session(db, ctx.user_id, target) else None
+        if ended is None and info is not None and target == info.id:  # as in ``logout`` (#1695)
+            ended = await end_replacement(db, request_session_token(request))
+        if ended is not None:
+            detail: dict[str, object] = {"session_id": str(ended)}
             if info is not None and target != info.id:
                 detail[OTHER_SESSION_KEY] = str(info.id)
             await _record_sign_out(db, "sign_out", ctx.user_id, request_ip(request), detail)
-    if not deleted:
+    if ended is None:
         raise HTTPException(status_code=404)
     if info is not None and target == info.id:
         clear_session_cookie(response)
@@ -224,21 +249,28 @@ async def logout(
     request: Request,
     response: Response,
     info: Annotated[SessionInfo | None, Depends(current_session)],
+    ended_replacement: Annotated[bool, Depends(end_replaced_session)],
 ) -> None:
-    """Delete this session and clear the cookie. Anonymous: nothing to do.
+    """Delete this session and clear the cookie. Anonymous: nothing to do, except for a token that
+    was just replaced (``end_replaced_session``); it clears the cookie only when it ended a session.
 
     The user row lock comes first, as on every revoke path (ADR 0019 section 6): the event's
     foreign key takes ``FOR KEY SHARE`` on the user row after the session row is locked, which
     would deadlock with an account deletion (the user row lock, then the sessions, #675) that
     came in between. Under the lock the deletion waits for the sign-out, or the sign-out finds
-    nothing."""
+    nothing. If a rotation had the lock first, its new session is ended (#1695)."""
     if info is None:
+        if ended_replacement:
+            clear_session_cookie(response)
         return
     async with system_session(_factory(request)) as db:
         await lock_user(db, info.user_id)
-        if await revoke_session(db, info.user_id, info.id):
+        ended = info.id if await revoke_session(db, info.user_id, info.id) else None
+        if ended is None:
+            ended = await end_replacement(db, request_session_token(request))
+        if ended is not None:
             await _record_sign_out(
-                db, "sign_out", info.user_id, request_ip(request), {"session_id": str(info.id)}
+                db, "sign_out", info.user_id, request_ip(request), {"session_id": str(ended)}
             )
     clear_session_cookie(response)
 
@@ -247,13 +279,15 @@ async def logout(
 async def logout_all(
     request: Request,
     response: Response,
+    _replaced: Annotated[bool, Depends(end_replaced_session)],  # first: before the 401 below
     ctx: Annotated[UserContext, Depends(require_user)],
 ) -> None:
-    """Sign out everywhere, this browser included. The user row lock comes first (ADR 0019
-    section 6, #643): a sign-in or rotation committing meanwhile is waited for, so the delete
-    sees its session instead of letting it survive. The user's unused player sign-in codes are
-    burnt with them (#1294). One ``sign_out_all`` event with the number of sessions ended, none
-    when there were none left to end."""
+    """Sign out everywhere, this browser included. With a token that was just replaced the answer is
+    the 401 of a request that is not signed in, and only that one session ends (#1695).
+    The user row lock comes first (ADR 0019 section 6, #643): a sign-in or rotation committing
+    meanwhile is waited for, so the delete sees its session instead of letting it survive. The
+    user's unused player sign-in codes are burnt with them (#1294). One ``sign_out_all`` event
+    with the number of sessions ended, none when there were none left to end."""
     async with system_session(_factory(request)) as db:
         await lock_user(db, ctx.user_id)
         ended = await revoke_user_sessions(db, ctx.user_id)

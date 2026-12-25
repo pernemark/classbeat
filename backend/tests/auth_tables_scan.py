@@ -80,6 +80,7 @@ TABLE_NAMES = (
     "oidc_requests",
     "oidc_codes",
     "oidc_grants",
+    "replaced_tokens",  # #1695: ``classbeat.auth.replaced_tokens``
 )
 SUBMODULES = frozenset(
     {
@@ -132,9 +133,11 @@ SUBMODULES = frozenset(
         "player_subject_lookup",
         "purge",
         "ratelimit",
+        "replaced_tokens",
         "reset_routes",
         "routes",
         "securitylog",
+        "session_rotation",
         "sessions",
         "setup",
         "signin_routes",

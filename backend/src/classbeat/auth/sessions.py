@@ -3,6 +3,7 @@
 The cookie holds a random token; the database holds only its SHA-256. Every function takes the
 caller's ``AsyncSession`` (a ``system_session``), so a sign-in can create its session in the
 same transaction as its other writes. All times are the database's ``now()``.
+Rotation is in ``session_rotation``.
 
 Each session also keeps its client mark (``anomaly.ClientMark``; ADR 0003 amendment of
 2026-11-05, #632): set at sign-in and on every rotation, compared on every request that resolves
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from classbeat.auth import player_events
 from classbeat.auth.anomaly import ClientMark, Peerless, RequestMark
 from classbeat.auth.keys import new_token, token_hash
+from classbeat.auth.replaced_tokens import end_replacement
 from classbeat.auth.session_marks import compare_mark
 from classbeat.auth.tables import mfa_totp, sessions, users
 from classbeat.config import Settings
@@ -109,7 +111,7 @@ class IssuedSession:
     max_age: int  # remaining absolute lifetime, in seconds
 
 
-def _truncate(user_agent: str | None) -> str | None:
+def truncated_agent(user_agent: str | None) -> str | None:
     return user_agent[:USER_AGENT_LIMIT] if user_agent else None
 
 
@@ -208,7 +210,8 @@ async def start_session(
     mfa: bool = False,
     mark: RequestMark | None,
 ) -> IssuedSession:
-    """Sign-in: a new token in a new row, with the browser's old session (if any) deleted.
+    """Sign-in: a new token in a new row, with the browser's old session (if any) deleted, also
+    when a rotation replaced its token a moment ago (``replaced_tokens``; it passes nothing on).
 
     The sign-in itself is a fresh authentication, so ``reauth_at`` is now. When the old session
     was this user's, the new row keeps its ``expires_at`` (rotation never extends a session past
@@ -243,6 +246,8 @@ async def start_session(
                 )
             )
         ).first()
+        if old is None:  # a token a rotation replaced a moment ago: end its session (#1695)
+            await end_replacement(db, replacing_token)
         if (
             old is not None
             and old.user_id == user_id
@@ -272,88 +277,19 @@ async def start_session(
                 if mfa
                 else (inherited.mfa_at if same_user and inherited else None),
                 stepup_at=inherited.stepup_at if proved and same_user and inherited else None,
-                user_agent=_truncate(user_agent),
+                user_agent=truncated_agent(user_agent),
                 ip=ip if proved else None,
                 seen_ip_hash=marked.ip_hash if marked else None,
                 seen_agent=marked.agent if marked else None,
             )
-            .returning(sessions.c.id, sessions.c.expires_at, _remaining())
+            .returning(sessions.c.id, sessions.c.expires_at, remaining_seconds())
         )
     ).one()
     return IssuedSession(row.id, token, row.expires_at, max(int(row.remaining), 0))
 
 
-def _remaining():
+def remaining_seconds():
     return func.extract("epoch", sessions.c.expires_at - func.now()).label("remaining")
-
-
-async def rotate_session(
-    db: AsyncSession,
-    info: SessionInfo,
-    *,
-    reauth: bool = False,
-    mfa: bool = False,
-    stepup: bool = False,
-    user_agent: str | None = None,
-    ip: str | None = None,
-    mark: RequestMark | None,
-) -> IssuedSession:
-    """After MFA verification or re-authentication: a new token in a new row, the old row
-    deleted, ``expires_at`` unchanged, ``mfa_at``, ``reauth_at`` and ``stepup_at`` carried over
-    unless this rotation sets them. No grace period: the old token is dead at once.
-
-    The rotating request proved the user again, so the new row takes its client ``mark`` and no
-    longer counts as seen from a new location (#632). Without a mark the old one is kept. A
-    ``Peerless`` rotation (#1023) keeps the old row's mark, address, ``User-Agent``, flag and times
-    and sets none of ``reauth``, ``mfa`` or ``stepup``: the old mark would vouch for them."""
-    old = (
-        await db.execute(
-            delete(sessions)
-            .where(sessions.c.id == info.id, sessions.c.user_id == info.user_id)
-            .returning(
-                sessions.c.created_at,
-                sessions.c.expires_at,
-                sessions.c.reauth_at,
-                sessions.c.mfa_at,
-                sessions.c.stepup_at,
-                sessions.c.user_agent,
-                sessions.c.ip,
-                sessions.c.seen_ip_hash,
-                sessions.c.seen_agent,
-                sessions.c.location_changed_at,
-                sessions.c.location_event_at,
-            )
-        )
-    ).first()
-    if old is None:
-        raise SessionGone
-    peerless = isinstance(mark, Peerless)
-    marked = mark if isinstance(mark, ClientMark) else None
-    reauth, mfa, stepup = (False, False, False) if peerless else (reauth, mfa, stepup)
-    proved = reauth or mfa or stepup
-    token = new_token()
-    row = (
-        await db.execute(
-            insert(sessions)
-            .values(
-                user_id=info.user_id,
-                token_hash=token_hash(token),
-                created_at=old.created_at,
-                expires_at=old.expires_at,
-                reauth_at=func.now() if reauth else old.reauth_at,
-                mfa_at=func.now() if mfa else old.mfa_at,
-                stepup_at=func.now() if stepup else old.stepup_at,
-                user_agent=old.user_agent if peerless else _truncate(user_agent) or old.user_agent,
-                ip=old.ip if peerless else ip or old.ip,
-                seen_ip_hash=marked.ip_hash if marked else old.seen_ip_hash,
-                seen_agent=marked.agent if marked else old.seen_agent,
-                location_changed_at=None if proved and marked else old.location_changed_at,
-                location_event_at=old.location_event_at,  # the event interval runs on
-            )
-            .returning(sessions.c.id, sessions.c.expires_at, _remaining())
-        )
-    ).one()
-    return IssuedSession(row.id, token, row.expires_at, max(int(row.remaining), 0))
 
 
 async def clear_mfa(db: AsyncSession, session_id: UUID) -> None:
