@@ -197,7 +197,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 [@media(max-width:40rem)_and_(max-height:40rem)]:gap-2" data-testid="composer-workspace">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 [@media(max-width:40rem)_and_(max-device-height:42rem)]:gap-2" data-testid="composer-workspace">
       <p className="m-0">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>

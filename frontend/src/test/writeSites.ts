@@ -17,8 +17,14 @@ import type { CatalogueKey } from '../i18n/en'
 export type WriteHandling = `unknown: ${CatalogueKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
-  // A lost stop may have taken: the job's events say so, and a second stop is refused (409).
-  'components/composer/RunningRide.tsx RunningRide: stopJob': 'again: a second stop is refused and changes nothing',
+  // The server refuses one for a job that waits or is over (`only_while_working`), so a late or repeated stop never costs a
+  // list. After a lost one the job is read, and only then can another be sent.
+  'hooks/useStopJob.ts useStopJob: stopJob': 'again: it stops only work that is still going on, and the job is read first',
+  'components/classes/ChatRuns.tsx ReviseRun: useStopJob': 'again: as `useStopJob`',
+  'components/classes/PlayerRun.tsx PlayerRun: useStopJob': 'again: as `useStopJob`',
+  'components/classes/SaveProgress.tsx WriteRun: useStopJob': 'again: as `useStopJob`',
+  'components/composer/RunningRide.tsx RunningRide: useStopJob': 'again: as `useStopJob`',
+  'components/jobs/Designing.tsx Designing: useStopJob': 'again: as `useStopJob`',
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithTotp': 'unknown: mfa.unknown.check',
   'auth/GuardPrompts.tsx ReauthPrompt: startOAuth': 'again: a flow row nobody uses is left behind',
@@ -135,7 +141,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'components/classes/BeatOnePanel.tsx BeatOnePanel: setBeatOne',
     'components/classes/ChatPanel.tsx ChatPanel: createReviseJob',
     'components/classes/ChatPanel.tsx ChatPanel: createStudioReviseJob',
-    'components/classes/ChatRuns.tsx ReviseRun: cancelJob',
     'components/classes/ClassBody.tsx ClassBody: useHandoff',
     'components/classes/ClassBody.tsx ClassBody: useSaveFlow',
     'components/classes/ClassBody.tsx ClassBody: useSendToPlayer',
@@ -147,8 +152,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'components/classes/HandoffStatus.tsx HandoffStatus: interpretAgain',
     'components/classes/PatternNotes.tsx PatternNotes: dismissRule',
     'components/classes/PatternNotes.tsx PatternNotes: showRuleAgain',
-    'components/classes/PlayerRun.tsx PlayerRun: cancelJob',
-    'components/classes/SaveProgress.tsx WriteRun: cancelJob',
     'components/classes/UncertainAttach.tsx UncertainAttach: checkAgain',
     'components/classes/UncertainAttach.tsx UncertainAttach: doItAnyway',
     'components/classes/UncertainWrite.tsx Panel: checkAgain',
@@ -171,7 +174,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'components/editor/spotify/SpotifyAudition.tsx SpotifyAudition: useSpotifyPreview',
     'components/editor/useEditorPlayback.ts useEditorPlayback: useRenderedPreview',
     'components/editor/useRenderedPreview.ts useRenderedPreview: httpClipService',
-    'components/jobs/Designing.tsx Designing: cancelJob',
     'components/jobs/JobEnded.tsx Ended: useDesignAgain',
     'components/jobs/JobEnded.tsx FailedUncertain: useDesignAgain',
     'components/jobs/JobEnded.tsx useDesignAgain: createDesignJob',

@@ -51,7 +51,7 @@ describe('which songs are ready', () => {
       { positions: [1, 2, 3, 4], of: 4, counted: true, restarted: false },
     ],
   ])('%s', (_name, events, expected) => {
-    expect(readySongs(fold(events))).toEqual(expected)
+    expect(readySongs(fold(events))).toMatchObject(expected)
   })
 
   it.each([
@@ -81,5 +81,13 @@ describe('the slots a note falls into', () => {
   it('falls into its place, within 300 ms', () => {
     expect(FALL.at(-1)).toEqual({ translate: '0 0', opacity: 1 })
     expect(FALL_MS).toBeLessThanOrEqual(300)
+  })
+})
+
+describe('the room of the row', () => {
+  it('is kept when the work starts again, and follows the newest list', () => {
+    expect(readySongs(fold([claimed(1), stage(2)])).room).toBeNull()
+    expect(readySongs(fold([...RUN, claimed(6)]))).toMatchObject({ of: null, room: 4 })
+    expect(readySongs(fold([...RUN, claimed(6), timed(7, 1, 6)]))).toMatchObject({ of: 6, room: 6 })
   })
 })

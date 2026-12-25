@@ -9,6 +9,7 @@ const WAITING: Progress = {
   retry: null,
   operation: null,
   cancelRequested: false,
+  over: false,
   waitingForSlot: true,
   startedAt: null,
   stageStarts: [],
@@ -105,5 +106,17 @@ describe('foldEvent and the songs that are ready (#1665)', () => {
     const next = foldEvent(WAITING, { seq: 4, kind: 'song_timed', payload: { position: 2, of: 5 } })
     expect(next.songs.timed).toEqual([{ seq: 4, position: 2, of: 5 }])
     expect({ ...next, songs: WAITING.songs }).toEqual(WAITING)
+  })
+})
+
+describe('foldEvent and whether the job works (#1665)', () => {
+  it.each(['waiting_for_approval', 'completed', 'failed', 'cancelled', 'expired'])('%s: it does not', (kind) => {
+    expect(fold([['claimed', { attempt: 1 }], [kind, {}]]).over).toBe(true)
+  })
+
+  it('works again once the wait is approved or an attempt is claimed, and another event changes nothing', () => {
+    expect(fold([['waiting_for_approval', {}], ['revision_created', {}]]).over).toBe(true)
+    expect(fold([['waiting_for_approval', {}], ['approved', {}]]).over).toBe(false)
+    expect(fold([['claimed', { attempt: 1 }], ['stage_started', { stage: 'choose' }]]).over).toBe(false)
   })
 })

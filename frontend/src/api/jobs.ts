@@ -57,6 +57,11 @@ export function isTerminal(state: string): boolean {
   return TERMINAL_STATES.includes(state)
 }
 
+/** Work is going on, or will: not over, and not waiting for the instructor. */
+export function isWorking(job: Pick<Job, 'state'>): boolean {
+  return job.state === 'queued' || job.state === 'running'
+}
+
 /**
  * A job a studio route started (`{job_id, kind, state}`: backend `StudioJobOut`), as a `Job`. The
  * jobs API's own answers name it `id`; both are read, so a page follows the job either way.
@@ -156,13 +161,19 @@ export async function getJob(id: string, signal?: AbortSignal): Promise<Job> {
   return decodeJob(await get(`/api/jobs/${encodeURIComponent(id)}`, signal))
 }
 
+/** Ends the job whatever it is doing: a list that waits for approval is thrown away. */
 export async function cancelJob(id: string): Promise<Job> {
   return decodeJob(await post(`/api/jobs/${encodeURIComponent(id)}/cancel`))
 }
 
-/** `cancelJob` given up at the deadline: a second stop is refused and changes nothing. */
+/**
+ * Stops the job's work and never throws its result away (ADR 0005 section 2, `only_while_working`): a job
+ * that waits for approval, or is over, is refused with 409 and stays as it is. So one that is lost, late or
+ * sent again can only stop work that is still going on. Given up at the deadline; send it through `useStopJob`,
+ * which reads the job before anything more is sent.
+ */
 export async function stopJob(id: string): Promise<Job> {
-  return decodeJob(await postGivingUp(`/api/jobs/${encodeURIComponent(id)}/cancel`))
+  return decodeJob(await postGivingUp(`/api/jobs/${encodeURIComponent(id)}/cancel`, { only_while_working: true }))
 }
 
 // The draft summary: GET /api/jobs/{id}/revision answers the stored WorkoutDraft and the tracks

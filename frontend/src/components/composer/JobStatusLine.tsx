@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import type { DraftSegment } from '../../api/draftTypes'
 import { isTerminal } from '../../api/jobs'
@@ -14,7 +14,7 @@ import { RunningRide } from './RunningRide'
 type OpenJob = NonNullable<ClassSummary['openJob']>
 
 /** The plain words for the job that runs (ADR 0038 section 10.2: "one status line while a job runs"). */
-export function statusKey(job: OpenJob, songsApproved: boolean, currentOrigin: string | null): CatalogueKey {
+export function statusKey(job: OpenJob, phaseTwo: boolean, currentOrigin: string | null): CatalogueKey {
   switch (job.kind) {
     case 'interpret_request':
       return 'cw.status.reading'
@@ -24,7 +24,7 @@ export function statusKey(job: OpenJob, songsApproved: boolean, currentOrigin: s
       return currentOrigin === SKETCH || currentOrigin === null ? 'cw.status.sketching' : 'cw.status.revising'
     case 'design_with_songs':
     case 'revise_songs':
-      return songsApproved ? 'cw.status.phase2' : 'cw.status.songs'
+      return phaseTwo ? 'cw.status.phase2' : 'cw.status.songs'
     case 'save_workout':
       return 'cw.status.saving'
     case 'update_workout':
@@ -41,14 +41,15 @@ export function statusKey(job: OpenJob, songsApproved: boolean, currentOrigin: s
  */
 export function JobStatusLine({
   job,
-  songsApproved,
+  phaseTwo,
   currentOrigin,
   segments = null,
   title = '',
   onFinished,
 }: {
   job: OpenJob
-  songsApproved: boolean
+  /** The job makes the playlist and the class of an approved list (`inPhaseTwo`). */
+  phaseTwo: boolean
   currentOrigin: string | null
   /** The class's parts, for the ride a song search is drawn on; null before the first version. */
   segments?: readonly DraftSegment[] | null
@@ -64,14 +65,16 @@ export function JobStatusLine({
   const lost = problem === 'not_found' || problem === 'signed_out'
   const over = lost || (followed !== null && (isTerminal(followed.state) || followed.state === 'waiting_for_approval'))
   const told = useRef(false)
+  const tell = useCallback(() => {
+    if (told.current) return
+    told.current = true
+    onFinished()
+  }, [onFinished])
   useEffect(() => {
-    if (over && !told.current) {
-      told.current = true
-      onFinished()
-    }
-  }, [over, onFinished])
-  const ride = rideJob(job.kind, songsApproved, currentOrigin)
-  const line = t(statusKey(job, songsApproved, currentOrigin))
+    if (over) tell()
+  }, [over, tell])
+  const ride = rideJob(job.kind, phaseTwo, currentOrigin)
+  const line = t(statusKey(job, phaseTwo, currentOrigin))
   // The job cannot be read: what is drawn stays, and reading again is safe (it starts nothing).
   const notice = problem === 'failed' ? <ReadFailed failure="failed" onRetry={follow} message={t('job.dropped')} /> : null
   return (
@@ -86,6 +89,7 @@ export function JobStatusLine({
           fallback={line}
           notice={notice}
           onJob={setJob}
+          onOver={tell}
         />
       ) : (
         <>

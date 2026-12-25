@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReadySongs } from '../../lib/songMarks_calc'
 import { SongSlots } from './SongSlots'
 
-const songs = (positions: number[], over: Partial<ReadySongs> = {}): ReadySongs => ({ positions, of: 4, counted: true, restarted: false, ...over })
+const songs = (positions: number[], over: Partial<ReadySongs> = {}): ReadySongs => ({ positions, of: 4, room: 4, counted: true, restarted: false, ...over })
 
 const animate = vi.fn()
 let calm = false
@@ -41,6 +41,20 @@ describe('SongSlots', () => {
     const row = screen.getByTestId('song-slots')
     expect(row).toHaveClass('opacity-0')
     expect(row.children).toHaveLength(4)
+  })
+
+  it('keeps an unseen, empty row of the same slots when the work starts again', () => {
+    const view = render(<SongSlots songs={songs([1, 2])} />)
+    view.rerender(<SongSlots songs={songs([], { of: null, counted: false, restarted: true })} />)
+    const row = screen.getByTestId('song-slots')
+    expect(row).toHaveClass('opacity-0')
+    expect(row.children).toHaveLength(4)
+    expect(row.querySelectorAll('[data-filled="true"]')).toHaveLength(0)
+  })
+
+  it('draws nothing before the job has told of a song', () => {
+    render(<SongSlots songs={songs([], { of: null, room: null, counted: false })} />)
+    expect(screen.queryByTestId('song-slots')).toBeNull()
   })
 
   it('leaves a full row standing', () => {

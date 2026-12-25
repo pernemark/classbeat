@@ -35,6 +35,7 @@ const PROGRESS: Progress = {
   retry: null,
   operation: null,
   cancelRequested: false,
+  over: false,
   waitingForSlot: false,
   startedAt: at(0),
   stageStarts: [

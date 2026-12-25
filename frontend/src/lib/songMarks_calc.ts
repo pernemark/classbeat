@@ -45,6 +45,8 @@ export interface ReadySongs {
   of: number | null
   /** The work started again and fewer songs are ready than the page has already shown. */
   restarted: boolean
+  /** The length of the newest list there was a mark for, of an earlier claim too: the row keeps its height. */
+  room: number | null
   /** Whether the line "n of m songs ready" is shown. */
   counted: boolean
 }
@@ -55,12 +57,13 @@ export function readySongs(marks: SongMarks): ReadySongs {
   const current = marks.timed.filter((t) => t.seq > marks.claim)
   const newest = current.reduce<Timed | null>((a, b) => (a === null || b.seq > a.seq ? b : a), null)
   const of = newest?.of ?? null
+  const room = of ?? marks.timed.reduce<Timed | null>((a, b) => (a === null || b.seq > a.seq ? b : a), null)?.of ?? null
   const positions = places(current).filter((p) => of !== null && p <= of)
   const before = places(marks.timed.filter((t) => t.seq < marks.claim)).length
   // A later stage with songs still missing: those stay without a timing, so the line ends with the
   // stage (a search for another song brings it back with the next song that is ready).
   const counted = newest !== null && of !== null && !(marks.stage > newest.seq && positions.length < of)
-  return { positions, of, restarted: positions.length < before, counted }
+  return { positions, of, room, restarted: positions.length < before, counted }
 }
 
 /**

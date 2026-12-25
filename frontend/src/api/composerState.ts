@@ -6,7 +6,7 @@ import { isObject, optionalCount, optionalText, type JsonObject } from './decode
 //   composer:     boolean   the class was read with the composer flow on (#1188; `classes/composer_view.py`);
 //   fill_songs:   { sketch_revision_id, attempt, failure }  the fill of the current sketch (#1188):
 //                 `failure` is the stored refusal, the error category of the failed job, `cancelled`
-//                 or `expired`; null while it runs or waits;
+//                 or `expired`; null while it runs or waits; `ended` { work, how } says what ended and how (#1665);
 //   save_pending: { revision_id, content_hash, job_id }     the draft phase 2 stored and the phase-2
 //                 job that asked for the save (ADR section 7, #1189); null once a newer revision exists;
 //   phase2:       { state: "failed" | "differed" }           `failed`: the newest approved list can be
@@ -21,6 +21,17 @@ export interface FillState {
   attempt: number
   /** The stored refusal or failure code (`quota`, `invalid_output`, ...); null when none. */
   failure: string | null
+  /** With a failure: which work ended and how; null from an older server, which cannot say. */
+  ended: FillEnded | null
+}
+
+/**
+ * `swap` and `change` replaced a waiting list, which is gone either way. `discarded`: the work's own list was
+ * cancelled while it waited; `stopped`: the work was cancelled before it had one.
+ */
+export interface FillEnded {
+  work: 'fill' | 'swap' | 'change'
+  how: 'stopped' | 'discarded' | 'expired' | 'failed'
 }
 
 export interface SavePending {
@@ -68,11 +79,19 @@ function musicDecisionOf(value: unknown): MusicDecision | null {
   }
 }
 
+const WORKS: readonly unknown[] = ['fill', 'swap', 'change']
+const HOWS: readonly unknown[] = ['stopped', 'discarded', 'expired', 'failed']
+
+function endedOf(value: unknown): FillEnded | null {
+  if (!isObject(value) || !WORKS.includes(value.work) || !HOWS.includes(value.how)) return null
+  return { work: value.work, how: value.how } as FillEnded
+}
+
 function fillOf(value: unknown): FillState | null {
   if (!isObject(value)) return null
   const sketch = optionalText(value, 'sketch_revision_id')
   if (sketch === null) return null
-  return { sketchRevisionId: sketch, attempt: optionalCount(value, 'attempt') ?? 0, failure: optionalText(value, 'failure') }
+  return { sketchRevisionId: sketch, attempt: optionalCount(value, 'attempt') ?? 0, failure: optionalText(value, 'failure'), ended: endedOf(value.ended) }
 }
 
 function savePendingOf(value: unknown): SavePending | null {

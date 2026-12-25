@@ -178,15 +178,14 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     await expect(page.getByTestId('songs-ready')).toHaveText('3 of 8 songs ready', { timeout: 15_000 })
     expect((await slots(page)).full).toBe(3)
 
-    // A second attempt: counted from the start, and the page says so.
+    // A second attempt: counted from the start, the page says so, and the row keeps its place meanwhile.
+    const standing = (await page.getByTestId('song-slots').boundingBox())!
     job.events.push(['claimed', { attempt: 2 }])
     await expect(page.getByText('The work started again')).toBeVisible({ timeout: 15_000 })
+    expect(await page.getByTestId('song-slots').boundingBox()).toEqual(standing)
+    await expect(page.getByTestId('song-slots')).toHaveCSS('opacity', '0')
     job.events.push(['stage_started', { stage: 'choose' }], timed(1), timed(2), timed(3))
     await expect(page.getByTestId('songs-ready')).toHaveText('3 of 8 songs ready', { timeout: 15_000 })
-
-    // The class's length is seen on the status line here, where the state line has no room for it.
-    await expect(page.getByTestId('ride-length')).toHaveText('25 min')
-    await expect(page.getByTestId('ride-length')).toBeVisible()
 
     // The stage ends with songs never timed: the whole row fades away and keeps its height.
     const row = page.getByTestId('song-slots')
@@ -215,3 +214,49 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     else expect(Math.max(...ends)).toBeLessThanOrEqual(1.5)
   })
 }
+
+// The ride stays where it is when the list arrives, whatever the state's label is called and how long it is.
+const FINISHED = { en: 'Ready to approve', sv: 'Redo att godkännas', da: 'Klar til godkendelse' } as const
+
+for (const [width, height] of [[320, 568], [390, 844], [1024, 768], [1280, 800]] as const) {
+  for (const lang of ['en', 'sv', 'da'] as const) {
+    test(`the ride does not move when the list arrives (${lang}, ${String(width)}x${String(height)})`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      const job = await answer(page)
+      await page.goto(`/${lang}/classes/${CLASS}`)
+      await expect(page.getByTestId('running-ride')).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const place = async () => (await page.locator('.profile-plot').boundingBox())!
+      const before = await place()
+      const still = async (when: string) => {
+        const now = await place()
+        for (const side of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(now[side] - before[side]), `${side}, ${when}`).toBeLessThanOrEqual(1)
+      }
+      job.events.push(timed(2), timed(5))
+      await expect(page.getByTestId('songs-ready')).toBeVisible({ timeout: 15_000 })
+      await still('songs arriving')
+      job.done = true
+      job.events.push(['waiting_for_approval', {}])
+      await expect(page.getByTestId('class-state')).toContainText(FINISHED[lang], { timeout: 15_000 })
+      await expect(page.getByTestId('running-ride')).toHaveCount(0)
+      await still('the list is here')
+      // The state and the length share the row, and nothing is cut off or pushed out.
+      const row = page.getByTestId('class-state')
+      expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    })
+  }
+}
+
+test.describe('a phone whose browser shows its own bar', () => {
+  test.use({ viewport: { width: 390, height: 640 }, screen: { width: 390, height: 844 } })
+
+  test('has the chart as high as with the bar hidden', async ({ page }) => {
+    await answer(page)
+    await page.goto(`/classes/${CLASS}`)
+    await expect(page.getByTestId('running-ride')).toBeVisible()
+    const shown = (await page.locator('.profile-plot').boundingBox())!.height
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect((await page.locator('.profile-plot').boundingBox())!.height).toBe(shown)
+  })
+})
