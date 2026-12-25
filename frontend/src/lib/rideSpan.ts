@@ -3,7 +3,7 @@
 // before ("one time", "a timer", "a quarter of the class") is no duration.
 
 import { kindOf } from './rideKnown'
-import { numberAt, RANGE } from './rideTokens'
+import { lowEnd, numberAt } from './rideTokens'
 import * as w from './rideWords'
 
 /** The backend's longest class (`Brief.length_min`). */
@@ -83,10 +83,12 @@ export function spans(list: string[]): Span[] {
   for (let i = 0; i < list.length; i += 1) {
     const span = spanAt(list, i)
     if (span === null) continue
-    const link = list[i - 1] ?? ''
-    const low = numberAt(list, i - 2)
-    const range = low !== null && low < span.minutes && (link === RANGE || link === 'to' || link === 'till' || link === 'til')
-    out.push(range ? { minutes: low, start: i - 2, end: span.end, range: true } : span)
+    const low = lowEnd(list, i)
+    const last = out.at(-1)
+    // "30 min to 45 min": both ends are a length of their own
+    const ends = last !== undefined && last.end === i - 1 && w.RANGE_LINKS.has(list[i - 1] ?? '')
+    if (ends && last.minutes < span.minutes) out[out.length - 1] = { ...last, end: span.end, range: true }
+    else out.push(low !== null && low < span.minutes ? { minutes: low, start: i - 2, end: span.end, range: true } : span)
     i = span.end - 1
   }
   return out

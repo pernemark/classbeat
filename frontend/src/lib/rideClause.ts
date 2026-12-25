@@ -6,6 +6,8 @@
 
 import { DOUBT_SIGNS } from './rideDoubt'
 import { BUILD, kindOf, known } from './rideKnown'
+import type { Unnamed } from './rideRetract'
+import type { Said } from './rideSaid'
 import { spanAt } from './rideSpan'
 import { COLON, DOUBT, numberAt, type Place } from './rideTokens'
 import * as w from './rideWords'
@@ -24,7 +26,15 @@ export interface Clause {
   refused: Set<number>
   /** Where a part word follows "and" after a refusal: neither refused nor asked for. */
   unsure: Set<number>
+  /** The correction this clause is (`rideSaid`), and where it stands with its full stop. */
+  sentence: Sentence | null
+  /** A "no thanks" after it takes it back. */
+  takenBack: boolean
+  /** Another number with no name: "actually 2" (`rideRetract`). */
+  unnamed: Unnamed | null
 }
+
+export type Sentence = Said & { at: Place }
 
 /** "each one harder than the last", "harder and harder": the understood ways to say it builds. */
 function markBuild(words: string[], places: Place[]): { out: string[]; at: Place[] } {
@@ -107,7 +117,17 @@ function doubtful(words: string[], i: number, refused: Set<number>): boolean {
 
 export function judge(clause: string[], places: Place[]): Clause {
   const { out: words, at } = markBuild(clause, places)
-  const out: Clause = { words, at, sound: true, plain: true, refused: new Set(), unsure: new Set() }
+  const out: Clause = {
+    words,
+    at,
+    sound: true,
+    plain: true,
+    refused: new Set(),
+    unsure: new Set(),
+    sentence: null,
+    takenBack: false,
+    unnamed: null,
+  }
   words.forEach((token, i) => {
     if (w.NEGATORS.has(token)) {
       const found = refusal(words, i)

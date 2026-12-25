@@ -4,7 +4,8 @@ import type { Clause, Topic } from './rideClause'
 import { counter } from './rideCount'
 import { countsUnnamed } from './rideGroup'
 import { kindOf, PART_KINDS } from './rideKnown'
-import { word, type Mention, type Mentions } from './ridePlaces'
+import type { Mentions } from './ridePlaces'
+import type { Place } from './rideTokens'
 import type { Count } from './rideRead'
 import * as w from './rideWords'
 
@@ -20,15 +21,15 @@ interface Said {
   vague: boolean
   wanted: boolean
   refused: boolean
-  /** Where it was said. */
-  mentions: Mention[]
+  /** Where it was said, by a number of its own or not. */
+  places: (Place | null)[]
 }
 
 /** What one clause says of the parts, and what it leaves unread. */
-function sayClause({ words, at: places, sound, plain, refused, unsure }: Clause): Map<Topic, Said | null> {
+function sayClause({ words, at: where, sound, plain, refused, unsure }: Clause): Map<Topic, Said | null> {
   const out = new Map<Topic, Said | null>()
   const at = (topic: Topic): Said => {
-    const said = out.get(topic) ?? { counts: [], vague: false, wanted: false, refused: false, mentions: [] }
+    const said = out.get(topic) ?? { counts: [], vague: false, wanted: false, refused: false, places: [] }
     out.set(topic, said)
     return said
   }
@@ -44,30 +45,20 @@ function sayClause({ words, at: places, sound, plain, refused, unsure }: Clause)
     // only a number says enough in a clause with unknown words
     if (!sound || unsure.has(i) || (!plain && !(counted?.numbered && !refused.has(i)))) {
       out.set(topic, null)
+      if (kind === 'sprints' && atTheEnd(words, i)) out.set('finish', null) // "no sprint finish"
       return
     }
-    // a number and its part, in the order they stand
-    const by = counted?.by
-    const mention: Mention =
-      by === undefined
-        ? word(places[i]!)
-        : {
-            at: [places[Math.min(by, i)]![0], places[Math.max(by, i)]![1]],
-            number: places[by]!,
-            close: Math.abs(i - by) === 1,
-          }
-    at(topic).mentions.push(mention)
+    const place = counted?.by === undefined ? null : where[counted.by]!
+    const finishes = kind === 'sprints' && !refused.has(i) && counted?.n !== 0 && atTheEnd(words, i) && (counted === null || counted.n === 1)
+    at(finishes ? 'finish' : topic).places.push(place)
     if (refused.has(i)) {
       at(topic).refused = true
       return
     }
     const count = counted?.n ?? null
     if (count === 0) at(topic).refused = true
-    else if (kind === 'sprints' && atTheEnd(words, i) && (count === null || count === 1)) {
-      at(topic).mentions.pop()
-      at('finish').wanted = true
-      at('finish').mentions.push(mention)
-    } else {
+    else if (finishes) at('finish').wanted = true
+    else {
       const said = at(topic)
       said.wanted = true
       if (count === 'some') said.vague = true
@@ -85,29 +76,36 @@ function both(before: Said | null | undefined, after: Said): Said {
     vague: before.vague || after.vague,
     wanted: before.wanted || after.wanted,
     refused: before.refused || after.refused,
-    mentions: [...before.mentions, ...after.mentions],
+    places: [...before.places, ...after.places],
   }
 }
 
-export function readParts(clauses: Clause[]): {
+/**
+ * The parts, each from the clauses it is read from (`reads`): those from its last correction on.
+ */
+export function readParts(clauses: Clause[], reads: (topic: Exclude<Topic, 'music'>, i: number) => boolean): {
   parts: Partial<Record<w.PartKind, Count>> & { finish?: true }
   mentions: Mentions
 } {
   const said = new Map<Topic, Said | null>()
-  for (const clause of clauses) {
-    for (const [topic, next] of sayClause(clause)) said.set(topic, next === null ? null : both(said.get(topic), next))
+  clauses.forEach((clause, i) => {
+    for (const [topic, next] of sayClause(clause)) {
+      if (topic !== 'music' && reads(topic, i)) said.set(topic, next === null ? null : both(said.get(topic), next))
+    }
+    // "actually 2": of any part named so far, and none of the numbers is sure
+    if (clause.unnamed?.counts) for (const kind of PART_KINDS) if (said.has(kind)) said.set(kind, null)
     // "3 climbs first, 3 in the second half": of any part named so far
     if (countsUnnamed(clause.words)) for (const [topic, parts] of said) if (parts !== null) said.set(topic, { ...parts, vague: true })
-  }
+  })
   const out: Partial<Record<w.PartKind, Count>> & { finish?: true } = {}
   const mentions: Mentions = {}
-  for (const [topic, parts] of said) if (parts !== null && topic !== 'music') mentions[topic] = parts.mentions
   const finish = said.get('finish')
   if (finish?.wanted && !finish.refused) out.finish = true
   for (const kind of PART_KINDS) {
     const parts = said.get(kind)
     // asked for and refused in one text: unread
     if (!parts || parts.wanted === parts.refused) continue
+    mentions[kind] = parts.places
     // one part counted twice is none of the numbers, the same one twice too
     const [only, second] = parts.counts
     out[kind] = parts.refused ? 0 : only !== undefined && second === undefined && !parts.vague ? only : 'some'

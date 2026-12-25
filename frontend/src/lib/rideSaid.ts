@@ -1,5 +1,5 @@
 // The plain sentences a correction appends (#1662), in en, sv and da: "Make it 45 minutes." One of them,
-// standing as a whole clause, is the last word on its field, whatever the text above it says. The reader
+// standing as a sentence of its own, voids what the text above it says of its field (`rideOrder`). The reader
 // knows exactly these, so that it can also find the one it wrote before. Pure.
 
 import type { Field } from './rideListed'
@@ -19,6 +19,7 @@ interface Words {
   effort: Record<'easy' | 'moderate' | 'hard', string>
   without: Record<'finish' | 'build' | 'steady', string>
   music: Record<'house' | 'pop' | 'rock', string>
+  cycling: string
 }
 
 const WORDS: Record<CorrectLocale, Words> = {
@@ -36,6 +37,7 @@ const WORDS: Record<CorrectLocale, Words> = {
       steady: 'Make it without a steady pace.',
     },
     music: { house: 'Make it house music.', pop: 'Make it pop music.', rock: 'Make it rock music.' },
+    cycling: 'Make it a cycling class.',
   },
   sv: {
     length: (n) => `Gör det till ${String(n)} minuter.`,
@@ -51,6 +53,7 @@ const WORDS: Record<CorrectLocale, Words> = {
       steady: 'Gör det utan jämnt tempo.',
     },
     music: { house: 'Gör det till house.', pop: 'Gör det till popmusik.', rock: 'Gör det till rockmusik.' },
+    cycling: 'Gör det till ett cykelpass.',
   },
   da: {
     length: (n) => `Gør det til ${String(n)} minutter.`,
@@ -66,6 +69,7 @@ const WORDS: Record<CorrectLocale, Words> = {
       steady: 'Gør det uden jævnt tempo.',
     },
     music: { house: 'Gør det til house.', pop: 'Gør det til popmusik.', rock: 'Gør det til rockmusik.' },
+    cycling: 'Gør det til et cykelhold.',
   },
 }
 
@@ -75,7 +79,7 @@ const MANY: Record<CorrectLocale, (n: number, noun: string) => string> = {
   da: (n, noun) => `Gør det til ${String(n)} ${noun}.`,
 }
 
-/** The sentence that says `value` for a field, or null when there is none (the sport has none). */
+/** The sentence that says `value` for a field, or null when there is none. */
 export function sentenceFor(locale: CorrectLocale, field: Field, value: Value): string | null {
   const words = WORDS[locale]
   switch (field) {
@@ -97,6 +101,8 @@ export function sentenceFor(locale: CorrectLocale, field: Field, value: Value): 
       return value === null ? words.without[field] : null
     case 'music':
       return value === 'house' || value === 'pop' || value === 'rock' ? words.music[value] : null
+    case 'sport':
+      return value === 'cycling' ? words.cycling : null
     default:
       return null
   }
@@ -122,6 +128,7 @@ function all(): Map<string, Said> {
     ['build', [null]],
     ['steady', [null]],
     ['music', ['house', 'pop', 'rock']],
+    ['sport', ['cycling']],
   ]
   for (const locale of Object.keys(WORDS) as CorrectLocale[]) {
     for (const [field, list] of values) {

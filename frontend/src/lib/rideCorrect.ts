@@ -1,57 +1,16 @@
 // Correcting what was read by changing the words (#1662): the request stays the only truth, and the
-// instructor's words stay theirs. Only the characters the reader read for the field are changed, and
-// only where one place says it; else a plain sentence is added at the end (`rideSaid`). An edit is
-// given only when the reader then reads the wanted value and everything else as before. Pure.
+// instructor's words stay theirs. A number is written in the place of a number where the noun beside it
+// still agrees; everything else is said in a plain sentence at the end (`rideSaid`), so that the words read
+// well to the instructor and to the model. An edit is given only when the reader then reads the wanted
+// value and everything else as before. Pure.
 
 import type { Field } from './rideListed'
-import type { Mention } from './ridePlaces'
-import { readPlaces, readRide, type Read, type RideReading, type Sentence } from './rideRead'
+import { lastSentence } from './rideOrder'
+import { readPlaces, readRide, type Read, type RideReading } from './rideRead'
 import { sentenceFor, type CorrectLocale, type Value } from './rideSaid'
 import { MAX_CHARS, type Place } from './rideTokens'
 
 export type { CorrectLocale, Value }
-
-/** The words that can stand where others stood. */
-const WORDS: Record<
-  CorrectLocale,
-  {
-    minutes: string
-    counts: Record<'climbs' | 'sprints' | 'intervals', [none: string, one: string, many: string]>
-    effort: Record<string, string>
-    cycling: string
-  }
-> = {
-  en: {
-    minutes: 'minutes',
-    counts: {
-      climbs: ['no climbs', '1 climb', 'climbs'],
-      sprints: ['no sprints', '1 sprint', 'sprints'],
-      intervals: ['no intervals', '1 interval', 'intervals'],
-    },
-    effort: { easy: 'easy', moderate: 'moderate', hard: 'hard' },
-    cycling: 'ride',
-  },
-  sv: {
-    minutes: 'minuter',
-    counts: {
-      climbs: ['inga klättringar', '1 klättring', 'klättringar'],
-      sprints: ['inga sprintar', '1 sprint', 'sprintar'],
-      intervals: ['inga intervaller', '1 intervall', 'intervaller'],
-    },
-    effort: { easy: 'lätt', moderate: 'måttligt', hard: 'hårt' },
-    cycling: 'cykelpass',
-  },
-  da: {
-    minutes: 'minutter',
-    counts: {
-      climbs: ['ingen stigninger', '1 stigning', 'stigninger'],
-      sprints: ['ingen sprints', '1 sprint', 'sprints'],
-      intervals: ['ingen intervaller', '1 interval', 'intervaller'],
-    },
-    effort: { easy: 'let', moderate: 'moderat', hard: 'hårdt' },
-    cycling: 'cykelhold',
-  },
-}
 
 const isWanted = (read: RideReading, field: Field, value: Value): boolean => {
   if (field === 'music') return read.music === 'named'
@@ -69,43 +28,22 @@ function restKept(before: RideReading, after: RideReading, field: Field): boolea
 
 const replaced = (text: string, [from, to]: Place, insert: string) => `${text.slice(0, from)}${insert}${text.slice(to)}`
 
-/** The new words with the old ones' first capital. */
-function inPlaceOf(text: string, at: Place, insert: string): string {
-  const capital = /^\p{Lu}/u.test(text.slice(at[0]))
-  return replaced(text, at, capital ? insert.charAt(0).toUpperCase() + insert.slice(1) : insert)
-}
+/** "an 80", "an eleven": the numbers English says "an" before. */
+const saysAn = (number: string) => /^(8|1[18](?!\d)|eight|eleven)/i.test(number)
 
-/** The ways to write the value into the one place that says the field, the smallest first. */
-function* inPlace(text: string, { at, number, close }: Mention, field: Field, value: number | string, locale: CorrectLocale): Generator<string> {
-  const words = WORDS[locale]
-  switch (field) {
-    case 'length':
-      if (number !== null) yield replaced(text, number, String(value))
-      yield inPlaceOf(text, at, `${String(value)} ${words.minutes}`)
-      return
-    case 'climbs':
-    case 'sprints':
-    case 'intervals': {
-      const [none, one, many] = words.counts[field]
-      const n = Number(value)
-      const single = number !== null && /^(1|one|en|ett|et)$/i.test(text.slice(...number))
-      // "two big climbs" keeps its adjective: only the number changes
-      if (number !== null && n > 1 && !(single && close)) yield replaced(text, number, String(n))
-      if (close) yield inPlaceOf(text, at, n === 0 ? none : n === 1 ? one : `${String(n)} ${many}`)
-      return
-    }
-    case 'effort': {
-      const next = words.effort[String(value)]!
-      // "an easy hour" cannot become "an hard hour", and the article is not ours to change
-      const article = locale === 'en' ? /\b(an?) $/i.exec(text.slice(0, at[0]))?.[1] : undefined
-      if (article === undefined || (article.length === 2) === /^[aeiou]/.test(next)) yield inPlaceOf(text, at, next)
-      return
-    }
-    case 'sport':
-      yield inPlaceOf(text, at, words.cycling)
-      return
-    default:
-  }
+/** The words with the number itself changed, or null where that would not read well. */
+function numberInPlace(text: string, read: Read, field: Field, value: Value): string | null {
+  if (field !== 'length' && field !== 'climbs' && field !== 'sprints' && field !== 'intervals') return null
+  const places = read.mentions[field] ?? []
+  const [place] = places
+  const was = read.reading[field]
+  // one place says it, and the noun is a plural before and after
+  if (places.length !== 1 || !place || typeof was !== 'number' || was < 2 || typeof value !== 'number' || value < 2) return null
+  const old = text.slice(...place)
+  if (!/^[\p{L}\p{M}\d\s\p{Pd}]+$/u.test(old)) return null
+  const article = /(?:^|[^\p{L}])(an?)\s+$/iu.exec(text.slice(0, place[0]))?.[1]
+  if (article !== undefined && saysAn(old) !== saysAn(String(value))) return null
+  return replaced(text, place, String(value))
 }
 
 /** The sentence added after everything, so that it stands by itself. */
@@ -116,28 +54,24 @@ function appended(text: string, sentence: string): string {
   return /[\s,;:]$/.test(text) ? `${text}\n${sentence}` : `${text}. ${sentence}`
 }
 
-/** The sentence for this field that stands at the end, with nothing but such sentences after it. */
-function ownSentence(text: string, sentences: Sentence[], field: Field): Sentence | undefined {
-  let end = text.trimEnd().length
-  for (let i = sentences.length - 1; i >= 0; i -= 1) {
-    const sentence = sentences[i]!
-    if (text.slice(sentence.at[1], end).trim() !== '') return undefined
-    if (sentence.field === field) return sentence
-    end = sentence.at[0]
-  }
-  return undefined
+/** The text without our sentence and the one space that set it apart. */
+function without(text: string, [from, to]: Place): string {
+  const after = /^[^\S\n]/.test(text.slice(to)) || (text[to] === '\n' && (from === 0 || text[from - 1] === '\n'))
+  if (after) return replaced(text, [from, to + 1], '')
+  return replaced(text, [from > 0 && /\s/.test(text[from - 1]!) ? from - 1 : from, to], '')
 }
 
 /** The edits to try, the best first. */
 function* edits(text: string, before: Read, field: Field, value: Value, locale: CorrectLocale): Generator<string> {
   const sentence = sentenceFor(locale, field, value)
-  const own = ownSentence(text, before.sentences, field)
-  if (own !== undefined && sentence !== null) yield replaced(text, own.at, sentence)
-  const mentions = before.mentions[field] ?? []
-  const [only] = mentions
-  // a value of ours ("some") is nowhere in the words
-  const said = before.reading[field] !== undefined && before.reading[field] !== 'some'
-  if (value !== null && said && only !== undefined && mentions.length === 1) yield* inPlace(text, only, field, value, locale)
+  const own = lastSentence(before.clauses, field)
+  if (own === null) {
+    const number = numberInPlace(text, before, field, value)
+    if (number !== null) yield number
+  } else if (sentence !== null) {
+    // the words are read in order: ours is moved below what was written about the field after it
+    yield own.answered ? appended(without(text, own.at), sentence) : replaced(text, own.at, sentence)
+  }
   if (sentence !== null) yield appended(text, sentence)
 }
 

@@ -30,9 +30,9 @@ const ROWS: Record<CorrectLocale, Row[]> = {
     ['  A 90 Minute RIDE\n\nwith   two big climbs  ', 'length', 45, '  A 45 Minute RIDE\n\nwith   two big climbs  '],
     ['two big climbs', 'climbs', 3, '3 big climbs'],
     ['ninety minutes', 'length', 45, '45 minutes'],
-    ['30 minutes, two climbs, hard', 'climbs', 0, '30 minutes, no climbs, hard'],
-    ['30 minutes, two climbs, hard', 'effort', 'easy', '30 minutes, two climbs, easy'],
-    ['45 minute run, intervals', 'sport', 'cycling', '45 minute ride, intervals'],
+    ['30 minutes, two climbs, hard', 'climbs', 0, '30 minutes, two climbs, hard. Make it without climbs.'],
+    ['30 minutes, two climbs, hard', 'effort', 'easy', '30 minutes, two climbs, hard. Make it easy.'],
+    ['45 minute run, intervals', 'sport', 'cycling', '45 minute run, intervals. Make it a cycling class.'],
     // a value of ours, one said in two places, a yes-or-no and music are added, never written over
     ['two big climbs', 'climbs', 0, 'two big climbs. Make it without climbs.'],
     ['an easy hour', 'effort', 'hard', 'an easy hour. Make it hard.'],
@@ -43,6 +43,32 @@ const ROWS: Record<CorrectLocale, Row[]> = {
     ['something for thursday ', 'length', 45, 'something for thursday \nMake it 45 minutes.'],
     ['', 'climbs', 3, 'Make it 3 climbs.'],
     ['30 to 45 minutes', 'length', 45, '30 to 45 minutes. Make it 45 minutes.'],
+    // a number for a number, where the noun still agrees; else the sentence
+    ['a climb', 'climbs', 3, 'a climb. Make it 3 climbs.'],
+    ['one big climb', 'climbs', 3, 'one big climb. Make it 3 climbs.'],
+    ['two climbs', 'climbs', 1, 'two climbs. Make it 1 climb.'],
+    ['an 80 minute ride', 'length', 45, 'an 80 minute ride. Make it 45 minutes.'],
+    ['a 90 minute ride', 'length', 80, 'a 90 minute ride. Make it 80 minutes.'],
+    ['a 1.5 hour ride', 'length', 45, 'a 1.5 hour ride. Make it 45 minutes.'],
+    ['I am running a class for runners', 'sport', 'cycling', 'I am running a class for runners. Make it a cycling class.'],
+    // quotes and brackets stay
+    ['3 «climbs» today', 'climbs', 2, '2 «climbs» today'],
+    ['3 «climbs» today', 'climbs', 1, '3 «climbs» today. Make it 1 climb.'],
+    ['(3) climbs', 'climbs', 2, '(2) climbs'],
+    ['forty (five) minutes', 'length', 60, 'forty (five) minutes. Make it 60 minutes.'],
+    // the part is named in two places, so neither is written over
+    ['8 sprints. The sprints are hard.', 'sprints', 7, '8 sprints. The sprints are hard. Make it 7 sprints.'],
+    // what was written below our sentence is about the field: ours is moved below it
+    ['hills. Make it 2 climbs. No climbs.', 'climbs', 3, 'hills. No climbs. Make it 3 climbs.'],
+    ['hills.\nMake it 2 climbs.\nActually 4', 'climbs', 3, 'hills.\nActually 4. Make it 3 climbs.'],
+    ['Make it 45 minutes. Actually 60 minutes.', 'length', 30, 'Actually 60 minutes. Make it 30 minutes.'],
+    ['hills. Make it 45 minutes. Make it hard. No, 60 minutes.', 'length', 30, 'hills. Make it hard. No, 60 minutes. Make it 30 minutes.'],
+    // something else was: ours is written anew where it stands
+    ['hills. Make it 2 climbs. No sprints.', 'climbs', 3, 'hills. Make it 3 climbs. No sprints.'],
+    // theirs is theirs, also when it looks like ours
+    ['hills. Make it 2 big climbs. No sprints.', 'climbs', 3, 'hills. Make it 2 big climbs. No sprints. Make it 3 climbs.'],
+    // without ours "no thanks" would take the sprints back, so ours stays
+    ['3 sprints. Make it 2 climbs. No thanks.', 'climbs', 3, '3 sprints. Make it 2 climbs. No thanks. Make it 3 climbs.'],
     // tapped again: our sentence is written anew, not a second one
     ['hills. Make it 45 minutes.', 'length', 60, 'hills. Make it 60 minutes.'],
     ['hills. Make it 45 minutes. Make it hard.', 'length', 60, 'hills. Make it 60 minutes. Make it hard.'],
@@ -60,6 +86,10 @@ const ROWS: Record<CorrectLocale, Row[]> = {
     ['en timme backe', 'length', 45, 'en timme backe. Gör det till 45 minuter.'],
     ['30 minuter, två backar, hårt', 'climbs', 3, '30 minuter, 3 backar, hårt'],
     ['30 till 45 minuter', 'length', 45, '30 till 45 minuter. Gör det till 45 minuter.'],
+    ['en backe', 'climbs', 2, 'en backe. Gör det till 2 klättringar.'],
+    ['ett löppass, hårt', 'sport', 'cycling', 'ett löppass, hårt. Gör det till ett cykelpass.'],
+    ['backar. Gör det till 2 klättringar. Inga backar.', 'climbs', 3, 'backar. Inga backar. Gör det till 3 klättringar.'],
+    ['Gör det till 45 minuter. Nej, 60 minuter.', 'length', 30, 'Nej, 60 minuter. Gör det till 30 minuter.'],
   ],
   da: [
     ['3 bakker a 5 minutter hver', 'length', 45, '3 bakker a 5 minutter hver. Gør det til 45 minutter.'],
@@ -74,6 +104,10 @@ const ROWS: Record<CorrectLocale, Row[]> = {
     ['en time bakke', 'length', 45, 'en time bakke. Gør det til 45 minutter.'],
     ['30 minutter, to bakker, hårdt', 'climbs', 3, '30 minutter, 3 bakker, hårdt'],
     ['30-45 minutter', 'length', 45, '30-45 minutter. Gør det til 45 minutter.'],
+    ['en bakke', 'climbs', 2, 'en bakke. Gør det til 2 stigninger.'],
+    ['et løbehold, hårdt', 'sport', 'cycling', 'et løbehold, hårdt. Gør det til et cykelhold.'],
+    ['bakker. Gør det til 2 stigninger. Ingen bakker.', 'climbs', 3, 'bakker. Ingen bakker. Gør det til 3 stigninger.'],
+    ['Gør det uden stigninger. Med 3 stigninger.', 'climbs', 2, 'Med 3 stigninger. Gør det til 2 stigninger.'],
   ],
 }
 
@@ -126,35 +160,105 @@ function texts(): [CorrectLocale, string][] {
   return out
 }
 
-/** Whether `next` differs from `text` inside `[from, to)` alone. */
-const onlyWithin = (text: string, next: string, from: number, to: number) =>
-  next.length >= from + text.length - to && next.startsWith(text.slice(0, from)) && next.endsWith(text.slice(to))
+/** Our sentences, longest first, so that one is never cut out of another. */
+const OURS = (['en', 'sv', 'da'] as const)
+  .flatMap((locale) => TAPS.flatMap(([field, value]) => sentenceFor(locale, field, value) ?? []))
+  .sort((a, b) => b.length - a.length)
 
-it('changes nothing outside what was read for the field, and reads nothing else differently', { timeout: 60_000 }, () => {
-  const all = texts()
-  expect(all.length).toBeGreaterThan(800)
+/** The instructor's own words: without our sentences, spaces, and the full stop that sets ours apart. */
+function theirs(text: string, number?: string): string {
+  let out = text
+  for (const sentence of OURS) out = out.replaceAll(sentence, '')
+  if (number !== undefined) out = out.replace(NUMBER, number)
+  return out.replace(/[\s.]/g, '')
+}
+/** The same with every number as "#": a tap may write a number over a number. */
+const NUMBER = /\d+|\b(?:two|to)\b|två/gi
+const withoutNumbers = (text: string) => theirs(text, '#')
+
+const others = (reading: object, field: Field) => JSON.stringify(Object.entries({ ...reading, [field]: undefined }).sort())
+
+/** Texts to tap on: as typed, and with our correction in them and more typed below it. */
+function* tapped(): Generator<[CorrectLocale, string]> {
+  for (const [i, [locale, text]] of texts().entries()) {
+    yield [locale, text]
+    const [field, value] = TAPS[i % TAPS.length]!
+    const once = correctWords(text, field, value, locale)
+    if (once !== null && i % 3 === 0) yield [locale, `${once} ${OTHER[locale][i % OTHER[locale].length]!}.`]
+  }
+}
+
+it('keeps every word that is not ours, and reads nothing else differently', { timeout: 120_000 }, () => {
   const wrong: string[] = []
   let given = 0
-  for (const [locale, text] of all) {
+  let count = 0
+  for (const [locale, text] of tapped()) {
+    count += 1
     const before = readPlaces(text)
     for (const [field, value] of TAPS) {
       const next = correctWords(text, field, value, locale)
       if (next === null) continue
       given += 1
-      const spans = [
-        ...(before.mentions[field] ?? []).map((m) => m.at),
-        ...before.sentences.filter((s) => s.field === field).map((s) => s.at),
-      ]
-      const kept = next.startsWith(text) || spans.some(([from, to]) => onlyWithin(text, next, from, to))
-      const after = readRide(next)
-      const same = { ...after, [field]: undefined }
-      if (!kept || JSON.stringify(Object.entries(same).sort()) !== JSON.stringify(Object.entries({ ...before.reading, [field]: undefined }).sort())) {
+      const numbers = field === 'length' || field === 'climbs' || field === 'sprints' || field === 'intervals'
+      const [place] = numbers ? (before.mentions[field] ?? []) : []
+      const inPlace = place && next.startsWith(text.slice(0, place[0])) && next.endsWith(text.slice(place[1]))
+      const kept = inPlace || theirs(next) === theirs(text)
+      if (!kept || others(readRide(next), field) !== others(before.reading, field)) {
         wrong.push(`${JSON.stringify(text)} ${field}=${String(value)} -> ${JSON.stringify(next)}`)
       }
     }
   }
   expect(wrong.slice(0, 8)).toEqual([])
-  expect(given).toBeGreaterThan(all.length * 10)
+  expect(count).toBeGreaterThan(1000)
+  expect(given).toBeGreaterThan(count * 10)
+})
+
+/** Typed below a tap: a refusal of each part, and of what it was. */
+const REFUSALS: Record<CorrectLocale, [Field, string][]> = {
+  en: [['climbs', 'No climbs.'], ['sprints', 'Actually no sprints.'], ['intervals', 'Skip the intervals.'], ['length', 'Not that many minutes, not 45 minutes.'], ['effort', 'Not hard, not easy, not moderate.'], ['music', 'No music.']],
+  sv: [['climbs', 'Inga backar.'], ['sprints', 'Faktiskt inga sprintar.'], ['intervals', 'Skippa intervaller.'], ['length', 'Inte 45 minuter.'], ['effort', 'Inte hårt, inte lätt, inte måttligt.'], ['music', 'Ingen musik.']],
+  da: [['climbs', 'Ingen bakker.'], ['sprints', 'Faktisk ingen sprints.'], ['intervals', 'Drop intervaller.'], ['length', 'Ikke 45 minutter.'], ['effort', 'Ikke hårdt, ikke moderat.'], ['music', 'Ingen musik.']],
+}
+
+it('holds over many taps mixed with typing: words kept, a refusal never read as a wish', { timeout: 120_000 }, () => {
+  // a fixed sequence, so that a failure comes back
+  let seed = 7
+  const pick = <T,>(list: readonly T[]): T => {
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return list[Math.floor((seed / 2147483648) * list.length)]!
+  }
+  const wrong: string[] = []
+  for (let run = 0; run < 240; run += 1) {
+    const locale = pick(['en', 'sv', 'da'] as const)
+    let text = ''
+    let typed = ''
+    const steps: string[] = []
+    for (let step = 0; step < 9; step += 1) {
+      const kind = pick(['tap', 'tap', 'type', 'refuse'] as const)
+      if (kind === 'tap') {
+        const [field, value] = pick(TAPS)
+        const next = correctWords(text, field, value, locale)
+        steps.push(`${field}=${String(value)}`)
+        if (next === null) continue
+        const read = readRide(next)[field]
+        if (value === null ? read !== undefined : read !== (field === 'music' ? 'named' : value)) wrong.push(`${next} | ${field} ${String(read)}`)
+        text = next
+      } else {
+        const [field, words] = kind === 'type' ? [null, `${pick(OTHER[locale])}.`] : pick(REFUSALS[locale])
+        steps.push(words)
+        const add = `${text === '' ? '' : pick([' ', '\n'])}${words}`
+        text += add
+        typed += add
+        const read = field === null ? undefined : readRide(text)[field]
+        if (read !== undefined && read !== 0 && read !== 'none') wrong.push(`${text} | ${field ?? ''} ${String(read)}`)
+      }
+      if (withoutNumbers(text) !== withoutNumbers(typed)) {
+        wrong.push(`${JSON.stringify(text)} after ${steps.join(' / ')}`)
+        break
+      }
+    }
+  }
+  expect(wrong.slice(0, 6)).toEqual([])
 })
 
 describe('the sentence', () => {

@@ -121,15 +121,14 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
       },
     )
   }
-  // "Surprise me" starts at once, as if the words had been typed: they are sent as they are, and shown in
-  // the box unless the instructor has words of their own there, which are never written over (#1662).
-  const ours = useRef('')
+  // "Surprise me" is offered only while the box is empty, so that it never hides or replaces words of the
+  // instructor's own (#1662). It starts at once, as if its words had been typed. The button goes away with
+  // the empty box; focus stays beside Start, not in the box, which would open a phone's keyboard.
+  const actions = useRef<HTMLDivElement>(null)
   const surprise = () => {
     const words = pickSurprise(locale, allowed?.maxMinutes ?? null, sport)
-    if (request.trim() === '' || request === ours.current) {
-      ours.current = words
-      setRequest(words)
-    }
+    setRequest(words)
+    actions.current?.focus({ preventScroll: true })
     start(words)
   }
   // While the instructor types, the select follows the words; a sport picked by hand stays (#1544).
@@ -226,15 +225,17 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
           </div>
           {shown ? <Notice kind="error">{shown}</Notice> : null}
           {problem === null && action.upgrade ? <UpgradeLink /> : null}
-          <div className="flex flex-wrap items-center gap-3">
+          <div ref={actions} tabIndex={-1} className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
               {t('composer.start')}
               <ArrowRight aria-hidden="true" size={16} />
             </Button>
-            <Button variant="secondary" disabled={busy} onClick={surprise}>
-              <Shuffle aria-hidden="true" size={16} />
-              {t('composer.surprise')}
-            </Button>
+            {request.trim() === '' ? (
+              <Button variant="secondary" disabled={busy} onClick={surprise}>
+                <Shuffle aria-hidden="true" size={16} />
+                {t('composer.surprise')}
+              </Button>
+            ) : null}
           </div>
           </>
         }

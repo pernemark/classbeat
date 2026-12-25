@@ -2,6 +2,8 @@ import type { CatalogueKey } from '../../i18n/en'
 import type { TFunction } from '../../i18n/t'
 import type { Value } from '../../lib/rideCorrect'
 import type { Field, Listed } from '../../lib/rideListed'
+import { MAX_COUNT } from '../../lib/rideParts'
+import type { PartKind } from '../../lib/rideWords'
 
 // The words for what was read, and what each value can be changed to (#1662). Pure.
 
@@ -54,7 +56,7 @@ export function choices(t: TFunction, item: Listed, assumed: boolean, maxMinutes
   if (COUNTS[field] !== undefined) {
     const n = Number(value)
     const near = n === 0 ? [1, 2, 3] : [n - 1, n, n + 1, 0]
-    return [...new Set(near)].filter((next) => next >= 0 && (assumed || next !== value)).map(as)
+    return [...new Set(near)].filter((next) => next >= 0 && next <= MAX_COUNT[field as PartKind] && (assumed || next !== value)).map(as)
   }
   if (field === 'effort') return ['easy', 'moderate', 'hard'].filter((next) => assumed || next !== value).map(as)
   if (field === 'sport') return [{ value: 'cycling', label: t('newclass.sport.cycling') }]

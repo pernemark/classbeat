@@ -2,7 +2,7 @@
 // linear in the text.
 
 import { composed, plainSigns, unaccented } from './rideText'
-import { DANISH_TWO_BEFORE, NUMBER_WORDS } from './rideWords'
+import { DANISH_TWO_BEFORE, ENGLISH_BEFORE, NUMBER_WORDS, RANGE_LINKS, TENS_AND_UNITS } from './rideWords'
 
 /** Longer texts are cut here: the sketch is rough, and it is drawn while the instructor types. */
 export const MAX_CHARS = 2000
@@ -67,7 +67,8 @@ export function placed(text: string): { list: string[]; at: Place[] } {
       }
     }
     if (token === '-') {
-      if (numberAt(words, i - 1) !== null && numberAt(words, i + 1) !== null) push(RANGE)
+      // da "to-tre bakker" too
+      if ((numberAt(words, i - 1) !== null || words[i - 1] === 'to') && numberAt(words, i + 1) !== null) push(RANGE)
     } else if (/^[\p{L}\d]/u.test(token)) push(token === 'but' || token === 'men' ? BREAK : unaccented(token))
     else if (/^[.,;!\n]$/.test(token)) push(BREAK)
     else if (token === ':') push(token)
@@ -105,12 +106,12 @@ function joinTens(list: string[], places: Place[]): { list: string[]; at: Place[
   const at: Place[] = []
   list.forEach((token, i) => {
     const hyphen = out.at(-1) === RANGE ? 1 : 0
-    const before = NUMBER_WORDS.get(out.at(-1 - hyphen) ?? '')
-    const unit = NUMBER_WORDS.get(token)
-    if (before !== undefined && before >= 20 && before % 10 === 0 && unit !== undefined && unit < 10) {
+    const before = out.at(-1 - hyphen) ?? ''
+    // of one language: in "thirty to forty-five" the "to" is no Danish two
+    if (TENS_AND_UNITS.some(([tens, units]) => tens.has(before) && units.has(token))) {
       out.length -= hyphen
       at.length -= hyphen
-      out[out.length - 1] = String(before + unit)
+      out[out.length - 1] = String(NUMBER_WORDS.get(before)! + NUMBER_WORDS.get(token)!)
       at[at.length - 1] = [at.at(-1)![0], places[i]![1]]
     } else {
       out.push(token)
@@ -126,5 +127,12 @@ export function numberAt(list: string[], i: number): number | null {
   if (token === undefined) return null
   if (/^\d/.test(token)) return Number(token.replace(',', '.'))
   if (token === 'to' && !DANISH_TWO_BEFORE.has(list[i + 1] ?? '')) return null
+  if (token === 'fire' && ENGLISH_BEFORE.has(list[i - 1] ?? '')) return null
   return NUMBER_WORDS.get(token) ?? null
+}
+
+/** The lower end of the range whose upper end stands at `i` ("30 to 45", da "to til tre"), else null. */
+export function lowEnd(list: string[], i: number): number | null {
+  if (!RANGE_LINKS.has(list[i - 1] ?? '')) return null
+  return numberAt(list, i - 2) ?? (list[i - 2] === 'to' && list[i - 1] !== 'to' ? 2 : null)
 }

@@ -2,18 +2,18 @@
 
 import { groupsIn, isRepeated, isTimes } from './rideGroup'
 import { isClassCompound } from './rideKnown'
-import { COLON, numberAt, RANGE } from './rideTokens'
+import { COLON, lowEnd, numberAt } from './rideTokens'
 import * as w from './rideWords'
 
 const isUnit = (token: string) => token === 'm' || w.MINUTE_UNITS.has(token) || w.SECOND_UNITS.has(token) || w.HOUR_UNITS.has(token)
 
-/** The count a number at `i` says; a range says no one number, and a zone is none. */
-function countAt(list: string[], i: number): number | null {
+/** The count a number at `i` says; a range says some, no one number, and a zone is none. */
+function countAt(list: string[], i: number): number | 'some' | null {
   const number = numberAt(list, i)
   const link = list[i - 1] ?? ''
   if (number === null || link === 'zone' || link === 'zon') return null
-  const range = link === RANGE || link === 'to' || link === 'till' || link === 'til'
-  return range && numberAt(list, i - 2) !== null ? null : number
+  // "3 to 4", and sv "tre fyra backar"
+  return lowEnd(list, i) !== null || numberAt(list, i - 1) === number - 1 ? 'some' : number
 }
 
 /** A count, and whether a number says it ("a climb" is one, but only a word). */
@@ -63,6 +63,7 @@ function countBefore(list: string[], i: number): Counted | null {
   // "3 x 4 sprints", "3 times 4 sprints"
   if (numberAt(list, j) !== null && (isTimes(list[j - 1]) || list[j - 1] === 'times')) return { n: 'some', numbered: true }
   const n = article ? (duration ? null : 1) : countAt(list, j)
+  if (n === 'some') return { n, numbered: true }
   return n !== null && countsParts(list, i, n) ? { n, numbered: !article, by: j } : null
 }
 
