@@ -46,6 +46,29 @@ describe('keyboard focus after an edit', () => {
     })
     expect(document.activeElement?.getAttribute('data-handle')).toBe('0')
   })
+
+  it('is back on a handle that was focused the moment it came onto the page', async () => {
+    const api = fakeApi(editorRoutes({ [`POST ${EDITS_PATH}`]: { revision_id: REV2, number: 2, content_hash: HASH2, hints: [] } }))
+    // An observer runs as a microtask of the commit: before anything React puts off until after it.
+    let early: SVGElement | null = null
+    const observer = new MutationObserver(() => {
+      early = document.querySelector<SVGElement>('[data-handle="0"]')
+      if (early === null) return
+      observer.disconnect()
+      early.focus()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    renderAt(EDIT_PAGE)
+    await waitFor(() => { expect(early).not.toBeNull() })
+    const before = await handle(1)
+    expect(document.activeElement).toBe(before)
+    fireEvent.keyDown(before, { key: 'ArrowRight' })
+    fireEvent.keyDown(before, { key: 'Enter' })
+    await waitFor(() => { expect(api.to('GET', `${CLASS_PATH}/overlay`)).toHaveLength(2) })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(document.querySelector('[data-handle="0"]'))
+    })
+  })
 })
 
 describe('reads of two drafts', () => {
