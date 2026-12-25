@@ -116,10 +116,10 @@ test('Rehearse and the beat run without asking the server for anything, and stop
   expect((await head.boundingBox())!.x).toBeGreaterThan(from + 10)
   await expect(stop).toBeVisible()
   // A part's name takes the place: rehearsing stops.
-  await page.getByRole('button', { name: 'Part 5' }).click()
+  await page.getByRole('button', { name: 'Part 5', exact: true }).click()
   await expect(rehearse(page)).toHaveText('Rehearse')
   await expect(light(page)).toContainText('Part 5')
-  await expect(page.getByRole('button', { name: 'Part 5' })).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByRole('button', { name: 'Part 5', exact: true })).toHaveAttribute('aria-current', 'true')
   await stop.click()
   await expect(beat).toHaveAttribute('aria-pressed', 'false')
   expect(asked).toEqual([])
@@ -142,7 +142,7 @@ test('the classic class page has the same ride', async ({ page }) => {
   await cannedClass(page, { composer: false })
   await page.goto(`/en/classes/${CLASS_ID}`)
   await expect(light(page)).toContainText('Part 1')
-  await page.getByRole('button', { name: 'Part 3' }).click()
+  await page.getByRole('button', { name: 'Part 3', exact: true }).click()
   await expect(light(page)).toContainText('Part 3')
   await expect(light(page)).toBeInViewport()
   // The other tab takes the ride off the screen: the rehearsal stops.
