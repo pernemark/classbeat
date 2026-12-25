@@ -238,3 +238,10 @@ body {
     flex: none;
   }
 }
+
+/* An underlined link answers the pointer (the buttons have their own hover). */
+@media (hover: hover) {
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+}

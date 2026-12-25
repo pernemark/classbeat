@@ -11,6 +11,7 @@
   .cookie-notice,
   [data-testid='cw-chat'],
   [data-testid='segment-list'] button,
+  [role='tablist'],
   [data-testid='class-header'] button,
   [data-testid='cw-class'] button[aria-haspopup] {
     display: none !important;

@@ -123,7 +123,7 @@ export function ClassEditor({ data, editor }: { data: EditorData; editor: Editor
               onClick={() => {
                 setSelected(block.index)
               }}
-              className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-2 edge-control rounded-md bg-bg px-3 py-1 text-left text-[0.9375rem] text-text aria-pressed:bg-selected aria-pressed:text-on-selected"
+              className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-2 edge-control rounded-md bg-bg px-3 py-1 text-left text-[0.9375rem] text-text not-aria-pressed:hover:bg-raised aria-pressed:bg-selected aria-pressed:text-on-selected"
             >
               <span className="font-medium">
                 {t('editor.list.item', {

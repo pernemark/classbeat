@@ -187,7 +187,7 @@ function Account() {
         <TabsContent value="plan" className="flex flex-col gap-4">
           <Plan onChanged={stats.reload} />
           <details className="group rounded-lg border border-line bg-surface p-4">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none hover:underline items-center justify-between font-medium [&::-webkit-details-marker]:hidden">
               {t('account.usageDetails')}
               <ChevronDown
                 aria-hidden="true"
