@@ -1,5 +1,6 @@
-"""Signing out or in with a session token that was just replaced (#1695, ADR 0003 amendment of
+"""Signing out or in with a session token a rotation just replaced (#1695, ADR 0003 amendment of
 2026-12-25): the replacement ends too, so its cookie is dead when the late answer brings it.
+A token a sign-in replaced: ``test_auth_replaced_sign_in``.
 
 One browser with a real cookie jar (``browsertabs``), a rotation whose answer is held back, and a
 sign-out or a sign-in sent with the old cookie meanwhile. The old token ends that one session and
@@ -379,4 +380,4 @@ async def test_only_the_hash_of_a_replaced_token_is_stored(
     new = await session_of(env, late)
     row = await env.row("SELECT * FROM replaced_tokens")
     assert (bytes(row.token_hash) == old, row.session_id == new) == (True, True)
-    assert set(row._mapping) == {"token_hash", "session_id", "expires_at"}
+    assert set(row._mapping) == {"token_hash", "session_id", "kind", "expires_at"}

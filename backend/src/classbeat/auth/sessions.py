@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from classbeat.auth import player_events
 from classbeat.auth.anomaly import ClientMark, Peerless, RequestMark
 from classbeat.auth.keys import new_token, token_hash
-from classbeat.auth.replaced_tokens import end_replacement
+from classbeat.auth.replaced_tokens import earlier_tokens, end_rotated, remember_signed_in
 from classbeat.auth.session_marks import compare_mark
 from classbeat.auth.tables import mfa_totp, sessions, users
 from classbeat.config import Settings
@@ -212,6 +212,7 @@ async def start_session(
 ) -> IssuedSession:
     """Sign-in: a new token in a new row, with the browser's old session (if any) deleted, also
     when a rotation replaced its token a moment ago (``replaced_tokens``; it passes nothing on).
+    The old token is written down there: a sign-out sent with it ends the new session (#1695).
 
     The sign-in itself is a fresh authentication, so ``reauth_at`` is now. When the old session
     was this user's, the new row keeps its ``expires_at`` (rotation never extends a session past
@@ -223,8 +224,9 @@ async def start_session(
     ``mfa_at`` or ``stepup_at``, inherited or new: the row's first request with an address adopts
     its mark silently (``session_marks``), so a time stored here would hold on any network.
     """
-    inherited = None
+    inherited = earlier = None  # ``earlier``: the replaced tokens to take over; None: write none
     if replacing_token:
+        earlier = await earlier_tokens(db, sessions.c.token_hash == token_hash(replacing_token))
         # Only a session that is still valid passes anything on: not absolute-expired, not
         # idle-expired, and its user not disabled. The old row is deleted either way.
         idle = timedelta(days=settings.session_idle_days)
@@ -247,7 +249,7 @@ async def start_session(
             )
         ).first()
         if old is None:  # a token a rotation replaced a moment ago: end its session (#1695)
-            await end_replacement(db, replacing_token)
+            earlier = await end_rotated(db, replacing_token)
         if (
             old is not None
             and old.user_id == user_id
@@ -285,6 +287,8 @@ async def start_session(
             .returning(sessions.c.id, sessions.c.expires_at, remaining_seconds())
         )
     ).one()
+    if replacing_token and earlier is not None:
+        await remember_signed_in(db, replacing_token, earlier, row.id)
     return IssuedSession(row.id, token, row.expires_at, max(int(row.remaining), 0))
 
 

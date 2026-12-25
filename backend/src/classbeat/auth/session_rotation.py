@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from classbeat.auth.anomaly import ClientMark, Peerless, RequestMark
 from classbeat.auth.keys import new_token, token_hash
-from classbeat.auth.replaced_tokens import earlier_tokens, remember_replaced
+from classbeat.auth.replaced_tokens import earlier_tokens, remember_rotated
 from classbeat.auth.sessions import (
     IssuedSession,
     SessionGone,
@@ -33,14 +33,14 @@ async def rotate_session(
     """After MFA verification or re-authentication: a new token in a new row, the old row
     deleted, ``expires_at`` unchanged, ``mfa_at``, ``reauth_at`` and ``stepup_at`` carried over
     unless this rotation sets them. No grace period: the old token is dead at once.
-    Its hash is kept for a short time only so that a sign-out or sign-in sent with it ends the new
+    Its hash is kept for a short time, only so that a sign-out or sign-in sent with it ends the new
     session (``replaced_tokens``, #1695).
 
     The rotating request proved the user again, so the new row takes its client ``mark`` and no
     longer counts as seen from a new location (#632). Without a mark the old one is kept. A
     ``Peerless`` rotation (#1023) keeps the old row's mark, address, ``User-Agent``, flag and times
     and sets none of ``reauth``, ``mfa`` or ``stepup``: the old mark would vouch for them."""
-    earlier = await earlier_tokens(db, info.id)
+    earlier = await earlier_tokens(db, sessions.c.id == info.id)
     old = (
         await db.execute(
             delete(sessions)
@@ -91,5 +91,5 @@ async def rotate_session(
             .returning(sessions.c.id, sessions.c.expires_at, remaining_seconds())
         )
     ).one()
-    await remember_replaced(db, old.token_hash, earlier, row.id)
+    await remember_rotated(db, old.token_hash, earlier, row.id)
     return IssuedSession(row.id, token, row.expires_at, max(int(row.remaining), 0))

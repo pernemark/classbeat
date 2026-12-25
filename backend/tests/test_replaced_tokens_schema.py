@@ -38,14 +38,18 @@ def a_session(admin: Connection) -> Any:
     ).scalar_one()
 
 
-def plant(admin: Connection, session_id: Any, token_hash: bytes = H32) -> None:
+def plant(
+    admin: Connection, session_id: Any, token_hash: bytes = H32, kind: str = "rotation"
+) -> None:
     admin.execute(
-        text("INSERT INTO replaced_tokens VALUES (:h, :s, now() + interval '20 minutes')"),
-        {"h": token_hash, "s": session_id},
+        text("INSERT INTO replaced_tokens VALUES (:h, :s, :k, now() + interval '20 minutes')"),
+        {"h": token_hash, "s": session_id, "k": kind},
     )
 
 
-def test_the_table_holds_a_hash_a_session_and_a_time_and_nothing_else(admin: Connection) -> None:
+def test_the_table_holds_a_hash_a_session_a_kind_and_a_time_and_nothing_else(
+    admin: Connection,
+) -> None:
     live = admin.execute(
         text(
             "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
@@ -55,6 +59,7 @@ def test_the_table_holds_a_hash_a_session_and_a_time_and_nothing_else(admin: Con
     assert {tuple(row) for row in live} == {
         ("token_hash", "bytea", "NO"),
         ("session_id", "uuid", "NO"),
+        ("kind", "text", "NO"),
         ("expires_at", "timestamp with time zone", "NO"),
     }
     assert {column.name for column in replaced_tokens.columns} == {row[0] for row in live}
@@ -88,6 +93,27 @@ def test_a_row_goes_with_its_session_and_its_account(admin: Connection, ended: s
     plant(admin, a_session(admin))
     admin.execute(text(f"DELETE FROM {ended}"))  # noqa: S608 (the two names above)
     assert admin.execute(text("SELECT count(*) FROM replaced_tokens")).scalar_one() == 0
+
+
+def test_one_token_can_lead_to_two_sessions_but_once_to_each(admin: Connection) -> None:
+    first = a_session(admin)
+    second = admin.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, expires_at) "
+            "SELECT user_id, sha256('s2'), expires_at FROM sessions RETURNING id"
+        )
+    ).scalar_one()
+    plant(admin, first)
+    plant(admin, second, kind="sign_in")
+    assert [column.name for column in replaced_tokens.primary_key] == ["token_hash", "session_id"]
+    with pytest.raises(IntegrityError, match="replaced_tokens_pkey"):
+        plant(admin, first, kind="sign_in")
+
+
+def test_only_the_two_kinds_are_accepted(admin: Connection) -> None:
+    session_id = a_session(admin)
+    with pytest.raises(IntegrityError, match="replaced_tokens_kind_known"):
+        plant(admin, session_id, kind="reset")
 
 
 def test_only_a_sha_256_is_accepted(admin: Connection) -> None:

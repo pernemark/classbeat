@@ -58,8 +58,8 @@ async def seed(env: Env) -> None:
         "('w3', 'register', true, '-1 second'), ('w4', 'register', true, '5 minutes')"
         ") AS w (flow, purpose, bound, ttl) WHERE s.token_hash = 'c'",
         # #1695: a replaced token past its time, and one that still counts.
-        "INSERT INTO replaced_tokens (token_hash, session_id, expires_at) "
-        "SELECT sha256(w.token::bytea), s.id, now() + w.ttl::interval FROM sessions s, "
+        "INSERT INTO replaced_tokens (token_hash, session_id, kind, expires_at) "
+        "SELECT sha256(w.token::bytea), s.id, 'rotation', now() + w.ttl::interval FROM sessions s, "
         "(VALUES ('r1', '-1 second'), ('r2', '5 minutes')) AS w (token, ttl) "
         "WHERE s.token_hash = 'c'",
         "INSERT INTO webauthn_credentials (user_id, credential_id, public_key, backup_eligible, "

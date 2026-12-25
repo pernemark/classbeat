@@ -59,7 +59,7 @@ EXEMPT: dict[tuple[str, str], str] = {
     ),
     ("POST", "/api/auth/logout"): (
         "ends the caller's own session; without one it does nothing (no account, mail or session), "
-        "except that a token a rotation replaced within 20 minutes ends the session it led to"
+        "except that a token replaced within 20 minutes ends the sessions it led to"
     ),
     # ADR 0034 (#1056): the OpenID Connect provider for classbeat-player.
     ("GET", "/oidc/authorize"): (

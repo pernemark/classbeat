@@ -1,8 +1,8 @@
 """Who may use a replaced session token (#1695, ADR 0003 amendment of 2026-12-25), and proof
 that the guard can fail.
 
-A replaced token ends one session and never signs anyone in. So the source may use
-``classbeat.auth.replaced_tokens`` only in the functions listed here: none of them resolves a
+A replaced token ends the sessions that took its place and never signs anyone in. So the source may
+use ``classbeat.auth.replaced_tokens`` only in the functions listed here: none of them resolves a
 session, and a new one fails until it is added with a reason.
 """
 
@@ -22,8 +22,8 @@ PUBLIC = {
 } | {"replaced_tokens"}
 
 
-def scan_source(source: str, module: str) -> Found:
-    """Uses of the module's names, new names for them, and any SQL text that names the table."""
+def scan_source(source: str, module: str, names: set[str] = PUBLIC) -> Found:
+    """Uses of the ``names``, new names for them, and any SQL text that names the table."""
     found: Found = set()
 
     def visit(node: ast.AST, function: str) -> None:
@@ -40,7 +40,7 @@ def scan_source(source: str, module: str) -> Found:
             what = node.name.rpartition(".")[2]
         elif isinstance(node, ast.Constant) and "replaced_tokens" in str(node.value):
             what = "replaced_tokens"
-        if what in PUBLIC:
+        if what in names:
             found.add((module, function, what))
         for child in ast.iter_child_nodes(node):
             visit(child, function)
@@ -57,12 +57,12 @@ def test_only_these_functions_use_a_replaced_token() -> None:
             found |= scan_source(path.read_text("utf-8"), module)
     assert found == {
         ("auth/session_rotation", "rotate_session", "earlier_tokens"),  # writes
-        ("auth/session_rotation", "rotate_session", "remember_replaced"),
-        ("auth/sessions", "start_session", "end_replacement"),  # a sign-in: end it
-        ("auth/routes", "end_replaced_session", "replacement_owner"),  # the row to lock
-        ("auth/routes", "end_replaced_session", "end_replacement"),
-        ("auth/routes", "logout", "end_replacement"),
-        ("auth/routes", "delete_session", "end_replacement"),
+        ("auth/session_rotation", "rotate_session", "remember_rotated"),
+        ("auth/sessions", "start_session", "earlier_tokens"),
+        ("auth/sessions", "start_session", "remember_signed_in"),
+        ("auth/sessions", "start_session", "end_rotated"),  # a sign-in: only what a rotation made
+        ("auth/replaced_sign_out", "sign_out_replacements", "replacement_owner"),  # whom to lock
+        ("auth/replaced_sign_out", "sign_out_replacements", "end_replacements"),
         ("auth/purge", "purge_expired", "purge_replaced"),
         ("auth/purge", "purge_expired", "replaced_tokens"),  # the name of its count
         ("db/tables", "", "replaced_tokens"),  # the lists of tables, with the reason
@@ -70,14 +70,33 @@ def test_only_these_functions_use_a_replaced_token() -> None:
     }
 
 
+def test_only_the_sign_out_routes_end_what_a_sign_in_made() -> None:
+    """``sign_out_replacements`` ends sessions of other users too, so its callers count as well."""
+    calls: Found = set()
+    for path in sorted(SRC.rglob("*.py")):
+        module = path.relative_to(SRC).with_suffix("").as_posix()
+        source = path.read_text("utf-8")
+        calls |= scan_source(source, module, {"sign_out_replacements", "_sign_out_replacements"})
+    assert {(module, function) for module, function, _ in calls} == {
+        ("auth/routes", "_sign_out_replacements"),
+        ("auth/routes", "end_replaced_session"),
+        ("auth/routes", "logout"),
+        ("auth/routes", "logout_all"),
+        ("auth/routes", "delete_session"),
+    }
+
+
 def test_the_names_are_the_modules_own() -> None:
     assert {
         "replaced_tokens",
         "earlier_tokens",
-        "remember_replaced",
-        "_replacement",
+        "remember_rotated",
+        "remember_signed_in",
+        "_remember",
+        "_led_to",
+        "end_rotated",
         "replacement_owner",
-        "end_replacement",
+        "end_replacements",
         "purge_replaced",
     } == PUBLIC
 

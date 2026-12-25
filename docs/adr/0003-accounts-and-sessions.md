@@ -66,7 +66,7 @@ Every table has an `id uuid` primary key (server default) unless a key is named.
 | `users` | `email`, `email_normalized` (unique), `email_verified_at` (not null), `password_hash` (nullable), `role` (`user`/`admin`), `disabled_at`, `created_at` | argon2id hash |
 | `identities` | `user_id`, `provider`, `subject`, `email_at_link`, `created_at`; `UNIQUE (provider, subject)` | none |
 | `sessions` | `user_id`, `token_hash` (unique), `created_at`, `last_seen_at`, `expires_at` (absolute), `reauth_at`, `mfa_at`, `stepup_at`, `user_agent` (truncated), `ip`; `seen_ip_hash`, `seen_agent`, `location_changed_at`, `location_event_at` (amendment of 2026-11-05, #632) | SHA-256 of the token; `seen_ip_hash` an HMAC (`session-client` key, §8) |
-| `replaced_tokens` | `token_hash` (primary key), `session_id` → `sessions` (*cascade*), `expires_at` (20 minutes after the rotation); ends that session and never authenticates (second amendment of 2026-12-25, #1695) | SHA-256 of the token |
+| `replaced_tokens` | `token_hash` and `session_id` → `sessions` (*cascade*), together the primary key, `kind` (`rotation`, `sign_in`), `expires_at` (20 minutes after the replacement); ends that session and never authenticates (last amendment of 2026-12-25, #1695) | SHA-256 of the token |
 | `known_devices` | `user_id`, `device_hash` (unique), `created_at`, `last_used_at` | HMAC (`device` key, §8) |
 | `pending_signups` | `token_hash` (unique; null until the email is entered), `email`, `email_normalized` (both null until then; not unique: each row has its own token and the first confirmation wins), `password_hash` (nullable), `provider`, `subject`, `browser_hash` (all three set together or null), `invite_id` → `invites`, `expires_at` | SHA-256; argon2id |
 | `auth_tokens` | `purpose` (`reset_password`, `change_email`, `revert_email` (amendment of 2026-11-19)), `token_hash` (unique), `user_id`, `new_email`, `email_at_issue`, `expires_at`, `used_at` | SHA-256 |
@@ -151,8 +151,8 @@ so the SPA can prompt.
   period: a request in flight with the old token gets 401. The SPA repeats only safe requests
   (GET, HEAD, OPTIONS), once, after refetching the session; an unsafe one never, on a 401 (across
   a rotation it gets the CSRF 403 instead, which the SPA retries once).
-  For 20 minutes the old token can still *end* the session that replaced it, at a sign-out or a
-  sign-in, and nothing else (second amendment of 2026-12-25, #1695).
+  For 20 minutes the old token can still *end* the session that replaced it, and nothing else: at a
+  sign-out, and at a sign-in if a rotation replaced it (last amendment of 2026-12-25, #1695).
 
   *(#1622, 2026-12-23)* A session is replaced or created **in the transaction of the change it
   belongs to**, under the user row lock (an account made in that transaction has none to wait for),
@@ -1538,87 +1538,133 @@ exact list of functions that set or clear it, and no other way to write a cookie
 
 ## Amendment 2026-12-25: a replaced token still ends its session (#1695)
 
-**Context.** A rotation commits, and its answer with the new cookie is slow. Meanwhile the user signs
-out, or signs in as somebody else, and the browser sends the old token. That token matched no row, so
-the sign-out answered 204 and ended nothing. Then the late answer put the new cookie in the browser,
-and it was signed in again, after a sign-in even in the account the user had left.
+**Context.** A rotation or a sign-in commits, and its answer with the new cookie is slow. Meanwhile the
+user signs out, or signs in as somebody else, and the browser sends the old token. That token matched no
+row, so the sign-out answered 204 and ended nothing. Then the late answer put the new cookie in the
+browser, and it was signed in again, after a sign-in even in the account the user had left.
 
-**Decision.** A rotation writes down which session took the place of the old token, for a short, fixed
-time. A sign-out or a sign-in sent with that token ends that session, so the late cookie is dead when
-it arrives. The table is `replaced_tokens` (section 1; migration `0086_replaced_tokens`), all its code
-is in `classbeat.auth.replaced_tokens`, and `rotate_session` moved to `session_rotation`.
+**Decision.** A rotation and a sign-in write down which session took the place of the old token, for a
+short, fixed time. A sign-out sent with that token ends that session, so the late cookie is dead when it
+arrives. A sign-in sent with it does the same, but only to a session a *rotation* made. The table is
+`replaced_tokens` (section 1; migration `0086_replaced_tokens`). Its code is in
+`classbeat.auth.replaced_tokens`, the sign-out in `replaced_sign_out`, and `rotate_session` moved to
+`session_rotation`.
 
 | Request with a token replaced less than 20 minutes ago | Ends | Answer | Session cookie |
 |---|---|---|---|
-| Sign-out | the replacement | 204, as before | cleared, because a session was ended |
-| Sign-out everywhere | the replacement only | 401 `not_authenticated`, as before | left alone |
-| Sign-in, as anyone | the replacement | as before | the new session |
-| Sign-out, or ending this session from the list, that was still valid when it was read, while a rotation got the lock first | the replacement | 204 | cleared |
+| Sign-out | every session that took its place, whoever it belongs to | 204, as before | cleared, because a session was ended |
+| Sign-out everywhere | the same, and no other device | 401 `not_authenticated`, as before | left alone |
+| Sign-in, as anyone, after a rotation | the replacement | as before | the new session |
+| Sign-in, as anyone, after a sign-in | nothing; the new session is written down next to the first | as before | the new session |
+| Sign-out, sign-out everywhere, or ending this session from the list, that was still valid when it was read, while a rotation or a sign-in was faster | what took its place, besides what it ends anyway | 204 | cleared |
 | Anything else, a failed sign-in included | nothing | as before (anonymous) | left alone |
 
 - **It never authenticates.** `resolve_session` does not read the table. The functions of the module
-  return a session's id or its user's, which are used only to lock, to delete and to record the event.
-  `tests/test_replaced_tokens_guard.py` lists every function that may use them. A sign-in that ends the
-  replacement takes nothing over from it: no MFA, no step-up, no end time.
-- **Twenty minutes.** The time has to cover how late the new cookie can arrive, and no more. The reverse
-  proxy waits at most 60 s for the web process, so the answer is on its way within a minute of the
-  commit. If the browser is unreachable then, Linux repeats the unacknowledged packets for about 15 to
-  18 minutes (`tcp_retries2` = 15) before it gives the connection up. After that the answer is lost.
-  This is an estimate from defaults, not a bound: a proxy or VPN in between that holds an answer for
-  longer is not covered. The time is counted from each rotation and is never extended.
-- **What an old token is worth (AC2).** Whoever holds only an old token can end that one session within
-  20 minutes of the rotation: before, it was worth nothing at once. It cannot read anything, sign in,
-  keep a session alive or reach another session of the user. The user has to sign in again. A
-  sign-out is in the activity list; a sign-in to another account with that token is not. Before the rotation the same token was the whole session, so the thief
-  has lost all of that and keeps one nuisance for a short time. A sign-out that leaves the session alive
-  is worse. The Origin check and a CSRF token are needed as for any anonymous write (section 4), so
-  another site cannot cause it. Later than 20 minutes the token is as unknown as any other.
-- **Chains.** Turning on TOTP and then a step-up is two rotations. The rows of a session move to its
-  replacement in the same transaction, each with its own end time, so every recent token leads to the
-  newest session.
+  return ids, and the hashes that the next session takes over. They are used only to lock, to delete, to
+  write down and to record the event. `tests/test_replaced_tokens_guard.py` lists every function that may
+  use them, and every caller of the sign-out. A sign-in that ends a replacement takes no MFA, step-up or
+  end time over from it.
+- **Why a sign-in does not end what a sign-in made** (`kind`). A sign-in sent twice with one old cookie
+  would end its own first session, and with the answers out of order the browser would be left with the
+  dead one. So both live, both are written down, and one sign-out ends both. Once a sign-in has replaced a
+  token, the row stays of that kind, also when a rotation follows.
+- **Twenty minutes** is an estimate from defaults, not a bound. The time has to cover how late the new
+  cookie can arrive, and no more. The reverse proxy waits at most 60 s for the web process, so the answer
+  is on its way within a minute of the commit. If the browser is unreachable then, Linux repeats the
+  unacknowledged packets until its timeout has passed 924.6 s (`tcp_retries2` = 15, the kernel's
+  `ip-sysctl`), and gives up at the next repeat, at most 120 s later: 15.4 to about 17.4 minutes. The
+  manual page tcp(7) says "approximately between 13 to 30 minutes". Together that is about 18.5 minutes on
+  the defaults, rounded up. A longer round trip, other kernel settings, or a proxy or VPN in between that
+  holds an answer for longer is not covered: the late cookie then works, as before this amendment. The
+  time is counted from each replacement and never extended for a token that is not used again.
+- **What an old token is worth (AC2).** Whoever holds only an old token could do nothing with it before.
+  Now they can, within 20 minutes, end the session that took its place in that browser. After a sign-in as
+  somebody else that is *B's* session, ended with *A's* old token. This is acceptable because:
+  - it only ends. It reads nothing, signs nobody in and keeps nothing alive;
+  - the answer does not name an account or a session. A cleared cookie says that something was ended, not
+    whose it was;
+  - it reaches the sessions that replaced this token in this browser and no other device, of A or of B. It
+    cannot be repeated against a later sign-in without that cookie, because nothing links the two;
+  - B signs in again, and sees the sign-out in the activity list;
+  - before the replacement the same token was A's whole session. A thief who had it has lost all of that
+    and keeps one nuisance for a short time. Another site cannot cause it: the Origin check and a CSRF
+    token are needed as for any anonymous write (section 4);
+  - without it the browser that was told "signed out" is signed in as B, which is worse.
+
+  Two small effects are accepted. The event in B's list carries the address the sign-out came from, which
+  is that browser's unless the token was stolen. And a thief who signs in to an account of their own with
+  A's old token can have that session ended by A's sign-out, and then reads A's address in their own list;
+  with the token itself they had that address before.
+- **A token that is dead already gains nothing.** Only the token of a session that lived until the
+  sign-in, or one that was replaced less than 20 minutes ago, is written down. If the session was revoked,
+  had expired, or its user was disabled or deleted, a sign-in with that cookie writes nothing.
+- **Chains.** Turning on TOTP and then a step-up is two rotations; a sign-in can follow. The rows of a
+  session move to its replacement in the same transaction, each with its own end time, so every recent
+  token leads to the newest session.
 - **Sign-out everywhere** with a replaced token does not sign out the other devices: that would give a
   dead token power over all sessions (AC2). The page gets the 401 it always got; the user signs in and
-  asks again. With a valid session it ends every session, also one a rotation made meanwhile, as before.
-- **Other users.** A row leads to one session and the session names its user, so a sign-in as B ends the
-  session A had in this browser and no other. The event of a sign-out is written for the session's own
-  user. A sign-in writes none for the session it ends, as before for the browser's old session.
+  asks again. With a valid session it ends every session of the user, also one made meanwhile, and if
+  somebody else signed in meanwhile in this browser, that one session too.
+- **Two accounts in one row.** A row holds no user. Its token was A's and its session can be B's, but
+  nothing in it says that there was an A: the hash is of a random value whose session is gone. So the
+  table stays a system table, read only through the module's functions, and guard 8 holds. Deleting B
+  deletes the session and the row. Deleting A leaves the row until its 20 minutes and the next hourly
+  purge, as a hash that belongs to nobody. A column with A's id would remove it at once, but would store
+  that A and B shared a browser. The event is written for the session's own user.
 - **Locks.** A sign-out finds the user, takes the user row lock and looks again under it (ADR 0019
-  section 6), so a rotation under way is waited for. A sign-in holds the lock of the user who signs in.
-  It does not take the other user's: two sign-ins the opposite way round could then deadlock. It deletes
-  the session row; if a rotation had just replaced that row it finds nothing, looks again and finds the
-  newer one. Everyone locks the session before its `replaced_tokens` rows, the purge too.
+  section 6), so a rotation or sign-in under way is waited for. The lock also keeps the order of an account
+  deletion: the event needs the user row, so a sign-out that took the session first would deadlock with
+  one. If the sessions belong to two users it takes one transaction for each, never two user rows in one.
+  A sign-in holds the lock of the user who signs in. It does not take the other user's: two sign-ins the
+  opposite way round could then deadlock. It deletes the session row; if a rotation had just replaced that
+  row it finds nothing, looks again and finds the newer one. Everyone locks the session before its
+  `replaced_tokens` rows, the purge too.
 - **Cleanup.** The rows go with their session (`ON DELETE CASCADE`), so every revoke, reset, account
   deletion and purge of sessions removes them. The hourly purge deletes the rest once they are past their
   time; until it runs they are ignored. The table holds no user id, address or device, is left out of
   the account export like the other token hashes, and the maintenance role cannot read it.
+- **Deploying: migrate first, then the web process,** as the compose files do. The version before does not
+  know the table and runs with it. The new web process without the table answers 500 to every rotation, to
+  a sign-in from a browser that has a session cookie, to sign-out everywhere (after it has ended the
+  sessions), and to a sign-out whose cookie names no session. So before a downgrade the web process goes
+  back first. The migration reads no row, but its foreign key takes `SHARE ROW EXCLUSIVE` on `sessions`
+  and the downgrade `ACCESS EXCLUSIVE`, each for a moment, until the migration's transaction ends.
 
 **What stays.**
 
-- *Two sign-ins at the same time* (two tabs): the later answer decides the cookie, and both sessions
-  live. A sign-in does not write its old token down. If it did, a sign-in sent twice with the same old
-  cookie would end its own first session, and with the answers out of order the browser would be left
-  with the dead one. This needs the page to put sign-ins in order (for example with Web Locks), in work
-  of its own.
+- *Two sign-ins at the same time* (two tabs): the later answer decides the cookie, and both sessions live
+  until a sign-out with the old cookie, or their own end. Putting them in order needs the page (for example
+  Web Locks): #1703. A sign-out sent with the *new* cookie of one of them ends that one only.
 - *A late rotation after a newer sign-in* still replaces that sign-in's cookie, now with a dead one. The
   browser is signed out instead of back in the account the user left. The newer session stays in the
   device list until it expires.
+- *A sign-in with a cookie that was dead already* writes nothing down (above), like one without a cookie.
+  A sign-out sent before its answer ends nothing, and the late cookie signs the browser in. The same holds
+  for the one sign-in at which `CLASSBEAT_ADMIN_EMAILS` makes the account an admin: it ends all sessions of
+  the user first, the browser's own with them.
 - *A replaced token in `DELETE /api/auth/sessions/{id}`* is not signed in and ends nothing (401).
+- *Deleting the account* while a sign-in as somebody else in the same browser is unanswered does not end
+  that other session: the request is about A's account, not about this browser.
 
 **Alternatives.**
 
 - *Columns on `sessions`* (`replaced_hash`, `replaced_until`): no new table, but one row holds one
-  earlier token, so the second rotation of a chain forgets the first, or an array is needed that has no
+  earlier token, so the second replacement of a chain forgets the first, or an array is needed that has no
   unique index and no end time per token.
 - *Keep the old session row, marked as replaced:* every query on `sessions` would have to leave it out.
   One that forgets to would authenticate a dead token. A separate table cannot be read by mistake.
 - *The same family id on all sessions of a browser,* ended together: an old token would then have that
   power for as long as the family lives, not for a short time.
+- *Write nothing at a sign-in,* the first version of this amendment: a sign-out sent before the sign-in's
+  answer then ended nothing, which is the same bug one step earlier.
+- *Only when the same user signs in again:* no token of A could then end a session of B, but the browser
+  would be signed in as B after a sign-out that answered 204.
 - *A grace period in which the old token still works:* it would hide the late answer, but the point of a
   rotation is that the old token is dead at once.
-- *Answer the sign-out only when the rotation's answer has arrived:* the server cannot know that.
+- *Answer the sign-out only when the other answer has arrived:* the server cannot know that.
 
-**Consequences.** One more insert per rotation and one more indexed lookup for a sign-in or sign-out with
-a dead cookie. The new table can be deployed before or after the web process of this release. Tests:
-`backend/tests/test_auth_replaced_tokens.py` (a real cookie jar, answers out of order: sign-out, sign-out
-everywhere, sign-in, chains, locks, the end of the time), `test_replaced_tokens_guard.py`,
-`test_replaced_tokens_schema.py` and `test_auth_purge.py`.
+**Consequences.** One more insert per rotation and per sign-in from a browser with a session, and one more
+indexed lookup for a sign-in or sign-out with a dead cookie. Tests:
+`backend/tests/test_auth_replaced_tokens.py` and `test_auth_replaced_sign_in.py` (a real cookie jar,
+answers out of order: sign-out, sign-out everywhere, sign-in, chains, locks, the end of the time),
+`test_replaced_tokens_guard.py`, `test_replaced_tokens_schema.py` and `test_auth_purge.py`.

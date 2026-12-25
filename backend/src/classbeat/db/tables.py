@@ -13,7 +13,7 @@ SYSTEM_TABLES: MappingProxyType[str, str] = MappingProxyType(
         "users": "accounts, read at sign-in before any user is known; owned tables reference it",
         "identities": "linked sign-in providers, looked up by (provider, subject) at sign-in",
         "sessions": "server-side sessions, looked up by token hash before any user is known",
-        "replaced_tokens": "hashes of just replaced session tokens and the session each led to; "
+        "replaced_tokens": "hashes of just replaced session tokens and the sessions they led to; "
         "read at sign-out and sign-in before any user is known",
         "known_devices": "device tokens (HMAC only) that exempt a user from the per-account cap",
         "pending_signups": "sign-ups waiting for a mail link; no user exists yet",
