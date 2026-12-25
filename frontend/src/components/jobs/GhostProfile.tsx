@@ -16,7 +16,7 @@ export function GhostProfile({ onStage = false }: { onStage?: boolean }) {
       className={cn(
         'ghost-bars block h-28 w-full rounded-md bg-raised motion-safe:animate-pulse',
         // No pulse: it is an opacity, and the chart underneath would show through.
-        onStage && 'h-full rounded-none bg-stage motion-safe:animate-none',
+        onStage && 'h-full rounded-none bg-ride-ground motion-safe:animate-none',
       )}
     >
       {HEIGHTS.map((h, i) => (
@@ -27,7 +27,7 @@ export function GhostProfile({ onStage = false }: { onStage?: boolean }) {
           width={200 / HEIGHTS.length - 1}
           height={h}
           className={
-            onStage ? (i % 3 === 1 ? 'fill-stage-muted/40' : 'fill-stage-grid') : i % 3 === 1 ? 'fill-brand/30' : 'fill-brand/15'
+            onStage ? (i % 3 === 1 ? 'fill-ride-bar/40' : 'fill-ride-grid') : i % 3 === 1 ? 'fill-ride-ghost/30' : 'fill-ride-ghost/15'
           }
         />
       ))}

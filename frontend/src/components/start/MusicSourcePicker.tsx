@@ -49,7 +49,7 @@ export function MusicSourcePicker({
           onChange={(e) => {
             setQuery(e.target.value)
           }}
-          className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
         <div role="radiogroup" aria-label={t('start.music.listLabel')} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
           <MusicOption checked={value === null} title={t('start.music.auto')} source={t('start.music.autoHint')} onSelect={() => { onChange(null) }} />
@@ -80,7 +80,7 @@ function MusicOption({ checked, title, source, onSelect }: { checked: boolean; t
       onClick={onSelect}
       className={cn(
         'flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md border px-3 py-2 text-left',
-        checked ? 'border-brand bg-raised' : 'border-line bg-transparent hover:bg-raised',
+        checked ? 'border-selected bg-raised' : 'border-line bg-transparent hover:bg-raised',
       )}
     >
       <span className="font-medium text-text">{title}</span>

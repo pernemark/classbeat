@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
  */
 export function BriefFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-[1.75rem] bg-heat p-0.5 focus-within:shadow-glow focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand motion-safe:transition-shadow motion-safe:duration-200">
+    <div className="rounded-[1.75rem] bg-edge p-0.5 focus-within:shadow-lift-focus focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus motion-safe:transition-shadow motion-safe:duration-200">
       <div className="flex flex-col gap-3 rounded-[1.625rem] bg-surface p-5 pb-4">{children}</div>
     </div>
   )

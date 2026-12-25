@@ -29,7 +29,7 @@ export function OneTimeCode({ shown, onDone, children }: { shown: Shown; onDone:
     )
   }
   return (
-    <section aria-label="New code" className="rounded-lg border border-brand bg-surface p-5" data-testid="one-time-code">
+    <section aria-label="New code" className="rounded-lg border border-highlight bg-surface p-5" data-testid="one-time-code">
       <h2 className="m-0 mb-2 font-display text-xl font-bold">Your new {shown.what}</h2>
       <p className="m-0 mb-3 text-muted">Copy it now. It is shown only this once and cannot be shown again.</p>
       {children}

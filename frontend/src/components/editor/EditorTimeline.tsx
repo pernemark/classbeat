@@ -91,7 +91,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
       viewBox={`0 0 ${String(VIEW_W)} ${String(H)}`}
       role="group"
       aria-label={t('editor.tl.label')}
-      className="block h-auto w-full rounded-lg bg-stage text-stage-text"
+      className="block h-auto w-full rounded-lg bg-ride-ground text-ride-ink"
       data-testid="editor-timeline"
     >
       {blocks.map((block) => {
@@ -108,13 +108,13 @@ export function EditorTimeline(props: EditorTimelineProps) {
               y={AXIS_Y - height}
               width={w}
               height={height}
-              className={`${zoneFill(block.zone)} ${selected === block.index ? 'stroke-stage-text' : 'stroke-none'} cursor-pointer`}
+              className={`${zoneFill(block.zone)} ${selected === block.index ? 'stroke-ride-ink' : 'stroke-none'} cursor-pointer`}
               strokeWidth={2}
               onClick={() => {
                 onSelect(block.index)
               }}
             />
-            <g className="stroke-stage-text" fill="none" aria-hidden="true">
+            <g className="stroke-ride-ink" fill="none" aria-hidden="true">
               {mark?.lock !== null && mark?.lock !== undefined ? <Lock x={x + 2} y={4} width={14} height={14} data-testid="mark-lock" /> : null}
               {mark?.anchors.start !== undefined || mark?.anchors.end !== undefined ? <Anchor x={x + 17} y={4} width={14} height={14} data-testid="mark-anchor" /> : null}
               {Object.keys(mark?.overrides ?? {}).length > 0 ? <Pencil x={x + 32} y={4} width={14} height={14} data-testid="mark-override" /> : null}
@@ -122,7 +122,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
           </g>
         )
       })}
-      <line x1={LEFT} x2={LEFT + PLOT_W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-stage-muted" strokeWidth={1} />
+      <line x1={LEFT} x2={LEFT + PLOT_W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-ride-label" strokeWidth={1} />
       {blocks.slice(0, -1).map((block) => {
         if (disabled || !actionsFor(blocks, marks, block.index).drag) return null
         const shown = drag?.index === block.index ? drag.deltaSec : 0
@@ -131,7 +131,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
         const label = t('editor.tl.boundary', { n: block.index + 1, time: clock(block.endMs / 1000 + shown) })
         return (
           <g key={`edge-${String(block.index)}`}>
-            {drag?.index === block.index ? <line x1={x} x2={x} y1={TOP - 6} y2={AXIS_Y} className="stroke-stage-text" strokeWidth={2} strokeDasharray="4 3" /> : null}
+            {drag?.index === block.index ? <line x1={x} x2={x} y1={TOP - 6} y2={AXIS_Y} className="stroke-ride-ink" strokeWidth={2} strokeDasharray="4 3" /> : null}
             <rect
               role="slider"
               tabIndex={0}
@@ -145,7 +145,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
               y={TOP}
               width={12}
               height={PLOT_H}
-              className="cursor-ew-resize fill-transparent focus-visible:stroke-stage-text"
+              className="cursor-ew-resize fill-transparent focus-visible:stroke-ride-ink"
               strokeWidth={2}
               onKeyDown={(event) => {
                 keys(block.index, event)
@@ -181,7 +181,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
             width={Math.max(widthOf(totalMs, clip.endMs - clip.startMs), 1)}
             height={LANE_H - 3}
             rx={3}
-            className={`${focusPiece === clip.piece ? 'fill-stage-muted' : 'fill-stage-grid'} stroke-stage-muted`}
+            className={`${focusPiece === clip.piece ? 'fill-ride-label' : 'fill-ride-grid'} stroke-ride-label`}
             strokeWidth={1}
             fillOpacity={0.8}
             onMouseEnter={() => {
@@ -206,7 +206,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
               }
             }}
           />
-          <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + 16} fontSize={11} className="pointer-events-none fill-stage-text">
+          <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + 16} fontSize={11} className="pointer-events-none fill-ride-ink">
             {clip.piece + 1}
           </text>
         </g>
@@ -219,7 +219,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
           x2={xOf(totalMs, cursorMs)}
           y1={TOP - 8}
           y2={LANE_Y + LANE_H}
-          className="stroke-stage-text"
+          className="stroke-ride-ink"
           strokeWidth={2}
         />
       ) : null}

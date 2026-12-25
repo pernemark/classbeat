@@ -40,7 +40,7 @@ export function DesigningSteps({
               <Check aria-hidden="true" size={18} className="check-pop shrink-0 text-ok" />
             ) : now ? (
               <span aria-hidden="true" className="flex size-[18px] shrink-0 items-center justify-center">
-                <span className="size-3 rounded-full bg-heat shadow-glow motion-safe:animate-pulse" />
+                <span className="size-3 rounded-full bg-meter shadow-lift-progress motion-safe:animate-pulse" />
               </span>
             ) : (
               <Circle aria-hidden="true" size={18} className="shrink-0" />

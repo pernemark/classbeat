@@ -175,7 +175,7 @@ describe('contrast', () => {
     expect(tokensCss).toMatch(/--cb-heat:\s*linear-gradient\(110deg,/)
     expect(tokensCss).toMatch(/--cb-glow:/)
     expect(tokensCss).toMatch(/--cb-radius-xl:/)
-    expect(tailwindCss).toMatch(/@utility bg-heat/)
+    expect(tailwindCss).toMatch(/@utility bg-action \{\s*background-image: var\(--cb-action\);/)
   })
 
   it.each([
@@ -240,7 +240,7 @@ describe('focus ring', () => {
   const appCss = readFileSync(join(srcDir, 'styles', 'app.css'), 'utf8')
 
   it('is drawn on every focus-visible element except the skip-link target main', () => {
-    expect(block(appCss, ':focus-visible')).toMatch(/outline:\s*2px solid var\(--cb-brand\)/)
+    expect(block(appCss, ':focus-visible')).toMatch(/outline:\s*2px solid var\(--cb-focus\)/)
     expect(block(appCss, '#main-content:focus-visible')).toMatch(/outline:\s*none/)
   })
 })
@@ -301,13 +301,12 @@ describe('sticky action bar space', () => {
   })
 })
 
-describe('border-heat utility', () => {
-  const rule = /@utility border-heat \{([^}]*)\}/.exec(tailwindCss)?.[1] ?? ''
-
-  it('exists and paints a surface-filled heat outline from tokens only', () => {
+describe('gradient outline utilities', () => {
+  it.each(['action-frame', 'plan'])('border-%s exists and paints a surface-filled outline from tokens only', (job) => {
+    const rule = new RegExp(`@utility border-${job} \\{([^}]*)\\}`).exec(tailwindCss)?.[1] ?? ''
     expect(rule).toContain('border-color: transparent')
     expect(rule).toContain('linear-gradient(var(--cb-surface), var(--cb-surface)) padding-box')
-    expect(rule).toContain('var(--cb-heat) border-box')
+    expect(rule).toContain(`var(--cb-${job}) border-box`)
     expect(COLOUR.test(rule)).toBe(false)
   })
 })

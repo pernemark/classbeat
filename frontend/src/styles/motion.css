@@ -52,14 +52,14 @@
   transition: opacity 0.3s ease;
   background: radial-gradient(
     16rem circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--cb-brand) 20%, transparent),
+    color-mix(in srgb, var(--cb-highlight) 20%, transparent),
     transparent 70%
   );
 }
 @media (hover: hover) {
   .glow-card:hover {
-    border-color: color-mix(in srgb, var(--cb-brand) 55%, var(--cb-line));
-    box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--cb-brand) 70%, transparent);
+    border-color: color-mix(in srgb, var(--cb-highlight) 55%, var(--cb-line));
+    box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--cb-highlight) 70%, transparent);
   }
   .glow-card:hover::before {
     opacity: 1;
@@ -82,14 +82,14 @@
   background: var(--cb-line);
 }
 .fill-step:not(:last-child)::after {
-  background: var(--cb-brand);
+  background: var(--cb-progress);
   transform-origin: top;
 }
 .fill-step__badge {
-  box-shadow: 0 0 0 0.35rem color-mix(in srgb, var(--cb-brand) 22%, transparent);
+  box-shadow: 0 0 0 0.35rem color-mix(in srgb, var(--cb-highlight) 22%, transparent);
 }
 .fill-step__card {
-  border-color: color-mix(in srgb, var(--cb-brand) 35%, var(--cb-line));
+  border-color: color-mix(in srgb, var(--cb-highlight) 35%, var(--cb-line));
 }
 
 /* The playhead and the veil over what is still to come (MiniProfile); shown only when they move. */
@@ -99,10 +99,10 @@
   opacity: 0;
 }
 .mini-veil {
-  fill: var(--cb-stage);
+  fill: var(--cb-ride-ground);
 }
 .mini-playhead {
-  stroke: var(--cb-stage-text);
+  stroke: var(--cb-ride-ink);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
@@ -233,10 +233,10 @@
 @keyframes badge-fill {
   from {
     scale: 0.55;
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-brand) 0%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--cb-highlight) 0%, transparent);
   }
   to {
-    box-shadow: 0 0 0 0.35rem color-mix(in srgb, var(--cb-brand) 22%, transparent);
+    box-shadow: 0 0 0 0.35rem color-mix(in srgb, var(--cb-highlight) 22%, transparent);
   }
 }
 @keyframes card-arrive {

@@ -11,13 +11,13 @@ describe("the signed-out header", () => {
     renderAt("/signin");
     const account = await screen.findByRole("navigation", { name: "Account" });
     const signUp = within(account).getByRole("link", { name: "Sign up" });
-    expect(signUp).toHaveClass("bg-heat", "text-on-heat");
-    expect(signUp).not.toHaveClass("bg-brand");
+    expect(signUp).toHaveClass("bg-action", "text-on-action");
+    expect(signUp).not.toHaveClass("bg-action-solid");
     // Takeover gate: the prerender placeholder cannot carry the glow, so the header button has none.
-    expect(signUp).not.toHaveClass("shadow-glow")
+    expect(signUp).not.toHaveClass("shadow-lift-action")
     const signIn = within(account).getByRole("link", { name: "Sign in" });
     expect(signIn).toHaveClass("bg-transparent");
-    expect(signIn).not.toHaveClass("bg-heat");
+    expect(signIn).not.toHaveClass("bg-action");
   });
 });
 
@@ -32,7 +32,7 @@ describe("the auth card", () => {
     expect(heading).toHaveClass("font-display", "text-2xl");
     expect(screen.getByText("Welcome back")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toHaveClass(
-      "bg-heat",
+      "bg-action",
     );
   });
 });

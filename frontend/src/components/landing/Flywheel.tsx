@@ -32,8 +32,8 @@ export function Flywheel() {
     <svg className="flywheel" viewBox="0 0 300 300" aria-hidden="true" focusable="false">
       <defs>
         <radialGradient id={glow}>
-          <stop offset="0.1" stopOpacity="0.34" className="[stop-color:var(--cb-brand)]" />
-          <stop offset="1" stopOpacity="0" className="[stop-color:var(--cb-brand)]" />
+          <stop offset="0.1" stopOpacity="0.34" className="[stop-color:var(--cb-highlight)]" />
+          <stop offset="1" stopOpacity="0" className="[stop-color:var(--cb-highlight)]" />
         </radialGradient>
       </defs>
       <circle className="flywheel__glow" cx={CENTRE} cy={CENTRE} r={CENTRE} fill={`url(#${glow})`} />

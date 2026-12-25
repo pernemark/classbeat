@@ -21,7 +21,7 @@ export function ClassCard({ cls, actions }: { cls: ClassSummary; actions?: React
   return (
     <li className="glow-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
       {versioned ? (
-        <div className="bg-stage p-4 pb-0">
+        <div className="bg-ride-ground p-4 pb-0">
           <MiniProfile profile={cls.profile} motion="hover" className="h-24 rounded-b-none" />
         </div>
       ) : (
@@ -33,7 +33,7 @@ export function ClassCard({ cls, actions }: { cls: ClassSummary; actions?: React
             {status.label}
           </Chip>
           {versioned ? null : (
-            <span aria-hidden="true" className="text-[0.8125rem] font-semibold text-brand">
+            <span aria-hidden="true" className="text-[0.8125rem] font-semibold text-link">
               {t('class.list.continue')} →
             </span>
           )}

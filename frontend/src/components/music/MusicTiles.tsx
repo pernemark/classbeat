@@ -6,7 +6,7 @@ import { Button } from '../ui/button'
 
 const TILE = 'flex flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-card'
 const LIFT =
-  'motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-glow'
+  'motion-safe:transition-[transform,box-shadow] motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-lift-highlight'
 
 /** One playlist classbeat made: the cover art unaltered, the class it is for, OPEN SPOTIFY beside it. */
 export function MadeCard({ playlist }: { playlist: MadePlaylist }) {

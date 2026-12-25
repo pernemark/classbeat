@@ -15,10 +15,10 @@ export function HomeHero() {
       aria-label={t('home.design.button')}
       className="relative flex flex-col gap-5 overflow-hidden rounded-xl border border-line bg-surface p-6 shadow-card sm:p-8"
     >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-heat" />
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-mark" />
       <Button
         asChild
-        className="min-h-13 w-full px-7 text-base font-bold sm:w-fit sm:border-2 sm:border-heat sm:text-text sm:shadow-none"
+        className="min-h-13 w-full px-7 text-base font-bold sm:w-fit sm:border-2 sm:border-action-frame sm:text-text sm:shadow-none"
       >
         <Link to="/classes/new">
           <Plus aria-hidden="true" size={18} strokeWidth={2.5} />

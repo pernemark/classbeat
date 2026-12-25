@@ -82,7 +82,7 @@ function GameCards({ onAdd }: { onAdd: (phrase: string) => void }) {
                 onClick={() => {
                   onAdd(t('start.phrase.game', { game: name }))
                 }}
-                className="flex w-full cursor-pointer flex-col gap-2 rounded-lg border border-line bg-raised p-3 text-left text-text hover:border-brand"
+                className="flex w-full cursor-pointer flex-col gap-2 rounded-lg border border-line bg-raised p-3 text-left text-text hover:border-edge-hover"
               >
                 {slot === null ? null : <SlotPicture slot={slot} sizes="14rem" className="slot--game-card" />}
                 <strong>{name}</strong>
