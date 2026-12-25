@@ -111,13 +111,36 @@ done
   named='the access log names a request only by $classbeat_path'
   for v in uri request request_uri document_uri args query_string http_referer http_cookie arg_code host classbeat_plain; do
     expect_site_refused 's/"\$request_method \$classbeat_path"/"$request_method $'"$v"'"/' 'log_format holds a variable'
-    expect_site_refused 's/\$request_time'\'';$/$request_time ${'"$v"'}'\'';/' 'log_format holds a variable'
+    expect_site_refused 's/\$upstream_connect_time'\'';$/$upstream_connect_time ${'"$v"'}'\'';/' 'log_format holds a variable'
   done
   for m in \
     's/ classbeat_noquery;$/;/' \
     's/ classbeat_noquery;$/ combined;/' \
     '/^    access_log /d' \
     's/^( *)location \/ \{$/&\n        access_log \/config\/log\/nginx\/other.log combined;/' \
+    's/^( *)location \/ \{$/&\n        access_log off;/' \
+    's/^( *)location \/ \{$/&\n        access_log \/config\/log\/nginx\/classbeat.access.log classbeat_noquery;/' \
+    's/^    access_log .*$/    access_log off;/' \
+    's/^    access_log .*$/&\n&/' \
+    's/^    access_log .*$/&\n    access_log \/config\/log\/nginx\/second.log classbeat_noquery;/' \
+    's/\/classbeat\.access\.log /\/$classbeat_path.log /' \
+    's/\/classbeat\.access\.log /\/$http_host.access.log /' \
+    's/\/classbeat\.access\.log /\/other.access.log /' \
+    's/^    access_log \S+ /    access_log syslog:server=192.0.2.1 /' \
+    's/ classbeat_noquery;$/ classbeat_noquery buffer=32k;/' \
+    's/ classbeat_noquery;$/ classbeat_noquery if=$arg_log;/' \
+    '/^log_format /i\log_format second "$status";' \
+    's/^log_format classbeat_noquery /log_format "$status" /' \
+    's/^( *)location \/ \{$/\1location ~ "^(?<classbeat_path>\/.*)" { return 404; }\n&/' \
+    's/^( *)location \/ \{$/\1location ~ "^(?P<classbeat_path>\/.*)" { return 404; }\n&/' \
+    's/^( *)location \/ \{$/\1location ~ "^(?'\'\\\\\'\''classbeat_path'\'\\\\\'\''\/.*)" { return 404; }\n&/' \
+    's/^( *)location \/ \{$/\1location ~ "^(?<Classbeat_Path>\/.*)" { return 404; }\n&/' \
+    's/^( *)location \/ \{$/\1location ~ "^(?<status>\/.*)" { return 404; }\n&/' \
+    's/^    server_tokens off;$/&\n    rewrite "^(?<classbeat_path>.*)$" $1;/' \
+    's/^    server_tokens off;$/&\n    set $ssl_cipher $request_uri;/' \
+    's/^    server_tokens off;$/&\n    set $ssl_cipher x;/' \
+    's/^    server_tokens off;$/&\n    set $mine $request_uri;/' \
+    's/^    server_tokens off;$/&\n    set "$Classbeat_Path" x;/' \
     's/^map \$request_uri /map $uri /' \
     's/^map \$request_uri \$classbeat_path /map $request_uri $other /' \
     's/^    default other;$/    default $request_uri;/' \
@@ -129,9 +152,58 @@ done
     's/^    server_tokens off;$/&\n    set $classbeat_path $request_uri;/'; do
     expect_site_refused "$m" "$named"
   done
-  expect_site_accepted 's/\$request_time'\'';$/$request_time $upstream_status ${ssl_protocol}'\'';/'
+  expect_site_accepted 's/\$request_time /$request_time $upstream_response_time ${ssl_protocol} /'
   expect_site_accepted 's/^(    access_log .*) classbeat_noquery;$/\1\n        "classbeat_noquery";/'
 }
+# No error log (#1672): nginx names the whole request line in it, at every level.
+# shellcheck disable=SC2016  # literal nginx variables, not shell ones
+for m in \
+  '/^    error_log /d' \
+  's/ emerg;$/ debug;/' 's/ emerg;$/ crit;/' 's/ emerg;$/;/' \
+  's/^    error_log .*$/    error_log \/config\/log\/nginx\/error.log emerg;/' \
+  's/^    error_log .*$/    error_log \/config\/log\/nginx\/error.log crit;/' \
+  's/^    error_log .*$/    error_log \/config\/log\/nginx\/classbeat.error.log;/' \
+  's/^    error_log .*$/    error_log stderr emerg;/' \
+  's/^    error_log .*$/    error_log syslog:server=192.0.2.1 emerg;/' \
+  's/^    error_log .*$/&\n    error_log \/config\/log\/nginx\/error.log debug;/' \
+  's/^    error_log .*$/&\n&/' \
+  's/^( *)location \/ \{$/&\n        error_log \/config\/log\/nginx\/error.log;/'; do
+  expect_site_refused "$m" 'exactly one error_log, in the server: error_log /dev/null emerg;'
+done
+# Nothing else may write a log, keep an address or set a variable: what the check does not know, it refuses.
+# shellcheck disable=SC2016  # literal nginx variables, not shell ones
+for m in 'rewrite_log on;' 'log_subrequest on;' 'log_not_found on;' 'auth_request_set $classbeat_path $request_uri;' \
+  'auth_request /check;' 'mirror /copy;' 'proxy_store on;' 'client_body_in_file_only on;' 'perl_set $a b;' 'js_set $a b;' \
+  'open_log_file_cache max=9;' 'proxy_temp_path /config/log;' 'fastcgi_pass 127.0.0.1:9000;' 'debug_connection 127.0.0.1;'; do
+  expect_site_refused 's/^    server_tokens off;$/&\n    '"${m//\//\\/}"'/' 'a directive the check does not know'
+done
+expect_site_refused 's/proxy_cache off;/proxy_cache mine;/' 'proxy_cache off only'
+expect_site_refused '/^log_format /i\proxy_cache_path /config/cache keys_zone=mine:1m;' 'a directive the check does not know'
+# The refusal names the line, and no word of the file.
+word="CANARY$RANDOM$RANDOM"
+expect_site_refused 's/^    server_tokens off;$/&\n    '"$word"' "'"$word"'";/' "line $(( $(grep -n '^    server_tokens off;$' "$site" | cut -d: -f1) + 1 )): a directive the check does not know"
+if grep -qF -- "$word" "$tmp/site-refuse.log"; then
+  echo "check-prod-compose: self-test: the refusal of a site config quotes the file" >&2; exit 1
+fi
+# An owner's sound file: what the runbook (sections 6b, 6c, 7 and 8) says is theirs to change.
+for m in \
+  's/^    server_name .*$/    server_name ride.example.test;/' \
+  's/^    set \$upstream_classbeat .*$/    set $upstream_classbeat 127.0.0.1;/; s/:8000;/:8080;/' \
+  's/^    set \$upstream_classbeat .*$/    set $upstream_app 192.0.2.7;/; s/\$upstream_classbeat:8000;/$upstream_app:18000;/' \
+  's/http:\/\/\$upstream_classbeat:8000;/http:\/\/192.0.2.7:8080;/; /^    set \$upstream_classbeat/d' \
+  's/^    server_tokens off;$/&\n    resolver 127.0.0.11 valid=30s;/' \
+  '/add_header Permissions-Policy/d; /add_header Cross-Origin-/d; /add_header X-Content-Type-Options/d' \
+  's/^    server_tokens off;$/&\n    add_header X-Robots-Tag "noindex" always;/' \
+  's/^    server_tokens off;$/&\n    http2 on;\n    keepalive_timeout 30s;\n    send_timeout 20s;\n    gzip on;\n    gzip_types text\/css;/' \
+  's/^    server_tokens off;$/&\n    allow 192.0.2.0\/24;\n    deny all;\n    auth_basic "Closed";\n    auth_basic_user_file \/config\/nginx\/.htpasswd;/' \
+  's/^    server_tokens off;$/&\n    ssl_protocols TLSv1.3;\n    ssl_session_timeout 1d;/' \
+  '/^log_format /i\limit_req_zone $binary_remote_addr zone=mine:1m rate=20r\/s;' \
+  's/^( *)location \/ \{$/\1location ~ ^\/(?:sv|en)\/(?!old).*\\.html$ { proxy_pass http:\/\/$upstream_classbeat:8000; proxy_send_timeout 90s; }\n&/'; do
+  expect_site_accepted "$m"
+done
+# DNS only (section 8): the owner's file has neither Cloudflare line; the sample keeps both.
+sed -E '/cf_real-ip\.conf;$/d; /^    real_ip_header /d' "$site" > "$tmp/site-mutated.conf"
+check_site "$tmp/site-mutated.conf" live || { echo "check-prod-compose: self-test: refused an owner's file without the Cloudflare lines" >&2; exit 1; }
 # nginx_log_summary prints no word of the log (#470): a planted canary in every place nginx quotes
 # file content must not appear; the level and the site file's line number must.
 canary="CANARY-$RANDOM$RANDOM-not-to-be-printed"
@@ -170,4 +242,50 @@ if ! nginx_site_run 'nginx -c /check/nginx.conf
   || grep -qF -- "$value" "$tmp/nginx-access.log"; then
   echo "check-prod-compose: self-test: the sample's access log does not name each request by its path alone" >&2; exit 1
 fi
+# Every way a request can fail (#1672): the app is not found, refuses, closes or is too slow, a limit,
+# a body too large, too slow or that cannot be kept, and the redirect on port 80 with the runbook's lines. In the shape
+# of swag's configuration, no log nor nginx's own output holds the value, and the access log names each
+# with its status. Without those lines it does: the second run shows that the first can fail.
+redirect="$(awk '/^   ```nginx$/ { on = 1; next } /^   ```$/ { on = 0 } on' "$runbook")"
+site_failures() {   # site_failures SITE_SED REDIRECT_LINES
+  sed -E "/listen \[::\]:443/d; s/^(    client_body_timeout) .*/\1 1s;/; $1"'
+    s/^( *)location \/ \{$/\1location \/refused { proxy_pass http:\/\/127.0.0.1:9; }\
+\1location \/slow { proxy_pass http:\/\/127.0.0.1:8001; proxy_read_timeout 1s; }\
+\1location \/closed { proxy_pass http:\/\/127.0.0.1:8002; }\
+\1location \/limited { limit_req zone=one; proxy_pass http:\/\/127.0.0.1:8002; }\
+&/' "$site" > "$tmp/nginx/site.conf"
+  # shellcheck disable=SC2016  # literal nginx variables, not shell ones
+  printf '%s\n' 'error_log /config/log/nginx/error.log;' 'events {}' 'http {' 'resolver 127.0.0.11; resolver_timeout 1s;' \
+    'access_log /config/log/nginx/access.log;' 'limit_req_zone $server_name zone=one:1m rate=1r/m;' \
+    'server { listen 8002; access_log off; return 444; }' "server { listen 80 default_server; $2" \
+    'location / { return 301 https://$host$request_uri; } }' \
+    'include /config/nginx/proxy-confs/classbeat.subdomain.conf;' '}' > "$tmp/nginx/nginx.conf"
+  # shellcheck disable=SC2016  # $u and the rest belong to the shell in the container
+  nginx_site_run 'v='"$value"'
+    perl -MIO::Socket::INET -e "\$s = IO::Socket::INET->new(Listen => 9, LocalAddr => q(127.0.0.1:8001)) or die; sleep 60" &
+    nginx -c /check/nginx.conf
+    ask() { curl -gsk --max-time 20 -o /dev/null "$@" || true; }
+    for p in away refused slow closed limited limited; do ask "https://127.0.0.1/$p/reset%3Ft=$v"; done
+    head -c 2000000 /dev/zero > /tmp/large; head -c 200000 /dev/zero > /tmp/kept
+    ask --data-binary @/tmp/large "https://127.0.0.1/large/reset%3Ft=$v"
+    (printf a; sleep 3; printf b) | ask --http1.1 -X POST -H "Content-Length: 100" -H "Transfer-Encoding:" -T - "https://127.0.0.1/late/reset%3Ft=$v"
+    rm -rf /var/cache/nginx/client_temp; ask --data-binary @/tmp/kept "https://127.0.0.1/kept/reset%3Ft=$v"
+    ask "http://127.0.0.1/redirected/reset%3Ft=$v"
+    nginx -s quit -c /check/nginx.conf; sleep 1; cat /config/log/nginx/*' > "$tmp/nginx-failures.log" 2>&1
+}
+failed_as() { grep -qE "\"[A-Z]+ /$1/reset\" $2\$" "$tmp/nginx-failures.log"; }   # PATH 'STATUS BYTES SECONDS APP-STATUS APP-CONNECT'
+t='[0-9]+ [0-9.]+'
+if [[ "$redirect" != *'access_log off;'*'error_log /dev/null emerg;'* ]] || ! site_failures '' "$redirect" \
+  || grep -qF -- "$value" "$tmp/nginx-failures.log" \
+  || ! failed_as away "502 $t (502|-) -" || ! failed_as refused "502 $t 502 -" || ! failed_as slow "504 $t 504 [0-9.]+" \
+  || ! failed_as closed "502 $t 502 [0-9.]+" || ! failed_as limited "503 $t - -" || ! failed_as large "413 $t - -" \
+  || ! failed_as late "408 $t - -" || ! failed_as kept "500 $t - -"; then
+  echo "check-prod-compose: self-test: a failed request stands in a log with more than its path, or not in the access log" >&2; exit 1
+fi
+site_failures '/^    error_log /d;' '' || exit 1
+for p in away refused slow closed limited large late kept redirected; do
+  [[ $p == late ]] && continue   # nginx tells a slow body at the info level only
+  grep -qF -- "/$p/reset%3Ft=$value" "$tmp/nginx-failures.log" \
+    || { echo "check-prod-compose: self-test: without the log settings, /$p should stand whole in a log; the test above shows nothing" >&2; exit 1; }
+done
 fi

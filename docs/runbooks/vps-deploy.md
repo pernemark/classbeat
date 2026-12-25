@@ -640,6 +640,25 @@ the server's own address. It does not look at any firewall. The hop from swag to
    sent once. Do not use swag's `proxy.conf` for this site: it appends to the visitor's
    `X-Forwarded-For` instead of replacing it (the app would still pick swag's entry, but the sample
    does not depend on that).
+   **The HTTP to HTTPS redirect (#1672).** It is swag's own server on port 80, for every site, and it
+   writes each address whole, query and all, into swag's logs before it redirects. As swag ships it
+   (`/config/nginx/site-confs/default.conf`, read 2026-12), that server names no log of its own. Look
+   at the file on your server: in the `server` that has `listen 80`, above its `location / {`, put
+
+   ```nginx
+   # the HTTP to HTTPS redirect: no log, each line would hold the whole address
+   access_log off;
+   error_log /dev/null emerg;
+   ```
+
+   and take out any other `access_log` or `error_log` of that server. If your port 80 is answered by
+   something else (a server you wrote, another proxy), the same two settings belong there. The check of
+   step 5 reads only the classbeat file, so test this one by hand once swag is reloaded:
+
+   ```bash
+   curl -s -o /dev/null "http://classbeat.pernemark.se/reset%3Fx=redirect-check"
+   docker exec swag grep -rlF redirect-check /config/log/nginx     # must print nothing
+   ```
 4. `docker exec swag nginx -t && docker exec swag nginx -s reload`.
 5. Check the file as installed, not only the sample: section 9 runs `check-prod-compose.sh` with
    `PROD_CHECK_SWAG_CONF` set to the path of the copy in swag's volume (for example
@@ -650,6 +669,16 @@ the server's own address. It does not look at any firewall. The hop from swag to
    server block, any `proxy_set_header` or `add_header` in a location (it would replace every
    inherited one), a second server block and the other lines the app relies on, then runs `nginx -t`
    on it.
+
+   The log settings pass only as the sample has them (#1672): the one `map`, one `log_format`, one
+   `access_log` and one `error_log`, each with its fixed name and in its place; `$classbeat_path` in the
+   `map` and the `log_format` and nowhere else; no capture with a name and no `set` from a variable.
+   Every other directive must be one the check knows: those of the sample, and nginx's settings for TLS,
+   limits, access, compression, timeouts and the proxy. For one it does not know it gives the line
+   number. It finds honest mistakes; it is no proof against a file written to pass it.
+
+   What is yours to change: `server_name`, the name or address and the port of the app, the Cloudflare
+   lines (both or neither), headers of your own at server level and the settings just named.
 6. **Access-log retention: 30 days (required; the privacy notice at `/privacy` says so).** The log
    holds each visitor's IP address, and the sample sets no retention itself. The release ships the
    rule (`swag-classbeat-logrotate.conf`: `daily`, `rotate 29`, `maxage 30`; the current file holds
@@ -692,11 +721,12 @@ the proxy network, resolved per request so swag starts while classbeat is down);
 stream `GET /api/jobs/{id}/events` unbuffered, uncompressed, with a 900 s read timeout (the stream
 lives 600 s and writes every 15 s; the app also sends `X-Accel-Buffering: no`);
 `client_max_body_size 1m` (section 10); the forwarded headers of section 6; an access log of method,
-path, status and size, **without the query string** (OAuth codes) and without cookies, the path
+path, status, size and times, **without the query string** (OAuth codes) and without cookies, the path
 written up to the first character that no address of the app has (the `map` at the top of the file;
-#1648); HSTS
+#1648); no error log (nginx writes the whole request line there, at every level, and has no format for
+it; #1672, and section 10 says where to look instead); HSTS
 `max-age=31536000` without `includeSubDomains` or `preload` (adding either later is deliberate: they
-cannot be undone quickly). HTTP to HTTPS redirects are swag's default server. No location sets a
+cannot be undone quickly). HTTP to HTTPS redirects are swag's default server (step 3). No location sets a
 `proxy_set_header` or `add_header` of its own (that would silently drop the server-level ones);
 the check script refuses one.
 
@@ -838,6 +868,9 @@ docker compose exec web python -m classbeat admin grant you@example.test
       device), never `6.6.6.6`, never swag's `172.29.90.10`, never a Cloudflare address.
 - [ ] swag's `/config/log/nginx/classbeat.access.log` lines show no query string and no cookie:
       `curl -s -o /dev/null 'https://classbeat.pernemark.se/reset%3Fcheck=1'` is logged as `GET /reset`.
+- [ ] No address stands whole in any of swag's logs, over http either (section 7, step 3):
+      `curl -s -o /dev/null 'http://classbeat.pernemark.se/reset%3Fx=redirect-check'`, then
+      `docker exec swag grep -rlF redirect-check /config/log/nginx` prints nothing.
 - [ ] The access-log rotation of section 7 step 6 is installed and scheduled (30 days at most), so the privacy notice is true.
 - [ ] Run an external header/TLS check of the domain (for example SSL Labs, securityheaders.com).
 - [ ] Language-prefixed pages (ADR 0027): `curl -s https://<host>/sv/privacy | grep -E 'lang="sv"|canonical|hreflang'`
@@ -880,8 +913,40 @@ one line per address every 10 seconds, with the number it skipped), so a flood t
 - `log line not written, from file:line` on standard error means the log itself could not be written
   (a full disk, a closed pipe).
 
-swag's own **error** log is nginx's, and nginx always writes the whole request line there when
-the app cannot be reached. Treat `/config/log/nginx/error.log` as secret: do not copy it into an issue.
+### When a request failed in swag
+
+swag's log for this site is `/config/log/nginx/classbeat.access.log`. It has a line for every request,
+the failed ones too, and there is no error log for the site on purpose (section 7). A line ends in
+`status bytes seconds app-status app-connect-seconds`; the last two are `-` when the app was not
+reached:
+
+| Status | App's status, connect | What happened | Where to look |
+|---|---|---|---|
+| 502 | `-` or 502, `-` | the app is not found (`-`) or nothing listens (502) | `docker compose ps`; `docker compose logs --tail 50 web`; the network (section 6) |
+| 502 | 502, a time | the app closed the connection without an answer | `docker compose logs --tail 200 web` at that time; a restart in `docker compose ps` |
+| 504 | 504, a time | the app took the request and did not answer in 60 s (the event stream: 900 s) | `docker compose logs web`; `docker stats --no-stream` |
+| 504 | 504, `-` | the app's host does not answer (a firewall, a wrong address) | the address in the site file; the network (section 6) |
+| 413 | `-`, `-` | the body is over the 1 MB of this file (above) | nothing is wrong unless you raised a limit of the app |
+| 408 | `-`, `-` | the visitor's side sent the body too slowly (10 s) | nothing to repair here |
+| 499 | any | the visitor went away before the answer | a run of them: the app is slow, as 504 |
+| 503 | `-`, `-` | a limit you added yourself (`limit_req`, `limit_conn`) | that limit |
+| 500 | `-`, `-` | swag could not do its part, mostly a full disk | `docker exec swag df -h /config /tmp` |
+| any | the same number, a time | the app's own answer | `docker compose logs web`: its line has the path and the reason |
+
+To ask the app from where swag stands, without the site file between them (`classbeat-web:8000`, or the
+address your file has):
+
+```bash
+docker exec swag curl -sS -o /dev/null -w '%{http_code}\n' --max-time 10 http://classbeat-web:8000/api/health
+docker exec swag nginx -t                          # the configuration itself
+```
+
+`curl` says in words what nginx would have written: not resolved, refused, timed out. An error log for
+this site, even for an hour, would hold visitors' whole addresses; the check refuses one.
+
+swag's other logs are not under this rule: `/config/log/nginx/error.log` and `access.log` hold whole
+request lines of your other sites and, before the release that carries #1672, of this one. Treat them
+as secret: do not copy them into an issue.
 
 ## 11. Update
 
@@ -954,11 +1019,52 @@ docker compose pull                               # then append the new digests 
 docker compose up -d --wait
 ```
 
-**From the release that carries #1648** the swag sample cuts the path in its access log, and
-`./check-prod-compose.sh` refuses a site file (`PROD_CHECK_SWAG_CONF`) without it. Copy the new sample
-over the file in swag's volume, put your own `server_name` back in, run the check with
-`PROD_CHECK_SWAG_CONF` (section 7, step 5), then `docker exec swag nginx -t && docker exec swag nginx -s reload`.
-The release alone does not change a running swag. The app's log also has a new shape for errors
+**From the releases that carry #1648 and #1672** the swag sample cuts the path in its access log and
+writes no error log, and `./check-prod-compose.sh` refuses a site file (`PROD_CHECK_SWAG_CONF`) that
+does not. The release alone does not change a running swag. Make the new file next to the old one, and
+keep the old one until the check passes:
+
+1. `cp swag-classbeat.subdomain.conf site-new.conf` in `/opt/classbeat`, and compare it with the file in
+   use: `diff -u /opt/swag/config/nginx/proxy-confs/classbeat.subdomain.conf site-new.conf` (your path).
+2. Carry over into `site-new.conf` the lines that are yours, and nothing else:
+   - `server_name`, if it is not the sample's;
+   - the address of the app: `set $upstream_classbeat ...;` and the port in **both** `proxy_pass` lines
+     (sections 6b and 6c), and `resolver` if you set one;
+   - the Cloudflare lines (section 8): with DNS only, delete `include /config/nginx/cf_real-ip.conf;`
+     and `real_ip_header CF-Connecting-IP;` again;
+   - headers: a header of the sample that you deleted because swag's `ssl.conf` sends it, and an
+     `add_header` of your own at server level;
+   - limits, timeouts, TLS and access lines you added (`limit_req`, `allow`, `auth_basic` and the like).
+
+   Not the old `map`, `log_format`, `access_log` or `error_log`: those are the new sample's.
+3. `PROD_CHECK_SWAG_CONF=/opt/classbeat/site-new.conf ./check-prod-compose.sh`. If it refuses the file,
+   swag still runs the old one: repair `site-new.conf` and run it again.
+4. Once it passes, keep the old file outside swag's folder and put the new one in place:
+
+   ```bash
+   cp /opt/swag/config/nginx/proxy-confs/classbeat.subdomain.conf site-old.conf     # not in proxy-confs: swag loads every *.subdomain.conf there
+   cp site-new.conf /opt/swag/config/nginx/proxy-confs/classbeat.subdomain.conf
+   docker exec swag nginx -t && docker exec swag nginx -s reload
+   ```
+
+   If `nginx -t` fails, copy `site-old.conf` back. Delete it once the site answers.
+5. The redirect on port 80 is another file: section 7, step 3.
+6. **Logs from before the update** hold whole addresses: swag's `error.log` and `access.log`,
+   `classbeat.access.log`, and their rotated copies. Links in them that have not been used or run out
+   may still work, so treat them as secret until they are gone. Nothing deletes them for you, and
+   `error.log` and `access.log` hold your other sites' lines too, so decide first whether you need those.
+   Then empty the current files and delete the rotated ones:
+
+   ```bash
+   docker exec swag sh -c 'cd /config/log/nginx && ls -l'                          # look first
+   docker exec swag sh -c 'cd /config/log/nginx && for f in error.log access.log classbeat.access.log; do [ ! -f "$f" ] || : > "$f"; rm -f "$f".* "$f"-*; done'
+   ```
+
+   Copies elsewhere (a backup of swag's volume, a log collector, an excerpt you saved) need the same.
+   The app's own old lines go with its containers: `docker compose up` replaces them, and
+   `docker compose logs` then starts anew.
+
+The app's log also has a new shape for errors
 (section 10, "Reading the app's log"): change any alert that searches for an error's text.
 
 Your own `compose.bridge.yaml` (`proton-bridge-smtp.md`) is not a release asset and is never touched.

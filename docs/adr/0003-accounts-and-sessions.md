@@ -1401,8 +1401,50 @@ arguments are addresses, headers and errors.
 **Consequences.** A message of a library is not in the log; its place is, and the source is pinned by
 the lockfile. `python -m classbeat` commands follow the rule for errors too. The `migrate`
 container is Alembic's own output: its settings follow the rule, the text of a failing migration is
-Postgres's. nginx's error log cannot be given a format and still holds the request line. Lines
+Postgres's. nginx's error log cannot be given a format and still holds the request line (closed by
+the amendment of 2026-12-25). Lines
 written before this release stay as they are until they are rotated away.
 Tests: `backend/tests/test_log_rule.py` (web and worker run as the image runs them, with marked values
 in every kind of request and error), `test_log_policies.py`, `test_operator_words.py`, and the site
 part of `scripts/check-prod-compose.sh`, which also serves requests with the sample in nginx.
+
+## Amendment 2026-12-25: the web server's error log, the migrations and the guard (#1672)
+
+**Context.** The rule of 2026-12-24 left three places out: nginx's error log, what the `migrate`
+container prints when it cannot connect, and what the guard test for our own log calls could see.
+
+**Decision.**
+
+- **nginx's error log.** The shipped site file has `error_log /dev/null emerg;`. nginx writes the
+  request line into that log as part of any message about a request, from `error` for an app that is
+  away to `crit` for a full disk, and offers no format, so no level keeps the rule. The access log ends
+  with the app's status and connect time, which tell the cases apart, and the runbook (section 10) has
+  the table and the commands to ask further.
+- **The redirect on port 80** is swag's own server and not in our file (which stays exactly one server
+  block), so the runbook has the step: no access log and no error log there (section 7, step 3).
+- **The site check** goes from what is refused to what is allowed: the directives the sample has and
+  nginx settings known to write no log. The path value is set in the `map` and read in the one
+  `log_format`, both log files have one fixed name, no capture has a name, and `set` gives only a fixed
+  text. It stays a lint for honest mistakes, not a boundary against its own operator.
+- **The migrations** connect through `db/migrations_connect.py`: a failed connection is a kind of error,
+  a reason in fixed words and the setting's name. The driver's text is not printed, nor chained.
+  `DATABASE_URL` with an `@` in its host or database name is refused by rule, with how to write it.
+- **Our own log calls.** `tests/log_scan.py` reads every call and refuses an error's text however it is
+  written. `OperatorWords` takes a `LiteralString`, so pyright refuses a text built from a value; a
+  value enters only through a function of `operator_words.py` that fixes its kind.
+  `log_line_policy.plain_value` applies the same by kind when a line is written.
+
+**Alternatives.** *`error_log ... crit` (or higher):* rejected, a full disk is `crit` and the next
+version may move a message. *A filter on the error log* (a pipe, syslog): rejected, one more program that
+must know every message. *Our own server on port 80 in the site file:* rejected, it would weaken
+"exactly one server block" and clash with swag's default server. *Allow a value in an operator message by
+its variable's name:* rejected, a name says nothing about what the variable holds.
+
+**Consequences.** An operator who wants nginx's own words about a request has to ask the app from swag
+(`curl`, `nginx -t`) instead. A directive the check does not know is refused with its line number until
+it is looked at and added. What a failing migration prints about its SQL is still Postgres's text. Logs
+from before the update keep what they hold until they are emptied (runbook, section 11).
+Tests: `test_log_policies.py`, `test_operator_words.py`, `test_migrations_connect.py`, and the site part
+of `scripts/check-prod-compose.sh`: one refused file per way to differ, an owner's sound files accepted,
+and every way a request can fail served by nginx with the sample, and once without its log lines to
+show that the test can fail.

@@ -17,6 +17,7 @@ sfail() { echo "check-prod-compose: $site_label: $*" >&2; return 1; }
 #   D<TAB>ctx<TAB>name<TAB>arg...   a directive (ctx: empty, server, server/location)
 #   B<TAB>ctx<TAB>name<TAB>arg...   a block opens (`map`, or `server` and then `location` inside it)
 #   E<TAB>ctx                       a block closed (ctx: where we are now)
+#   L<TAB>line                      the line on which the next D or B starts
 #   ERR<TAB>message                 not readable (exit 1)
 # Tokens as nginx reads them: whitespace separates; `#` starts a comment only at the start of a token;
 # '...' and "..." quote (so `;` `{` `#` inside are text) and must be followed by a delimiter; a
@@ -26,11 +27,12 @@ sfail() { echo "check-prod-compose: $site_label: $*" >&2; return 1; }
 # shellcheck disable=SC2016  # awk's $ variables, not shell ones
 site_directives() {
   timeout 30 awk '
-    function err(m,   t, ln) { t = substr(s, 1, i); ln = gsub(/\n/, "", t) + 1; print "ERR\tline " ln ": " m; failed = 1; exit 1 }
+    function lineof(at,   t) { t = substr(s, 1, at); return gsub(/\n/, "", t) + 1 }
+    function err(m) { print "ERR\tline " lineof(i) ": " m; failed = 1; exit 1 }
     function emit(kind,   line, k) {
       line = kind "\t" ctx
       for (k = 1; k <= nt; k++) line = line "\t" tk[k]
-      print line; nt = 0
+      print "L\t" lineof(from); print line; nt = 0
     }
     function esc(d) { return (d == "\"" || d == "\047" || d == "\\") ? d : "\\" d }
     { s = s $0 "\n" }
@@ -55,7 +57,7 @@ site_directives() {
           if (depth == 0) err("unexpected }")
           depth--; ctx = (depth == 0 ? "" : "server"); print "E\t" ctx; i++; continue
         }
-        tok = ""
+        tok = ""; if (nt == 0) from = i
         if (c == "\"" || c == "\047") {
           q = c; i++; closed = 0
           while (i <= n) {
@@ -98,11 +100,33 @@ site_verdict() {
       n = split("remote_addr time_local time_iso8601 msec request_method classbeat_path status body_bytes_sent bytes_sent request_length request_time upstream_status upstream_connect_time upstream_header_time upstream_response_time ssl_protocol ssl_cipher server_name server_port connection connection_requests", names, " ")
       for (k = 1; k <= n; k++) logged[names[k]] = 1
       logrule = "the access log names a request only by $classbeat_path, the path the map of the sample cuts (#1648)"
+      errrule = "nginx names the whole request line in an error log, at every level, and takes no format for it (#1672)"
+      # What a site file may hold (#1672): a directive that is not here may write a log, set a
+      # variable or do something these rules have not looked at. Extend it with care.
+      n = split("log_format limit_req_zone limit_conn_zone server_names_hash_bucket_size proxy_headers_hash_max_size proxy_headers_hash_bucket_size", names, " ")
+      for (k = 1; k <= n; k++) attop[names[k]] = 1
+      names[1] = "listen server_name include access_log error_log server_tokens set return rewrite error_page default_type root alias index try_files internal expires etag add_header http2 http3 quic_retry"
+      names[2] = "allow deny satisfy auth_basic auth_basic_user_file limit_req limit_req_status limit_conn limit_conn_status limit_rate limit_rate_after resolver resolver_timeout real_ip_header real_ip_recursive set_real_ip_from"
+      names[3] = "client_max_body_size client_header_timeout client_body_timeout client_header_buffer_size client_body_buffer_size large_client_header_buffers send_timeout keepalive_timeout keepalive_requests keepalive_time keepalive_disable reset_timedout_connection tcp_nodelay tcp_nopush sendfile"
+      names[4] = "ignore_invalid_headers underscores_in_headers merge_slashes absolute_redirect port_in_redirect server_name_in_redirect gzip gzip_types gzip_vary gzip_proxied gzip_comp_level gzip_min_length gzip_disable gzip_buffers gzip_http_version"
+      names[5] = "ssl_certificate ssl_certificate_key ssl_trusted_certificate ssl_client_certificate ssl_verify_client ssl_verify_depth ssl_protocols ssl_ciphers ssl_conf_command ssl_prefer_server_ciphers ssl_ecdh_curve ssl_dhparam ssl_session_cache ssl_session_timeout ssl_session_tickets ssl_session_ticket_key ssl_stapling ssl_stapling_verify ssl_early_data ssl_buffer_size"
+      names[6] = "proxy_pass proxy_http_version proxy_set_header proxy_pass_request_headers proxy_pass_request_body proxy_connect_timeout proxy_read_timeout proxy_send_timeout proxy_buffering proxy_request_buffering proxy_buffers proxy_buffer_size proxy_busy_buffers_size proxy_max_temp_file_size proxy_cache proxy_redirect proxy_cookie_path proxy_cookie_domain proxy_cookie_flags"
+      names[7] = "proxy_next_upstream proxy_next_upstream_tries proxy_next_upstream_timeout proxy_socket_keepalive proxy_intercept_errors proxy_hide_header proxy_ignore_client_abort proxy_ssl_server_name proxy_ssl_name proxy_ssl_verify proxy_ssl_verify_depth proxy_ssl_trusted_certificate proxy_ssl_protocols more_clear_headers more_set_headers"
+      for (j = 1; j <= 7; j++) { n = split(names[j], known, " "); for (k = 1; k <= n; k++) inserver[known[k]] = 1 }
+    }
+    # A capture with a name sets a variable of that name. The text is what the regex library reads.
+    function named(t) {
+      gsub(/\\./, "", t)
+      while (match(t, /\(\?/)) { t = substr(t, RSTART + 2); if (t !~ /^([:=!]|<[=!]|i[:)])/) return 1 }
+      return 0
     }
     function bad(m) { print m; nbad++ }
     function fin() { if (inloc) { if (sse && !buf) bad("the SSE location needs proxy_buffering off"); if (sse && !rt) bad("the SSE location needs proxy_read_timeout of at least 900s") } inloc = 0 }
+    $1 == "L" { at = $2; next }
     { kind = $1; ctx = $2; name = $3; a1 = tolower($4); args = ""
       for (k = 4; k <= NF; k++) args = args (k > 4 ? " " : "") $k }
+    kind != "E" && ctx != "map" && named(args) { bad("line " at ": a capture with a name, which sets a variable: " logrule) }
+    kind != "E" && ctx != "map" && name != "map" && name != "log_format" && tolower(args) ~ /classbeat_(path|plain)/ { bad("line " at ": $classbeat_path is set by the map and used by the log_format, and nowhere else: " logrule) }
     kind == "B" {
       if (name == "server") nserver++
       else if (name == "map") { nmap++; if (NF != 5 || $4 != "$request_uri" || $5 != "$classbeat_path") bad("one map only, of $request_uri to $classbeat_path: " logrule) }
@@ -111,26 +135,25 @@ site_verdict() {
     }
     kind == "E" { fin(); next }
     kind != "D" { next }
+    ctx != "map" && !((ctx == "" && name in attop) || (ctx != "" && name in inserver)) { bad("line " at ": a directive the check does not know: a site file holds only what the sample has and settings known to write no log (#1672)") }
     ctx == "map" {
       if (name == "default" && NF == 4 && $4 == "other") mapdefault++
       else if (name == "~^(?<classbeat_plain>/[A-Za-z0-9/._-]*)" && NF == 4 && $4 == "$classbeat_plain") mapcut++
       else bad("another entry in the map of $classbeat_path: " logrule)
       next
     }
-    name == "set" && a1 == "$classbeat_path" { bad("$classbeat_path is set again: " logrule) }
+    name == "set" && (NF != 5 || (substr(a1, 2) in logged) || index($5, "$")) { bad("line " at ": set gives a fixed text to a variable of its own, never one of the access log: " logrule) }
     name == "log_format" {
-      if (ctx != "") bad("log_format belongs at the top of the file")
-      formats[$4] = 1; rest = args
+      nformat++; if (ctx != "" || $4 != "classbeat_noquery") badformat = 1
+      rest = args
       while (match(rest, /\$[A-Za-z0-9_]+/)) {
         if (!(substr(rest, RSTART + 1, RLENGTH - 1) in logged)) badlog = 1
         rest = substr(rest, RSTART + RLENGTH)
       }
     }
-    name == "access_log" && a1 != "off" {
-      if (ctx == "server") nlog++
-      if (!($5 in formats)) bad("access_log uses a log_format of this file, defined above it (any other holds the whole request line): " logrule)
-    }
-    name == "access_log" && a1 == "off" && ctx == "server" { nlog++ }
+    name == "access_log" { nlog++; if (ctx != "server" || NF != 5 || $4 != "/config/log/nginx/classbeat.access.log" || $5 != "classbeat_noquery") badaccess = 1 }
+    name == "error_log" { nerr++; if (ctx != "server" || NF != 5 || $4 != "/dev/null" || $5 != "emerg") baderr = 1 }
+    name == "proxy_cache" && args != "off" { bad("proxy_cache off only: a cache keeps the address of a request on disk") }
     index(args, "proxy_add_x_forwarded_for") { bad("never append to a visitor X-Forwarded-For (no proxy_add_x_forwarded_for)") }
     name == "proxy_set_header" {
       if (ctx == "server/location") bad("a location sets proxy_set_header (it replaces every inherited one, X-Forwarded-For included): set none there")
@@ -175,7 +198,9 @@ site_verdict() {
     END {
       if (nmap != 1 || mapdefault != 1 || mapcut != 1) bad("exactly the map of the sample: " logrule)
       if (badlog) bad("log_format holds a variable that can carry a query, a header or a cookie: " logrule)
-      if (!nlog) bad("access_log in the server (the inherited one holds the whole request line): " logrule)
+      if (nformat != 1 || badformat) bad("exactly one log_format, classbeat_noquery, at the top of the file: " logrule)
+      if (nlog != 1 || badaccess) bad("exactly one access_log, in the server: access_log /config/log/nginx/classbeat.access.log classbeat_noquery; (an inherited one holds the whole request line): " logrule)
+      if (nerr != 1 || baderr) bad("exactly one error_log, in the server: error_log /dev/null emerg; " errrule)
       if (nserver != 1) bad("exactly one server block (found " nserver + 0 ")")
       if (nxff != 1) bad("exactly one proxy_set_header X-Forwarded-For (found " nxff + 0 ")")
       else if (badxff) bad("X-Forwarded-For must be overwritten with $remote_addr, once, in the server and in no location")
@@ -252,7 +277,7 @@ nginx_site_t() {   # nginx_site_t FILE
   mkdir -p "$tmp/nginx"
   printf 'ssl_certificate /tmp/cert.pem;\nssl_certificate_key /tmp/key.pem;\n' > "$tmp/nginx/ssl.conf"
   printf 'set_real_ip_from 173.245.48.0/20;\n' > "$tmp/nginx/cf_real-ip.conf"
-  printf 'events {}\nhttp {\n  resolver 127.0.0.11;\n  resolver_timeout 1s;\n  include /config/nginx/proxy-confs/classbeat.subdomain.conf;\n}\n' > "$tmp/nginx/nginx.conf"
+  printf 'error_log /config/log/nginx/error.log;\nevents {}\nhttp {\n  resolver 127.0.0.11;\n  resolver_timeout 1s;\n  access_log /config/log/nginx/access.log;\n  include /config/nginx/proxy-confs/classbeat.subdomain.conf;\n}\n' > "$tmp/nginx/nginx.conf"
   cp "$1" "$tmp/nginx/site.conf" || { sfail "cannot copy it (readable by this user?)"; return 1; }
   nginx_t() { nginx_site_run 'nginx -t -q -c /check/nginx.conf' >"$tmp/nginx.log" 2>&1; }
   if ! nginx_t; then
