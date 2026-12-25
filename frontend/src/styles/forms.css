@@ -6,7 +6,7 @@
   }
 
   a {
-    color: var(--cb-brand);
+    color: var(--cb-link);
   }
 }
 
@@ -136,10 +136,10 @@
   min-height: var(--cb-target);
   margin: 0 var(--cb-space-2) var(--cb-space-2) 0;
   padding: var(--cb-space-2) var(--cb-space-5);
-  border: 1px solid var(--cb-brand);
+  border: 1px solid var(--cb-action-solid);
   border-radius: var(--cb-radius-full);
-  background: var(--cb-brand);
-  color: var(--cb-on-brand);
+  background: var(--cb-action-solid);
+  color: var(--cb-on-action-solid);
   font: inherit;
   font-weight: var(--cb-weight-medium);
   text-decoration: none;
@@ -153,14 +153,15 @@
 
 .button--secondary {
   background: transparent;
-  color: var(--cb-brand);
+  border-color: var(--cb-action-outline);
+  color: var(--cb-action-outline);
 }
 
 .button--link {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cb-brand);
+  color: var(--cb-link);
   text-decoration: underline;
 }
 

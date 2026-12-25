@@ -75,6 +75,70 @@
   --cb-stage-text: #eceef2;
   --cb-stage-muted: #a3a8b5;
 
+  /* Jobs (#1658). Components and stylesheets name these, never the heat line, the glow, the brand
+     colour or the stage above, so that the look is changed here alone. They are declared once: each
+     is a var() on this element, so the light theme's values reach them. */
+
+  /* 1. Action: the primary button, and the solid button (account forms, send, the cookie notice). */
+  --cb-action: var(--cb-heat);
+  --cb-on-action: var(--cb-on-heat);
+  --cb-action-lift: var(--cb-glow);
+  --cb-action-solid: var(--cb-brand);
+  --cb-on-action-solid: var(--cb-on-brand);
+  --cb-on-danger: var(--cb-on-brand);
+  /* 2. Outlined action: the text and edge of the outlined buttons, and Home's framed one. */
+  --cb-action-outline: var(--cb-brand);
+  --cb-action-frame: var(--cb-heat);
+  /* 3. Selected: a checked tile, chip, switch or box, and the revision being read. */
+  --cb-selected: var(--cb-brand);
+  --cb-on-selected: var(--cb-on-brand);
+  /* 4. Current plan: its frame and its badge. */
+  --cb-plan: var(--cb-heat);
+  --cb-on-plan: var(--cb-on-heat);
+  --cb-plan-lift: var(--cb-glow);
+  /* 5. Progress: a plain bar, and a meter (plan use, countdown, playback, loading). */
+  --cb-progress: var(--cb-brand);
+  --cb-progress-lift: var(--cb-glow);
+  --cb-meter: var(--cb-heat);
+  --cb-meter-from: var(--cb-heat-from);
+  --cb-meter-mid: var(--cb-heat-mid);
+  --cb-meter-to: var(--cb-heat-to);
+  /* 6. Focus ring, and the lift of the brief box while it has focus. */
+  --cb-focus: var(--cb-brand);
+  --cb-focus-lift: var(--cb-glow);
+  /* 7. Link. */
+  --cb-link: var(--cb-brand);
+  /* 8. Edge of a control: the brief box's frame, and a tile under the pointer. */
+  --cb-edge: var(--cb-heat);
+  --cb-edge-hover: var(--cb-brand);
+  /* 9. Active tab: its underline is --cb-tab-mark above; this is the tab bar's active label. */
+  --cb-tab-text: var(--cb-brand);
+  /* 10. The user's own message. */
+  --cb-own: var(--cb-brand);
+  --cb-on-own: var(--cb-on-brand);
+  /* 11. Mark: a hero card's top line, the avatar ring, the QR frame, a lead icon, and the logo. */
+  --cb-mark: var(--cb-heat);
+  --cb-on-mark: var(--cb-on-heat);
+  --cb-mark-lift: var(--cb-glow);
+  --cb-logo: var(--cb-heat);
+  /* 12. Highlight: step numbers, a pinned or waiting item, an answer, a card's light, the flywheel. */
+  --cb-highlight: var(--cb-brand);
+  --cb-on-highlight: var(--cb-on-brand);
+  --cb-highlight-lift: var(--cb-glow);
+  /* 13. The ride's drawing: ground, grid, ink (marks, outlines), labels, sketch bars, and the
+     placeholder that lies on the page. */
+  --cb-ride-ground: var(--cb-stage);
+  --cb-ride-grid: var(--cb-stage-grid);
+  --cb-ride-ink: var(--cb-stage-text);
+  --cb-ride-label: var(--cb-stage-muted);
+  --cb-ride-bar: var(--cb-stage-muted);
+  --cb-ride-ghost: var(--cb-brand);
+  /* 14. Dark panel that is not a ride: the MOWL QR code's. */
+  --cb-panel: var(--cb-stage);
+  --cb-panel-ink: var(--cb-stage-text);
+  --cb-panel-label: var(--cb-stage-muted);
+  --cb-panel-track: var(--cb-stage-grid);
+
   /* Spacing */
   --cb-space-1: 0.25rem;
   --cb-space-2: 0.5rem;

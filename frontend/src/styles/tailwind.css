@@ -16,13 +16,36 @@
   --color-line: var(--cb-line);
   --color-text: var(--cb-text);
   --color-muted: var(--cb-muted);
-  --color-brand: var(--cb-brand);
-  --color-on-brand: var(--cb-on-brand);
-  --color-on-heat: var(--cb-on-heat);
-  --color-heat-from: var(--cb-heat-from);
-  --color-heat-mid: var(--cb-heat-mid);
-  --color-heat-to: var(--cb-heat-to);
+  --color-on-action: var(--cb-on-action);
+  --color-action-solid: var(--cb-action-solid);
+  --color-on-action-solid: var(--cb-on-action-solid);
+  --color-on-danger: var(--cb-on-danger);
+  --color-action-outline: var(--cb-action-outline);
+  --color-selected: var(--cb-selected);
+  --color-on-selected: var(--cb-on-selected);
+  --color-on-plan: var(--cb-on-plan);
+  --color-progress: var(--cb-progress);
+  --color-meter-to: var(--cb-meter-to);
+  --color-focus: var(--cb-focus);
+  --color-link: var(--cb-link);
+  --color-edge-hover: var(--cb-edge-hover);
   --color-tab-mark: var(--cb-tab-mark);
+  --color-tab-text: var(--cb-tab-text);
+  --color-own: var(--cb-own);
+  --color-on-own: var(--cb-on-own);
+  --color-on-mark: var(--cb-on-mark);
+  --color-highlight: var(--cb-highlight);
+  --color-on-highlight: var(--cb-on-highlight);
+  --color-ride-ground: var(--cb-ride-ground);
+  --color-ride-grid: var(--cb-ride-grid);
+  --color-ride-ink: var(--cb-ride-ink);
+  --color-ride-label: var(--cb-ride-label);
+  --color-ride-bar: var(--cb-ride-bar);
+  --color-ride-ghost: var(--cb-ride-ghost);
+  --color-panel: var(--cb-panel);
+  --color-panel-ink: var(--cb-panel-ink);
+  --color-panel-label: var(--cb-panel-label);
+  --color-panel-track: var(--cb-panel-track);
   --color-ok: var(--cb-ok);
   --color-ok-soft: var(--cb-ok-soft);
   --color-warn: var(--cb-warn);
@@ -42,10 +65,6 @@
   --color-google-text: var(--cb-google-text);
   --color-microsoft-bg: var(--cb-microsoft-bg);
   --color-microsoft-text: var(--cb-microsoft-text);
-  --color-stage: var(--cb-stage);
-  --color-stage-grid: var(--cb-stage-grid);
-  --color-stage-text: var(--cb-stage-text);
-  --color-stage-muted: var(--cb-stage-muted);
   --font-sans: var(--cb-font-sans);
   --font-display: var(--cb-font-display);
   --font-mono: var(--cb-font-mono);
@@ -56,20 +75,46 @@
   --radius-md: var(--cb-radius-md);
   --radius-lg: var(--cb-radius-lg);
   --radius-xl: var(--cb-radius-xl);
-  --shadow-glow: var(--cb-glow);
+  --shadow-lift-action: var(--cb-action-lift);
+  --shadow-lift-plan: var(--cb-plan-lift);
+  --shadow-lift-progress: var(--cb-progress-lift);
+  --shadow-lift-focus: var(--cb-focus-lift);
+  --shadow-lift-mark: var(--cb-mark-lift);
+  --shadow-lift-highlight: var(--cb-highlight-lift);
   --shadow-card: var(--cb-shadow);
   --radius-full: var(--cb-radius-full);
 }
 
-/* The heat gradient (ADR 0013 Afterburn): `bg-heat` paints it, `text-on-heat` is the text on it. */
-@utility bg-heat {
-  background-image: var(--cb-heat);
+/* Gradient paints of the jobs in tokens.css: `bg-<job>` paints it, `text-on-<job>` is the text on it. */
+@utility bg-action {
+  background-image: var(--cb-action);
 }
 
-/* A heat outline on a surface-filled box: give it a border width (`border-2`), `border-heat` paints the line. */
-@utility border-heat {
+@utility bg-plan {
+  background-image: var(--cb-plan);
+}
+
+@utility bg-meter {
+  background-image: var(--cb-meter);
+}
+
+@utility bg-edge {
+  background-image: var(--cb-edge);
+}
+
+@utility bg-mark {
+  background-image: var(--cb-mark);
+}
+
+/* A gradient outline on a surface-filled box: give it a border width (`border-2`), the utility paints the line. */
+@utility border-action-frame {
   border-color: transparent;
-  background: linear-gradient(var(--cb-surface), var(--cb-surface)) padding-box, var(--cb-heat) border-box;
+  background: linear-gradient(var(--cb-surface), var(--cb-surface)) padding-box, var(--cb-action-frame) border-box;
+}
+
+@utility border-plan {
+  border-color: transparent;
+  background: linear-gradient(var(--cb-surface), var(--cb-surface)) padding-box, var(--cb-plan) border-box;
 }
 
 /*

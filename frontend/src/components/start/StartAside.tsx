@@ -16,17 +16,17 @@ export function StartAside() {
   const t = useT()
   return (
     <aside className="flex min-w-0 flex-col gap-4">
-      <section className="flex flex-col gap-3 rounded-3xl bg-stage p-5 text-stage-text">
-        <h2 className="m-0 text-xs font-semibold uppercase tracking-[0.14em] text-stage-muted">{t('start.sketch.title')}</h2>
+      <section className="flex flex-col gap-3 rounded-3xl bg-ride-ground p-5 text-ride-ink">
+        <h2 className="m-0 text-xs font-semibold uppercase tracking-[0.14em] text-ride-label">{t('start.sketch.title')}</h2>
         <SketchBars profile={EXAMPLE} label={t('start.sketch.aria')} className="h-36 rounded-none" />
-        <p className="m-0 text-[0.8125rem] text-stage-muted">{t('start.sketch.note')}</p>
+        <p className="m-0 text-[0.8125rem] text-ride-label">{t('start.sketch.note')}</p>
       </section>
       <section className="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-5 shadow-card">
         <h2 className={EYEBROW}>{t('start.next.title')}</h2>
         <ol className="m-0 flex list-none flex-col gap-4 p-0">
           {STEPS.map((n) => (
             <li key={n} className="flex items-start gap-3.5">
-              <span aria-hidden="true" className="w-7 font-display text-[1.375rem] leading-none text-brand">
+              <span aria-hidden="true" className="w-7 font-display text-[1.375rem] leading-none text-highlight">
                 {n}
               </span>
               <span className="flex min-w-0 flex-col gap-0.5">

@@ -68,7 +68,7 @@ export function SegmentList({
                       {song.title} <span className="text-muted">· {song.artist}</span>
                     </span>
                     {source !== null ? (
-                      <span className={`break-words text-sm ${song.source?.kind === 'pinned' ? 'text-brand' : 'text-muted'}`}>
+                      <span className={`break-words text-sm ${song.source?.kind === 'pinned' ? 'text-highlight' : 'text-muted'}`}>
                         {source}
                       </span>
                     ) : null}

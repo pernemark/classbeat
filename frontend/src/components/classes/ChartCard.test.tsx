@@ -82,10 +82,10 @@ describe('ChartCard', () => {
   it('covers the plot with the stage’s own colours, opaque: no pulse to show the chart through', () => {
     show(true)
     const bars = ghost()!.querySelector('svg')!
-    expect(bars).toHaveClass('bg-stage', 'motion-safe:animate-none')
+    expect(bars).toHaveClass('bg-ride-ground', 'motion-safe:animate-none')
     expect(bars).not.toHaveClass('bg-raised', 'motion-safe:animate-pulse')
     const fills = new Set([...bars.querySelectorAll('rect')].map((r) => r.getAttribute('class')))
-    expect([...fills].sort()).toEqual(['fill-stage-grid', 'fill-stage-muted/40'])
+    expect([...fills].sort()).toEqual(['fill-ride-bar/40', 'fill-ride-grid'])
   })
 
   it('stays at rest while too little is in view, and plays when enough is', () => {

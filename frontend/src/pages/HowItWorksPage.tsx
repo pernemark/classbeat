@@ -23,7 +23,7 @@ export function HowItWorksPage() {
             <li key={step.id} className="fill-step flex gap-4">
               <span
                 aria-hidden="true"
-                className="fill-step__badge mt-4 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand font-display font-bold text-on-brand"
+                className="fill-step__badge mt-4 inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-highlight font-display font-bold text-on-highlight"
               >
                 {String(i + 1)}
               </span>

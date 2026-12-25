@@ -2,7 +2,7 @@ import { Minus, Plus } from 'lucide-react'
 import { useId } from 'react'
 
 const BUTTON =
-  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-text hover:bg-line disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+  'inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-text hover:bg-line disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 /**
  * The one stepper (ADR 0028 section 2): a number with − and + buttons. The number stays a real,
@@ -66,7 +66,7 @@ export function Stepper({
           onChange={(e) => {
             onChange(e.target.value)
           }}
-          className="min-h-11 w-16 rounded-md border border-line bg-raised text-center text-base text-text tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="min-h-11 w-16 rounded-md border border-line bg-raised text-center text-base text-text tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
         <button
           type="button"

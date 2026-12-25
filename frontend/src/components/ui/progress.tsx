@@ -11,7 +11,7 @@ export function Progress({ className, value, ...props }: ComponentProps<typeof P
       {...props}
     >
       <ProgressPrimitive.Indicator
-        className="h-full rounded-full bg-brand transition-[width] duration-150"
+        className="h-full rounded-full bg-progress transition-[width] duration-150"
         style={{ width: `${pct}%` }}
       />
     </ProgressPrimitive.Root>
