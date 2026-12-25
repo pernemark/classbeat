@@ -391,6 +391,15 @@ class credit.
   this order (we ask Spotify for private)." and **Approve and save**. After the save: **Update workout**.
 - **A "More" menu** holds Beat One, Send to player, the SwedeBeat section, versions and delete.
 - **Phone width:** the class first, and the message box sticky at the bottom.
+- *Amended 2026-12-24 (#1656, [ADR 0043](0043-the-ride-is-the-page.md) section 3): there is no approve bar in the
+  column. One button is the class's next step, in the bottom bar with the message box (below 1024 px) or in the
+  title line. **Approve and save** opens a sheet that lists the private MOWL workout and the public Spotify playlist
+  and what is not as asked; only the sheet's button approves, and only the list, hash and class revision it was
+  opened for. It waits from the press of Send until a read of
+  the messages that started after the answer says that none is pending; a send with no answer may be stored, and a read
+  that does not find it is no proof, so the user then chooses: send it again (the same id) or go on without it. After
+  every answer to an approval, a swap or a submit it waits until the class has been read again. Every wait that a
+  read must end offers that read. The rules of §7 and §8 are unchanged.*
 - *As built (2026-11-18, #1206): the reading window.* The workspace shows from the first second after
   Start, not when the reading lands. Until the class has a stored interpretation, `composer` in the class
   answer (`classes/composer_view.py`) is true only while the class's `interpret_request` job is **queued or

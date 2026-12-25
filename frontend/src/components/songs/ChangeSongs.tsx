@@ -119,7 +119,7 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
           </label>
           <textarea
             id="songs-request"
-            className="min-h-20 rounded-md border border-line bg-raised p-3 text-text"
+            className="font-sans min-h-20 rounded-md border border-line bg-raised p-3 text-text"
             maxLength={MAX_REQUEST}
             value={request}
             onChange={(e) => {

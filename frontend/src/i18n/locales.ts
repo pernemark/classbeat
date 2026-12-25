@@ -107,8 +107,20 @@ export function bestLocale(offered: readonly string[], account: string | null): 
 // The locale the formatters and `t` use. The provider sets it; plain functions (no hook) read it.
 let active: Locale = DEFAULT_LOCALE
 
+// While part of the page is English whatever the user's language (the admin area, ADR 0023 §10), so are
+// the texts, dates and numbers of code that is not a component.
+let englishHolds = 0
+
+/** Holds `getActiveLocale` at English until the returned function is called. Nothing is stored. */
+export function holdEnglish(): () => void {
+  englishHolds += 1
+  return () => {
+    englishHolds -= 1
+  }
+}
+
 export function getActiveLocale(): Locale {
-  return active
+  return englishHolds > 0 ? DEFAULT_LOCALE : active
 }
 
 export function setActiveLocale(locale: Locale): void {

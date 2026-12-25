@@ -1,4 +1,5 @@
 import type { CatalogueKey } from '../i18n/en'
+import type { AdminTextKey } from '../pages/admin/noAnswerTexts'
 
 /**
  * Every place in the page that changes something on the server, and what the user gets when no answer
@@ -14,7 +15,7 @@ import type { CatalogueKey } from '../i18n/en'
  *
  * What is still to do is in `PENDING`, by the issue that empties it.
  */
-export type WriteHandling = `unknown: ${CatalogueKey}` | `again: ${string}` | 'caller'
+export type WriteHandling = `unknown: ${CatalogueKey | AdminTextKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',
@@ -73,8 +74,14 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/auth/PasskeyReauth.tsx PasskeyReauth: reauthFinish': 'unknown: mfa.unknown.check',
   'components/auth/PasskeySignIn.tsx PasskeySignIn: usePasskeyAutofill': 'again: only a challenge is stored, and what the user picks goes through `useSignIn`',
   'components/auth/usePasskeyAutofill.ts usePasskeyAutofill: pickPasskey': 'caller',
+  // The message is stored once at most, under its own id. The panel keeps the text and reads the list again.
+  'components/classes/SteerPanel.tsx SteerPanel: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
   'components/classes/UncertainAttach.tsx UncertainAttach: useDecision': 'unknown: unknown.decision.lost',
   'components/classes/UncertainWrite.tsx Panel: useDecision': 'unknown: unknown.decision.lost',
+  // The approval waits until the instructor sends it again or goes on without it (`classStep_policy.ts`).
+  'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
+  // While the answer is late the step says that it is on its way, and the class is read again; this text is for a lost one.
+  'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useListActions': 'unknown: cw.step.lost',
   'components/jobs/Designing.tsx Designing: stopJob': 'unknown: unknown.write.lost',
   'components/jobs/JobEnded.tsx Ended: useDesignAgain': 'unknown: unknown.start',
   'components/jobs/JobEnded.tsx FailedUncertain: useDesignAgain': 'unknown: unknown.start',
@@ -131,6 +138,9 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/swedebeat/useNextStep.ts useNextStep: notNow': 'again: the server stores nothing',
   'components/swedebeat/useNextStep.ts useNextStep: overrideHandoff': 'unknown: unknown.write.lost',
   'components/swedebeat/useNextStep.ts useNextStep: startHandoff': 'unknown: unknown.start.check',
+  'hooks/composer/useListActions.ts useListActions: approveAndSave': 'unknown: cw.step.lost',
+  'hooks/composer/useListActions.ts useListActions: swapSong': 'unknown: cw.step.lost',
+  'hooks/composer/useSendMessage.ts useSendMessage: storePending': 'caller',
   'hooks/useDecision.ts useDecision: checkAgain': 'unknown: unknown.decision.lost',
   'hooks/useDecision.ts useDecision: doItAnyway': 'unknown: unknown.decision.lost',
   'pages/EmailChangePage.tsx EmailChangePage: confirmEmailChange': 'unknown: unknown.emailChange.unread',
@@ -146,7 +156,31 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'pages/SignUpConfirmPage.tsx SignUpConfirmPage: confirmSignUp': 'unknown: unknown.confirm',
   'pages/SignUpPage.tsx SignUpPage: signUp': 'unknown: unknown.signUp',
   'pages/UnsubscribePage.tsx UnsubscribePage: confirmUnsubscribe': 'unknown: unknown.unsubscribe',
+  'pages/admin/Abuse.tsx Abuse: disableUser': 'unknown: unknown.write.lost',
+  'pages/admin/Credits.tsx Credits: refundCredit': 'unknown: unknown.write.lost',
+  'pages/admin/DeleteUser.tsx DeleteUser: deleteUser': 'unknown: unknown.admin.deleteUser.lost',
+  'pages/admin/Grant.tsx Grant: grantEntitlement': 'unknown: unknown.admin.grant.lost',
+  'pages/admin/InviteCodes.tsx InviteCodes: createInvite': 'unknown: unknown.admin.invite.not.lost',
+  'pages/admin/InviteCodes.tsx InviteCodes: disableInvite': 'unknown: unknown.write.lost',
+  'pages/admin/InviteRequests.tsx InviteRequests: useApproval': 'unknown: unknown.admin.approve.not.lost',
+  'pages/admin/InviteRequests.tsx InviteRequests: useDecline': 'unknown: unknown.admin.declined.lost',
+  'pages/admin/Mail.tsx BrandingCard: clearMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/Mail.tsx BrandingCard: setMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/Mail.tsx Preview: sendTest': 'unknown: unknown.admin.testMail.lost',
+  'pages/admin/Mail.tsx Switches: setMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/ModelRouteCard.tsx ModelRouteCard: setModelRoute': 'unknown: unknown.write.lost',
+  'pages/admin/PlanLimits.tsx PlanForm: updatePlan': 'unknown: unknown.write.lost',
+  'pages/admin/RedeemCodes.tsx RedeemCodes: createCode': 'unknown: unknown.admin.code.not.lost',
+  'pages/admin/RedeemCodes.tsx RedeemCodes: disableCode': 'unknown: unknown.write.lost',
+  'pages/admin/Settings.tsx FlagCard: clearFlag': 'unknown: unknown.write.lost',
+  'pages/admin/Settings.tsx FlagCard: setFlag': 'unknown: unknown.write.lost',
   'pages/admin/StepUp.tsx StepUpDialog: stepUp': 'unknown: mfa.unknown.check',
+  'pages/admin/UserDetail.tsx UserDetail: disableUser': 'unknown: unknown.write.lost',
+  'pages/admin/UserDetail.tsx UserDetail: enableUser': 'unknown: unknown.write.lost',
+  'pages/admin/UserDetail.tsx UserDetail: revokeEntitlement': 'unknown: unknown.write.lost',
+  'pages/admin/useApproval.ts useApproval: approveInviteRequest': 'unknown: unknown.admin.approve.not.lost',
+  'pages/admin/useDecline.ts useDecline: declineInviteRequest': 'unknown: unknown.admin.declined.lost',
+  'pages/admin/useDecline.ts useDecline: declineInviteRequests': 'unknown: unknown.admin.declined.lost',
 }
 
 /**
@@ -185,7 +219,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'components/classes/PatternNotes.tsx PatternNotes: showRuleAgain',
     'components/classes/PlayerRun.tsx PlayerRun: cancelJob',
     'components/classes/SaveProgress.tsx WriteRun: cancelJob',
-    'components/classes/SteerPanel.tsx SteerPanel: useSendMessage',
     'components/classes/useSaveFlow.ts useSaveFlow: createSaveJob',
     'components/classes/useSaveFlow.ts useSaveFlow: createUpdateJob',
     'components/classes/useSendToPlayer.ts useSendToPlayer: createSendToPlayerJob',
@@ -193,9 +226,7 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: resumePlaylist',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useComposerDriver',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useHandoff',
-    'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useListActions',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSaveFlow',
-    'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSendMessage',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSendToPlayer',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useUseRevision',
     'components/composer/MoreMenu.tsx MorePanel: useUseRevision',
@@ -210,9 +241,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'hooks/composer/useComposerDriver.ts run: saveExactly',
     'hooks/composer/useComposerDriver.ts run: submitPending',
     'hooks/composer/useComposerDriver.ts useComposerDriver: run',
-    'hooks/composer/useListActions.ts useListActions: approveAndSave',
-    'hooks/composer/useListActions.ts useListActions: swapSong',
-    'hooks/composer/useSendMessage.ts useSendMessage: storePending',
     'hooks/editor/useClassEditor.ts useClassEditor: pickStep',
     'hooks/editor/useClassEditor.ts useClassEditor: postEdit',
     'hooks/editor/useClassEditor.ts useClassEditor: postEdit (2)',
@@ -226,34 +254,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'hooks/useSubmitPending.ts useSubmitPending: submitPending',
     'hooks/useUseRevision.ts useUseRevision: pickCurrent',
     'pages/ClassEditorPage.tsx EditorView: useClassEditor',
-    'pages/admin/Abuse.tsx Abuse: disableUser',
-    'pages/admin/ApproveRequest.tsx ApproveRequest: approveInviteRequest',
-    'pages/admin/Codes.tsx Invites: createInvite',
-    'pages/admin/Codes.tsx Invites: disableInvite',
-    'pages/admin/Codes.tsx RedeemCodes: createCode',
-    'pages/admin/Codes.tsx RedeemCodes: disableCode',
-    'pages/admin/Credits.tsx Credits: refundCredit',
-    'pages/admin/InviteRequests.tsx InviteRequests: declineInviteRequest',
-    'pages/admin/InviteRequests.tsx InviteRequests: declineInviteRequests',
-    'pages/admin/Mail.tsx BrandingCard: clearMailSetting',
-    'pages/admin/Mail.tsx BrandingCard: setMailSetting',
-    'pages/admin/Mail.tsx Preview: sendTest',
-    'pages/admin/Mail.tsx Switches: setMailSetting',
-    'pages/admin/ModelRouteCard.tsx ModelRouteCard: setModelRoute',
-    'pages/admin/PlanLimits.tsx PlanForm: updatePlan',
-    'pages/admin/Settings.tsx FlagCard: clearFlag',
-    'pages/admin/Settings.tsx FlagCard: clearFlag (2)',
-    'pages/admin/Settings.tsx FlagCard: setFlag',
-    'pages/admin/Settings.tsx FlagCard: setFlag (2)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (3)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (4)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (5)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (6)',
-    'pages/admin/UserDetail.tsx DeleteUser: deleteUser',
-    'pages/admin/UserDetail.tsx Grant: grantEntitlement',
-    'pages/admin/UserDetail.tsx UserDetail: disableUser',
-    'pages/admin/UserDetail.tsx UserDetail: enableUser',
-    'pages/admin/UserDetail.tsx UserDetail: revokeEntitlement',
     'preview/clipService.ts httpClipService: createPreviewSession',
   ],
 }

@@ -1,6 +1,8 @@
 import type { InterpretationItem } from '../../api/interpretationItems'
+import type { RevisionState } from '../../hooks/useClassData'
 import { useT } from '../../i18n/I18n'
 import { interpretationNote } from '../../lib/interpretationNote'
+import { ReadFailed } from '../ReadFailed'
 
 /**
  * What the version in front of the instructor does not do as asked, shown before Approve and before
@@ -20,5 +22,23 @@ export function NotAskedBefore({ items, before }: { items: readonly Interpretati
         ))}
       </ul>
     </div>
+  )
+}
+
+/**
+ * The same, with the version it comes from: until that is read the list may be incomplete, and a list
+ * left out in silence would say that everything is as asked.
+ */
+export function NotAskedOfVersion({ version, ...list }: { version: RevisionState; items: readonly InterpretationItem[]; before: 'approve' | 'save' }) {
+  const t = useT()
+  return (
+    <>
+      <NotAskedBefore {...list} />
+      {version.status === 'failed' ? (
+        <ReadFailed failure={version.failure} reading={version.reading} onRetry={version.retry} message={t('cw.notAsked.unread')} />
+      ) : version.status === 'loading' ? (
+        <p className="m-0 text-sm text-muted" role="status">{t('cw.notAsked.reading')}</p>
+      ) : null}
+    </>
   )
 }

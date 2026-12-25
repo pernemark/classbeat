@@ -173,6 +173,7 @@ function StepUpDialog({
   return (
     <DialogContent
       aria-describedby="stepup-description"
+      lang="en"
       onCloseAutoFocus={(event) => {
         const target = openerRef.current
         if (target?.isConnected === true) {

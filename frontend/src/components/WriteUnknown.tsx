@@ -6,12 +6,15 @@ import { Notice } from './forms'
 import { Button } from './ui/button'
 import { UnknownNotice } from './UnknownNotice'
 
+/** A catalogue key, or a text of the caller's own (the admin area's, which is not in the catalogue). */
+type Words = CatalogueKey | ((params: Record<string, string>) => string)
+
 export interface WriteTexts {
   /** The state was read, and does not show the change: while an answer can still come, and when none can. */
-  late: CatalogueKey
-  lost: CatalogueKey
+  late: Words
+  lost: Words
   /** The state could not be read either. */
-  unread: CatalogueKey
+  unread: Words
 }
 
 const GENERAL: WriteTexts = { late: 'unknown.write.late', lost: 'unknown.write.lost', unread: 'unknown.write.unread' }
@@ -42,6 +45,10 @@ export function WriteUnknown({
   const { unknown, lost, verdict, wentLate, lookAgain } = write
   const words = { ...GENERAL, ...texts }
   const check = t(checkKey)
+  const say = (text: Words) => {
+    const filled = { check, ...params }
+    return typeof text === 'function' ? text(filled) : t(text, filled)
+  }
   const place = useRef<HTMLDivElement>(null)
   const shown = unknown && verdict !== null
 
@@ -67,7 +74,7 @@ export function WriteUnknown({
           }
         >
           {[
-            t(verdict === 'unread' ? words.unread : lost ? words.lost : words.late, { check, ...params }),
+            say(verdict === 'unread' ? words.unread : lost ? words.lost : words.late),
             ...(again !== undefined && lost && verdict === 'not' ? [t(again)] : []),
           ]}
         </UnknownNotice>

@@ -6,6 +6,7 @@ import { PLAYLISTS } from './design-helpers'
 import { fakePlaylists } from './song-helpers'
 import { USER_A, control, fakeState } from './spotify-helpers'
 import {
+  approveInSheet,
   FINISH,
   MIDDLE,
   answerWithPlaylist,
@@ -116,7 +117,7 @@ test('"Make it seven bursts": seven efforts in section 3 and the same finish in 
   expect(fakePlaylists().filter((p) => p.name !== 'classbeat working copy' && p.id !== PLAYLISTS.draft.id)).toHaveLength(0)
 
   // 4. Approve and save: the program in MOWL has seven efforts in its middle block and three at the end.
-  await page.getByRole('button', { name: 'Approve and save' }).click()
+  await approveInSheet(page)
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible(LONG)
   const [program, ...others] = savePrograms()
   expect(others).toHaveLength(0)

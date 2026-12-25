@@ -1,5 +1,6 @@
-import { adminError } from './admin'
-import { ApiError, get, request } from './client'
+import { adminError, adminWrite } from './admin'
+import { ApiError, get } from './client'
+import type { Listener } from './deadline'
 import { count, flag, list, object, strings, text, type JsonObject } from './decode'
 
 // The admin area's Model routes (ADR 0012 section 5, ADR 0031 section 8;
@@ -103,10 +104,10 @@ export interface RouteInput {
   effort: string
 }
 
-/** `PUT /models/routes/{route_key}/{stage_group}`; the answer is the route as now stored. */
-export async function setModelRoute(routeKey: string, stage: StageGroup, input: RouteInput): Promise<ModelRoute> {
+/** `PUT /models/routes/{route_key}/{stage_group}`. */
+export async function setModelRoute(routeKey: string, stage: StageGroup, input: RouteInput, listener: Listener): Promise<void> {
   const path = `${BASE}/routes/${encodeURIComponent(routeKey)}/${stage}`
-  return decodeRoute(await request('PUT', path, { body: { ...input } }))
+  await adminWrite('PUT', path, listener, { ...input })
 }
 
 // The refusal codes of `classbeat.models.routes.set_route`, in words.
