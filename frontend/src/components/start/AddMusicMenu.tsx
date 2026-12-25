@@ -76,7 +76,7 @@ export function AddMusicMenu({
           if (open) buttonRef.current?.focus()
           setOpen((o) => !o)
         }}
-        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-action-outline bg-surface px-4 text-[0.9375rem] font-semibold text-action-outline"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border-2 border-dashed border-action-outline bg-surface hover:bg-raised px-4 text-[0.9375rem] font-semibold text-action-outline"
       >
         <Plus aria-hidden="true" size={16} strokeWidth={2.2} />
         {t('composer.music.add')}
@@ -89,7 +89,7 @@ export function AddMusicMenu({
             id={panelId}
             role="group"
             aria-label={t('composer.music.panel')}
-            className="flex max-w-[22rem] flex-col gap-2 rounded-lg border border-line bg-surface p-3"
+            className="flex max-w-[22rem] flex-col gap-2 edge-control rounded-lg bg-surface p-3"
           >
             <input
               type="search"
@@ -99,11 +99,11 @@ export function AddMusicMenu({
               onChange={(e) => {
                 setQuery(e.target.value)
               }}
-              className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="min-h-11 w-full edge-control rounded-md bg-bg px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             />
             <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
               {noMusicOffered ? <Option checked={tags.kind === 'none'} label={t('music.none')} onSelect={onToggleNone} /> : null}
-              <span className="px-1 pb-0.5 pt-1.5 text-xs font-bold uppercase tracking-wide text-muted">{t('composer.music.group')}</span>
+              <span className="px-1 pb-0.5 pt-1.5 text-xs font-bold text-muted">{t('composer.music.group')}</span>
               {shown.map((tag) => {
                 const checked = isAttached(tags, tag.id)
                 return (

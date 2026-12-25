@@ -8,7 +8,7 @@ function initial(email: string): string {
   return first === undefined ? '?' : first.toUpperCase()
 }
 
-/** The avatar in a heat ring, opening Account, Admin (admins only) and Sign out. Named by the email of the user. */
+/** The avatar in an ink ring, opening Account, Admin (admins only) and Sign out. Named by the email of the user. */
 export function AvatarMenu({
   email,
   isAdmin,
@@ -28,7 +28,7 @@ export function AvatarMenu({
         <button
           type="button"
           aria-label={email}
-          // The heat ring (ADR 0013 Afterburn A1): the gradient shows through the 2 px padding.
+          // The ring (ADR 0043): the ink shows through the 2 px padding.
           className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-mark p-0.5 text-text"
         >
           <span

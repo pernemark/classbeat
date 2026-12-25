@@ -60,7 +60,8 @@ describe("the Designing page", () => {
     ).toBeInTheDocument();
     const card = screen.getByRole("region", { name: "Designing your class…" });
     expect(card.className).toContain("rounded-3xl");
-    expect(card.className).toContain("shadow-card");
+    // ADR 0043: no soft card shadows.
+    expect(card.className).not.toContain("shadow");
     const ghost = card.querySelector("svg.ghost-bars")!;
     expect(ghost.getAttribute("class")).toContain("motion-safe:animate-pulse");
     expect(ghost.getAttribute("class")).not.toMatch(/(^|\s)animate-/);

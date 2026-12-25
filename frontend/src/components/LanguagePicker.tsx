@@ -44,7 +44,7 @@ export function LanguagePicker({ offered }: { offered: readonly string[] }) {
       onChange={(event) => {
         choose(event.target.value)
       }}
-      className="min-h-11 rounded-md border border-line bg-raised px-3 text-[0.9375rem] text-text"
+      className="min-h-11 edge-control rounded-md bg-bg px-3 text-[0.9375rem] text-text"
     >
       {codes.map((code) => (
         <option key={code} value={code}>

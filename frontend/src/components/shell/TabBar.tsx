@@ -18,8 +18,8 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
       className={cn(
         'inline-flex min-h-11 min-w-11 items-center no-underline transition-colors duration-150',
         primary
-          ? 'size-14 -mt-6 justify-center rounded-full border-4 border-solid border-bg bg-action text-on-action shadow-lift-action'
-          : cn('flex-col justify-center gap-0.5 text-[0.6875rem]', active ? 'font-semibold text-tab-text' : 'text-muted'),
+          ? 'size-14 -mt-6 justify-center rounded-lg border-4 border-solid border-bg bg-action text-on-action'
+          : cn('flex-col justify-center gap-0.5 text-[0.6875rem]', active ? 'font-semibold text-tab-text shadow-[inset_0_3px_0_var(--cb-selected)]' : 'text-muted'),
       )}
     >
       <Icon aria-hidden="true" size={primary ? 28 : 22} strokeWidth={2} />
@@ -29,7 +29,7 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
 }
 
 /**
- * The phone's bottom tab bar; the + is the heat gradient (ADR 0013 Afterburn A2). It publishes its
+ * The phone's bottom tab bar; the + is an ink square (ADR 0043 section 2). It publishes its
  * height (`--cb-tabbar-h`) so the cookie notice sits right above it (app.css). A page with a
  * bottom bar of its own takes its place (bottomBar.ts).
  */
@@ -42,7 +42,7 @@ export function TabBar({ pathname }: { pathname: string }) {
       ref={ref}
       data-tab-bar=""
       aria-label={t('shell.nav.main')}
-      className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around border-t border-line bg-surface px-2 pb-2"
+      className="fixed inset-x-0 bottom-0 z-30 flex items-end justify-around border-t-2 border-text bg-surface px-2 pb-2"
     >
       {TAB_ITEMS.map((item) => (
         <Tab key={item.to} item={item} pathname={pathname} />

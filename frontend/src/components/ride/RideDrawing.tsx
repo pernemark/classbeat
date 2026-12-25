@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react'
+import { Fragment, type SVGProps } from 'react'
 import type { RideShape } from '../../lib/rideShape'
 
 // Where a plot is wide enough for its shortest part, that part has ink down its sides too: the classes
@@ -14,7 +14,8 @@ const WIDE_AT = [
  * is scaled. In the dark a thin line of ground (the casing) lies under the ink, so the outline never
  * stands next to a zone colour that is as light as it is. On a narrow plot a very short part has ink
  * on its top only, and a hairline on a side whose colour is too faint to stand against the ground
- * (`faint`; the light theme's, the dark one needs none). `dashed` is a rough or ghost shape.
+ * (`faint`; the light theme's, the dark one needs none). `dashed` is a rough or ghost shape; a function
+ * dashes single parts (what classbeat added to a reading), the rest of the outline stays solid.
  */
 export function RideDrawing({
   shape,
@@ -29,13 +30,13 @@ export function RideDrawing({
   fill: (i: number) => string
   /** The outline's width in screen pixels. */
   line?: number
-  dashed?: boolean
+  dashed?: boolean | ((i: number) => boolean)
   /** Whether bar `i`'s colour is under 3:1 against the light ground. */
   faint?: (i: number) => boolean
   barProps?: (i: number) => SVGProps<SVGPathElement>
 }) {
   const stroke = { fill: 'none', strokeLinejoin: 'round', vectorEffect: 'non-scaling-stroke' } as const
-  const outline = (d: string, kind: string, at: string) => (
+  const outline = (d: string, kind: string, at: string, broken = dashed === true) => (
     <g className={at || undefined}>
       <path {...stroke} d={d} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={line + 2} />
       <path
@@ -43,7 +44,7 @@ export function RideDrawing({
         d={d}
         className={`${kind} stroke-ride-ink pointer-events-none`}
         strokeWidth={line}
-        strokeDasharray={dashed ? '6 4' : undefined}
+        strokeDasharray={broken ? '6 4' : undefined}
       />
     </g>
   )
@@ -54,7 +55,10 @@ export function RideDrawing({
         const extra = barProps?.(i)
         return <path key={i} {...extra} d={bar.d} data-x0={bar.x0} data-x1={bar.x1} className={`ride-bar ${fill(i)} ${extra?.className ?? ''}`.trim()} />
       })}
-      {shape.capped === null ? (
+      {typeof dashed === 'function' ? (
+        // Each part's own piece of the outline; a part of a reading is never too short for its sides.
+        shape.tops.map((d, i) => <Fragment key={i}>{outline(d, 'ride-outline', '', dashed(i))}</Fragment>)
+      ) : shape.capped === null ? (
         outline(shape.outline, 'ride-outline', '')
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { Info, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { getBanner, type Banner as BannerData } from '../api/plan'
 
@@ -16,6 +17,11 @@ export function Banner() {
   if (banner === null) return null
   return (
     <p className="banner" data-level={banner.level} role="status" data-testid="banner">
+      {banner.level === 'warning' ? (
+        <TriangleAlert aria-hidden="true" size={18} className="banner__icon" />
+      ) : (
+        <Info aria-hidden="true" size={18} className="banner__icon" />
+      )}
       {banner.text}
     </p>
   )

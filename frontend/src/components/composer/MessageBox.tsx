@@ -72,13 +72,13 @@ export function MessageBox({
           onChange={(event) => {
             setText(event.target.value)
           }}
-          className="min-h-[3.25rem] min-w-32 flex-1 resize-none rounded-xl border border-line bg-raised px-3 py-3 font-sans text-[0.9375rem] text-text"
+          className="min-h-[3.25rem] min-w-32 flex-1 resize-none edge-control rounded-md bg-bg px-3 py-3 font-sans text-[0.9375rem] text-text"
         />
         <button
           type="button"
           aria-label={t('cw.chat.addMusic')}
           onClick={addMusic}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-action-outline"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center edge-control rounded-md bg-surface text-action-outline hover:bg-raised"
         >
           <Plus aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>
@@ -86,7 +86,7 @@ export function MessageBox({
           type="submit"
           aria-label={t('cw.chat.send')}
           disabled={busy || blocked !== null}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-action-solid text-on-action-solid disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-action-solid text-on-action-solid disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
         >
           <ArrowRight aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>

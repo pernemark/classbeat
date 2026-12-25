@@ -41,6 +41,8 @@ export interface RideShape {
   bars: RideBar[]
   /** One open path along the whole top; empty for an empty ride. */
   outline: string
+  /** The same line in one piece for each bar, so that a part can be drawn dashed by itself. */
+  tops: string[]
   /**
    * The same along the tops only where a part is too short for ink down its sides on a narrow plot: a
    * cap on each such peak and valley, so that the part's whole width shows its zone colour. Null
@@ -65,7 +67,7 @@ const PHONE_PLOT_PX = 300
 export function rideShape(steps: readonly RideStep[], box: RideBox): RideShape {
   const { x = 0, width, base, rise, slant } = box
   const total = box.total ?? steps.reduce((sum, s) => sum + s.length, 0)
-  if (!(total > 0)) return { bars: [], outline: '', capped: null, sides: [], wideFrom: 0 }
+  if (!(total > 0)) return { bars: [], outline: '', tops: [], capped: null, sides: [], wideFrom: 0 }
   let at = 0
   const flat = steps
     .filter((s) => s.length > 0)
@@ -116,7 +118,13 @@ export function rideShape(steps: readonly RideStep[], box: RideBox): RideShape {
     const d = `M${n(bar.x0)} ${n(before.top)}${shoulder(i)}`
     return [{ bar: bar.top < before.top ? i : i - 1, d }]
   })
+  const tops = flat.map((bar, i) => {
+    const end = `H${n(bar.x1 - (runs[i + 1] ?? 0))}`
+    const after = flat[i + 1]
+    const down = after === undefined ? '' : `L${n(bar.x1)} ${n((bar.top + after.top) / 2)}`
+    return `${i === 0 ? `M${n(bar.x0)} ${n(bar.top)}` : `M${n(bar.x0)} ${n((flat[i - 1]!.top + bar.top) / 2)}L${n(bar.x0 + (runs[i] ?? 0))} ${n(bar.top)}`}${end}${down}`
+  })
   const capped = flat.some((bar) => bar.narrow) ? along(true) : null
   const shortest = Math.min(...steps.map((s) => s.length).filter((length) => length > 0))
-  return { bars, outline: along(false), capped, sides, wideFrom: (NARROW_PX * total) / shortest }
+  return { bars, outline: along(false), tops, capped, sides, wideFrom: (NARROW_PX * total) / shortest }
 }

@@ -1,10 +1,8 @@
-/** classbeat mark: three rising bars in the heat gradient (ADR 0013 Afterburn A1). Decorative. */
+/** classbeat's mark: the outline of a ride, in ink (ADR 0043 section 2). Decorative. */
 export function Logo() {
   return (
-    <span className="logo" aria-hidden="true">
-      <span className="logo__bar h-[40%]" />
-      <span className="logo__bar h-[70%]" />
-      <span className="logo__bar h-full" />
-    </span>
+    <svg className="logo" viewBox="0 0 30 22" aria-hidden="true" focusable="false">
+      <path d="M1 21V15h6l3-6h5l3-7h5l3 9h4v10z" />
+    </svg>
   )
 }

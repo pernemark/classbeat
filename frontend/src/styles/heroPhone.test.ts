@@ -75,8 +75,9 @@ describe('the hero on a phone', () => {
     expect(rule('.hero__text')).toMatch(/gap:\s*var\(--cb-space-[1-4]\)/)
   })
 
-  it('shrinks the title and the lead and drops the badge margin that the gap replaces', () => {
-    expect(rule('.hero__title')).toMatch(/font-size:\s*var\(--cb-text-3xl\)/)
+  it('shrinks the lead and drops the badge margin that the gap replaces; the title keeps the page size', () => {
+    // ADR 0043 section 2: page titles are 44 to 56 px on a phone, from --cb-display-page (type.css).
+    expect(phoneBlock()).not.toContain('.hero__title')
     expect(rule('.hero__lead')).toMatch(/font-size:\s*var\(--cb-text-md\)/)
     expect(rule('.hero__text .badge')).toContain('margin-bottom: 0')
   })

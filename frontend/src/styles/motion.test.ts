@@ -104,10 +104,10 @@ describe('what an entrance may change', () => {
     expect(sheet).toMatch(/\.fill-step:not\(:last-child\)::before,\s*\.fill-step:not\(:last-child\)::after \{[^}]*background: var\(--cb-line\);/)
   })
 
-  it('lights a card under its text, not over it', () => {
+  it('lays no light or shadow on a card: its edge turns to ink (ADR 0043)', () => {
     const sheet = css('motion.css')
-    expect(/\.glow-card \{[^}]*isolation: isolate;/.test(sheet)).toBe(true)
-    expect(/\.glow-card::before \{[^}]*z-index: -1;/.test(sheet)).toBe(true)
+    expect(sheet).not.toMatch(/\.glow-card::before|box-shadow: 0 18px/)
+    expect(sheet).toMatch(/\.glow-card:hover \{\s*border-color: var\(--cb-edge-hover\);/)
   })
 })
 
@@ -129,10 +129,8 @@ describe('the control transitions', () => {
   it('hands the selected look to the pill only while the pill is up', () => {
     const override = /\[data-pill\] > \[role='radio'\]\[aria-checked='true'\] \{([^}]*)\}/.exec(calm)?.[1]
     expect(override).toContain('background-color: transparent;')
-    expect(override).toContain('box-shadow: none;')
     const pill = /\n\.seg-pill \{([^}]*)\}/.exec(calm)?.[1]
-    expect(pill).toContain('background: var(--cb-surface);')
-    expect(pill).toContain('box-shadow: inset 0 -2px 0 var(--cb-tab-mark);')
+    expect(pill).toContain('background: var(--cb-selected);')
   })
 
   it('grows a menu from the corner at its button', () => {

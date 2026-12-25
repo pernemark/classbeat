@@ -64,6 +64,18 @@ describe('rideShape', () => {
   })
 
   it('is empty without time', () => {
-    expect(rideShape(steps([0, 1]), BOX)).toEqual({ bars: [], outline: '', capped: null, sides: [], wideFrom: 0 })
+    expect(rideShape(steps([0, 1]), BOX)).toEqual({ bars: [], outline: '', tops: [], capped: null, sides: [], wideFrom: 0 })
+  })
+})
+
+describe('the outline in pieces', () => {
+  const box = { width: 100, base: 50, rise: 40, slant: 2 }
+
+  it('draws, piece by piece, the same line as the whole outline', () => {
+    const shape = rideShape([{ length: 1, level: 0.2 }, { length: 1, level: 0.8 }, { length: 1, level: 0.4 }], box)
+    expect(shape.tops).toHaveLength(3)
+    // Each later piece starts where the one before ended, so the pieces make the outline without its moves.
+    const joined = shape.tops.map((d, i) => (i === 0 ? d : d.replace(/^M[^LH]+/, ''))).join('')
+    expect(joined).toBe(shape.outline)
   })
 })

@@ -45,7 +45,7 @@ export function LanguageSetting() {
         onChange={(event) => {
           choose(event.target.value)
         }}
-        className="min-h-11 max-w-xs rounded-md border border-line bg-raised px-3 text-[0.9375rem] text-text"
+        className="min-h-11 max-w-xs edge-control rounded-md bg-bg px-3 text-[0.9375rem] text-text"
       >
         <option value={FOLLOW}>{t('language.follow')}</option>
         {codes.map((code) => (

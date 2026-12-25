@@ -25,15 +25,15 @@ afterEach(() => {
 })
 
 describe('theme storage', () => {
-  it('defaults to Dark when nothing is saved', () => {
-    expect(readTheme()).toBe('dark')
+  it('follows the device when nothing is saved (ADR 0043)', () => {
+    expect(readTheme()).toBe('system')
   })
 
   it('reads a saved choice and ignores junk', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'light')
     expect(readTheme()).toBe('light')
     window.localStorage.setItem(THEME_STORAGE_KEY, 'purple')
-    expect(readTheme()).toBe('dark')
+    expect(readTheme()).toBe('system')
   })
 
   it('setTheme applies and keeps the choice', () => {
@@ -44,7 +44,7 @@ describe('theme storage', () => {
 
   it('still works when storage throws', () => {
     breakStorage()
-    expect(readTheme()).toBe('dark')
+    expect(readTheme()).toBe('system')
     expect(() => {
       setTheme('light')
     }).not.toThrow()
@@ -57,9 +57,9 @@ describe('theme-init.js (runs before first paint)', () => {
     window.eval(initScript)
   }
 
-  it('sets dark with nothing saved', () => {
+  it('follows the device with nothing saved', () => {
     runInit()
-    expect(root).toHaveAttribute('data-theme', 'dark')
+    expect(root).toHaveAttribute('data-theme', 'system')
   })
 
   it.each(['light', 'system', 'dark'])('applies the saved %s', (choice) => {
@@ -68,27 +68,27 @@ describe('theme-init.js (runs before first paint)', () => {
     expect(root).toHaveAttribute('data-theme', choice)
   })
 
-  it('falls back to dark for an unknown value', () => {
+  it('follows the device for an unknown value', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'neon')
     runInit()
-    expect(root).toHaveAttribute('data-theme', 'dark')
+    expect(root).toHaveAttribute('data-theme', 'system')
   })
 
-  it('falls back to dark when storage throws', () => {
+  it('follows the device when storage throws', () => {
     breakStorage()
     expect(() => {
       runInit()
     }).not.toThrow()
-    expect(root).toHaveAttribute('data-theme', 'dark')
+    expect(root).toHaveAttribute('data-theme', 'system')
   })
 })
 
 describe('ThemeSwitch', () => {
-  it('starts on Dark and offers Light and Same as device', () => {
+  it('starts on Same as device and offers Dark and Light', () => {
     render(<ThemeSwitch />)
-    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Same as device' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Light' })).not.toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Same as device' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Dark' })).not.toBeChecked()
   })
 
   it('switches to Light, applies it and keeps it', async () => {
@@ -99,10 +99,10 @@ describe('ThemeSwitch', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
   })
 
-  it('switches to Same as device', async () => {
+  it('switches to Dark', async () => {
     render(<ThemeSwitch />)
-    await userEvent.click(screen.getByRole('radio', { name: 'Same as device' }))
-    expect(root).toHaveAttribute('data-theme', 'system')
+    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(root).toHaveAttribute('data-theme', 'dark')
   })
 
   it('shows the saved choice', () => {
@@ -114,7 +114,7 @@ describe('ThemeSwitch', () => {
   it('keeps working when storage throws', async () => {
     breakStorage()
     render(<ThemeSwitch />)
-    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Same as device' })).toBeChecked()
     await userEvent.click(screen.getByRole('radio', { name: 'Light' }))
     expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
     expect(root).toHaveAttribute('data-theme', 'light')

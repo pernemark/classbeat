@@ -1,10 +1,10 @@
 import { LegalFooter } from '../../pages/legal/LegalFooter'
-import { useRef, type ReactNode } from 'react'
+import { CircleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { logout } from '../../api/auth'
 import { useSession } from '../../auth/SessionContext'
 import { useT } from '../../i18n/I18n'
 import { useLayout } from '../../hooks/useLayout'
-import { useSpotlight } from '../../hooks/useSpotlight'
 import { forgetExample } from '../../lib/exampleHandoff'
 import { useRouter } from '../../router/Router'
 import { useAction } from '../forms'
@@ -34,13 +34,11 @@ interface FrameProps {
  */
 function Frame({ top, mainClass, alert, bottom, children }: FrameProps) {
   const t = useT()
-  const root = useRef<HTMLDivElement>(null)
-  useSpotlight(root) // the pointer's light on every `.glow-card` (motion.css)
   return (
-    <div ref={root}>
+    <div>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-full focus:bg-action focus:px-5 focus:py-3 focus:font-medium focus:text-on-action focus:no-underline"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-action focus:px-5 focus:py-3 focus:font-medium focus:text-on-action focus:no-underline"
       >
         {t('shell.skip')}
       </a>
@@ -98,7 +96,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <>
       <PhoneSignInNotice busy={action.busy} onSignOut={signOut} />
       {action.error ? (
-        <p role="alert" className="m-0 mb-4 rounded-md bg-bad-soft px-4 py-3 text-bad">
+        <p role="alert" className="m-0 mb-4 flex items-start gap-3 rounded-md border-[3px] border-solid border-text px-4 py-3 font-semibold">
+          <CircleAlert aria-hidden="true" size={20} className="mt-0.5 shrink-0" />
           {action.error}
         </p>
       ) : null}

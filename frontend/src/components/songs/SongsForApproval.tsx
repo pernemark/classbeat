@@ -176,7 +176,7 @@ function Approval({
             </p>
           ) : null}
         </div>
-        <header className="flex flex-col items-start gap-4 rounded-3xl border border-line bg-surface p-4 shadow-card sm:flex-row sm:items-end sm:p-6">
+        <header className="flex flex-col items-start gap-4 rounded-3xl border border-line bg-surface p-4 sm:flex-row sm:items-end sm:p-6">
           <CoverMosaic songs={list.songs} className={embedded ? 'size-28 shrink-0' : 'size-40 shrink-0 sm:size-48'} />
           <div className="flex min-w-0 flex-col gap-2">
             {/* The workspace page has its own h1 (the class title). */}
@@ -219,7 +219,7 @@ function Approval({
             </label>
             <textarea
               id="change-note"
-              className="font-sans min-h-20 rounded-md border border-line bg-raised p-3 text-text"
+              className="font-sans min-h-20 edge-control rounded-md bg-bg p-3 text-text"
               maxLength={500}
               value={note}
               onChange={(e) => {
@@ -263,7 +263,7 @@ function Approval({
         </div>
       ) : (
         <div className="min-w-0 lg:self-stretch">
-          <StickyActionBar label={t('songs.approval.barLabel')} className="lg:rounded-3xl lg:p-5 lg:shadow-card">
+          <StickyActionBar label={t('songs.approval.barLabel')} className="lg:rounded-3xl lg:p-5">
             {expiry}
             <Button disabled={busyNow} onClick={approve} className="w-full max-lg:w-auto max-lg:shrink-0">
               {t('songs.approval.approve')}

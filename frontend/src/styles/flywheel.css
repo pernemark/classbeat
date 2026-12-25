@@ -2,7 +2,7 @@
  * The hero's flywheel (components/landing/Flywheel.tsx). Motion in CSS only, so the prerendered
  * page and the live page are the same picture (the takeover gate compares them). Colour from tokens.
  *
- * Each bar runs two animations: a slow wave (height and zone colour; its phase --d depends on the
+ * Each bar runs two animations: a slow wave (height; its phase --d depends on the
  * bar's place, which makes four lobes travel round the ring) and a kick on every beat (the `scale`
  * property, so the two multiply). Under reduced motion the wave is paused at its phase: one still
  * frame of the same picture.
@@ -51,8 +51,8 @@
   stroke: none;
 }
 .flywheel__bars rect {
-  fill: var(--cb-zone-3);
-  opacity: 0.85;
+  fill: var(--cb-text);
+  opacity: 0.35;
   transform-box: fill-box;
   transform-origin: 50% 100%; /* the end on the ring */
   animation: fw-wave 4.8s ease-in-out var(--d, 0s) infinite alternate paused;
@@ -134,9 +134,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .flywheel__glow {
-    animation: fw-glow var(--fw-beat) ease-out infinite;
-  }
   .flywheel__ring {
     animation: fw-ring var(--fw-beat) ease-out infinite;
   }
@@ -164,23 +161,18 @@
 @keyframes fw-wave {
   0% {
     transform: scaleY(0.14);
-    fill: var(--cb-zone-1);
   }
   28% {
     transform: scaleY(0.36);
-    fill: var(--cb-zone-2);
   }
   55% {
     transform: scaleY(0.58);
-    fill: var(--cb-zone-3);
   }
   82% {
     transform: scaleY(0.8);
-    fill: var(--cb-zone-4);
   }
   100% {
     transform: scaleY(0.96);
-    fill: var(--cb-zone-5);
   }
 }
 @keyframes fw-kick {
@@ -189,14 +181,6 @@
   }
   to {
     scale: 1 1;
-  }
-}
-@keyframes fw-glow {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.6;
   }
 }
 @keyframes fw-ring {

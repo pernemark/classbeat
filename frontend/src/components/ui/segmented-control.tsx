@@ -73,7 +73,7 @@ export function SegmentedControl<T extends string>({
     <div
       ref={group}
       role="radiogroup"
-      className={cn('relative inline-flex flex-wrap gap-1 rounded-3xl bg-raised p-1', className)}
+      className={cn('edge-control relative inline-flex flex-wrap gap-1 rounded-lg bg-bg p-1', className)}
       {...name}
     >
       <span ref={pill} hidden aria-hidden="true" className="seg-pill" />
@@ -96,8 +96,8 @@ export function SegmentedControl<T extends string>({
             onKeyDown(event, index)
           }}
           className={cn(
-            'relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent px-4 text-[0.9375rem] font-medium text-muted transition-colors duration-150',
-            'hover:text-text aria-checked:bg-surface aria-checked:text-text aria-checked:shadow-[inset_0_-2px_0_var(--cb-tab-mark)]',
+            'relative inline-flex min-h-11 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent px-4 text-[0.9375rem] font-medium text-text transition-colors duration-150',
+            'not-aria-checked:hover:bg-raised aria-checked:bg-selected aria-checked:font-semibold aria-checked:text-on-selected',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}

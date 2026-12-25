@@ -16,7 +16,7 @@ function Lines({ title, lines }: { title: string; lines: { id: string; text: str
   if (lines.length === 0) return null
   return (
     <section aria-label={title} className="flex flex-col gap-1.5">
-      <h3 className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{title}</h3>
+      <h3 className="m-0 text-xs font-semibold text-muted">{title}</h3>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {lines.map((line) => (
           <li key={line.id}>
@@ -63,7 +63,7 @@ export function PlanningView({
         data-testid={items !== null && items.length > 0 ? 'interpretation' : undefined}
       >
         <div className="flex flex-col gap-2">
-          <p className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t('plan.step')}</p>
+          <p className="m-0 text-xs font-semibold text-muted">{t('plan.step')}</p>
           <h1 className="m-0 font-display text-4xl font-extrabold leading-tight">{t('interp.title')}</h1>
           {confirm !== null ? <p className="m-0 max-w-3xl text-[1.0625rem] text-muted">{t('interp.confirm.intro')}</p> : null}
         </div>

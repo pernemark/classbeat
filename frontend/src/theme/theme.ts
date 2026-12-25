@@ -3,7 +3,7 @@ import type { CatalogueKey } from '../i18n/en'
 export type ThemeChoice = 'dark' | 'light' | 'system'
 
 export const THEME_STORAGE_KEY = 'cb-theme'
-export const DEFAULT_THEME: ThemeChoice = 'dark'
+export const DEFAULT_THEME: ThemeChoice = 'system'
 export const THEME_CHOICES: readonly { value: ThemeChoice; label: CatalogueKey }[] = [
   { value: 'dark', label: 'theme.dark' },
   { value: 'light', label: 'theme.light' },
@@ -14,7 +14,7 @@ export function isThemeChoice(value: unknown): value is ThemeChoice {
   return value === 'dark' || value === 'light' || value === 'system'
 }
 
-/** The saved choice, or Dark when nothing is saved or storage is unavailable. */
+/** The saved choice, or the device's (`system`) when nothing is saved or storage is unavailable. */
 export function readTheme(): ThemeChoice {
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
@@ -40,8 +40,8 @@ export function setTheme(choice: ThemeChoice): void {
 
 /** The theme the page shows: `system` is resolved by the device's light or dark preference. */
 export function resolvedTheme(): 'dark' | 'light' {
-  // No document in the build-time prerender: the default theme, as before the saved choice is applied.
-  if (typeof document === 'undefined') return DEFAULT_THEME === 'system' ? 'dark' : DEFAULT_THEME
+  // No document in the build-time prerender: it writes both themes' pictures, so either name does.
+  if (typeof document === 'undefined') return 'dark'
   const attribute = document.documentElement.getAttribute('data-theme')
   const choice = isThemeChoice(attribute) ? attribute : DEFAULT_THEME
   if (choice !== 'system') return choice

@@ -47,7 +47,7 @@ describe('the raw look tokens', () => {
     ]) {
       expect(RAW_NAME.test(planted), planted).toBe(true)
     }
-    for (const fine of ['className="glow-card brand-link brand-icon"', '.flywheel__glow', 'var(--cb-tab-mark)', "stage: 'design'", 'job-stage']) {
+    for (const fine of ['className="glow-card brand-link brand-icon"', '.flywheel__glow', 'var(--cb-tab-text)', "stage: 'design'", 'job-stage']) {
       expect(RAW_NAME.test(fine), fine).toBe(false)
     }
   })
@@ -62,26 +62,17 @@ describe('the raw look tokens', () => {
   })
 })
 
-// The look of each job until ADR 0043 changes it: the change of names kept every value.
+// Each job is ink or ground (ADR 0043 section 2): only the zones have colour.
 describe('the job tokens', () => {
   const jobs: Record<string, string[]> = {
-    heat: ['action', 'action-frame', 'plan', 'meter', 'edge', 'mark', 'logo'],
-    'heat-from': ['meter-from'],
-    'heat-mid': ['meter-mid'],
-    'heat-to': ['meter-to'],
-    'on-heat': ['on-action', 'on-plan', 'on-mark'],
-    glow: ['action-lift', 'plan-lift', 'progress-lift', 'focus-lift', 'mark-lift', 'highlight-lift'],
-    brand: ['action-solid', 'action-outline', 'selected', 'progress', 'focus', 'link', 'edge-hover', 'tab-text', 'own', 'highlight'],
-    'on-brand': ['on-action-solid', 'on-danger', 'on-selected', 'on-own', 'on-highlight'],
-    stage: ['panel'],
-    'stage-grid': ['panel-track'],
-    'stage-text': ['panel-ink'],
-    'stage-muted': ['panel-label'],
+    brand: ['action', 'action-solid', 'action-outline', 'selected', 'plan', 'progress', 'meter', 'focus', 'link', 'edge', 'edge-hover', 'tab-text', 'own', 'mark', 'highlight'],
+    'on-brand': ['on-action', 'on-action-solid', 'on-selected', 'on-plan', 'on-own', 'on-mark', 'on-highlight'],
+    raised: ['panel'],
+    line: ['panel-track', 'ride-grid', 'ride-bar'],
+    text: ['panel-ink', 'ride-ink'],
+    muted: ['panel-label', 'ride-label'],
     // The ride stands on the page's own colours (ADR 0043 section 2).
     surface: ['ride-ground'],
-    line: ['ride-grid', 'ride-bar'],
-    text: ['ride-ink'],
-    muted: ['ride-label'],
   }
 
   it.each(Object.entries(jobs).flatMap(([raw, names]) => names.map((name) => [name, raw] as const)))(

@@ -113,7 +113,7 @@ export function Plan({ onChanged }: { onChanged?: () => void }) {
       >
         <UsageRing held={plan.classesHeld} limit={plan.limits.classesPerMonth} />
         <div className="flex min-w-0 flex-col gap-2 sm:col-start-2 sm:row-start-1 sm:gap-3">
-          <span className="inline-flex w-fit rounded-full bg-plan px-3 py-1 text-xs font-bold text-on-plan">
+          <span className="inline-flex w-fit rounded-sm bg-plan px-3 py-1 text-xs font-bold text-on-plan">
             {t('plan.options.current')}
           </span>
           <p data-testid="plan-name">

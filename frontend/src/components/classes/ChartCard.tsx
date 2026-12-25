@@ -42,7 +42,7 @@ export function ChartCard({
     <div
       ref={box}
       // A handoff card never gets `chart-in`: adding it afterwards would draw the chart in again.
-      className={`${handoff ? '' : 'chart-in '}relative overflow-hidden rounded-xl border border-line bg-surface p-3 pt-4 shadow-card`}
+      className={`${handoff ? '' : 'chart-in '}relative overflow-hidden rounded-xl border border-line bg-surface p-3`}
       data-arrival={arrival ?? undefined}
       data-testid="chart-card"
       onFocus={finish}
@@ -50,7 +50,6 @@ export function ChartCard({
       onPointerDown={pointed}
       onPointerMove={pointed}
     >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-mark" />
       <ProfileChart
         segments={segments}
         title={title}

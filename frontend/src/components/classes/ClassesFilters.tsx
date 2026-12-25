@@ -61,7 +61,7 @@ export function ClassesFilters({
           onChange={(e) => {
             onQuery(e.target.value)
           }}
-          className="min-h-12 w-full rounded-full border border-line bg-raised pr-4 pl-11 text-text"
+          className="min-h-12 w-full edge-control rounded-md bg-bg pr-4 pl-11 text-text"
         />
       </div>
     </div>

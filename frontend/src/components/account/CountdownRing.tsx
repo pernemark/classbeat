@@ -19,7 +19,7 @@ export function CountdownRing({ remaining, span }: { remaining: number; span: nu
         strokeWidth="4"
         strokeLinecap="round"
         strokeDasharray={`${String(share * length)} ${String(length)}`}
-        className="stroke-meter-to"
+        className="stroke-meter"
       />
     </svg>
   )

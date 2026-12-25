@@ -19,7 +19,7 @@ export function ClassCard({ cls, actions }: { cls: ClassSummary; actions?: React
   const status = classStatus(cls)
   const versioned = hasVersion(cls)
   return (
-    <li className="glow-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+    <li className="glow-card relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface">
       {versioned ? (
         <div className="bg-ride-ground p-4 pb-0">
           <MiniProfile profile={cls.profile} motion="hover" className="h-24 rounded-b-none" />
@@ -38,7 +38,7 @@ export function ClassCard({ cls, actions }: { cls: ClassSummary; actions?: React
             </span>
           )}
         </div>
-        <h3 className="m-0 text-base leading-snug font-semibold wrap-anywhere">
+        <h3 className="m-0 font-display text-xl wrap-anywhere">
           <Link
             to={`/classes/${cls.id}`}
             className="text-text no-underline after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:underline"

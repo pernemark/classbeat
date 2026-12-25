@@ -20,11 +20,10 @@ export function ClassFeature({ cls, actions }: { cls: ClassSummary; actions?: Re
   return (
     <article
       aria-labelledby={`feature-${cls.id}`}
-      className="glow-card relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:flex-row"
+      className="glow-card relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface lg:flex-row"
     >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-mark" />
-      <div className="flex min-w-0 flex-col gap-3 bg-ride-ground p-5 pt-6 sm:p-7 sm:pt-8 lg:flex-[3]">
-        <span className="text-xs font-semibold tracking-[0.14em] text-ride-label uppercase">
+      <div className="flex min-w-0 flex-col gap-3 bg-ride-ground p-5 sm:p-7 lg:flex-[3]">
+        <span className="text-xs font-semibold text-ride-label">
           {t('class.list.latest')}
         </span>
         <MiniProfile profile={cls.profile} motion="hover" className="h-40 sm:h-48" />
@@ -46,7 +45,7 @@ export function ClassFeature({ cls, actions }: { cls: ClassSummary; actions?: Re
         )}
         <ClassFacts cls={cls} showSongs />
         <div className="mt-auto flex flex-wrap gap-2 pt-2">
-          <Button asChild variant="ghost" className="bg-text text-bg hover:bg-text hover:opacity-90">
+          <Button asChild>
             <Link to={`/classes/${cls.id}`}>
               {t('class.list.open')}
             </Link>

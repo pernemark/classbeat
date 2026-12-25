@@ -15,7 +15,7 @@ export function SiteLinksNav({ className, published }: { className?: string; pub
           key={link.path}
           to={link.path}
           aria-current={path === link.path ? 'page' : undefined}
-          className="inline-flex min-h-11 items-center rounded-full px-3 text-[0.9375rem] font-medium text-muted no-underline transition-colors hover:bg-raised hover:text-text aria-[current=page]:bg-raised aria-[current=page]:text-text"
+          className="inline-flex min-h-11 items-center px-3 text-[0.9375rem] font-medium text-muted no-underline transition-colors hover:bg-raised hover:text-text aria-[current=page]:text-text aria-[current=page]:shadow-[inset_0_-3px_0_var(--cb-selected)]"
         >
           {t(link.label)}
         </Link>

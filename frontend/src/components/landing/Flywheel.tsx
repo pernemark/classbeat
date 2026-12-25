@@ -1,5 +1,3 @@
-import { useId } from 'react'
-
 const BARS = 96
 const CENTRE = 150
 /** Radius of the ring the marker runs on; the bars start just outside it. */
@@ -19,24 +17,16 @@ const onRing = (degrees: number): string => {
 }
 
 /**
- * The hero's moving backdrop: a flywheel whose bars kick on the beat and climb through the effort
- * zones, with a marker orbiting like a pedal. Decorative, behind the scrim.
+ * The hero's moving backdrop: a flywheel whose bars kick on the beat and rise and fall in ink (ADR 0043:
+ * it is decoration, so it has no effort colour), with a marker orbiting like a pedal. Decorative, behind the scrim.
  *
  * All of its motion is CSS (flywheel.css): the markup is the same in the prerendered page and in
  * the live one, so the takeover changes nothing, a visitor without script gets it too, and under
  * reduced motion it is a still picture. No `style`: the served pages' CSP refuses it.
  */
 export function Flywheel() {
-  const glow = useId()
   return (
     <svg className="flywheel" viewBox="0 0 300 300" aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id={glow}>
-          <stop offset="0.1" stopOpacity="0.34" className="[stop-color:var(--cb-highlight)]" />
-          <stop offset="1" stopOpacity="0" className="[stop-color:var(--cb-highlight)]" />
-        </radialGradient>
-      </defs>
-      <circle className="flywheel__glow" cx={CENTRE} cy={CENTRE} r={CENTRE} fill={`url(#${glow})`} />
       <circle className="flywheel__ring" cx={CENTRE} cy={CENTRE} r={RING} />
       <g className="flywheel__bars">
         {Array.from({ length: BARS }, (_, i) => (

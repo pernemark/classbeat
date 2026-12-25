@@ -72,7 +72,7 @@ export function Toaster() {
         <div
           key={s.id}
           data-testid="toast"
-          className="pointer-events-auto flex w-full max-w-md flex-col gap-2 rounded-md border border-line bg-surface p-3 text-text shadow-lg"
+          className="pointer-events-auto flex w-full max-w-md flex-col gap-2 edge-control rounded-lg bg-surface p-3 text-text"
         >
           <p className="m-0">{s.message}</p>
           <div className="flex justify-end gap-2">

@@ -142,3 +142,22 @@ and that is the longest wait. So a mark lands when a chosen song has been **time
 - "Colour means effort" binds later work: a new accent needs an amendment here.
 - An approval takes one tap more, and in return the consequences are read at the moment of approving.
 - Reading three languages by rules will miss things. The page says "rough" and the words are never changed by it.
+
+## Notes of 2026-12-25 (the switch, #1658)
+
+Section 2 named colours, type and theme. These were settled when it was built.
+
+- **Shape.** Controls have 10 px corners, not pills; cards 14 px; small labels 7 px; cover art keeps ADR 0013's radius. The edge of a
+  control is 2 px of ink (`edge-control`); `line` only separates. Targets stay 44 px. There are no soft shadows: surfaces are told apart
+  by `raised` and lines.
+- **Labels.** The small tracked capitals are ordinary sentence-case labels.
+- **Sizes.** Page titles run from 44 px on a phone to 92 px on a wide screen; line height about 1. Narrow type reads smaller, so the
+  other display steps are larger than the text steps of the same name (`styles/type.css`).
+- **States.** Selected is ink with ground text (with a tick where there is room) or a strong border. The primary button is ink, a shade
+  lighter or darker under the pointer (`#3A3A38` light, `#D9D9D5` dark). Disabled is `raised`, `muted` text and a `line` edge. The focus
+  ring is 3 px of ink. A destructive button is outlined and has a warning icon.
+- **Status weights.** Ok: a 1 to 2 px edge. Warning: 2 px. Error: 3 px. Each with its words and an icon.
+- **Gradients.** None as decoration. Two stay because they are not one: the scrim of the page colour over the hero's photo, which keeps
+  the text readable, and the hatching of a crossfade on the Spotify timeline.
+- **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
+  mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.

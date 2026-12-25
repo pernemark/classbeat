@@ -65,8 +65,9 @@ describe('the usage ring track', () => {
     const share = 0.7
     expect(trackContrast(t.muted as string, t.raised as string, share)).toBeGreaterThanOrEqual(3)
     // The three tokens it was rejected for stay too faint, so the test would catch a swap back.
+    // (ADR 0043's `line` separates at about 1.5:1, still far from 3:1.)
     for (const faint of ['line', 'surface', 'bg']) {
-      expect(trackContrast(t[faint] as string, t.raised as string, 1), faint).toBeLessThan(1.3)
+      expect(trackContrast(t[faint] as string, t.raised as string, 1), faint).toBeLessThan(2)
     }
   })
 

@@ -82,7 +82,7 @@ describe('Chip', () => {
   })
 
   it('Chip with dot is a status pill: a decorative dot, the text unchanged', () => {
-    const { container } = render(<Chip tone="ok" dot>Connected</Chip>)
+    const { container } = render(<Chip dot>Connected</Chip>)
     expect(screen.getByText('Connected')).toBeInTheDocument()
     const dot = container.querySelector('span > span[aria-hidden="true"]')
     expect(dot).not.toBeNull()
@@ -90,20 +90,30 @@ describe('Chip', () => {
     expect(render(<Chip>Plain</Chip>).container.querySelector('[aria-hidden]')).toBeNull()
   })
 
-  it('Button primary is the heat gradient with white text and glow; secondary is raised with a line', () => {
+  it('tells a status by its word, an icon and the weight of its edge (ADR 0043)', () => {
+    const chip = (tone: 'ok' | 'warn' | 'bad') => render(<Chip tone={tone}>{tone}</Chip>).container.firstElementChild!
+    for (const tone of ['ok', 'warn', 'bad'] as const) expect(chip(tone).querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    expect(chip('warn')).toHaveClass('border-2', 'border-text')
+    expect(chip('bad')).toHaveClass('border-[3px]', 'border-text')
+  })
+
+  it('Button primary is ink with ground text; secondary and danger have an ink edge, and danger an icon (ADR 0043)', () => {
     render(
       <>
         <Button>Go</Button>
         <Button variant="secondary">Back</Button>
+        <Button variant="danger">Delete</Button>
       </>,
     )
     const primary = screen.getByRole('button', { name: 'Go' }).className
     expect(primary).toContain('bg-action')
     expect(primary).toContain('text-on-action')
-    expect(primary).toContain('shadow-lift-action')
-    const secondary = screen.getByRole('button', { name: 'Back' }).className
-    expect(secondary).toContain('bg-raised')
-    expect(secondary).toContain('border-line')
+    const secondary = screen.getByRole('button', { name: 'Back' })
+    expect(secondary).toHaveClass('border-2', 'border-edge', 'bg-bg')
+    expect(secondary.querySelector('svg')).toBeNull()
+    const danger = screen.getByRole('button', { name: 'Delete' })
+    expect(danger).toHaveClass('border-edge', 'bg-bg')
+    expect(danger.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
   })
 })
 

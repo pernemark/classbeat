@@ -36,7 +36,7 @@ function Address({ email }: { email: string }) {
 function Tile({ label, children, testId }: { label: string; children: ReactNode; testId: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 rounded-2xl bg-raised px-4 py-3.5" data-testid={testId}>
-      <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">{label}</span>
+      <span className="text-xs font-semibold text-muted">{label}</span>
       <span className="text-[1.0625rem] font-bold break-words tabular-nums">{children}</span>
     </div>
   )
@@ -53,21 +53,20 @@ export function AccountHeader({ email, stats }: { email: string; stats?: Account
   const t = useT()
   const tiles = stats ?? { planName: null, classes: null, linked: null }
   return (
-    <header className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4 shadow-card sm:gap-6 sm:p-8">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-mark" />
+    <header className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4 sm:gap-6 sm:p-8">
       {/* Phone: the avatar and the eyebrow share a row and the address is one line under them
           (cut with an ellipsis when it does not fit). From `sm`: the avatar beside both, and a
           long address wraps at its break points. */}
       <div className="grid min-w-0 flex-[1_1_16rem] sm:flex-[1_1_22.5rem] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 sm:gap-x-6 sm:gap-y-1">
         <span
           aria-hidden="true"
-          className="inline-flex size-10 shrink-0 rounded-full bg-mark p-[2px] shadow-lift-mark sm:row-span-2 sm:size-20 sm:p-[3px]"
+          className="inline-flex size-10 shrink-0 rounded-full bg-mark p-[2px] sm:row-span-2 sm:size-20 sm:p-[3px]"
         >
           <span className="inline-flex flex-1 items-center justify-center rounded-full bg-surface font-display text-lg font-extrabold sm:text-3xl">
             {initial(email)}
           </span>
         </span>
-        <p className="m-0 min-w-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">{t('account.eyebrow')}</p>
+        <p className="m-0 min-w-0 text-xs font-semibold text-muted">{t('account.eyebrow')}</p>
         <PageHeading
           title={<Address email={email} />}
           titleClassName={cn(

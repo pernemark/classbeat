@@ -517,9 +517,12 @@ npm run build        # typecheck, Vite writes frontend/dist, then the prerender 
   `feature_off`, the row is left out and the dialog says "Song picking is not available right now."
 - Guard prompts (recent authentication, step-up; `auth/PromptLayer.tsx`) show in a layer of their own above any
   open dialog, which waits `inert` under them (Escape and backdrop clicks are the prompt's).
-- Colours, spacing and type live only in `frontend/src/styles/tokens.css` (Night Studio, ADR 0013 section 2:
-  dark by default, light with `data-theme="light"`, `data-theme="system"` follows the device). No colour literal
-  (hex, `rgb(`, `hsl(`) may appear anywhere else in `src` (`src/styles/tokens.test.ts`).
+- Colours, spacing and type live only in `frontend/src/styles/tokens.css` (ADR 0043 section 2: black and
+  white, only the effort zones have colour; `data-theme="system"`, the default, follows the device, and
+  `dark` or `light` is a stored choice). No colour literal (hex, `rgb(`, `hsl(`) may appear anywhere else in
+  `src` (`src/styles/tokens.test.ts`), and `src/styles/oldLook.test.ts` refuses the violet look's colours,
+  token names, gradients and shadows in the frontend and the mails. Display type is in `src/styles/type.css`;
+  a control's edge is the utility `edge-control`.
 - Tailwind CSS v4 (`@tailwindcss/vite`, no preflight): `src/styles/tailwind.css` maps `@theme` to the token
   variables, so utilities are `bg-surface`, `text-muted`, `border-line`, `bg-brand` and so on. Reduced motion
   turns animations and transitions off there.
@@ -945,7 +948,7 @@ The e2e stack trusts the docker network as proxy so each test presents its own `
 address (separate rate limits). Sign-up is limited to 5 per IP and hour: use `down -v` between full
 runs of a stack that is not given per-test addresses.
 
-CI runs the same in the `e2e` job, in 3 shards (`playwright test --shard=K/N`; when the playwright filter is true: UI, e2e, compose or Docker files) and each shard uploads `playwright-report-K` only on failure. Shards are contiguous in spec-file-name order, so the takeover gate is one spec file per language (`lang-da-takeover`, `lang-sv-takeover`, `public-takeover-en`) to land 18 cells on each shard; after adding specs, check with `npx playwright test --list --shard=K/N` from `e2e/`.
+CI runs the same in the `e2e` job, in 3 shards (`playwright test --shard=K/N`; when the playwright filter is true: UI, e2e, compose or Docker files) and each shard uploads `playwright-report-K` only on failure. Shards are contiguous in spec-file-name order, so the takeover gate is one spec file per language (`lang-da-takeover`, `lang-sv-takeover`, `public-takeover-en`) to land 24 cells on each shard; after adding specs, check with `npx playwright test --list --shard=K/N` from `e2e/`.
 
 ### CI: what runs, and when
 

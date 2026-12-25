@@ -6,7 +6,7 @@ import { zoneFill } from './zoneClasses'
 
 /**
  * The reading's ride drawn across the class (owner, 2026-11-28): one bar per part, as wide as its
- * (guessed) length and as tall as its effort, with the dashed outline of a rough ride, coloured by zone, with the time each part starts and,
+ * (guessed) length and as tall as its effort, coloured by zone, with a solid outline for what the instructor asked for and a dashed one for what classbeat added, with the time each part starts and,
  * under it, each part with the instructor's own words. `pale` draws the bars without colour (the
  * design has not filled them yet). The picture has a text twin: the list says the same.
  */
@@ -22,7 +22,7 @@ export function RideTimeline({ parts, cards = true, pale = false }: { parts: rea
       <svg aria-hidden="true" viewBox="0 0 1000 112" preserveAspectRatio="none" className="block h-28 w-full">
         <RideDrawing
           shape={shape}
-          dashed
+          dashed={(i) => parts[i]?.added === true}
           fill={(i) => {
             const part = parts[i]
             return pale || part === undefined ? 'fill-ride-bar' : zoneFill(part.zone)
@@ -41,7 +41,7 @@ export function RideTimeline({ parts, cards = true, pale = false }: { parts: rea
           {parts.map((part, i) => (
             <li
               key={part.id}
-              className={`flex flex-col gap-1 rounded-xl p-3.5 ${part.added ? 'border border-dashed border-line' : 'bg-raised'}`}
+              className={`flex flex-col gap-1 rounded-lg p-3.5 ${part.added ? 'border-2 border-dashed border-muted' : 'bg-raised'}`}
             >
               <span className="font-semibold">{t('ride.part', { n: i + 1, title: part.title })}</span>
               <span className="text-[0.875rem] text-muted">

@@ -10,7 +10,7 @@ export function SelectTrigger({ className, children, ...props }: ComponentProps<
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'inline-flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-raised px-4 text-[0.9375rem] text-text data-[placeholder]:text-muted',
+        'inline-flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text data-[placeholder]:text-muted',
         className,
       )}
       {...props}
@@ -30,7 +30,7 @@ export function SelectContent({ className, children, ...props }: ComponentProps<
         position="popper"
         sideOffset={6}
         className={cn(
-          'z-50 min-w-[var(--radix-select-trigger-width)] rounded-md border border-line bg-surface p-1 text-text',
+          'z-50 min-w-[var(--radix-select-trigger-width)] edge-control rounded-md bg-surface p-1 text-text',
           className,
         )}
         {...props}

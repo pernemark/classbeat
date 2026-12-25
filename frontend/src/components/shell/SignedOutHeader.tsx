@@ -41,7 +41,7 @@ export function SignedOutHeader({ ready, offered }: { ready: boolean; offered: r
                   <Link to="/signin">{t('auth.signIn')}</Link>
                 </Button>
                 {/* Flat heat: the glow would spill below the header and the prerender placeholder cannot carry it (takeover gate). */}
-                <Button asChild variant="flat" className={SIGN_UP_PADDING}>
+                <Button asChild variant="primary" className={SIGN_UP_PADDING}>
                   <Link to="/signup">{t('shell.signUp')}</Link>
                 </Button>
               </nav>
