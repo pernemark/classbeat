@@ -41,7 +41,10 @@ def test_exception_is_one_json_field() -> None:
     lines = stream.getvalue().splitlines()
     assert len(lines) == 1
     record = json.loads(lines[0])
-    assert "ValueError: boom" in record["exc"]
+    assert record["exc"] == "ValueError"  # its text can quote a value (#1648)
+    assert record["trace"][0] == "ValueError"
+    assert "tests/test_logging.py:" in record["trace"][1]
+    assert "boom" not in lines[0]
 
 
 @pytest.mark.usefixtures("restore_logging")

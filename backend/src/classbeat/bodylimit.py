@@ -44,6 +44,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from classbeat.auth import bucket_ip, client_ip
 from classbeat.headers import CONTENT_SECURITY_POLICY, REFERRER_POLICY
+from classbeat.log_path_policy import request_fields
 
 DEFAULT_BODY_LIMIT: Final = 64 * 1024
 # Exact path -> bytes, for a route that needs a larger body. Empty: no route does.
@@ -128,7 +129,7 @@ def _client(scope: Scope) -> str:
 
 
 def _log_refusal(scope: Scope) -> None:
-    """A rate-limited line for a refused body: method, path without the query string, status and
+    """A rate-limited line for a refused body: method, path (``log_path_policy``), status and
     client address. Never the body, a header, the query or a cookie."""
     ip = _client(scope)
     key = bucket_ip(ip)
@@ -143,8 +144,7 @@ def _log_refusal(scope: Scope) -> None:
     logger.warning(
         "request body refused",
         extra={
-            "method": str(scope.get("method", "")),
-            "path": str(scope.get("path", "")),
+            **request_fields(scope),
             "status": 413,
             "client_ip": ip,
             "suppressed": suppressed,

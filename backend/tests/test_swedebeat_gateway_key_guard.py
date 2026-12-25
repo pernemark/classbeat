@@ -211,7 +211,7 @@ def test_the_key_and_the_bearer_never_reach_a_log_line() -> None:
     out = io.StringIO()
     handler = logging.StreamHandler(out)
     handler.setFormatter(JsonFormatter())
-    logger = logging.getLogger("test.gateway.redaction")
+    logger = logging.getLogger("classbeat.test.gateway.redaction")
     logger.addHandler(handler)
     logger.propagate = False
     try:

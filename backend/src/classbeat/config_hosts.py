@@ -6,6 +6,8 @@ Re-exported from ``classbeat.config``, so callers keep importing them from there
 import ipaddress
 from urllib.parse import urlsplit
 
+from classbeat.operator_words import SettingRefused
+
 # Hosts where unencrypted SMTP (``smtp_tls = none``) is allowed: loopback and the compose service.
 PLAIN_SMTP_HOSTS = frozenset({"localhost", "mailpit"})
 
@@ -40,13 +42,19 @@ def parse_networks(
             try:
                 networks.append(ipaddress.ip_network(item.strip(), strict=False))
             except ValueError:
-                raise ValueError("trusted_proxies must list IP addresses or CIDR ranges") from None
+                raise SettingRefused(
+                    "trusted_proxies must list IP addresses or CIDR ranges"
+                ) from None
     return tuple(networks)
 
 
 def check_public_base_url(value: str) -> str:
     """``public_base_url`` as its origin, refused unless it is an http(s) origin without a path."""
-    parts = urlsplit(value)
+    try:
+        parts = urlsplit(value)
+        _ = parts.port  # refused here: the library's text for a port quotes the value
+    except ValueError:
+        raise SettingRefused("public_base_url must be a URL with a valid port") from None
     if (
         parts.scheme not in ("http", "https")
         or not parts.hostname
@@ -56,7 +64,7 @@ def check_public_base_url(value: str) -> str:
         or parts.username
         or parts.password
     ):
-        raise ValueError("public_base_url must be an http(s) origin without a path")
+        raise SettingRefused("public_base_url must be an http(s) origin without a path")
     return public_origin(value)
 
 
@@ -68,12 +76,12 @@ def check_prod_trusted_proxies(
     docs/runbooks/vps-deploy.md); a public range (Cloudflare's included: swag restores the client
     from CF-Connecting-IP, never this app) would let the open internet pick its own."""
     if not all(net.is_private for net in networks):
-        raise ValueError("trusted_proxies must be private addresses when environment is prod")
+        raise SettingRefused("trusted_proxies must be private addresses when environment is prod")
     # #495: exactly one host (/32 or /128), never a range or a list. A range on the proxy
     # network would let any other container there forge X-Forwarded-For and choose its
     # rate-limit bucket. Empty (nothing trusted) stays allowed: it fails closed.
     if len(networks) > 1 or any(net.prefixlen != net.max_prefixlen for net in networks):
-        raise ValueError(
+        raise SettingRefused(
             "trusted_proxies must be one address (not a range or a list) when environment is prod"
         )
 
@@ -82,6 +90,6 @@ def check_spotify_redirect_host(song_picking: bool, public_base_url: str) -> Non
     """ADR 0009 section 2: Spotify does not accept ``localhost`` in a redirect URI (only the
     loopback address), so with song picking on the fixed callback would never work."""
     if song_picking and (urlsplit(public_base_url).hostname or "") == "localhost":
-        raise ValueError(
+        raise SettingRefused(
             "public_base_url may not be localhost with song_picking on (use 127.0.0.1)"
         )

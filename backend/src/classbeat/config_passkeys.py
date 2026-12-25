@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from classbeat.operator_words import SettingRefused
+
 if TYPE_CHECKING:
     from classbeat.config import Settings
 
@@ -22,7 +24,7 @@ _DNS_NAME = re.compile(rf"{_LABEL}(?:\.{_LABEL})*")
 _NUMBER = re.compile(r"[0-9]+|0x[0-9a-f]*")
 
 
-class PasskeySettingsRefused(ValueError):
+class PasskeySettingsRefused(SettingRefused):
     """The passkey settings are not allowed; the message names the rule only."""
 
 

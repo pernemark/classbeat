@@ -19,6 +19,7 @@ from classbeat.db.queue_check import (
     queue_problems,
     track_queue_check,
 )
+from classbeat.operator_words import OperatorWords
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ PROBLEMS = (
 )
 
 
-class DatabaseRoleError(RuntimeError):
+class DatabaseRoleError(OperatorWords, RuntimeError):
     """The configured database role could bypass row-level security. Never contains credentials."""
 
 

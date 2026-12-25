@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { getPendingSignup, submitPendingEmail } from '../api/auth'
 import { providerName } from '../api/messages'
 import { useT } from '../i18n/I18n'
-import { Field, Notice, useAction } from '../components/forms'
+import { Field, Notice } from '../components/forms'
+import { UnknownNotice } from '../components/UnknownNotice'
 import { AuthCard as Card } from '../components/auth/AuthCard'
 import { useCaptcha } from '../components/auth/Turnstile'
 import { Link } from '../router/Router'
 import { Button } from '../components/ui/button'
 import { useRead } from '../hooks/useRead'
+import { useWrite } from '../hooks/useWrite'
 import { ReadFailed } from '../components/ReadFailed'
 
 /**
@@ -20,22 +22,23 @@ export function ProviderEmailPage() {
   const pending = read.data
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
-  const action = useAction()
+  // Not to be sent again: the first address stays, and a repeat sends no mail (`auth/oauth_handoff.py`). Nor
+  // may the page ask whether one is still waited for: the answer differs for an address that has an account.
+  const write = useWrite()
   const captcha = useCaptcha('signup_email')
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!captcha.ready) return
     const captchaToken = captcha.token
-    void action.run(async () => {
-      try {
-        await submitPendingEmail(email.trim(), captchaToken)
-      } catch (error) {
+    void write.send((listener) => submitPendingEmail(email.trim(), captchaToken, listener), {
+      done: () => {
+        setSentTo(email.trim())
+      },
+      spent: () => {
         // The token was sent, so it is spent whatever the answer: the check runs again.
         if (captchaToken !== null) captcha.reset()
-        throw error
-      }
-      setSentTo(email.trim())
+      },
     })
   }
 
@@ -75,10 +78,19 @@ export function ProviderEmailPage() {
   }
 
   const name = pending.provider === null ? t('providerEmail.yourProvider') : providerName(pending.provider)
+  if (write.unknown) {
+    return (
+      <Card title={t('providerEmail.title')}>
+        <UnknownNotice actions={<Link to="/signin">{t('providerEmail.again')}</Link>}>
+          {[t('unknown.providerEmail', { provider: name })]}
+        </UnknownNotice>
+      </Card>
+    )
+  }
   return (
     <Card title={t('providerEmail.title')}>
       <p>{t('providerEmail.intro', { provider: name })}</p>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {write.error ? <Notice kind="error">{write.error}</Notice> : null}
       <form onSubmit={submit}>
         <Field
           label={t('common.email')}
@@ -93,7 +105,7 @@ export function ProviderEmailPage() {
         {captcha.element}
         <Button
           type="submit"
-          disabled={action.busy || !captcha.ready}
+          disabled={write.busy || !captcha.ready}
           aria-describedby={captcha.describedBy}
         >
           {t('providerEmail.submit')}

@@ -6,20 +6,32 @@ in no other module, ``tests/test_maint_privileges.py``), and are passed in. Re-e
 ``classbeat.config``, so callers keep importing them from there.
 """
 
+import errno
 import logging
 import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from pydantic import SecretStr
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
+
+from classbeat.operator_words import SecretFileNotText, SecretFileUnreadable, SettingRefused
 
 # Pinned to the name this logger had in ``classbeat.config``: operators' log filters and the
 # warning test (tests/test_secret_files.py) look for it there.
 logger = logging.getLogger("classbeat.config")
 
 DEFAULT_SECRETS_DIR = "/run/secrets"
+MIN_APP_SECRET_BYTES = 32
+
+
+def check_app_secret(value: SecretStr | None) -> SecretStr | None:
+    """The validator of ``app_secret_key``."""
+    if value is not None and len(value.get_secret_value().encode()) < MIN_APP_SECRET_BYTES:
+        raise SettingRefused(f"app_secret_key must be at least {MIN_APP_SECRET_BYTES} bytes long")
+    return value
 
 
 def secrets_dir() -> Path:
@@ -50,12 +62,18 @@ def read_files(
         if path.is_file():
             try:
                 raw = path.read_bytes()
-            except OSError:
+            except OSError as error:
                 if name not in optional:
-                    raise
+                    reason = errno.errorcode.get(error.errno or 0, "unknown error")
+                    raise SecretFileUnreadable(
+                        f"the secret file {name} cannot be read ({reason})"
+                    ) from None
                 logger.warning("secret file %s is not readable; treated as not set", name)
                 continue
-            text = raw.decode("utf-8")
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:  # its text quotes a byte of the file, and it holds them all
+                raise SecretFileNotText(f"the secret file {name} is not UTF-8 text") from None
             # Only the trailing newline an editor or `echo` adds; spaces may be part of a secret.
             text = text.removesuffix("\n").removesuffix("\r")
             if name not in byte_exact and not text.strip():
