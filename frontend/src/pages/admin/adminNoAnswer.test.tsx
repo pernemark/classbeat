@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
 import { json, reason, type Handler } from '../../test/fakeApi'
 import { ADMIN_TEXTS } from './noAnswerTexts'
+import { leaveDuring, WAITS } from '../../test/adminLeaving'
 import { later, lost, never, open, pass, settle } from '../../test/openApp'
 import {
   BASE, CODES, CREDIT, ENTITLEMENT, INVITES, PENDING_LOOK, PENDING_PAGE, REQUESTS, USER, USER_PATH,
@@ -259,6 +260,13 @@ describe.each(CARDS)('$name, with no answer', (card) => {
     await click('Check again')
     quiet()
     expect(sent()).toBe(1)
+  })
+})
+
+describe.each(CARDS)('$name, when the page is left', (card) => {
+  it.each(WAITS)('sends nothing more, left during %s', async (wait) => {
+    const routes = { ...card.more, ...(card.load === undefined ? {} : { [card.load]: card.before }), [card.read]: card.before }
+    await leaveDuring(wait, { ...card, routes })
   })
 })
 

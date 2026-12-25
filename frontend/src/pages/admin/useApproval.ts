@@ -15,7 +15,7 @@ const STALE = 'That request was decided meanwhile. The list now shows the curren
 
 /**
  * The approval of one invite request. It lives with the list, not with the form: the code in a late
- * answer is shown also when the form was closed. A request is decided once (`admin/invite_requests.py`,
+ * answer is shown also when the form was closed (`withdraw` keeps back only what is not sent yet). A request is decided once (`admin/invite_requests.py`,
  * the row is locked), so with no answer it may be approved again while it still waits.
  */
 export function useApproval({

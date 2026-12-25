@@ -38,6 +38,7 @@ export function DeleteUser({ userId, email }: { userId: string; email: string })
     if (!next) {
       setTyped('')
       action.clear()
+      action.withdraw()
     }
   }
 

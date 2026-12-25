@@ -3,7 +3,7 @@ import { adminError } from '../../api/admin'
 import type { Listener } from '../../api/deadline'
 import { useLook } from '../../hooks/useLook'
 import { useWrite } from '../../hooks/useWrite'
-import { useAdminWrite } from './StepUp'
+import { useAdminSend } from './useAdminSend'
 
 /** What the look found: the write left a trace, it has not so far, or the page cannot tell which. */
 export type Trace = 'there' | 'not' | 'look'
@@ -24,7 +24,7 @@ export interface OneTimeSend<T, S> {
  * the server would make a second one, so it is read once more before the same is sent again.
  */
 export function useOneTimeWrite<S>({ read, show, guard = false }: { read: () => Promise<S>; show?: (seen: S) => void; guard?: boolean }) {
-  const stepUp = useAdminWrite()
+  const { guarded, withdraw } = useAdminSend()
   const write = useWrite({ repeat: 'lost' })
   const { verdict, look, forget } = useLook<S, Trace>(read)
   const judge = useRef<(seen: S) => Trace>(() => 'look')
@@ -55,13 +55,14 @@ export function useOneTimeWrite<S>({ read, show, guard = false }: { read: () => 
   const send = async <T,>({ task, done, judge: next, describe = adminError, unknown }: OneTimeSend<T, S>) => {
     if (busy || sending.current) return
     sending.current = true
+    const guardedTask = guarded(task) // before the look below: a form closed or left during it sends nothing
     try {
       if (guard && write.lost && verdict === 'not' && !(await stillNot())) return
       forget()
       setCame(false)
       judge.current = next
       let waited = false
-      const sent = await write.send((listener) => stepUp(() => task(listener)), {
+      const sent = await write.send(guardedTask, {
         done: (answer) => {
           forget()
           setCame(waited && answer !== null) // null: the answer carried nothing (`useApproval`)
@@ -92,6 +93,7 @@ export function useOneTimeWrite<S>({ read, show, guard = false }: { read: () => 
       void lookAgain()
     },
     send,
+    withdraw,
   }
 }
 
