@@ -150,6 +150,7 @@ describe('playing, and the cursor', () => {
     expect(screen.getByTestId('spotify-cursor')).toHaveTextContent(/^Cursor at 1:0\d, about ±\d+ ms\.$/)
     expect(screen.getByTestId('spotify-cursor-line')).toBeInTheDocument()
     expect(screen.getByTestId('spotify-band')).toHaveAttribute('data-overlap', 'false')
+    expect(screen.getByTestId('spotify-band')).toHaveClass('bg-meter-to/25') // a colour: `bg-meter` is a picture and takes no opacity
   })
 
   it('has no cursor when something else plays, even after a play was accepted', async () => {
@@ -280,6 +281,7 @@ describe('an overlap: the person chooses the song', () => {
     await settle(1100)
     expect(screen.getByTestId('spotify-cursor')).toHaveTextContent(/Inside an overlap of two songs: the cursor is only approximate/)
     expect(screen.getByTestId('spotify-band')).toHaveAttribute('data-overlap', 'true')
+    expect(screen.getByTestId('spotify-band')).toHaveClass('bg-meter-to/40') // a colour: `bg-meter` is a picture and takes no opacity
   })
 })
 
