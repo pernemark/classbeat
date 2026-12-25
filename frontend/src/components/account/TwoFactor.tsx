@@ -10,6 +10,7 @@ import { Field, Notice, Section } from '../forms'
 import { RecoveryCodes, TotpEnroll } from './TotpEnroll'
 import { UnknownOutcome } from './UnknownOutcome'
 import { useAccountChange } from './useAccountChange'
+import { NoticeIcon } from '../NoticeIcon'
 
 /** The admin second step after sign-in: a TOTP or recovery code. */
 export function MfaPrompt({ onVerified }: { onVerified: () => void }) {
@@ -141,7 +142,8 @@ export function TwoFactor() {
             </button>
           )}
           {confirmingRemove ? (
-            <div className="notice" role="group" aria-label={t('mfa.confirmRemove')}>
+            <div className="notice" data-kind="warning" role="group" aria-label={t('mfa.confirmRemove')}>
+              <NoticeIcon kind="warning" />
               <p>{t('mfa.removeWarning')}</p>
               <button className="button" type="button" disabled={change.busy} onClick={remove}>
                 {t('mfa.yesRemove')}

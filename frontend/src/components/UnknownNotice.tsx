@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { NoticeIcon } from './NoticeIcon'
 
 interface Props {
   /** What may have happened, then what to do next: whole sentences, one per paragraph. */
@@ -39,6 +40,7 @@ export function UnknownNotice({ children, actions, checking = false }: Props) {
         className="notice m-0 flex flex-col gap-2"
         data-kind={checking ? 'info' : 'error'}
       >
+        <NoticeIcon kind={checking ? 'info' : 'error'} />
         {children.map((line) => (
           <p key={line} className="m-0">
             {line}
