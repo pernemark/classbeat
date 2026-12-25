@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { timing } from '../components/swedebeat/useNextStep'
@@ -359,6 +359,7 @@ describe.each(CASES)('$name', (one) => {
     expect(window.location.pathname).toBe(one.url)
   })
 
+  const link = () => within(screen.getByTestId('unknown-outcome')).queryByRole('link')
   // Left before the answer, and back when the job is over: that job is not what this press asked for.
   const state = STATES[CASES.indexOf(one) % STATES.length] ?? ''
   it(`left, and back when its job is ${state}: says so, claims nothing, and the next press is a new start`, async () => {
@@ -373,7 +374,9 @@ describe.each(CASES)('$name', (one) => {
       `An earlier try did start after all, ${state === 'completed' ? 'and it finished' : 'but it stopped'}. This time nothing was started.`,
     )
     expect(alertsText()).toContain(`To start a new one, press ${one.button}.`)
-    expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', PAGE)
+    // On the class's own page there is nothing to open.
+    if (one.url === PAGE) expect(link()).toBeNull()
+    else expect(link()).toHaveAttribute('href', PAGE)
     expect(window.location.pathname).toBe(one.url)
     one.kept?.()
 

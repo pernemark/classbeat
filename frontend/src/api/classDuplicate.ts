@@ -38,7 +38,7 @@ export async function duplicateClass(
   }
   return keyedStart(`/api/classes/${encodeURIComponent(classId)}/duplicate`, sent, listener, decode, (made, repeated) => {
     // A copy is made at once, so one the server had already is an earlier press's.
-    if (repeated) throw new EndedStartError(made.classId)
+    if (repeated) throw new EndedStartError(made.classId, true)
   })
 }
 

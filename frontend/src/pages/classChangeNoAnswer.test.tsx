@@ -21,7 +21,8 @@ const MOWL = {
 const gone = () => json({ detail: 'Not Found' }, 404)
 const page = (more: Routes, cls: Record<string, unknown> = {}) => open(PAGE, { ...classRoutes({ cls }), 'GET /api/connections': MOWL, ...more })
 const unknown = () => screen.queryByTestId('unknown-outcome')
-const ENDED = 'An earlier try did start after all, and it is over now. This time nothing was started.'
+const ended = (state: string) =>
+  `An earlier try did start after all, ${state === 'completed' ? 'and it finished' : 'but it stopped'}. This time nothing was started.`
 const OVER = ['completed', 'failed', 'cancelled', 'expired']
 
 beforeEach(() => {
@@ -306,7 +307,7 @@ describe('Beat 1', () => {
     const job = (now: string) => jobBody(now, { id: REVISE_JOB, kind: 'refit_draft' })
     const api = await beat(() => block(1), { 'POST /api/jobs': firstThen(() => json(job(state), 200), () => json(job('queued'), 201)) })
     await fix()
-    expect(unknown()).toHaveTextContent(ENDED)
+    expect(unknown()).toHaveTextContent(ended(state))
     await fix()
     const keys = api.to('POST', '/api/jobs').map((c) => c.headers.get('Idempotency-Key'))
     expect(keys[0]).toBe(before.to('POST', '/api/jobs')[0]?.headers.get('Idempotency-Key'))
@@ -380,8 +381,9 @@ describe('Change it', () => {
     cleanup()
     const api = await visit(firstThen(() => json(job(state), 200), () => json(job('queued'), 201)))
     await ask('More climbing')
-    expect(unknown()).toHaveTextContent(ENDED)
+    expect(unknown()).toHaveTextContent(ended(state))
     expect(box()).toHaveValue('More climbing')
+    expect(within(unknown()!).queryByRole('link')).toBeNull() // it would load this page anew, without the text
     await ask('More climbing')
     const calls = api.to('POST', '/api/jobs')
     expect(calls[0]?.body).toMatchObject({ kind })

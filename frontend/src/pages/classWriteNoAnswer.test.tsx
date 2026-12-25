@@ -162,7 +162,8 @@ describe.each(CASES)('$name with no answer', (one) => {
   })
 })
 
-const ENDED = 'An earlier try did start after all, and it is over now. This time nothing was started.'
+const ended = (state: string) =>
+  `An earlier try did start after all, ${state === 'completed' ? 'and it finished' : 'but it stopped'}. This time nothing was started.`
 const CLAIMS = /Saved to MOWL as|Updated|Sent to classbeat-player|was not saved|failed/i
 /** The server's answer to a key it has already: the job of the first press, as it is now. */
 const earlier = (one: Case, state: string) => () => json(jobBody(state, { id: JOB, kind: one.kind }), 200)
@@ -184,7 +185,7 @@ describe.each(CASES)('$name after its page was left before the answer', (one) =>
     await one.ask()
     await confirm(one)
     expect(keys(api)).toEqual([first.key])
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ENDED)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ended(state))
     expect(screen.getByTestId('unknown-outcome')).not.toHaveTextContent(CLAIMS)
     expect(screen.queryByText(/as a private workout/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
@@ -216,7 +217,7 @@ describe.each(CASES)('$name after its page was left before the answer', (one) =>
     await one.ask()
     await confirm(one)
     expect(api.to('POST', '/api/jobs')[0]?.body).toEqual(first.body)
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ENDED)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ended('completed'))
     await confirm(one)
     expect(keys(api)[1]).not.toBe(first.key)
   })
@@ -241,11 +242,76 @@ describe.each(CASES)('$name with no answer, whose job this page has followed to 
     if (one.kind === 'send_to_player') fireEvent.click(screen.getAllByRole('button', { name: 'Send again' })[0]!)
     else await one.ask()
     await confirm(one)
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ENDED)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ended('completed'))
     await confirm(one)
     const [first, second, third] = keys(api)
     expect(second).toBe(first)
     expect(third).not.toBe(first)
+  })
+})
+
+describe('Replace anyway after its page was left before the answer', () => {
+  const update = CASES[1]!
+  const REPLACED = 'e2222222-2222-4222-8222-222222222222'
+  const CHANGED = jobBody('failed', { id: JOB, kind: 'update_workout', error_category: 'program_changed' })
+  const REPLACE_ROUTES = { [`GET ${JOB_PATH}`]: CHANGED, [`GET /api/jobs/${REPLACED}`]: jobBody('running', { id: REPLACED, kind: 'update_workout' }), [`GET /api/jobs/${REPLACED}/events`]: openStream }
+  const answer = (state: string, status: number) => () => json(jobBody(state, { id: REPLACED, kind: 'update_workout' }), status)
+  const inputs = (api: Awaited<ReturnType<typeof page>>) => api.to('POST', '/api/jobs').map((call) => (call.body as { input: { overwrite: boolean } }).input.overwrite)
+  const replace = () => confirm({ ...update, button: 'Yes, replace it' })
+
+  /** The page as an update of it ends because the workout was changed in MOWL, and its Replace pressed. */
+  const visit = async (post: Handler) => {
+    let first = true
+    const api = await page(update, post, () => first, REPLACE_ROUTES)
+    first = false
+    await settle()
+    await press('Update anyway')
+    expect(api.to('POST', '/api/jobs')).toHaveLength(0)
+    await replace()
+    return api
+  }
+
+  it.each(['completed', 'failed', 'cancelled', 'expired'])('back when that job is %s, and pressed again: replaces nothing, says so, and only the next press does', async (state) => {
+    const before = await visit(never)
+    cleanup()
+    const api = await visit(firstThen(answer(state, 200), answer('queued', 201)))
+    expect(inputs(api)).toEqual([true])
+    expect(keys(api)).toEqual(keys(before))
+    expect(api.to('POST', '/api/jobs')[0]?.body).toEqual(before.to('POST', '/api/jobs')[0]?.body)
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(ended(state))
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('To start a new one, press Yes, replace it.')
+    expect(screen.getByTestId('unknown-outcome')).not.toHaveTextContent(CLAIMS)
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+
+    await replace()
+    expect(inputs(api)).toEqual([true, true])
+    expect(keys(api)[1]).not.toBe(keys(api)[0])
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('back while that job still runs, and pressed again: follows it, and replaces nothing more', async () => {
+    const before = await visit(never)
+    cleanup()
+    const api = await visit(answer('running', 200))
+    expect(keys(api)).toEqual(keys(before))
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+  })
+
+  it('back, and Update pressed instead: is told of the replacement, and the next press is a plain update', async () => {
+    const before = await visit(never)
+    cleanup()
+    // The server knows the key with another body: an update that replaces nothing by itself.
+    const api = await page(update, firstThen(() => reason(409, 'idempotency_mismatch'), answer('queued', 201)), () => false, REPLACE_ROUTES)
+    await update.ask()
+    await confirm(update)
+    expect(keys(api)).toEqual(keys(before))
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('An earlier try did start after all, with what you had chosen then.')
+    await confirm(update)
+    expect(inputs(api)).toEqual([false, false])
+    expect(keys(api)[1]).not.toBe(keys(api)[0])
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
   })
 })
 
