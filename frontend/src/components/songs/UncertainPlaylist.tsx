@@ -12,6 +12,7 @@ import { useDecision } from '../../hooks/useDecision'
 import { isDecided, outcomeOf } from '../../lib/operationOutcome'
 import { DecisionNotice } from '../DecisionNotice'
 import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 
 export const PLAYLIST_OPERATIONS: readonly string[] = ['spotify_create_playlist', 'spotify_replace_items']
@@ -76,7 +77,7 @@ function Panel({
             </p>
           ))}
       {waiting && !over ? (
-        <Notice>{t('songs.uncertain.waiting')}</Notice>
+        <p className="m-0 text-muted" role="status">{t('songs.uncertain.waiting')}</p>
       ) : null}
       <DecisionNotice
         decision={decision}
@@ -87,10 +88,12 @@ function Panel({
         }
       />
       {over ? null : confirming ? (
-        <div className="flex flex-col gap-3" role="group" aria-label={t('songs.uncertain.confirm')}>
+        <div className="notice notice--flush flex flex-col gap-3" data-kind="warning" role="group" aria-label={t('songs.uncertain.confirm')}>
+          <NoticeIcon kind="warning" />
           <p className="m-0 text-text">{playlistOverwriteWarning()}</p>
           <div className="flex flex-wrap gap-3">
             <Button
+              variant="danger"
               disabled={decision.busy || waiting}
               onClick={() => {
                 decision.decide('anyway', operation)

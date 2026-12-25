@@ -100,9 +100,9 @@ function Panel({
         <p key={line}>{line}</p>
       ))}
       {waiting && operation.actionableAt !== null ? (
-        <Notice>
+        <p className="m-0 text-muted" role="status">
           {t('class.write.waiting', { time: clockText(operation.actionableAt) })}
-        </Notice>
+        </p>
       ) : null}
       <DecisionNotice
         decision={decision}
@@ -139,6 +139,7 @@ function Panel({
           <p>{kind === 'save' ? duplicateWarning() : overwriteWarning()}</p>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={decision.busy || waiting}
               onClick={() => {
                 decision.decide('anyway', operation)

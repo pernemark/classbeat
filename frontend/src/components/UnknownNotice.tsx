@@ -6,7 +6,7 @@ interface Props {
   children: readonly string[]
   /** Buttons and links that go on from here. */
   actions?: ReactNode
-  /** The page is still finding out: said politely, and nothing is wrong yet. */
+  /** The page is still finding out: said politely and quietly, since nothing is wrong yet (ADR 0043: a wait is no notice). */
   checking?: boolean
 }
 
@@ -46,22 +46,24 @@ export function UnknownNotice({ children, actions, checking = false }: Props) {
     }
   }, [text])
 
+  const lines = children.map((line) => (
+    <p key={line} className="m-0">
+      {line}
+    </p>
+  ))
   return (
     // The margins are the page's top bar and, on a phone, its tab bar, which would cover it.
     <div ref={box} tabIndex={-1} className="mb-4 flex scroll-mt-20 scroll-mb-28 flex-col items-start gap-3" data-testid="unknown-outcome">
-      <div
-        key={text}
-        role={checking ? 'status' : 'alert'}
-        className="notice m-0 flex flex-col gap-2"
-        data-kind={checking ? 'info' : 'error'}
-      >
-        <NoticeIcon kind={checking ? 'info' : 'error'} />
-        {children.map((line) => (
-          <p key={line} className="m-0">
-            {line}
-          </p>
-        ))}
-      </div>
+      {checking ? (
+        <div key={text} role="status" className="flex flex-col gap-2 text-muted">
+          {lines}
+        </div>
+      ) : (
+        <div key={text} role="alert" className="notice m-0 flex flex-col gap-2" data-kind="error">
+          <NoticeIcon kind="error" />
+          {lines}
+        </div>
+      )}
       {actions}
     </div>
   )

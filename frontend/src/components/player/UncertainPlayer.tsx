@@ -84,6 +84,7 @@ function Panel({
           <p>{t(`player.write.confirm.${which}`)}</p>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={decision.busy}
               onClick={() => {
                 decision.decide('anyway', operation)

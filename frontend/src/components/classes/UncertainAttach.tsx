@@ -204,6 +204,7 @@ export function UncertainAttach({
           <p>{t('class.attach.warning')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={decision.busy}
               onClick={() => {
                 decision.decide('anyway', first)
