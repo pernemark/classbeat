@@ -369,8 +369,10 @@ describe.each(CASES)('$name', (one) => {
     const routes = { ...one.routes, [`GET /api/jobs/${OLD_JOB.id}`]: jobBody(state, { id: OLD_JOB.id }) }
     const { sent } = await begin({ ...one, routes }, firstThen(earlier(state), STARTED))
     expect(sent().map((c) => c.headers.get('Idempotency-Key'))).toEqual([key])
-    expect(alertsText()).toContain('An earlier try did start after all, and it is over now. This time nothing was started.')
-    expect(alertsText()).toContain(`To start a new one, press ${one.button} again.`)
+    expect(alertsText()).toContain(
+      `An earlier try did start after all, ${state === 'completed' ? 'and it finished' : 'but it stopped'}. This time nothing was started.`,
+    )
+    expect(alertsText()).toContain(`To start a new one, press ${one.button}.`)
     expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', PAGE)
     expect(window.location.pathname).toBe(one.url)
     one.kept?.()

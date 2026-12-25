@@ -9,8 +9,11 @@ import { useCheckedWrite } from './useCheckedWrite'
 export interface DecisionOptions {
   /** The server answered, or the operation was read after a lost answer. The buttons wait for this. */
   onAnswer: (which: Decision, operation: Operation) => void | Promise<void>
-  /** The operation was no longer undecided when the button was pressed, or is gone: look again. */
-  onSettled: () => void | Promise<void>
+  /**
+   * The operation was no longer undecided when the button was pressed, or is gone: look again. `say`: the words
+   * for what that found, when it is not `settled`.
+   */
+  onSettled: (say: (instead: CatalogueKey) => void) => void | Promise<void>
   /** The words for that, and for every other refusal (`running`: the write itself may still be at work). */
   texts: { settled: CatalogueKey; other: CatalogueKey; running?: CatalogueKey }
 }
@@ -23,17 +26,20 @@ export interface DecisionOptions {
  */
 export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
   const asked = useRef('')
-  const [gone, setGone] = useState(false)
+  const presses = useRef(0)
+  const [gone, setGone] = useState<CatalogueKey | null>(null)
   const write = useCheckedWrite<Operation | null>({ read: () => getOperation(asked.current), sure: true })
-
-  const describe = (error: unknown): string => {
-    if (!(error instanceof ApiError) || error.status !== 409) return t(texts.other)
-    return t(error.reason === 'call_may_be_running' && texts.running !== undefined ? texts.running : texts.settled)
-  }
 
   const decide = (which: Decision, operation: Operation) => {
     asked.current = operation.id
-    setGone(false)
+    const mine = ++presses.current
+    setGone(null)
+    let found = texts.settled
+    const lookAgain = () => onSettled((instead) => { found = instead })
+    const describe = (error: unknown): string => {
+      if (!(error instanceof ApiError) || error.status !== 409) return t(texts.other)
+      return t(error.reason === 'call_may_be_running' && texts.running !== undefined ? texts.running : found)
+    }
     void write.send(
       async (listener, turn) => {
         try {
@@ -41,7 +47,7 @@ export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
         } catch (error) {
           if (error instanceof ApiError && error.status === 409) {
             turn() // found by the look meanwhile: the page is past this one
-            await onSettled()
+            await lookAgain()
           }
           throw error
         }
@@ -50,15 +56,15 @@ export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
         about: operation.id,
         went: (seen) => seen === null || isDecided(seen),
         done: async (answer, seen) => {
-          const found = answer ?? seen
-          if (found !== null) return onAnswer(which, found)
-          setGone(true)
-          await onSettled()
+          const operationNow = answer ?? seen
+          if (operationNow !== null) return onAnswer(which, operationNow)
+          await lookAgain()
+          if (mine === presses.current) setGone(found)
         },
         describe,
       },
     )
   }
 
-  return { write, busy: write.busy, error: write.error ?? (gone ? t(texts.settled) : null), decide }
+  return { write, busy: write.busy, error: write.error ?? (gone === null ? null : t(gone)), decide }
 }

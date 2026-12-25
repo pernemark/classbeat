@@ -100,6 +100,7 @@ export function NextStep({
   const verdict = handoff === null ? null : verdictText(handoff, t)
   const expectedSec = Math.max(match.swedebeatSec - CHANGE_SEC * Math.max(match.songs.length - 1, 0), 0)
   const verified = handoff?.state === 'verified'
+  const checkButton = verified ? null : t(step.checked ? 'swnext.checkAgain' : 'swnext.made')
   const playlist = summary.playlist?.name ?? null
 
   return (
@@ -161,7 +162,7 @@ export function NextStep({
       ) : null}
       {step.jobProblem !== null ? <Notice kind="error">{step.jobProblem}</Notice> : null}
       {step.reconnect ? <ReconnectPrompt /> : null}
-      <StartNotice start={check} classId={summary.id} />
+      <StartNotice start={check} classId={summary.id} again={checkButton} />
       <StartNotice start={design} classId={summary.id} />
       <WriteUnknown write={right} check="unknown.look">
         {verified ? <></> : null}
@@ -187,7 +188,7 @@ export function NextStep({
       ) : (
         <div className="flex flex-wrap gap-3">
           <Button disabled={busy || !loaded || (preference === 'off' && handoff === null)} onClick={step.press}>
-            {step.checked ? t('swnext.checkAgain') : t('swnext.made')}
+            {checkButton}
           </Button>
           <Button variant="secondary" disabled={busy || check.pending} onClick={step.putOff}>
             {t('swnext.later')}

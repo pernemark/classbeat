@@ -20,7 +20,7 @@ describe('a job', () => {
   it.each(['completed', 'failed', 'cancelled', 'expired'])('that is %s was made by an earlier press', async (state) => {
     const error = await start(() => json(jobBody(state), 200)).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(EndedStartError)
-    expect((error as EndedStartError).classId).toBe(CLASS_ID)
+    expect(error).toMatchObject({ classId: CLASS_ID, finished: state === 'completed' })
   })
   it.each(['queued', 'running', 'waiting_for_approval'])('that is %s is followed, whoever made it', async (state) => {
     await expect(start(() => json(jobBody(state), 200))).resolves.toMatchObject({ id: JOB_ID, state })

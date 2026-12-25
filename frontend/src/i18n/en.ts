@@ -1380,6 +1380,8 @@ export const en = {
   'songs.uncertain.mayStillRunning':
     'We may still be writing to Spotify, so this cannot be decided yet. Wait a few minutes.',
   'songs.uncertain.alreadySettled': 'That was already settled.',
+  'songs.uncertain.notSettled': 'That did not count, and this is not settled yet. Wait a little, then press Check again.',
+  'songs.uncertain.notRead': 'That did not count, and we could not look whether this is settled by now. Press Check again.',
   'songs.uncertain.waiting':
     'We may still be sending this to Spotify, so Check again and Do it anyway wait a few minutes.',
   'songs.uncertain.confirm': 'Confirm',
@@ -1894,8 +1896,9 @@ export const en = {
   'unknown.write.went': 'It went through after all.',
   'unknown.start': 'We got no answer. It may have started anyway. Press {button} again: if it did, we show you that one, and nothing starts twice.',
   'unknown.start.other': 'An earlier try did start after all, with what you had chosen then.',
-  'unknown.start.ended': 'An earlier try did start after all, and it is over now. This time nothing was started.',
-  'unknown.start.more': 'To start a new one, press {button} again.',
+  'unknown.start.finished': 'An earlier try did start after all, and it finished. This time nothing was started.',
+  'unknown.start.stopped': 'An earlier try did start after all, but it stopped. This time nothing was started.',
+  'unknown.start.more': 'To start a new one, press {button}.',
   'unknown.start.newPick': 'We got no answer. These songs may already be stopped, and the new search may have started. Press {button} again: if it did, we show you that one, and nothing starts twice.',
   'unknown.start.outputs': 'We got no answer. What you chose may already be on its way. Press {button} again: if it is, we show you where, and nothing is made twice.',
   'unknown.start.check': 'We got no answer. The check may have started anyway. Press {button} once more: if it did, you get the result of that one.',

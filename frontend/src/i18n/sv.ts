@@ -1209,6 +1209,8 @@ const sv: Catalogue = {
   'songs.uncertain.mayStillRunning':
     'Vi kanske fortfarande skriver till Spotify, så det går inte att avgöra ännu. Vänta några minuter.',
   'songs.uncertain.alreadySettled': 'Det var redan avgjort.',
+  'songs.uncertain.notSettled': 'Det räknades inte, och det här är inte avgjort ännu. Vänta lite och tryck sedan på Kontrollera igen.',
+  'songs.uncertain.notRead': 'Det räknades inte, och vi kunde inte se om det här är avgjort nu. Tryck på Kontrollera igen.',
   'songs.uncertain.waiting':
     'Vi kanske fortfarande skickar det här till Spotify, så Kontrollera igen och Gör det ändå väntar några minuter.',
   'songs.uncertain.confirm': 'Bekräfta',
@@ -1666,8 +1668,9 @@ const sv: Catalogue = {
   'unknown.write.went': 'Det gick igenom ändå.',
   'unknown.start': 'Vi fick inget svar. Det kan ha startat ändå. Tryck på {button} igen: om det gjorde det visar vi det, och inget startas två gånger.',
   'unknown.start.other': 'Ett tidigare försök startade faktiskt, med det du hade valt då.',
-  'unknown.start.ended': 'Ett tidigare försök startade faktiskt, och det är avslutat nu. Den här gången startades inget.',
-  'unknown.start.more': 'Tryck på {button} igen om du vill starta ett nytt.',
+  'unknown.start.finished': 'Ett tidigare försök startade faktiskt, och det blev klart. Den här gången startades inget.',
+  'unknown.start.stopped': 'Ett tidigare försök startade faktiskt, men det avbröts. Den här gången startades inget.',
+  'unknown.start.more': 'Tryck på {button} om du vill starta ett nytt.',
   'unknown.start.newPick': 'Vi fick inget svar. De här låtarna kan redan vara stoppade, och den nya sökningen kan ha startat. Tryck på {button} igen: om den gjorde det visar vi den, och inget startas två gånger.',
   'unknown.start.outputs': 'Vi fick inget svar. Det du valde kan redan vara på väg. Tryck på {button} igen: om det är det visar vi var, och inget skapas två gånger.',
   'unknown.start.check': 'Vi fick inget svar. Kontrollen kan ha startat ändå. Tryck på {button} en gång till: om den gjorde det får du resultatet av den.',

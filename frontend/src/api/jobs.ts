@@ -150,7 +150,7 @@ export interface DesignInput {
 
 /** For `keyedStart`: a job that is over was not made by this press. */
 export function notEnded(job: Job): void {
-  if (isTerminal(job.state)) throw new EndedStartError(job.classId === '' ? null : job.classId)
+  if (isTerminal(job.state)) throw new EndedStartError(job.classId || null, job.state === 'completed')
 }
 
 /** Starts a job. Only ever repeat it with the same key (`hooks/useStart.ts`): the server starts one job per key. */
