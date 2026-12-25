@@ -57,13 +57,13 @@ export function ClassColumn(p: ClassColumnProps) {
   const ride = p.runningJob && job !== null ? rideJob(job.kind, p.summary.songs.state === 'approved', p.currentOrigin) : null
   const quiet = ride !== null || (p.runningJob && p.summary.currentRevisionId === null)
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 [@media(max-width:40rem)_and_(max-height:40rem)]:gap-2">
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
       <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
         <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
           {/* On a phone the state comes first, so that the menu is on its row. */}
-          {seconds > 0 ? <span className="text-muted max-sm:order-last">{lengthLabel(seconds)}</span> : null}
+          {seconds > 0 ? <span className="text-muted max-sm:order-last [@media(max-width:22.4rem)_and_(max-height:40rem)]:hidden">{lengthLabel(seconds)}</span> : null}
           <StateChip state={p.chip.state} summary={p.summary} />
         </div>
         <div className="flex shrink-0 items-start gap-3 lg:ml-auto">
@@ -79,13 +79,14 @@ export function ClassColumn(p: ClassColumnProps) {
           songsApproved={p.summary.songs.state === 'approved'}
           currentOrigin={p.currentOrigin}
           segments={p.segments}
+          title={p.title}
           onFinished={p.onFinished}
         />
       ) : null}
       {p.chip.findAgain || p.chip.createAgain ? (
         <div className="flex flex-wrap items-center gap-3">
           {p.summary.composer.fill?.failure != null && p.chip.findAgain ? (
-            <p className="m-0 text-[0.9375rem] text-muted">{t('cw.fill.failed')}</p>
+            <p className="m-0 text-[0.9375rem] text-muted">{t(p.summary.composer.fill.failure === 'cancelled' ? 'cw.fill.stopped' : 'cw.fill.failed')}</p>
           ) : null}
           <Button disabled={p.actionBusy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
             {p.chip.createAgain ? t('cw.createAgain') : t('cw.findAgain')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flight, foldMarks, landing, markPlace, NO_MARKS, readySongs, type SongMarks } from './songMarks_calc'
+import { FALL, FALL_MS, foldMarks, landing, NO_MARKS, readySongs, type SongMarks } from './songMarks_calc'
 
 type Event = [seq: number, kind: string, payload?: Record<string, unknown>]
 
@@ -66,25 +66,20 @@ describe('which songs are ready', () => {
   })
 })
 
-describe('the marks on the ride', () => {
-  it('spreads the places evenly, inside the ride', () => {
-    expect([1, 2, 3, 4].map((p) => markPlace(p, 4))).toEqual([12.5, 37.5, 62.5, 87.5])
-    expect(markPlace(1, 1)).toBe(50)
-  })
-
+describe('the slots a note falls into', () => {
   it.each<[string, number[], number[], number[]]>([
-    ['one new song flies', [1], [1, 3], [3]],
-    ['two new songs fly', [], [1, 2], [1, 2]],
-    ['a replay or the kept songs are simply there', [], [1, 2, 3], []],
+    ['the first song', [], [3], [3]],
+    ['one new song', [1], [1, 3], [3]],
+    ['several that arrive together, in order', [1], [1, 2, 3, 4], [2, 3, 4]],
+    ['a replay or the kept songs are simply full', [], [1, 2, 3], []],
     ['nothing new', [1, 2], [1, 2], []],
     ['a count that started again', [1, 2, 3], [], []],
-  ])('%s', (_name, before, now, fly) => {
-    expect(landing(before, now)).toEqual(fly)
+  ])('%s', (_name, before, now, falls) => {
+    expect(landing(before, now)).toEqual(falls)
   })
 
-  it('flies an arc that ends on the place', () => {
-    const frames = flight()
-    expect(frames.at(-1)).toEqual({ translate: '0px 0px' })
-    expect(frames[0]).toEqual({ translate: '-36px 40px' })
+  it('falls into its place, within 300 ms', () => {
+    expect(FALL.at(-1)).toEqual({ translate: '0 0', opacity: 1 })
+    expect(FALL_MS).toBeLessThanOrEqual(300)
   })
 })

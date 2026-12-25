@@ -1255,6 +1255,7 @@ const sv: Catalogue = {
   'job.activity.check_song_list': { one: 'Provade 1 låtordning mot ditt pass', other: 'Provade {count} låtordningar mot ditt pass' },
   'job.activity.get_music': { one: 'Läste musikkartan', other: 'Läste musikkartan {count} gånger' },
   'job.activity.preview_draft': { one: 'Kontrollerade 1 utkast av passet mot musiken', other: 'Kontrollerade {count} utkast av passet mot musiken' },
+  'job.stopSongs': 'Sluta söka låtar',
   'job.stop': 'Sluta utforma',
   'job.ready.title': 'Ditt pass är klart',
   'job.ready.loadingDraft': 'Laddar utkastet',

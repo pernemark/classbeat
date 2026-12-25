@@ -1243,6 +1243,7 @@ const da: Catalogue = {
   'job.activity.check_song_list': { one: 'Prøvede 1 sangrækkefølge mod dit hold', other: 'Prøvede {count} sangrækkefølger mod dit hold' },
   'job.activity.get_music': { one: 'Læste musikkortet', other: 'Læste musikkortet {count} gange' },
   'job.activity.preview_draft': { one: 'Tjekkede 1 udkast af holdet mod musikken', other: 'Tjekkede {count} udkast af holdet mod musikken' },
+  'job.stopSongs': 'Stop sangsøgningen',
   'job.stop': 'Stop designet',
   'job.ready.title': 'Dit hold er klar',
   'job.ready.loadingDraft': 'Indlæser udkastet',

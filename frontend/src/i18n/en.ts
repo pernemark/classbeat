@@ -1426,6 +1426,7 @@ export const en = {
   'job.activity.check_song_list': { one: 'Tried 1 song order against your ride', other: 'Tried {count} song orders against your ride' },
   'job.activity.get_music': { one: 'Read the music map', other: 'Read the music map {count} times' },
   'job.activity.preview_draft': { one: 'Checked 1 draft of the ride against the music', other: 'Checked {count} drafts of the ride against the music' },
+  'job.stopSongs': 'Stop finding songs',
   'job.stop': 'Stop designing',
   'job.ready.title': 'Your class is ready',
   'job.ready.loadingDraft': 'Loading the draft',

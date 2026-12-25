@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
-// ADR 0043 section 7 (#1665): the songs land on the ride one by one, and the titles appear with the
-// stored list. The browser itself answers the API, event stream included, so the job can be held at
-// any moment; only a browser can tell that a mark flies, stands still under reduced motion and that
-// nothing is pushed off a narrow screen.
+// ADR 0043 section 7 (#1665): a slot under the ride fills for each song that is ready, and the titles
+// appear with the stored list. The browser itself answers the API, event stream included, so the job can be held at
+// any moment; only a browser can tell that a note falls, stands still under reduced motion and what
+// is seen above the bottom bar of a small phone.
 
 const CLASS = '22222222-2222-4222-8222-222222222222'
 const JOB = '11111111-1111-4111-8111-111111111111'
@@ -74,6 +74,8 @@ async function answer(page: Page): Promise<Stage> {
       user: { id: 'u1', email: 'ann@example.test', role: 'user' },
       session: { id: 's1', expires_at: '2100-01-01T00:00:00Z', recent_auth: true, mfa: false, stepup: false, admin_pending_mfa: false },
     }),
+    '/api/external-operations': () => ({ operations: [] }),
+    '/api/settings/public': () => ({ banner: null, signup_mode: 'invite', support_address: 'support@example.test' }),
     '/api/connections': () => ({
       connections: [
         { id: 'c0000000-0000-4000-8000-000000000001', provider: 'mowl', ...connected },
@@ -130,40 +132,51 @@ async function answer(page: Page): Promise<Stage> {
 
 const timed = (position: number): [string, Record<string, unknown>] => ['song_timed', { position, of: SONGS.length }]
 
-/** The marks there are, the flights started so far, and how far the page reaches past the window. */
-const marks = (page: Page) =>
-  page.getByTestId('song-marks').locator('> span').evaluateAll((all) => ({
-    count: all.length,
-    flights: (window as unknown as { flights: number }).flights,
+/** The slots that are full, the falls started so far, and how far the page reaches past the window. */
+const slots = (page: Page) =>
+  page.getByTestId('song-slots').evaluate((row) => ({
+    all: row.children.length,
+    full: row.querySelectorAll('[data-filled="true"]').length,
+    falls: (window as unknown as { falls: number }).falls,
     overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
   }))
 
+/** How far the thing's foot is above the bottom bar's message box; negative when the bar covers it. */
+const clear = async (page: Page, testId: string) => {
+  const [thing, bar] = await Promise.all([page.getByTestId(testId).boundingBox(), page.getByTestId('message-box').boundingBox()])
+  return bar!.y - (thing!.y + thing!.height)
+}
+
 for (const motion of ['no-preference', 'reduce'] as const) {
-  test(`songs land one by one and the titles follow (motion: ${motion})`, async ({ page }) => {
+  test(`songs fill their slots one by one and the titles follow (motion: ${motion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion })
-    await page.setViewportSize({ width: 320, height: 700 })
-    // A flight lasts under half a second, so it is counted as it starts.
+    await page.setViewportSize({ width: 320, height: 568 })
+    // A fall lasts a quarter of a second, so it is counted as it starts.
     await page.addInitScript(() => {
-      const seen = window as unknown as { flights: number }
-      seen.flights = 0
+      const seen = window as unknown as { falls: number }
+      seen.falls = 0
       const animate = Element.prototype.animate
       Element.prototype.animate = function (...args) {
-        seen.flights += 1
+        seen.falls += 1
         return animate.apply(this, args)
       }
     })
     const job = await answer(page)
     await page.goto(`/classes/${CLASS}`)
-    await expect(page.getByTestId('work-ride')).toBeVisible()
-    await expect(page.getByTestId('song-marks')).toHaveCount(0)
+    await expect(page.getByTestId('running-ride')).toBeVisible()
+    await expect(page.getByTestId('song-slots')).toHaveCount(0)
+    const ride = (await page.locator('.profile-plot').boundingBox())!
 
     job.events.push(timed(3))
     await expect(page.getByTestId('songs-ready')).toHaveText('1 of 8 songs ready', { timeout: 15_000 })
-    await expect.poll(() => marks(page)).toEqual({ count: 1, flights: motion === 'reduce' ? 0 : 1, overflow: 0 })
+    await expect.poll(() => slots(page)).toEqual({ all: 8, full: 1, falls: motion === 'reduce' ? 0 : 1, overflow: 0 })
+    // The ride, its slots and the status are seen without scrolling.
+    expect(await clear(page, 'song-slots')).toBeGreaterThanOrEqual(0)
+    expect(await clear(page, 'job-status')).toBeGreaterThanOrEqual(0)
 
-    job.events.push(timed(6))
-    await expect(page.getByTestId('songs-ready')).toHaveText('2 of 8 songs ready', { timeout: 15_000 })
-    expect((await marks(page)).count).toBe(2)
+    job.events.push(timed(6), timed(7))
+    await expect(page.getByTestId('songs-ready')).toHaveText('3 of 8 songs ready', { timeout: 15_000 })
+    expect((await slots(page)).full).toBe(3)
 
     // A second attempt: counted from the start, and the page says so.
     job.events.push(['claimed', { attempt: 2 }])
@@ -174,8 +187,10 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     job.done = true
     job.events.push(['waiting_for_approval', {}])
     await expect(page.getByText('Low Tide')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('work-ride')).toHaveCount(0)
-    await expect(page.getByTestId('chart-card').or(page.locator('.profile-plot'))).toBeVisible()
+    await expect(page.getByTestId('running-ride')).toHaveCount(0)
+    // The finished chart stands where the ride stood.
+    const chart = (await page.locator('.profile-plot').boundingBox())!
+    expect({ x: chart.x, y: chart.y, width: chart.width, height: chart.height }).toEqual(ride)
     const rows = page.locator('.songs-arrive li > div + div')
     await expect(rows).toHaveCount(SONGS.length)
     const ends = await rows.evaluateAll((all) =>

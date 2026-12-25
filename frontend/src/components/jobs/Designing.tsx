@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { designSteps, mixStageLabel, retryLabel, stageLabel, waitingForSlot, waitingToStart, youCanLeave } from '../../api/jobMessages'
 import { cancelJob, type Job } from '../../api/jobs'
 import { ApiError } from '../../api/client'
@@ -15,8 +16,10 @@ import { Button } from '../ui/button'
 import { Card as Panel } from '../ui/card'
 import { PageHeading } from '../ui/page-heading'
 import { DesigningSteps, stepNumber } from './DesigningSteps'
+import { RideShown } from '../ride/rideShown'
 import { SongLine } from '../ride/SongLine'
-import { WorkRide } from '../ride/WorkRide'
+import { SongSlots } from '../ride/SongSlots'
+import { GhostProfile } from './GhostProfile'
 
 // What the current step is doing, by the tools it called (owner, 2026-11-28): plain words with a count.
 const ACTIVITY: readonly { tool: string; key: CatalogueKey }[] = [
@@ -51,6 +54,7 @@ export function Designing({
 }) {
   const t = useT()
   const action = useAction()
+  const rideShown = useContext(RideShown)
   const stopping = job.cancelRequested || progress.cancelRequested
   const stop = () => {
     void action.run(async () => {
@@ -88,6 +92,8 @@ export function Designing({
       role="region"
       aria-labelledby="designing-title"
     >
+      {/* Under the class's own ride (the designing view) the slots come first and no second ride is drawn. */}
+      {rideShown && songs !== null ? <SongSlots songs={songs} /> : null}
       <div className="flex flex-col gap-2">
         <PageHeading
           eyebrow={embedded ? undefined : t('job.eyebrow')}
@@ -109,7 +115,12 @@ export function Designing({
           )}
         </p>
       </div>
-      <WorkRide segments={null} songs={songs} />
+      {rideShown ? null : (
+        <div>
+          <GhostProfile />
+          {songs !== null ? <SongSlots songs={songs} /> : null}
+        </div>
+      )}
       <DesigningSteps steps={steps} current={current} times={times} />
       <div role="status" aria-live="polite" data-testid="progress" className="flex flex-col gap-1">
         <SongLine songs={songs} />
@@ -123,7 +134,8 @@ export function Designing({
           <p className="m-0">{waitingToStart()}</p>
         ) : mixStage ? (
           <p className="m-0">{mixStageLabel()}</p>
-        ) : (
+        ) : songs?.counted === true ? null : (
+          // With the count shown, the step is named once: by the checklist.
           <p className="m-0">{stageLabel(current)}</p>
         )}
         {progress.operation === 'pending' ? <p className="m-0">{t('job.addingPlaylist')}</p> : null}
@@ -142,7 +154,7 @@ export function Designing({
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <p className="m-0">
         <Button variant="secondary" disabled={action.busy || stopping} onClick={stop}>
-          {t('job.stop')}
+          {t(picking ? 'job.stopSongs' : 'job.stop')}
         </Button>
       </p>
     </Panel>

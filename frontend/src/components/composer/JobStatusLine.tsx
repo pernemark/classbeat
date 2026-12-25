@@ -35,8 +35,8 @@ export function statusKey(job: OpenJob, songsApproved: boolean, currentOrigin: s
 }
 
 /**
- * One status line for the job that runs, and under it the ride as the picture of the work for a
- * first sketch and a song search (`RunningRide`, #1665). It follows the job's events and reads the
+ * One status line for the job that runs; for a first sketch and a song search the ride as the
+ * picture of the work instead, with its own line (`RunningRide`, #1665). It follows the job's events and reads the
  * class again when the job ends, which is what lets the driver take its next step.
  */
 export function JobStatusLine({
@@ -44,6 +44,7 @@ export function JobStatusLine({
   songsApproved,
   currentOrigin,
   segments = null,
+  title = '',
   onFinished,
 }: {
   job: OpenJob
@@ -51,6 +52,8 @@ export function JobStatusLine({
   currentOrigin: string | null
   /** The class's parts, for the ride a song search is drawn on; null before the first version. */
   segments?: readonly DraftSegment[] | null
+  /** The class's title, which names that ride's chart. */
+  title?: string
   onFinished: () => void
 }) {
   const t = useT()
@@ -67,20 +70,34 @@ export function JobStatusLine({
       onFinished()
     }
   }, [over, onFinished])
-  const songs = job.kind === 'design_with_songs' && !songsApproved
   const ride = rideJob(job.kind, songsApproved, currentOrigin)
+  const line = t(statusKey(job, songsApproved, currentOrigin))
+  // The job cannot be read: what is drawn stays, and reading again is safe (it starts nothing).
+  const notice = problem === 'failed' ? <ReadFailed failure="failed" onRetry={follow} message={t('job.dropped')} /> : null
   return (
     <div className="flex flex-col gap-3 text-[0.9375rem] text-muted">
-      <div role="status" aria-live="polite" data-testid="job-status" className="flex flex-col gap-1">
-        <p className="m-0 flex items-center gap-2">
-          <BeatBars />
-          {t(statusKey(job, songsApproved, currentOrigin))}
-        </p>
-        {songs ? <p className="m-0 text-sm">{t('cw.status.songsHint')}</p> : null}
-      </div>
-      {/* The job cannot be read: what is drawn stays, and reading again is safe (it starts nothing). */}
-      {problem === 'failed' ? <ReadFailed failure="failed" onRetry={follow} message={t('job.dropped')} /> : null}
-      {ride !== null ? <RunningRide job={ride} followed={followed} progress={progress} segments={segments} onJob={setJob} /> : null}
+      {ride !== null ? (
+        <RunningRide
+          job={ride}
+          followed={followed}
+          progress={progress}
+          title={title}
+          segments={segments}
+          fallback={line}
+          notice={notice}
+          onJob={setJob}
+        />
+      ) : (
+        <>
+          <div role="status" aria-live="polite" data-testid="job-status">
+            <p className="m-0 flex items-center gap-2">
+              <BeatBars />
+              {line}
+            </p>
+          </div>
+          {notice}
+        </>
+      )}
     </div>
   )
 }

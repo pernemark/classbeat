@@ -20,10 +20,11 @@ interface Over {
   events?: [number, string, Record<string, unknown>][]
   version?: boolean
   kind?: string
+  stopped?: boolean
 }
 
 /** A composer class with a job running: a song search on its sketch, or the first sketch itself. */
-function setup({ events = EVENTS, version = true, kind = 'design_with_songs' }: Over = {}) {
+function setup({ events = EVENTS, version = true, kind = 'design_with_songs', stopped = false }: Over = {}) {
   let sent = false
   return fakeApi({
     ...SESSION_ROUTES,
@@ -32,9 +33,8 @@ function setup({ events = EVENTS, version = true, kind = 'design_with_songs' }: 
       classBody({
         sport: 'cycling',
         composer: true,
-        open_job_id: JOB_ID,
-        open_job: { id: JOB_ID, kind, state: 'running' },
-        ...(version ? { fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: null } } : { current_revision_id: null, current_revision_number: null, revision_count: 0 }),
+        ...(stopped ? {} : { open_job_id: JOB_ID, open_job: { id: JOB_ID, kind, state: 'running' } }),
+        ...(version ? { fill_songs: { sketch_revision_id: REV1, attempt: 1, failure: stopped ? 'cancelled' : null } } : { current_revision_id: null, current_revision_number: null, revision_count: 0 }),
       }),
     [`GET ${CLASS_PATH}/revisions`]: { revisions: version ? [summaryBody(REV1, 1, { origin: 'sketch' })] : [] },
     [`GET ${CLASS_PATH}/messages`]: { messages: [message(1, 'user', 'Forty-five minutes', { job_id: JOB_ID, base_revision_id: null })] },
@@ -52,30 +52,39 @@ function setup({ events = EVENTS, version = true, kind = 'design_with_songs' }: 
 }
 
 const region = () => within(screen.getByTestId('cw-class'))
+const filled = () => [...screen.getByTestId('song-slots').querySelectorAll('[data-filled="true"]')].map((slot) => slot.getAttribute('data-slot'))
 
 describe('a song search on the class page', () => {
-  it('draws one ride with a mark for each song that is ready, and says how many', async () => {
+  it('draws the ride as the chart with the slots under it, then one line of status', async () => {
     setup()
     renderAt(PAGE)
     expect(await screen.findByText('2 of 11 songs ready')).toBeInTheDocument()
-    expect(screen.getAllByTestId('work-ride')).toHaveLength(1)
-    const marks = [...screen.getByTestId('song-marks').children].map((mark) => mark.getAttribute('data-position'))
-    expect(marks).toEqual(['2', '5'])
-    // The working ride takes the chart's place; the parts stay.
-    expect(region().queryByTestId('chart-card')).toBeNull()
-    expect(document.querySelector('.profile-plot')).toBeNull()
-    expect(region().getByTestId('segment-list')).toBeInTheDocument()
+    expect(document.querySelectorAll('.profile-plot')).toHaveLength(1)
+    expect(filled()).toEqual(['2', '5'])
+    expect(screen.getByTestId('song-slots').children).toHaveLength(11)
+    // The ride first, then the slots, the status and Stop, then the parts.
+    const order = [
+      document.querySelector('.profile-plot')!,
+      screen.getByTestId('song-slots'),
+      screen.getByTestId('job-status'),
+      screen.getByRole('button', { name: 'Stop finding songs' }),
+      region().getByTestId('segment-list'),
+    ]
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
     expect(screen.getByText('Choosing the best songs for each part')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Stop designing' })).toBeEnabled()
-    expect(screen.queryByText('Wait for the running task to finish first.')).toBeNull()
-    expect(screen.queryByText('No version to save yet.')).toBeNull()
+    expect(screen.queryByText('Finding songs for this shape…')).toBeNull()
+    expect(screen.getByText('Keep changing the ride, or leave: the work goes on.')).toBeInTheDocument()
+    expect(screen.queryByTestId('profile-detail')).toBeNull()
+    expect(screen.queryByTestId('save-area')).toBeNull()
   })
 
-  it('shows no marks and no count when the job tells of no song (an older worker)', async () => {
+  it('shows no slots and no count when the job tells of no song (an older worker)', async () => {
     setup({ events: EVENTS.slice(0, 2) })
     renderAt(PAGE)
     expect(await screen.findByText('Choosing the best songs for each part')).toBeInTheDocument()
-    expect(screen.queryByTestId('song-marks')).toBeNull()
+    expect(screen.queryByTestId('song-slots')).toBeNull()
     expect(screen.queryByTestId('songs-ready')).toBeNull()
   })
 
@@ -83,7 +92,7 @@ describe('a song search on the class page', () => {
     const api = setup()
     renderAt(PAGE)
     await screen.findByText('2 of 11 songs ready')
-    screen.getByRole('button', { name: 'Stop designing' }).click()
+    screen.getByRole('button', { name: 'Stop finding songs' }).click()
     await waitFor(() => {
       expect(api.to('POST', `/api/jobs/${JOB_ID}/cancel`)).toHaveLength(1)
     })
@@ -94,8 +103,18 @@ describe('a song search on the class page', () => {
     setup({ version: false, kind: 'design_draft', events: [[1, 'claimed', { attempt: 1 }]] })
     renderAt(PAGE)
     expect(await screen.findByTestId('running-ride')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop designing' })).toBeInTheDocument()
     expect(screen.getAllByText('The class has no version to change yet.')).toHaveLength(1)
     expect(screen.queryByText('No version to save yet.')).toBeNull()
     expect(screen.queryByText('Wait for the running task to finish first.')).toBeNull()
+  })
+
+  it('says after a stop what is kept, and brings back what stands above the ride', async () => {
+    setup({ stopped: true })
+    renderAt(PAGE)
+    expect(await screen.findByText('The song search was stopped. The ride is kept, and nothing was used up.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Find songs again' })).toBeInTheDocument()
+    expect(screen.getByTestId('save-area')).toBeInTheDocument()
+    expect(screen.queryByTestId('running-ride')).toBeNull()
   })
 })

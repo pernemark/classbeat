@@ -64,31 +64,19 @@ export function readySongs(marks: SongMarks): ReadySongs {
 }
 
 /**
- * Where the mark of a place stands, in percent of the ride's width. Until the list is stored the page
- * does not know which part a song belongs to, so the places are spread evenly.
+ * The slots a note falls into now, in order. A first drawing that already holds several songs is a
+ * replay or the kept songs: those are simply full.
  */
-export function markPlace(position: number, of: number): number {
-  return ((position - 0.5) / of) * 100
-}
-
-/** More new marks than this at once are a replay or the kept songs: they are simply there. */
-const MOST_FLIGHTS = 2
-
-/** The marks that fly in: the few that are new since the last drawing. */
 export function landing(before: readonly number[], now: readonly number[]): number[] {
-  const added = now.filter((p) => !before.includes(p))
-  return added.length <= MOST_FLIGHTS ? added : []
+  if (before.length === 0 && now.length > 1) return []
+  return now.filter((p) => !before.includes(p))
 }
 
-const STEPS = 14
+export const FALL_MS = 250
 
-/** A mark's short arc from below and to the left of its place, as keyframes of `translate`. */
-export function flight(): { translate: string }[] {
-  return Array.from({ length: STEPS }, (_, i) => {
-    const k = i / (STEPS - 1)
-    const y = 40 * (1 - k) - 48 * 4 * k * (1 - k)
-    return { translate: `${String(Math.round(-36 * (1 - k)))}px ${String(Math.round(y))}px` }
-  })
-}
-
-export const FLIGHT_MS = 450
+/** The note's short fall from the ride into its slot. */
+export const FALL = [
+  { translate: '0 -1.5rem', opacity: 0 },
+  { opacity: 1, offset: 0.15 },
+  { translate: '0 0', opacity: 1 },
+]

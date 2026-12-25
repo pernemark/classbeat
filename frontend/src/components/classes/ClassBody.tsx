@@ -10,6 +10,7 @@ import { useStudioTimeline } from '../studio/useStudioTimeline'
 import { ChangeMusic } from './ChangeMusic'
 import { PlannedSongs } from './PlannedSongs'
 import { DesignInPlace } from './DesignInPlace'
+import { RideShown } from '../ride/rideShown'
 import { UpgradeLink } from '../plans/UpgradeLink'
 import { HandoffStatus } from './HandoffStatus'
 import { HistoryPanel } from './HistoryPanel'
@@ -211,15 +212,18 @@ export function ClassBody({
                 {designed && summary.currentRevisionId !== null ? t('ws.ready') : ''}
               </p>
               {design !== null ? (
-                <DesignInPlace
-                  key={design.id}
-                  jobId={design.id}
-                  onChanged={reload}
-                  onCompleted={() => {
-                    setDesigned(true)
-                    reload()
-                  }}
-                />
+                // The version's own chart is below: this card draws no second ride (#1665).
+                <RideShown.Provider value={shown.status === 'ready'}>
+                  <DesignInPlace
+                    key={design.id}
+                    jobId={design.id}
+                    onChanged={reload}
+                    onCompleted={() => {
+                      setDesigned(true)
+                      reload()
+                    }}
+                  />
+                </RideShown.Provider>
               ) : null}
               <HandoffStatus classId={classId} handoff={handoff} />
               {job !== null && design === null && job.kind !== 'revise_draft' && job.kind !== 'interpret_request' ? (
