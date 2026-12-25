@@ -1,18 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { isDense, rideShape, type RideStep } from './rideShape'
+import { rideShape, type RideStep } from './rideShape'
 
 const BOX = { width: 100, base: 100, rise: 80, slant: 2 }
 const steps = (...of: [number, number][]): RideStep[] => of.map(([length, level]) => ({ length, level }))
-
-describe('isDense', () => {
-  it.each([
-    ['a long steady ride', [300, 2100, 300], false],
-    ['30 s sprints in 48 minutes', [1440, 30, 1410], true],
-    ['a part of no length', [600, 0, 600], false],
-  ])('%s', (_name, lengths, dense) => {
-    expect(isDense(lengths)).toBe(dense)
-  })
-})
 
 describe('rideShape', () => {
   it.each([
@@ -31,14 +21,40 @@ describe('rideShape', () => {
     expect(shape.bars.map((b) => b.d)).toEqual(['M0 100V80L0 80H48L50 50V100Z', 'M50 100V50L52 20H100L100 20V100Z'])
   })
 
-  it('keeps a short sprint a peak of its own, with a flat top', () => {
-    // A 30 s sprint in 45 minutes: far narrower than twice the slant.
+  it('has no capped outline while every part is wide enough', () => {
+    const shape = rideShape(steps([50, 0.25], [50, 1]), BOX)
+    expect([shape.capped, shape.sides]).toEqual([null, []])
+  })
+
+  it('inks only the tops beside a part under 5 px on a phone, and names the side the taller one shows', () => {
+    // Parts of 1 in 100 are 3 px of a phone's plot.
+    const shape = rideShape(steps([49, 0.25], [1, 1], [50, 0.25]), BOX)
+    expect(shape.capped).toBe('M0 80H49M49 20H50M50 80H100')
+    expect(shape.sides).toEqual([
+      { bar: 1, d: 'M49 80L49 50L49 20' },
+      { bar: 1, d: 'M50 20L50 50L50 80' },
+    ])
+  })
+
+  it('keeps the shoulders between the wide parts of a ride with a short one', () => {
+    const shape = rideShape(steps([40, 0.25], [59, 0.5], [1, 1]), BOX)
+    expect(shape.capped).toBe('M0 80H38L40 70L42 60H99M99 20H100')
+    expect(shape.sides).toEqual([{ bar: 2, d: 'M99 60L99 40L99 20' }])
+  })
+
+  it.each([
+    ['30 s in 48 minutes', [1440, 30, 1410], 480],
+    ['20 s in 79 minutes', [2360, 20, 2360], 1185],
+  ])('says from which plot width no part is narrow: %s', (_name, lengths, from) => {
+    expect(rideShape(lengths.map((length) => ({ length, level: 0.5 })), BOX).wideFrom).toBe(from)
+  })
+
+  it('keeps a short sprint a peak of its own, upright and as wide as it is long', () => {
+    // A 30 s sprint in 45 minutes: 3 px of a phone's plot.
     const shape = rideShape(steps([1335, 0.2], [30, 0.8], [1335, 0.2]), { ...BOX, width: 1000, slant: 3 })
     const sprint = shape.bars[1]!
-    const run = (sprint.x1 - sprint.x0) / 4
     expect(sprint.x1 - sprint.x0).toBeCloseTo(1000 / 90, 5)
-    expect(run).toBeLessThan(3)
-    expect(shape.outline).toContain(`L${(sprint.x0 + run).toFixed(2)} 36H${(sprint.x1 - run).toFixed(2)}`)
+    expect(shape.capped).toContain(`M${sprint.x0.toFixed(2)} 36H${sprint.x1.toFixed(2)}`)
   })
 
   it('can stand beside a margin and reach past the last step', () => {
@@ -48,6 +64,6 @@ describe('rideShape', () => {
   })
 
   it('is empty without time', () => {
-    expect(rideShape(steps([0, 1]), BOX)).toEqual({ bars: [], outline: '' })
+    expect(rideShape(steps([0, 1]), BOX)).toEqual({ bars: [], outline: '', capped: null, sides: [], wideFrom: 0 })
   })
 })

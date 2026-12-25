@@ -25,7 +25,7 @@ export function RideTimeline({ parts, cards = true, pale = false }: { parts: rea
           dashed
           fill={(i) => {
             const part = parts[i]
-            return `${pale || part === undefined ? 'fill-ride-bar' : zoneFill(part.zone)} ${part?.added ? 'opacity-60' : ''}`
+            return pale || part === undefined ? 'fill-ride-bar' : zoneFill(part.zone)
           }}
         />
       </svg>

@@ -5,13 +5,13 @@ import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, ty
 import { gameLabel } from '../../lib/games'
 import { clock, totalSeconds } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
-import { isDense, rideShape } from '../../lib/rideShape'
+import { rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
-import { ChartMarkers } from './ChartMarkers'
+import { ChartMarkers, MarkerList } from './ChartMarkers'
 import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
 import { SongStrip } from './SongStrip'
-import { zoneFill } from './zoneClasses'
+import { isFaintZone, zoneFill } from './zoneClasses'
 
 // The class profile (ADR 0013 section 7, redrawn by #1658): x is time, bar height and colour are the
 // zone, the ride stands on the page's ground with an ink outline along its top, a flame sits above
@@ -94,7 +94,7 @@ export function ProfileChart({
                 <RideDrawing
                   shape={shape}
                   line={3}
-                  dense={isDense(bars.map((bar) => bar.sec))}
+                  faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
                   fill={(i) => `${zoneFill(bars[i]?.zone ?? 1)} ${selected === i ? 'stroke-ride-ink' : ''}`}
                   barProps={(i) => ({
                     'data-bar': i,
@@ -126,6 +126,7 @@ export function ProfileChart({
             {overlay}
           </div>
         </div>
+        <MarkerList bars={bars} />
         {songs !== null && songs.length > 0 ? (
           <div className="pl-5">
             <SongStrip songs={songs} total={total} left={0} />

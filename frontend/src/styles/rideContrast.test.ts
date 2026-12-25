@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { isFaintZone } from '../components/classes/zoneClasses'
 
 // #1658: the ink outline of a ride has at least 3:1 against the ground and against what it stands
 // next to. In the dark the ink is as light as the yellow zone, so a casing of ground lies between.
@@ -48,6 +49,14 @@ describe.each([
   const ink = resolve(theme, 'ride-ink')
   const casing = resolve(theme, 'ride-casing')
 
+  // A very short part has no ink down its sides on a narrow plot: its colour, or a hairline of ink,
+  // carries the side against the ground.
+  it.each([1, 2, 3, 4, 5, 6, 7])('gives the bare side of a zone %i part 3:1 against the ground', (zone) => {
+    const hair = resolve(theme, 'ride-hair')
+    const side = hair !== 'transparent' && isFaintZone(zone) ? hair : resolve(theme, `zone-${String(zone)}`)
+    expect(contrast(side, resolve(theme, 'ride-ground'))).toBeGreaterThanOrEqual(3)
+  })
+
   it('has 3:1 against the ground', () => {
     expect(contrast(ink, resolve(theme, 'ride-ground'))).toBeGreaterThanOrEqual(3)
   })
@@ -57,4 +66,11 @@ describe.each([
     const beside = casing === 'transparent' ? resolve(theme, `zone-${String(zone)}`) : casing
     expect(contrast(ink, beside)).toBeGreaterThanOrEqual(3)
   })
+})
+
+it('draws a hairline for exactly the zones that are faint on the light ground', () => {
+  const ground = resolve(light, 'ride-ground')
+  for (let zone = 1; zone <= 7; zone++) {
+    expect(isFaintZone(zone), `zone ${String(zone)}`).toBe(contrast(resolve(light, `zone-${String(zone)}`), ground) < 3)
+  }
 })

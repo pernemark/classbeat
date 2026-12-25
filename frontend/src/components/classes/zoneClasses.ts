@@ -13,6 +13,9 @@ const FILL = [
   'fill-zone-7',
 ] as const
 
+/** The zones under 3:1 against the light theme's ground (styles/rideContrast.test.ts). */
+export const isFaintZone = (zone: number) => zone <= 4
+
 function pick(list: readonly string[], zone: number): string {
   return list[Math.min(Math.max(Math.round(zone), 1), 7) - 1] ?? ''
 }

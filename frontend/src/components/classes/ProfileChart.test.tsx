@@ -58,6 +58,16 @@ describe('the class profile', () => {
     expect(screen.getAllByTestId('marker-bolt')).toHaveLength(1)
   })
 
+  it('names every marked interval for a screen reader, also one with no room for its marker', () => {
+    const interval = (sec: number, zone: number) => ({ sec, zone, rpm: 'beat' as const, standing: false, cue: '' })
+    const intervals = Array.from({ length: 100 }, () => [interval(10, 6), interval(10, 2)]).flat()
+    render(<ProfileChart segments={[{ name: 'Sprints', kind: 'main', intervals }]} title="Sprints" songs={null} />)
+    expect(screen.getAllByTestId('marker-flame').length).toBeLessThan(100)
+    const named = screen.getByTestId('marker-list').querySelectorAll('li')
+    expect(named).toHaveLength(100)
+    expect(named[0]).toHaveTextContent('Zone 6 Anaerobic, 0:00 to 0:10')
+  })
+
   it('has no markers without zone 6 or 7', () => {
     render(
       <ProfileChart
@@ -184,5 +194,28 @@ describe('the plot of a class page', () => {
     const { axisY, plotH } = chartShape(bars, top, RIDE_PX)
     expect(plotH * heightShare(top)).toBeCloseTo(RIDE_PX, 5)
     expect(axisY - RIDE_PX - 6).toBeCloseTo(room, 5)
+  })
+})
+
+// A part under 5 px has its ink on top only; from the width where every part is wider, the full outline.
+describe('the outline of a chart with short parts', () => {
+  const draw = (sec: number) => {
+    const interval = (length: number, zone: number) => ({ sec: length, zone, rpm: 'beat' as const, standing: false, cue: '' })
+    const { container } = render(
+      <ProfileChart segments={[{ name: 'S', kind: 'main', intervals: [interval(1440, 2), interval(sec, 6), interval(1440 - sec, 2)] }]} title="S" songs={null} />,
+    )
+    return container
+  }
+
+  it('gives way to the full outline on a wide plot where the parts get wide enough there', () => {
+    const chart = draw(30)
+    expect(chart.querySelector('.ride-outline')!.parentElement).toHaveClass('@min-[34rem]:hidden')
+    expect(chart.querySelector('.ride-road')!.parentElement).toHaveClass('@min-[34rem]:inline')
+  })
+
+  it('stays at every width where no plot is wide enough', () => {
+    const chart = draw(10)
+    expect(chart.querySelector('.ride-outline')!.parentElement?.getAttribute('class')).toBeNull()
+    expect(chart.querySelector('.ride-road')).toBeNull()
   })
 })

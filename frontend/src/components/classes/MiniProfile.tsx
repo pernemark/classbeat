@@ -2,7 +2,7 @@ import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
 import { rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
-import { zoneFill } from './zoneClasses'
+import { isFaintZone, zoneFill } from './zoneClasses'
 import { lengthLabel, profileSeconds } from '../../lib/classCards'
 
 /**
@@ -60,7 +60,7 @@ export function MiniProfile({
         className,
       )}
     >
-      <RideDrawing shape={shape} line={tall ? 3 : 2} fill={(i) => zoneFill(zones[i] ?? 1)} />
+      <RideDrawing shape={shape} line={tall ? 3 : 2} fill={(i) => zoneFill(zones[i] ?? 1)} faint={(i) => isFaintZone(zones[i] ?? 1)} />
       {motion ? (
         <>
           {/* what is still to come, and where the ride is now */}

@@ -127,13 +127,15 @@
   --cb-highlight-lift: var(--cb-glow);
   /* 13. The ride's drawing (ADR 0043 section 2): it stands on the page's own colours. `bar` fills a
      rough shape. The casing is a line of ground under the ink outline: in the dark the ink is as
-     light as yellow, so it never stands next to a zone colour; the light theme needs none. */
+     light as yellow, so it never stands next to a zone colour; the light theme needs none. The hair is
+     the light theme's line down the side of a very short part whose colour is faint on white. */
   --cb-ride-ground: var(--cb-surface);
   --cb-ride-grid: var(--cb-line);
   --cb-ride-ink: var(--cb-text);
   --cb-ride-label: var(--cb-muted);
   --cb-ride-bar: var(--cb-line);
   --cb-ride-casing: var(--cb-ride-ground);
+  --cb-ride-hair: transparent;
   /* 14. Dark panel that is not a ride: the MOWL QR code's. */
   --cb-panel: var(--cb-stage);
   --cb-panel-ink: var(--cb-stage-text);
@@ -215,6 +217,7 @@
   --cb-hero-scrim: 0.94;
   --cb-image-dim: 0;
   --cb-ride-casing: transparent;
+  --cb-ride-hair: var(--cb-ride-ink);
 }
 
 @media (prefers-color-scheme: light) {
@@ -239,5 +242,6 @@
     --cb-hero-scrim: 0.94;
     --cb-image-dim: 0;
     --cb-ride-casing: transparent;
+    --cb-ride-hair: var(--cb-ride-ink);
   }
 }

@@ -9,7 +9,7 @@ import { heightShare } from '../../lib/profile'
 import { rideShape } from '../../lib/rideShape'
 import { clock } from '../../lib/workout'
 import type { StudioClip } from '../../preview/timeModel'
-import { zoneFill } from '../classes/zoneClasses'
+import { isFaintZone, zoneFill } from '../classes/zoneClasses'
 import { RideDrawing } from '../ride/RideDrawing'
 
 // The class as the profile chart draws it (x is time, bar height is the zone, `RideDrawing`), with
@@ -103,6 +103,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
     >
       <RideDrawing
         shape={shape}
+        faint={(i) => isFaintZone(blocks[i]?.zone ?? 1)}
         fill={(i) => `${zoneFill(blocks[i]?.zone ?? 1)} ${selected === blocks[i]?.index ? 'stroke-ride-ink' : ''} cursor-pointer`}
         barProps={(i) => ({
           'data-block': blocks[i]?.index,
