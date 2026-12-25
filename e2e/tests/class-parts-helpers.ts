@@ -24,9 +24,9 @@ export interface EditedClass {
   refuse: string | null
 }
 
-export async function editableClass(page: Page, { composer = false, saved = false } = {}): Promise<EditedClass> {
+export async function editableClass(page: Page, { composer = false, saved = false, segments = CONTENT.segments } = {}): Promise<EditedClass> {
   await cannedClass(page, { composer })
-  const state: EditedClass = { writes: [], revisions: [{ content: CONTENT, parent: null }], current: 0, refuse: null }
+  const state: EditedClass = { writes: [], revisions: [{ content: { ...CONTENT, segments }, parent: null }], current: 0, refuse: null }
   const base = `/api/classes/${CLASS_ID}`
   const content = () => state.revisions[state.current]!.content
   const row = (n: number) => ({

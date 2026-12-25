@@ -19,6 +19,7 @@ import { ZoneTime } from './ZoneTime'
 import { PartName } from '../ride/PartName'
 import { RideProvider } from '../ride/RideProvider'
 import { RideStage } from '../ride/RideStage'
+import { NoticeIcon } from '../NoticeIcon'
 
 /**
  * One version of the class: stat tiles, warnings, the profile on the stage, the time in each zone
@@ -90,6 +91,7 @@ export function RevisionView({
         ) : null}
         {musicChanged ? (
           <div className="notice" data-kind="info" role="status" data-testid="music-changed">
+            <NoticeIcon kind="info" />
             <p>
               {t('class.revision.musicChanged')}
             </p>
@@ -97,6 +99,7 @@ export function RevisionView({
         ) : null}
         {revision.unknownBpm.length > 0 ? (
           <div className="notice" data-kind="info" role="status" data-testid="unknown-bpm">
+            <NoticeIcon kind="info" />
             <p>{t('class.unknownBpm')}</p>
             <ul>
               {revision.unknownBpm.map((track) => (

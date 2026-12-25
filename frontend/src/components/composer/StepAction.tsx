@@ -2,6 +2,7 @@ import { useId, type Ref } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { ClassStep } from '../../lib/composer/classStep_policy'
 import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 
@@ -9,7 +10,8 @@ import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 export function UnsentWish() {
   const t = useT()
   return (
-    <p className="m-0 text-sm font-semibold" data-testid="unsent-wish">
+    <p role="alert" className="notice notice--flush text-sm" data-kind="warning" data-testid="unsent-wish">
+      <NoticeIcon kind="warning" />
       {t('part.wish.unsent')}
     </p>
   )

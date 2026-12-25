@@ -1,12 +1,14 @@
-import { listDevices, signOutDevice } from '../../api/auth'
-import { Notice, Section, useAction } from '../forms'
+import { listDevices, signOutDevice } from '../../api/devices'
+import { Notice, Section } from '../forms'
 import { Button } from '../ui/button'
 import { Chip } from '../ui/chip'
 import { dateTime } from '../../i18n/format'
+import { isGone, useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
+import { WriteUnknown } from '../WriteUnknown'
 
 function when(iso: string): string {
   return dateTime(iso)
@@ -22,19 +24,24 @@ function when(iso: string): string {
 export function Devices({ busy, onSignOutEverywhere }: { busy: boolean; onSignOutEverywhere: () => void }) {
   const t = useT()
   const read = useRead(listDevices)
-  const { data: devices, failure, reading, retry, reload } = read
-  const action = useAction()
+  const { data: devices, failure, reading, retry, reload, replace } = read
+  const action = useCheckedWrite({ read: listDevices, show: replace })
 
   const signOut = (id: string) => {
-    void action.run(async () => {
-      await signOutDevice(id)
-      await reload()
+    void action.send((listener) => signOutDevice(id, listener), {
+      about: id,
+      went: (seen) => !seen.some((device) => device.id === id),
+      already: isGone,
+      done: async (_answer, seen) => {
+        if (seen === null) await reload()
+      },
     })
   }
 
   return (
     <Section title={t('devices.title')}>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} />
       <ReadStale read={read} />
       {devices === undefined && failure !== null ? (
         <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('devices.loadFailed')} />

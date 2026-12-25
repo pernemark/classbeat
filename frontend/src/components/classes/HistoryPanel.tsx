@@ -18,6 +18,7 @@ import { RevisionsPanel, VERSION_LIST, VERSION_ROW } from './RevisionsPanel'
 import { TssValue } from './TssValue'
 import { dateTime } from '../../i18n/format'
 import { Trans, useT } from '../../i18n/I18n'
+import { Notice } from '../forms'
 
 function when(iso: string): string {
   return dateTime(iso, '')
@@ -250,9 +251,7 @@ export function HistoryPanel({
       {shownComparison !== null ? (
         <section aria-labelledby="compare-title" className="flex flex-col gap-2" data-testid="comparison">
           {'failed' in shownComparison ? (
-            <p role="alert" className="m-0">
-              {shownComparison.failed}
-            </p>
+            <Notice kind="error">{shownComparison.failed}</Notice>
           ) : (
             <>
               <h3 id="compare-title" className="m-0 text-base font-semibold">

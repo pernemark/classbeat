@@ -48,7 +48,7 @@ describe('the class profile', () => {
     const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
     expect(screen.queryByTestId('profile-chosen')).toBeNull()
     fireEvent.click(bars(container)[1]!)
-    expect(bars(container)[1]).toHaveClass('stroke-ride-ink')
+    expect(container.querySelector('.ride-edge')?.getAttribute('d')).toBe(bars(container)[1]?.getAttribute('d'))
     expect(screen.getByTestId('profile-chosen')).toHaveAttribute('cx', '50%')
   })
 
@@ -106,6 +106,12 @@ describe('the class profile', () => {
     expect(detail).toHaveTextContent('Zone 2 Endurance')
     fireEvent.keyDown(chart, { key: 'Escape' })
     expect(detail).toHaveTextContent('Select a bar')
+  })
+
+  it.each(['altKey', 'ctrlKey', 'metaKey'])('leaves an arrow with %s to the browser', (modifier) => {
+    render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
+    expect(fireEvent.keyDown(screen.getByTestId('profile'), { key: 'ArrowRight', [modifier]: true })).toBe(true)
+    expect(screen.getByTestId('profile-detail')).toHaveTextContent('Select a bar')
   })
 
   it('selects a bar on hover and on tap', () => {
@@ -197,25 +203,45 @@ describe('the plot of a class page', () => {
   })
 })
 
-// A part under 5 px has its ink on top only; from the width where every part is wider, the full outline.
-describe('the outline of a chart with short parts', () => {
+describe('the outline of the class chart', () => {
   const draw = (sec: number) => {
     const interval = (length: number, zone: number) => ({ sec: length, zone, rpm: 'beat' as const, standing: false, cue: '' })
     const { container } = render(
-      <ProfileChart segments={[{ name: 'S', kind: 'main', intervals: [interval(1440, 2), interval(sec, 6), interval(1440 - sec, 2)] }]} title="S" songs={null} />,
+      <ProfileChart segments={[{ name: 'S', kind: 'main', intervals: [interval(1800 - sec, 2), interval(sec, 6), interval(1800, 2)] }]} title="S" songs={null} />,
     )
-    return container
+    return [...container.querySelectorAll('.ride-outline')]
   }
 
-  it('gives way to the full outline on a wide plot where the parts get wide enough there', () => {
-    const chart = draw(30)
-    expect(chart.querySelector('.ride-outline')!.parentElement).toHaveClass('@min-[34rem]:hidden')
-    expect(chart.querySelector('.ride-road')!.parentElement).toHaveClass('@min-[34rem]:inline')
+  it('is 3 px on a casing of 5, at every width', () => {
+    const outlines = draw(60)
+    expect(outlines.length).toBeGreaterThan(1)
+    for (const outline of outlines) {
+      expect(outline).toHaveAttribute('stroke-width', '3')
+      expect(outline.previousElementSibling).toHaveClass('ride-casing')
+      expect(outline.previousElementSibling).toHaveAttribute('stroke-width', '5')
+    }
   })
 
-  it('stays at every width where no plot is wide enough', () => {
-    const chart = draw(10)
-    expect(chart.querySelector('.ride-outline')!.parentElement?.getAttribute('class')).toBeNull()
-    expect(chart.querySelector('.ride-road')).toBeNull()
+  it('has the sides of a 1 min sprint in 60 minutes bare on a phone and inked where the plot has room', () => {
+    const [phone, wide] = draw(60)
+    expect(phone?.parentElement).toHaveClass('@min-[52rem]:hidden')
+    expect(wide?.parentElement).toHaveClass('@min-[52rem]:inline')
+    expect(phone?.getAttribute('d')?.match(/M/g)).toHaveLength(3)
+    expect(wide?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
+  })
+
+  it('leaves out an interval with no finite length above 0, and never writes NaN', () => {
+    const interval = (sec: number, zone: number) => ({ sec, zone, rpm: 'beat' as const, standing: false, cue: '' })
+    const intervals = [interval(600, 2), interval(Number.NaN, 6), interval(-300, 7), interval(600, Number.NaN)]
+    const { container } = render(<ProfileChart segments={[{ name: 'S', kind: 'main', intervals }]} title="S" songs={null} />)
+    expect([...container.querySelectorAll('.ride-bar')].map((b) => [b.getAttribute('data-x0'), b.getAttribute('data-x1')])).toEqual([['0', '500'], ['500', '1000']])
+    fireEvent.click(container.querySelectorAll('[data-bar]')[1]!)
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+  })
+
+  it('seams two intervals of one zone', () => {
+    const interval = { sec: 600, zone: 3, rpm: 'beat' as const, standing: false, cue: '' }
+    const { container } = render(<ProfileChart segments={[{ name: 'S', kind: 'main', intervals: [interval, interval] }]} title="S" songs={null} />)
+    expect(container.querySelector('.ride-seam')?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
   })
 })

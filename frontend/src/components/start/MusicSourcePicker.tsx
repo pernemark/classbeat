@@ -79,12 +79,12 @@ function MusicOption({ checked, title, source, onSelect }: { checked: boolean; t
       aria-checked={checked}
       onClick={onSelect}
       className={cn(
-        'flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md border px-3 py-2 text-left',
-        checked ? 'border-selected bg-raised font-semibold' : 'border-line bg-transparent hover:bg-raised',
+        'edge-control flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md px-3 py-2 text-left',
+        checked ? 'bg-selected font-semibold text-on-selected' : 'bg-bg text-text hover:bg-raised',
       )}
     >
-      <span className="font-medium text-text">{title}</span>
-      <span className="text-[0.8125rem] text-muted">{source}</span>
+      <span className="font-medium">{title}</span>
+      <span className={cn('text-[0.8125rem]', !checked && 'text-muted')}>{source}</span>
     </button>
   )
 }

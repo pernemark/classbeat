@@ -101,15 +101,15 @@ export function PartControls({
   const stepper = (control: 'length' | 'effort', value: string) => (
     <div className="flex items-center justify-between gap-1 rounded-md bg-raised" data-testid={`part-${control}`}>
       {stepButton(control, { kind: control, part, by: -1 }, <Minus aria-hidden="true" size={20} strokeWidth={2.5} />)}
-      <p className="m-0 min-w-0 text-center text-[0.8125rem] leading-tight text-muted">
-        <strong className="block text-base whitespace-nowrap text-text tabular-nums">{value}</strong>
-        {t(control === 'length' ? (wished ? 'part.lengthWished' : 'part.length') : wished ? 'part.effortWished' : 'part.effort')}
+      <p className="m-0 min-w-0 text-center text-[0.8125rem] leading-tight">
+        <strong className="block text-base whitespace-nowrap tabular-nums">{value}</strong>
+        {t(wished ? 'part.wished' : control === 'length' ? 'part.length' : 'part.effort')}
       </p>
       {stepButton(control, { kind: control, part, by: 1 }, <Plus aria-hidden="true" size={20} strokeWidth={2.5} />)}
     </div>
   )
   const wide = cn(LOOK, 'flex min-w-0 flex-col items-start justify-center px-3 text-left text-[0.9375rem] leading-tight font-semibold')
-  const under = 'max-w-full truncate text-[0.8125rem] font-normal text-muted'
+  const under = 'max-w-full truncate text-[0.8125rem] font-normal'
   const standing: Press = { kind: 'standing', part, on: !view.standing }
   const controls = (
     <>

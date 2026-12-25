@@ -4,6 +4,7 @@ import { useT } from '../../i18n/I18n'
 import { useFocusParentOnLeave } from '../../hooks/useFocusParentOnLeave'
 import { wentThrough, type ClassStep, type Reread, type StepWait } from '../../lib/composer/classStep_policy'
 import type { ReadFailure } from '../../lib/readState'
+import { NoticeIcon } from '../NoticeIcon'
 import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 
@@ -23,6 +24,9 @@ const WAITS: Record<StepWait, CatalogueKey> = {
   running: 'class.waitRunning',
   noProgram: 'class.save.updateUnavailable',
 }
+
+/** The waits that went wrong and ask for something: these are warnings; the others only take time. */
+const PROBLEMS: ReadonlySet<StepWait> = new Set(['checkFailed', 'unsure', 'notFound'])
 
 /** The ways on from a wait. */
 export interface WaysOn {
@@ -69,9 +73,15 @@ function WaitRow({ id, wait, actions, live }: { id: string | undefined; wait: St
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
   useFocusParentOnLeave(box)
+  const problem = PROBLEMS.has(wait)
   return (
-    <div ref={box} className="flex flex-wrap items-center gap-2">
-      <p id={id} role={live ? 'status' : undefined} className="m-0 text-sm text-muted" data-testid="step-wait" data-wait={wait}>
+    <div
+      ref={box}
+      className={problem ? 'notice notice--flush flex flex-wrap items-center gap-2' : 'flex flex-wrap items-center gap-2'}
+      data-kind={problem ? 'warning' : undefined}
+    >
+      {problem ? <NoticeIcon kind="warning" /> : null}
+      <p id={id} role={live ? 'status' : undefined} className={problem ? 'm-0 text-sm font-semibold' : 'm-0 text-sm text-muted'} data-testid="step-wait" data-wait={wait}>
         {t(WAITS[wait])}
       </p>
       {actions.map(([label, onClick]) => (

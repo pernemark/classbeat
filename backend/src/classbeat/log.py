@@ -5,11 +5,8 @@ import json
 import logging
 import re
 import sys
-from datetime import UTC, date, datetime
-from decimal import Decimal
-from pathlib import PurePath
-from typing import IO, Any, Final
-from uuid import UUID
+from datetime import UTC, datetime
+from typing import IO, Any
 
 from classbeat.log_error_policy import (
     describe_database_error,
@@ -19,7 +16,7 @@ from classbeat.log_error_policy import (
     operator_text,
     short_path,
 )
-from classbeat.log_line_policy import error_of, is_own, line_of
+from classbeat.log_line_policy import AS_TEXT, error_of, is_own, line_of, plain_value
 
 __all__ = [
     "JsonFormatter",
@@ -30,7 +27,6 @@ __all__ = [
 ]
 
 _STANDARD_ATTRIBUTES = frozenset(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
-_AS_TEXT: Final = (UUID, date, Decimal, PurePath)
 
 
 # ADR 0003 section 10: never logged. The session, device, CSRF, OAuth and pending cookies; the
@@ -155,9 +151,7 @@ def redact(value: str) -> str:
 
 def _other_value(value: Any) -> str:
     """A value JSON has no form for: an id, a time or a path as text, anything else by its type."""
-    if isinstance(value, _AS_TEXT):
-        return redact(str(value))
-    return f"<{type(value).__name__}>"
+    return redact(str(value if isinstance(value, AS_TEXT) else plain_value(value)))
 
 
 def _redact_any(value: Any) -> Any:

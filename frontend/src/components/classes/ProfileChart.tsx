@@ -3,9 +3,9 @@ import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, type Bar } from '../../lib/profile'
 import { gameLabel } from '../../lib/games'
-import { clock, totalSeconds } from '../../lib/workout'
+import { clock } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
-import { rideShape } from '../../lib/rideShape'
+import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { RideGhostContext, RideSeekContext } from '../ride/rideContext'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
@@ -43,12 +43,13 @@ export function ProfileChart({
   tall?: boolean
 }) {
   const t = useT()
-  const bars = flatten(segments)
+  // An interval without a finite length above 0 is no interval: it is left out of everything drawn.
+  const bars = flatten(segments.map((s) => ({ ...s, intervals: s.intervals.filter((i) => Number.isFinite(i.sec) && i.sec > 0) })))
   // A running class (intervals with an incline and no cadence): five zones, an incline instead of
   // cadence and position, and no flame or bolt (those mark the bike-only zones 6 and 7).
   const running = isRunningDraft(segments)
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
-  const total = totalSeconds(segments)
+  const total = bars.reduce((sum, bar) => sum + bar.sec, 0)
   const [selected, setSelected] = useState<number | null>(null)
   const seek = useContext(RideSeekContext)
   const before = useContext(RideGhostContext)
@@ -58,11 +59,11 @@ export function ProfileChart({
   const { plotH, axisY } = geometry
   const H = axisY + 28
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
-  // On the same time scale as the class now; what was longer ends at the plot's edge.
-  const box = { width: UNITS, total, base: axisY, rise: plotH, slant: SHOULDER }
-  const shapeOf = (of: readonly Bar[]) => rideShape(of.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone) })), box)
-  const shape = shapeOf(bars)
-  const ghost = before === null ? undefined : shapeOf(flatten(before as DraftSegment[])).outline
+  const stepsOf = (of: readonly Bar[]) => of.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone), zone: bar.zone }))
+  const shape = rideShape(stepsOf(bars), {
+    width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3, chosen: selected,
+    before: before === null ? [] : stepsOf(flatten(before as DraftSegment[])),
+  })
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {
     title,
@@ -100,14 +101,11 @@ export function ProfileChart({
                 <RideDrawing
                   shape={shape}
                   line={3}
-                  ghost={ghost}
                   faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
-                  fill={(i) => `${zoneFill(bars[i]?.zone ?? 1)} ${selected === i ? 'stroke-ride-ink' : ''}`}
+                  fill={(i) => zoneFill(bars[i]?.zone ?? 1)}
                   barProps={(i) => ({
                     'data-bar': i,
                     'data-zone': bars[i]?.zone,
-                    strokeWidth: 3,
-                    vectorEffect: 'non-scaling-stroke',
                     onMouseEnter: () => {
                       setSelected(i)
                     },

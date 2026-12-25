@@ -19,13 +19,14 @@ import json
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, LiteralString
 
 from joserfc import jwt
 from joserfc.errors import JoseError
 from joserfc.jwk import KeySet
 
 from classbeat.auth.oauth_providers import MICROSOFT, MICROSOFT_ISSUER, Provider
+from classbeat.operator_words import OperatorWords
 
 LEEWAY = 60  # seconds
 JWKS_REFETCH_INTERVAL = 60.0  # seconds
@@ -35,7 +36,7 @@ JWKS_MAX_TTL = 24 * 3600.0
 ALGORITHM = "RS256"
 
 
-class IdTokenError(Exception):
+class IdTokenError(OperatorWords):
     """The ID token is not acceptable. The text names the check, never the token."""
 
 
@@ -123,7 +124,7 @@ def _header(token: str) -> dict[str, Any]:
     return header  # pyright: ignore[reportUnknownVariableType]
 
 
-def _number(value: object, name: str) -> float:
+def _number(value: object, name: LiteralString) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise IdTokenError(f"{name} is not a number")
     return float(value)

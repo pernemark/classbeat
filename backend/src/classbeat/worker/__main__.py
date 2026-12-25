@@ -141,7 +141,7 @@ def main() -> int:
         check_worker_has_no_turnstile_secret(settings)  # web only (ADR 0025 section 7)
         check_worker_has_no_paddle_secret(settings)  # web only (ADR 0032 section 3)
     except ModelProviderRefused as refused:
-        logger.error("worker refused to start", extra={"reason": str(refused)})
+        logger.error("worker refused to start", extra={"reason": refused})
         return 2
     # ADR 0012 §2: a model host only for a provider with its key (DeepSeek: and its setting on).
     install_worker_allowlist(worker_model_providers(settings))
@@ -155,7 +155,7 @@ def main() -> int:
     try:
         signer = None if settings.player_base_url is None else load_event_signer(settings)
     except EventSignerRefused as refused:
-        logger.error("worker refused to start", extra={"reason": str(refused)})
+        logger.error("worker refused to start", extra={"reason": refused})
         return 2
     # A crashed run may have left the audio of a Swedebeat mix in the temp directory (ADR 0016 §4).
     sweep_work_root()

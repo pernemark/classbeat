@@ -24,4 +24,10 @@ describe('MiniProfile', () => {
     expect(placeholder).toHaveClass('border-dashed')
     expect(container.querySelector('svg')).toBeNull()
   })
+
+  it.each([-300, Number.NaN, Number.POSITIVE_INFINITY])('leaves out an interval of %f s and fills its width with the others', (sec) => {
+    const { container } = render(<MiniProfile profile={[[2, 600], [4, sec], [Number.NaN, 600]]} />)
+    expect([...container.querySelectorAll('.ride-bar')].map((b) => [b.getAttribute('data-x0'), b.getAttribute('data-x1')])).toEqual([['0', '100'], ['100', '200']])
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+  })
 })

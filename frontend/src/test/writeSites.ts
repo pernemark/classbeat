@@ -1,4 +1,5 @@
 import type { CatalogueKey } from '../i18n/en'
+import type { AdminTextKey } from '../pages/admin/noAnswerTexts'
 
 /**
  * Every place in the page that changes something on the server, and what the user gets when no answer
@@ -14,7 +15,7 @@ import type { CatalogueKey } from '../i18n/en'
  *
  * What is still to do is in `PENDING`, by the issue that empties it.
  */
-export type WriteHandling = `unknown: ${CatalogueKey}` | `again: ${string}` | 'caller'
+export type WriteHandling = `unknown: ${CatalogueKey | AdminTextKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',
@@ -24,16 +25,49 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'auth/passkeyCeremony.ts finishPasskey: signinFinish': 'caller',
   'auth/passkeyCeremony.ts passkeyForReauth: reauthStart': 'caller',
   'auth/passkeyCeremony.ts pickPasskey: signinStart': 'caller',
+  'auth/passkeyCeremony.ts registerPasskey: registerFinish': 'caller',
+  'auth/passkeyCeremony.ts registerPasskey: registerStart': 'again: only a challenge is stored',
   'auth/useSignIn.ts useSignIn: finishPasskey': 'unknown: unknown.signIn.not',
   'auth/useSignIn.ts useSignIn: pickPasskey': 'again: only a challenge is stored',
   'auth/useSignOut.ts useSignOutFlow: logout': 'unknown: unknown.signOut.unread',
   'auth/useSignOut.ts useSignOutFlow: logoutAll': 'unknown: unknown.signOut.unread',
+  'components/account/ChangeEmail.tsx ChangeEmail: requestEmailChange': 'unknown: unknown.emailRequest',
+  'components/account/ConsentSwitch.tsx ConsentSwitch: giveSpotifyConsent': 'unknown: unknown.write.lost',
+  'components/account/ConsentSwitch.tsx ConsentSwitch: revokeSpotifyConsent': 'unknown: unknown.write.lost',
+  'components/account/Credentials.tsx ChangePassword: changePassword': 'unknown: unknown.password.lost',
+  'components/account/DeleteAccount.tsx DeleteAccount: deleteAccount': 'unknown: unknown.delete.lost',
+  'components/account/Devices.tsx Devices: signOutDevice': 'unknown: unknown.write.lost',
+  'components/account/EmailPreferences.tsx EmailPreferences: setMailPreferences': 'unknown: unknown.write.lost',
+  'components/account/ExportData.tsx ExportData: exportMyData': 'again: it only reads',
+  'components/account/LanguageSetting.tsx LanguageSetting: setAccountLocale': 'unknown: unknown.write.lost',
+  'components/account/MowlQr.tsx MowlQr: cancelMowlQr': 'again: a code that is not cancelled ends by itself',
+  'components/account/MowlQr.tsx MowlQr: cancelMowlQr (2)': 'again: a code that is not cancelled ends by itself',
+  'components/account/MowlQr.tsx MowlQr: startMowlQr': 'again: a code nobody has seen ends by itself',
+  'components/account/Passkeys.tsx PasskeysCard: registerPasskey': 'unknown: unknown.passkey.lost',
+  'components/account/Passkeys.tsx PasskeysCard: removePasskey': 'unknown: unknown.write.lost',
+  'components/account/Passkeys.tsx PasskeysCard: renamePasskey': 'unknown: unknown.write.lost',
+  'components/account/Plan.tsx Plan: redeemCode': 'unknown: unknown.write.lost',
+  'components/account/Plan.tsx Plan: startTrial': 'unknown: unknown.write.lost',
+  'components/account/PlayerConsent.tsx PlayerConsent: withdrawPlayerConsent': 'unknown: unknown.write.lost',
   'components/account/SignInMethods.tsx SignInMethods: startOAuth': 'again: a flow row nobody uses is left behind',
+  'components/account/SignInMethods.tsx SignInMethods: unlinkIdentity': 'unknown: unknown.write.lost',
+  'components/account/Spotify.tsx SpotifyConnection: disconnectSpotify': 'unknown: unknown.write.lost',
+  'components/account/Spotify.tsx SpotifyConnection: startSpotify': 'again: a flow row nobody uses is left behind',
   'components/account/TotpEnroll.tsx TotpEnroll: confirmTotp': 'unknown: mfa.unknown.on',
   'components/account/TotpEnroll.tsx TotpEnroll: startTotp': 'again: the server stores nothing at the start',
   'components/account/TwoFactor.tsx MfaPrompt: verifyMfa': 'unknown: mfa.unknown.check',
   'components/account/TwoFactor.tsx TwoFactor: regenerateRecoveryCodes': 'unknown: mfa.unknown.codes',
   'components/account/TwoFactor.tsx TwoFactor: removeTotp': 'unknown: mfa.unknown.off',
+  'components/account/connections/ConnectionsList.tsx ConnectionsList: disconnectMowl': 'unknown: unknown.write.lost',
+  'components/account/connections/ConnectionsList.tsx ConnectionsList: disconnectSwedebeat': 'unknown: unknown.write.lost',
+  'components/account/connections/ConnectionsList.tsx ConnectionsList: setSwedebeatPreference': 'again: it only says whether Swedebeat is offered',
+  'components/account/connections/MowlDialog.tsx MowlDialog: connectMowl': 'unknown: unknown.connect.lost',
+  'components/account/connections/PlayerConnection.tsx PlayerConnection: disconnectPlayer': 'unknown: unknown.write.lost',
+  'components/account/connections/PlayerConnection.tsx PlayerConnection: startPlayerLink': 'again: a flow row nobody uses is left behind',
+  'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: connectSwedebeat': 'unknown: unknown.connect.lost',
+  'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference': 'again: it only says whether Swedebeat is offered',
+  'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference (2)': 'again: it only says whether Swedebeat is offered',
+  'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference (3)': 'again: it only says whether Swedebeat is offered',
   'components/auth/AuthScreen.tsx AuthScreen: startOAuth': 'again: a flow row nobody uses is left behind',
   'components/auth/InviteRequestForm.tsx InviteRequestForm: requestInvite': 'unknown: unknown.invite',
   'components/auth/PasskeyReauth.tsx PasskeyReauth: passkeyForReauth': 'again: only a challenge is stored',
@@ -48,6 +82,8 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   // While the answer is late the step says that it is on its way, and the class is read again; this text is for a lost one.
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useListActions': 'unknown: cw.step.lost',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: usePartEdits': 'unknown: part.unknown.not',
+  'components/plans/PlanOffers.tsx PlanOffers: changePlan': 'unknown: unknown.plan.lost',
+  'components/plans/PlanOffers.tsx PlanOffers: checkout': 'unknown: unknown.plan.charged',
   'components/shell/AppShell.tsx AppShell: useSignOutFlow': 'unknown: unknown.signOut.unread',
   'hooks/composer/useListActions.ts useListActions: approveAndSave': 'unknown: cw.step.lost',
   'hooks/composer/useListActions.ts useListActions: swapSong': 'unknown: cw.step.lost',
@@ -67,67 +103,46 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'pages/SignUpConfirmPage.tsx SignUpConfirmPage: confirmSignUp': 'unknown: unknown.confirm',
   'pages/SignUpPage.tsx SignUpPage: signUp': 'unknown: unknown.signUp',
   'pages/UnsubscribePage.tsx UnsubscribePage: confirmUnsubscribe': 'unknown: unknown.unsubscribe',
+  'pages/admin/Abuse.tsx Abuse: disableUser': 'unknown: unknown.write.lost',
+  'pages/admin/Credits.tsx Credits: refundCredit': 'unknown: unknown.write.lost',
+  'pages/admin/DeleteUser.tsx DeleteUser: deleteUser': 'unknown: unknown.admin.deleteUser.lost',
+  'pages/admin/Grant.tsx Grant: grantEntitlement': 'unknown: unknown.admin.grant.lost',
+  'pages/admin/InviteCodes.tsx InviteCodes: createInvite': 'unknown: unknown.admin.invite.not.lost',
+  'pages/admin/InviteCodes.tsx InviteCodes: disableInvite': 'unknown: unknown.write.lost',
+  'pages/admin/InviteRequests.tsx InviteRequests: useApproval': 'unknown: unknown.admin.approve.not.lost',
+  'pages/admin/InviteRequests.tsx InviteRequests: useDecline': 'unknown: unknown.admin.declined.lost',
+  'pages/admin/Mail.tsx BrandingCard: clearMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/Mail.tsx BrandingCard: setMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/Mail.tsx Preview: sendTest': 'unknown: unknown.admin.testMail.lost',
+  'pages/admin/Mail.tsx Switches: setMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/ModelRouteCard.tsx ModelRouteCard: setModelRoute': 'unknown: unknown.write.lost',
+  'pages/admin/PlanLimits.tsx PlanForm: updatePlan': 'unknown: unknown.write.lost',
+  'pages/admin/RedeemCodes.tsx RedeemCodes: createCode': 'unknown: unknown.admin.code.not.lost',
+  'pages/admin/RedeemCodes.tsx RedeemCodes: disableCode': 'unknown: unknown.write.lost',
+  'pages/admin/Settings.tsx FlagCard: clearFlag': 'unknown: unknown.write.lost',
+  'pages/admin/Settings.tsx FlagCard: setFlag': 'unknown: unknown.write.lost',
   'pages/admin/StepUp.tsx StepUpDialog: stepUp': 'unknown: mfa.unknown.check',
+  'pages/admin/UserDetail.tsx UserDetail: disableUser': 'unknown: unknown.write.lost',
+  'pages/admin/UserDetail.tsx UserDetail: enableUser': 'unknown: unknown.write.lost',
+  'pages/admin/UserDetail.tsx UserDetail: revokeEntitlement': 'unknown: unknown.write.lost',
+  'pages/admin/useApproval.ts useApproval: approveInviteRequest': 'unknown: unknown.admin.approve.not.lost',
+  'pages/admin/useDecline.ts useDecline: declineInviteRequest': 'unknown: unknown.admin.declined.lost',
+  'pages/admin/useDecline.ts useDecline: declineInviteRequests': 'unknown: unknown.admin.declined.lost',
 }
 
 /**
- * Writes of signed-in pages whose late answer also sets the session cookie, and which `sessionWrite`
- * (`api/sessionWrites.ts`) does not know yet: a late one can put an old session over a newer sign-in.
- * Issue 1651 decides what each may drop, and empties this list.
+ * Every call whose answer sets or clears the session cookie (`set_session_cookie`, `clear_session_cookie`
+ * in the backend's `auth/`, and the deletion in `account/routes.py`). Each goes through `sessionWrite`
+ * (`api/sessionWrites.ts`), so a late one cannot put an old session over a newer sign-in.
  */
-export const COOKIE_PENDING: Record<'issue 1651', readonly string[]> = {
-  'issue 1651': [
-    'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword',
-    'auth/GuardPrompts.tsx ReauthPrompt: reauthWithTotp',
-    'auth/GuardPrompts.tsx StepUpPrompt: stepUp',
-    'components/account/DeleteAccount.tsx DeleteAccount: deleteAccount',
-    'components/account/Devices.tsx Devices: signOutDevice',
-    'components/account/TotpEnroll.tsx TotpEnroll: confirmTotp',
-    'components/account/TwoFactor.tsx MfaPrompt: verifyMfa',
-    'components/auth/PasskeyReauth.tsx PasskeyReauth: reauthFinish',
-    'pages/admin/StepUp.tsx StepUpDialog: stepUp',
-  ],
-}
+export const COOKIE_WRITES = {
+  in: ['login', 'signinFinish'],
+  out: ['logout', 'logoutAll', 'deleteAccount'],
+  rotate: ['confirmTotp', 'verifyMfa', 'reauthWithPassword', 'reauthWithTotp', 'stepUp', 'reauthFinish'],
+} as const
 
 /** Buttons that still stay busy for ever when no answer comes. Never add to these: handle the new one. */
 export const PENDING: Record<`issue ${number}`, readonly string[]> = {
-  // Account and connection pages, and the plan.
-  'issue 1651': [
-    'auth/passkeyCeremony.ts registerPasskey: registerFinish',
-    'auth/passkeyCeremony.ts registerPasskey: registerStart',
-    'components/account/ChangeEmail.tsx ChangeEmail: requestEmailChange',
-    'components/account/ConsentSwitch.tsx ConsentSwitch: giveSpotifyConsent',
-    'components/account/ConsentSwitch.tsx ConsentSwitch: revokeSpotifyConsent',
-    'components/account/Credentials.tsx ChangePassword: changePassword',
-    'components/account/DeleteAccount.tsx DeleteAccount: deleteAccount',
-    'components/account/Devices.tsx Devices: signOutDevice',
-    'components/account/EmailPreferences.tsx EmailPreferences: setMailPreferences',
-    'components/account/ExportData.tsx ExportData: exportMyData',
-    'components/account/LanguageSetting.tsx LanguageSetting: setAccountLocale',
-    'components/account/MowlQr.tsx MowlQr: cancelMowlQr',
-    'components/account/MowlQr.tsx MowlQr: cancelMowlQr (2)',
-    'components/account/MowlQr.tsx MowlQr: startMowlQr',
-    'components/account/Passkeys.tsx PasskeysCard: registerPasskey',
-    'components/account/Passkeys.tsx PasskeysCard: removePasskey',
-    'components/account/Passkeys.tsx PasskeysCard: renamePasskey',
-    'components/account/Plan.tsx Plan: redeemCode',
-    'components/account/Plan.tsx Plan: startTrial',
-    'components/account/PlayerConsent.tsx PlayerConsent: withdrawPlayerConsent',
-    'components/account/SignInMethods.tsx SignInMethods: unlinkIdentity',
-    'components/account/Spotify.tsx SpotifyConnection: disconnectSpotify',
-    'components/account/Spotify.tsx SpotifyConnection: startSpotify',
-    'components/account/connections/ConnectionsList.tsx ConnectionsList: disconnectMowl',
-    'components/account/connections/ConnectionsList.tsx ConnectionsList: disconnectSwedebeat',
-    'components/account/connections/ConnectionsList.tsx ConnectionsList: setSwedebeatPreference',
-    'components/account/connections/MowlDialog.tsx MowlDialog: connectMowl',
-    'components/account/connections/PlayerConnection.tsx PlayerConnection: disconnectPlayer',
-    'components/account/connections/PlayerConnection.tsx PlayerConnection: startPlayerLink',
-    'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: connectSwedebeat',
-    'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference',
-    'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference (2)',
-    'components/plans/PlanOffers.tsx PlanOffers: changePlan',
-    'components/plans/PlanOffers.tsx PlanOffers: checkout',
-  ],
   // Classes, songs, jobs and admin.
   'issue 1652': [
     'components/classes/BeatOnePanel.tsx BeatOnePanel: clearAllBeatOne',
@@ -238,34 +253,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'hooks/useSubmitPending.ts useSubmitPending: submitPending',
     'hooks/useUseRevision.ts useUseRevision: pickCurrent',
     'pages/ClassEditorPage.tsx EditorView: useClassEditor',
-    'pages/admin/Abuse.tsx Abuse: disableUser',
-    'pages/admin/ApproveRequest.tsx ApproveRequest: approveInviteRequest',
-    'pages/admin/Codes.tsx Invites: createInvite',
-    'pages/admin/Codes.tsx Invites: disableInvite',
-    'pages/admin/Codes.tsx RedeemCodes: createCode',
-    'pages/admin/Codes.tsx RedeemCodes: disableCode',
-    'pages/admin/Credits.tsx Credits: refundCredit',
-    'pages/admin/InviteRequests.tsx InviteRequests: declineInviteRequest',
-    'pages/admin/InviteRequests.tsx InviteRequests: declineInviteRequests',
-    'pages/admin/Mail.tsx BrandingCard: clearMailSetting',
-    'pages/admin/Mail.tsx BrandingCard: setMailSetting',
-    'pages/admin/Mail.tsx Preview: sendTest',
-    'pages/admin/Mail.tsx Switches: setMailSetting',
-    'pages/admin/ModelRouteCard.tsx ModelRouteCard: setModelRoute',
-    'pages/admin/PlanLimits.tsx PlanForm: updatePlan',
-    'pages/admin/Settings.tsx FlagCard: clearFlag',
-    'pages/admin/Settings.tsx FlagCard: clearFlag (2)',
-    'pages/admin/Settings.tsx FlagCard: setFlag',
-    'pages/admin/Settings.tsx FlagCard: setFlag (2)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (3)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (4)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (5)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (6)',
-    'pages/admin/UserDetail.tsx DeleteUser: deleteUser',
-    'pages/admin/UserDetail.tsx Grant: grantEntitlement',
-    'pages/admin/UserDetail.tsx UserDetail: disableUser',
-    'pages/admin/UserDetail.tsx UserDetail: enableUser',
-    'pages/admin/UserDetail.tsx UserDetail: revokeEntitlement',
     'preview/clipService.ts httpClipService: createPreviewSession',
   ],
 }

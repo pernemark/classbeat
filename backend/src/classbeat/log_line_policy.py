@@ -1,7 +1,8 @@
 """Which log lines are written as they are (#1648). Pure: no I/O.
 
 classbeat's own lines (the ``classbeat`` loggers) are written so that they hold no value they must
-not; an error given to one as a value is written by ``log_error_policy``. A library's line can quote
+not; a value given to one is written by its kind (``plain_value``), an error by
+``log_error_policy``. A library's line can quote
 anything it was given (uvicorn an address, asyncio an error's text, an SDK a request), so the lines
 of the server that an operator needs are known here one by one, and every other library line keeps
 its level, its logger and its error but says where in the code it came from instead of its text.
@@ -10,11 +11,16 @@ its level, its logger and its error but says where in the code it came from inst
 import logging
 import sys
 from collections.abc import Mapping
+from datetime import date
+from decimal import Decimal
+from pathlib import PurePath
 from typing import Any, Final
+from uuid import UUID
 
 from classbeat.log_error_policy import error_name, operator_text, short_path
 
 OWN_LOGGER: Final = "classbeat"
+AS_TEXT: Final = UUID | date | Decimal | PurePath
 NOT_SHOWN: Final = "line not shown"
 SERVER_LOGGER: Final = "uvicorn.error"
 # The server's lines, each in fixed words or with numbers and the address it listens on.
@@ -65,16 +71,26 @@ def line_of(record: logging.LogRecord) -> str:
 
 
 def _own_line(record: logging.LogRecord) -> str:
-    if isinstance(record.msg, BaseException):
-        return operator_text(record.msg)
+    line = str(plain_value(record.msg))
     if isinstance(record.args, Mapping):  # logging unpacks a single dict
-        return str(record.msg) % {key: _value(value) for key, value in record.args.items()}
-    values = tuple(_value(value) for value in record.args or ())
-    return str(record.msg) % values if values else str(record.msg)
+        return line % {key: plain_value(value) for key, value in record.args.items()}
+    values = tuple(plain_value(value) for value in record.args or ())
+    return line % values if values else line
 
 
-def _value(value: Any) -> Any:
-    return operator_text(value) if isinstance(value, BaseException) else value
+def plain_value(value: Any) -> Any:
+    """``value`` as a line may be given it: text, a number, an id, a time or a path as it is, an
+    error by ``operator_text``, a collection with each of its values by this same rule, and
+    anything else, whose own text is not known here, by its type."""
+    if isinstance(value, BaseException):
+        return operator_text(value)
+    if value is None or isinstance(value, str | int | float | AS_TEXT):
+        return value
+    if isinstance(value, Mapping):
+        return {plain_value(k): plain_value(v) for k, v in value.items()}  # pyright: ignore[reportUnknownVariableType]
+    if isinstance(value, list | tuple | set | frozenset):
+        return [plain_value(v) for v in value]  # pyright: ignore[reportUnknownVariableType]
+    return f"<{type(value).__name__}>"
 
 
 def error_of(record: logging.LogRecord) -> BaseException | None:

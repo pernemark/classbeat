@@ -1,8 +1,8 @@
-import { ApiError, get, post, request } from './client'
+import { ApiError, get, listening } from './client'
+import type { Listener } from './deadline'
 import {
   count,
   flag,
-  isObject,
   list,
   object,
   optionalText,
@@ -13,12 +13,25 @@ import {
 import { errorMessage } from './messages'
 import { usd } from '../i18n/format'
 
-// The admin area's API (ADR 0011 section 6): Users (backend/src/classbeat/admin/users.py, #218)
-// and Codes (backend/src/classbeat/admin/codes.py, #220). Every route is behind the admin gate;
-// writes need a step-up (403 `stepup_required`). Server text is data, rendered as text only.
-// A created invite or redeem code is returned to the caller once and never kept here.
+// The admin area's API (ADR 0011 section 6): Users (backend/src/classbeat/admin/users.py, #218),
+// read here; their writes are `adminUserWrites.ts`, the Codes `adminCodes.ts`. Every route is behind
+// the admin gate; writes need a step-up (403 `stepup_required`). Server text is data, rendered as text only.
 
-const BASE = '/api/admin'
+export const BASE = '/api/admin'
+
+/**
+ * An admin write: waited for however long it takes (#1650). The gate answers 503 `admin_unavailable`
+ * (`admin/routes.py`) and the limiter 503 `busy` before the route acts; any other 5xx says nothing.
+ */
+export function adminWrite(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  listener: Listener,
+  body: unknown = method === 'DELETE' ? undefined : {},
+  refusals: readonly string[] = [],
+): Promise<unknown> {
+  return listening(method, path, listener, { body, refusals: ['admin_unavailable', ...refusals] })
+}
 
 // --- users -------------------------------------------------------------------------------------
 
@@ -84,7 +97,7 @@ export interface UserDetail extends AdminUser {
   connections: ConnectionStatus[]
 }
 
-function nextOffset(body: JsonObject): number | null {
+export function nextOffset(body: JsonObject): number | null {
   const value = body.next_offset
   return typeof value === 'number' ? value : null
 }
@@ -173,192 +186,12 @@ export async function listUsers(prefix: string, offset: number, signal?: AbortSi
   return { users: list(body, 'users').map(decodeUser), nextOffset: nextOffset(body) }
 }
 
-function userPath(id: string): string {
+export function userPath(id: string): string {
   return `${BASE}/users/${encodeURIComponent(id)}`
 }
 
 export async function getUser(id: string, signal?: AbortSignal): Promise<UserDetail> {
   return decodeDetail(await get(userPath(id), signal))
-}
-
-export interface GrantInput {
-  planId: string | null
-  features: string[]
-  /** An instant with its time zone (ISO 8601), or null for no end. */
-  endsAt: string | null
-  note: string | null
-}
-
-export async function grantEntitlement(id: string, input: GrantInput): Promise<Entitlement> {
-  const body: JsonObject = { features: input.features }
-  if (input.planId !== null) body.plan_id = input.planId
-  if (input.endsAt !== null) body.ends_at = input.endsAt
-  if (input.note !== null) body.note = input.note
-  return decodeEntitlement(await post(`${userPath(id)}/entitlements`, body))
-}
-
-export async function revokeEntitlement(id: string, entitlementId: string): Promise<Entitlement> {
-  return decodeEntitlement(
-    await post(`${userPath(id)}/entitlements/${encodeURIComponent(entitlementId)}/revoke`),
-  )
-}
-
-export async function disableUser(id: string): Promise<void> {
-  await post(`${userPath(id)}/disable`)
-}
-
-export async function enableUser(id: string): Promise<void> {
-  await post(`${userPath(id)}/enable`)
-}
-
-/** Deletes the account. The typed email goes in the request body only. */
-export async function deleteUser(id: string, typedEmail: string): Promise<void> {
-  await request('DELETE', userPath(id), { body: { email: typedEmail } })
-}
-
-/** Refunds a used (committed) credit: the user gets the class back this month. */
-export async function refundCredit(id: string, ledgerId: string): Promise<void> {
-  await post(`${userPath(id)}/credits/${encodeURIComponent(ledgerId)}/refund`)
-}
-
-// --- codes -------------------------------------------------------------------------------------
-
-export interface Person {
-  id: string
-  /** null when the account is gone. */
-  email: string | null
-}
-
-export interface Invite {
-  id: string
-  createdBy: Person | null
-  usedBy: Person | null
-  createdAt: string
-  expiresAt: string
-  usedAt: string | null
-  state: string
-}
-
-export interface RedeemCode {
-  id: string
-  label: string
-  planId: string | null
-  features: string[]
-  grantDays: number
-  maxRedemptions: number
-  redeemedCount: number
-  expiresAt: string
-  disabledAt: string | null
-  createdBy: Person | null
-  createdAt: string
-  state: string
-}
-
-/** A create response: the code is shown once by the caller and then dropped. */
-export interface Created<T> {
-  code: string
-  item: T
-}
-
-function decodePerson(value: unknown): Person | null {
-  if (value === null || value === undefined) return null
-  const item = object(value, 'person')
-  return { id: text(item, 'id'), email: optionalText(item, 'email') }
-}
-
-function decodeInvite(value: unknown): Invite {
-  const item = object(value, 'invite')
-  return {
-    id: text(item, 'id'),
-    createdBy: decodePerson(item.created_by),
-    usedBy: decodePerson(item.used_by),
-    createdAt: text(item, 'created_at'),
-    expiresAt: text(item, 'expires_at'),
-    usedAt: optionalText(item, 'used_at'),
-    state: text(item, 'state'),
-  }
-}
-
-function decodeCode(value: unknown): RedeemCode {
-  const item = object(value, 'redeem code')
-  return {
-    id: text(item, 'id'),
-    label: text(item, 'label'),
-    planId: optionalText(item, 'plan_id'),
-    features: strings(item, 'features'),
-    grantDays: count(item, 'grant_days'),
-    maxRedemptions: count(item, 'max_redemptions'),
-    redeemedCount: count(item, 'redeemed_count'),
-    expiresAt: text(item, 'expires_at'),
-    disabledAt: optionalText(item, 'disabled_at'),
-    createdBy: decodePerson(item.created_by),
-    createdAt: text(item, 'created_at'),
-    state: text(item, 'state'),
-  }
-}
-
-function created<T>(value: unknown, key: string, decode: (item: unknown) => T): Created<T> {
-  const body = object(value, 'created')
-  const code = body.code
-  if (typeof code !== 'string' || code === '' || !isObject(body[key])) throw new ApiError(500, 'bad_response', null, undefined)
-  return { code, item: decode(body[key]) }
-}
-
-export function invitesPath(offset: number): string {
-  return `${BASE}/invites?offset=${String(offset)}&limit=${String(PAGE_SIZE)}`
-}
-
-export function codesPath(offset: number): string {
-  return `${BASE}/redeem-codes?offset=${String(offset)}&limit=${String(PAGE_SIZE)}`
-}
-
-export async function listInvites(
-  offset: number,
-  signal?: AbortSignal,
-): Promise<{ invites: Invite[]; nextOffset: number | null }> {
-  const body = object(await get(invitesPath(offset), signal), 'invites')
-  return { invites: list(body, 'invites').map(decodeInvite), nextOffset: nextOffset(body) }
-}
-
-export async function createInvite(expiresDays: number): Promise<Created<Invite>> {
-  return created(await post(`${BASE}/invites`, { expires_days: expiresDays }), 'invite', decodeInvite)
-}
-
-export async function disableInvite(id: string): Promise<Invite> {
-  return decodeInvite(await post(`${BASE}/invites/${encodeURIComponent(id)}/disable`))
-}
-
-export async function listCodes(
-  offset: number,
-  signal?: AbortSignal,
-): Promise<{ codes: RedeemCode[]; nextOffset: number | null }> {
-  const body = object(await get(codesPath(offset), signal), 'redeem codes')
-  return { codes: list(body, 'redeem_codes').map(decodeCode), nextOffset: nextOffset(body) }
-}
-
-export interface CodeInput {
-  label: string
-  planId: string | null
-  features: string[]
-  grantDays: number
-  maxRedemptions: number
-  expiresAt: string
-}
-
-export async function createCode(input: CodeInput): Promise<Created<RedeemCode>> {
-  const body: JsonObject = {
-    label: input.label,
-    features: input.features,
-    grant_days: input.grantDays,
-    max_redemptions: input.maxRedemptions,
-    expires_at: input.expiresAt,
-  }
-  if (input.planId !== null) body.plan_id = input.planId
-  return created(await post(`${BASE}/redeem-codes`, body), 'redeem_code', decodeCode)
-}
-
-export async function disableCode(id: string): Promise<RedeemCode> {
-  return decodeCode(await post(`${BASE}/redeem-codes/${encodeURIComponent(id)}/disable`))
 }
 
 // --- wording -----------------------------------------------------------------------------------

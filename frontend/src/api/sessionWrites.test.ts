@@ -3,7 +3,7 @@ import { SupersededError } from './deadline'
 import { sessionWrite } from './sessionWrites'
 
 /** One open write: its signal, and what became of it. */
-function start(kind: 'in' | 'out') {
+function start(kind: 'in' | 'out' | 'rotate') {
   let signal!: AbortSignal
   let end!: () => void
   const outcome = sessionWrite(kind, (given) => {
@@ -26,7 +26,12 @@ describe('a newer sign-in or sign-out takes the place of an open one', () => {
     ['out', 'in', true],
     ['in', 'out', true],
     ['out', 'out', false],
-  ] as const)('an open sign-%s when a sign-%s is sent: dropped is %s', async (first, second, dropped) => {
+    ['rotate', 'in', true],
+    ['rotate', 'out', true],
+    ['rotate', 'rotate', false],
+    ['in', 'rotate', false],
+    ['out', 'rotate', false],
+  ] as const)('an open %s when a new %s is sent: dropped is %s', async (first, second, dropped) => {
     const old = start(first)
     const next = start(second)
     expect(old.signal.aborted).toBe(dropped)

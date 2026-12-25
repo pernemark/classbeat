@@ -55,6 +55,10 @@ illustration beside the controls.
 - **Marks of others keep their rules:** Spotify's logo and cover art unaltered, and the sign-in providers' own buttons.
 - **The ride stands on the page's ground**, not on a charcoal stage, with an ink outline along its top of at least 3 px. The outline
   carries the 3:1 contrast that grey (2.9), blue (2.9), green (2.2) and yellow (1.3) lack on white. Zones stay told by height, number and markers too.
+  *2026-12-25 (#1658):* the outline is 3 px on the class chart and 2 px on the small drawings (profiles, sketch, placeholders, reading
+  timeline, editor): 3 px covers too much of a low drawing. One rule holds for every line on a part's sides (the chosen part's edge, the ink
+  with its casing, the seam between neighbours of one zone): after them at least half of the part's width, and no less than 3 px, shows its
+  colour. What does not fit is left out in that order; the cap on the part's top always stays. It is decided for each container width.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
 - **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
@@ -177,6 +181,8 @@ Section 2 named colours, type and theme. These were settled when it was built.
   on a phone and go away by itself.
 - **Length** keeps the class's length: the time moves between the part and the next one, so later parts stay on their music. The prototype
   made the class longer instead (ADR 0042, notes of #1661).
+- **The ride before a change** is part of `rideShape`: its dotted top is always drawn, and a side of it inside a part of the new ride only
+  where that part keeps its colour with every line on it counted (section 2's rule).
 - **A wish** is one sentence for each part, replaced where it stands by the next press. Once the instructor changes it by hand it is
   theirs, and the next press adds a new sentence after it. While a wish is unsent, the next step and the approval sheet say that it would
   be left out.

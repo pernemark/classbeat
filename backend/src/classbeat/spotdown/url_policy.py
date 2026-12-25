@@ -32,7 +32,7 @@ origin, no redirects, a size cap and a total deadline bound what a mistake could
 
 import re
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, LiteralString
 from urllib.parse import SplitResult, urlsplit
 
 from classbeat.operator_words import SettingRefused
@@ -49,7 +49,7 @@ Scheme = Literal["http", "https"]
 class SpotdownUrlRefused(SettingRefused):
     """``CLASSBEAT_SPOTDOWN_URL`` breaks a rule; the message names it, never the value."""
 
-    def __init__(self, rule: str) -> None:
+    def __init__(self, rule: LiteralString) -> None:
         super().__init__(f"{_NAME} must be {rule}")
 
 
