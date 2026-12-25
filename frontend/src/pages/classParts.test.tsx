@@ -744,6 +744,16 @@ describe('the ninth press, and the keyboard', () => {
     expect(button(HARDER)).toHaveFocus()
   })
 
+  it('a click on the message itself moves no focus', async () => {
+    await page()
+    await goTo('Climb')
+    await press(HARDER)
+    fireEvent.click(screen.getByText(/Climb is one zone harder/))
+    expect(document.body).toHaveFocus()
+    await pass(GHOST_MS) // the page draws again
+    expect(document.body).toHaveFocus()
+  })
+
   it('but never from where the user went meanwhile', async () => {
     await page()
     await goTo('Climb')

@@ -48,7 +48,8 @@ export function PartOutcome(props: Props) {
     <div
       ref={box}
       className="empty:hidden"
-      onClickCapture={() => {
+      onClickCapture={(event) => {
+        if (!(event.target instanceof Element) || event.target.closest('button') === null) return
         used.current = outcome === null || outcome.act.kind === 'undo' ? '' : pressId(outcome.act)
       }}
     >

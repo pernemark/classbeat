@@ -54,9 +54,18 @@ describe('no class-performance mode on the class pages', () => {
     }
   })
 
-  // The edits of its parts do (hooks/ride): they are the instructor's own presses, never a rehearsal's.
-  it('the ride asks the server for nothing', () => {
-    const ride = files.filter(([name]) => name.includes('ride') && !name.startsWith('hooks/ride/'))
-    expect(ride.filter(([, source]) => /\bfetch\(|XMLHttpRequest|sendBeacon|EventSource|api\/client|new Audio\(|<audio/.test(source)).map(([name]) => name)).toEqual([])
+  // The edits of its parts ask (hooks/ride): they are the instructor's own presses, never a rehearsal's.
+  const ASKS = /\bfetch\(|XMLHttpRequest|sendBeacon|EventSource|api\/client/
+  const PLAYS = /new Audio\(|<audio/
+  const found = (all: readonly (readonly [string, string])[]) =>
+    all.filter(([name, source]) => name.includes('ride') && (PLAYS.test(source) || (ASKS.test(source) && !name.startsWith('hooks/ride/')))).map(([name]) => name)
+
+  it('the ride asks the server for nothing, and nothing of it plays a recording', () => {
+    expect(found(files)).toEqual([])
+  })
+
+  it('finds either where it is planted; only the edits may ask', () => {
+    const planted = ['hooks/ride/x.ts', 'components/ride/x.tsx'].flatMap((name) => [[name, "fetch('/api/x')"], [name, "new Audio('x')"], [name, '<audio src="x" />']] as const)
+    expect(found(planted)).toEqual(['hooks/ride/x.ts', 'hooks/ride/x.ts', 'components/ride/x.tsx', 'components/ride/x.tsx', 'components/ride/x.tsx'])
   })
 })
