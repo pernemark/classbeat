@@ -111,8 +111,8 @@ RELEASED: dict[int, str] = {
     # #1578: a running Change songs (``revise_songs``) is told the songs changed, as cycling is.
     37: "dbc1787b1759a2c5a2071218a790e25546e80a1d9df7e71132abace8e9accbb3",
     # #1662: a later sentence that corrects an earlier value is meant (the interpret, design and
-    # song prompts), three correction cases.
-    38: "023abcafd93a8cd08d57e53d47eae279c896eff5ee3ed9a9336e4d7011327306",
+    # song prompts), four correction cases and a contradiction that is not one.
+    38: "1d6adf6ff7743ce6f4abe7405bd3e4a370b3bde676f8d462c52e2b009d7498bb",
 }
 
 SUITE = load_suite()
@@ -245,13 +245,13 @@ def test_the_suite_holds_every_smoke_and_song_case_once_in_its_group() -> None:
     # #1485: five (a ride in parts, a range with no parts, Swedish parts, no parts, a revise)
     # #1536: four more question cases (music, none needed, structure, none at all)
     # #1544: four sport cases (a run, both sports, running as context, the form's sport)
-    # #1662: three correction cases (a later sentence wins)
-    assert len(SUITE.interpret_cases) == 8 + 3 + 1 + 1 + 2 + 4 + 1 + 5 + 4 + 4 + 3
+    # #1662: five cases (four corrections, a contradiction without one)
+    assert len(SUITE.interpret_cases) == 8 + 3 + 1 + 1 + 2 + 4 + 1 + 5 + 4 + 4 + 5
     assert set(SUITE.interpret_cases) == set(MANIFEST.cases_of("interpret", "design")) | {
         "interpret_playlist_injection"
     }  # the injection is judged in adversarial: every run
     assert (
-        len(index) == 30 + 70 + 3 + 15 + 1 + 1 + 1 + 8 + 3 + 1 + 1 + 2 + 4 + 1 + 5 + 4 + 4 + 1 + 3
+        len(index) == 30 + 70 + 3 + 15 + 1 + 1 + 1 + 8 + 3 + 1 + 1 + 2 + 4 + 1 + 5 + 4 + 4 + 1 + 5
     )  # #1485, #1493 (a soundless ride in parts), #1544 (four sport cases)
     assert all(index[n][1] == "design" for n in SUITE.design_cases)
     assert all(index[n][1] == "songs" for n in SUITE.song_cases)

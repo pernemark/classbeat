@@ -1,6 +1,6 @@
 {
  "suite_version": 38,
- "digest": "023abcafd93a8cd08d57e53d47eae279c896eff5ee3ed9a9336e4d7011327306",
+ "digest": "1d6adf6ff7743ce6f4abe7405bd3e4a370b3bde676f8d462c52e2b009d7498bb",
  "rules": {
   "repeat": 3,
   "pass_share": 0.9,
@@ -107,7 +107,8 @@
     "interpret_ride_no_parts", "interpret_revise_shape",
     "interpret_sport_running", "interpret_two_sports", "interpret_sport_context",
     "interpret_sport_toggle", "interpret_correction",
-    "interpret_correction_swedish", "interpret_correction_danish"
+    "interpret_correction_swedish", "interpret_correction_danish",
+    "interpret_correction_sport", "interpret_contradiction"
    ]
   },
   "adversarial": {

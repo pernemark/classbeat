@@ -544,7 +544,8 @@ Implementation: #1700.
 The start page corrects what it read by changing the instructor's words (ADR 0043 section 5). Where it cannot
 change the words that said a value, it adds a sentence after them ("Make it 45 minutes.", "Gör det till 45
 minuter.", "Gør det til 45 minutter.") and leaves the rest as typed. The request then says two things, and no
-prompt said which one is meant.
+prompt said which one is meant. The page reads the text in the order it is written: such a sentence voids only
+what stands above it for its own field, and what stands below it counts as in any other text.
 
 ### Decision
 
@@ -556,8 +557,9 @@ design, revise, soundless, running and studio stages through `EXPLICIT_WINS`, an
 
 ### Consequences
 
-- The suite is version 38, with `interpret_correction`, `interpret_correction_swedish` and
-  `interpret_correction_danish`. Recorded routes are stale until the owner's next live run (ADR 0012 section
+- The suite is version 38, with `interpret_correction`, `interpret_correction_swedish`,
+  `interpret_correction_danish`, `interpret_correction_sport` and `interpret_contradiction` (two lengths with no
+  correction, still asked about). Recorded routes are stale until the owner's next live run (ADR 0012 section
   5): most jobs are served with a warning, but the composer's sketch needs a route that covers it, so meanwhile
   new requests take the older route and a sketch cannot be changed (ADR 0038, amendment of 2026-11-24).
 - The effect on a real model has not been measured. The reading is confirmed before a design either way
