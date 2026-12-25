@@ -14,7 +14,7 @@ import { MAX_MUSIC_TAGS, canAttach, isAttached, searchPlaylists, type MusicTags,
  * The panel is in the flow of the page: it takes a line of its own in the row it is used in (a flex-wrap row) and
  * pushes what follows down, so it never lies over the button under it (#1655). The outside click closes it on
  * `click`, not on `pointerdown`: closing earlier would move the pressed button away before its click landed.
- * Escape and the button return focus to the button.
+ * Escape, pressed anywhere in the row, and the button return focus to the button. An opened panel is scrolled into view.
  */
 export function AddMusicMenu({
   offered,
@@ -35,35 +35,37 @@ export function AddMusicMenu({
   const t = useT()
   const panelId = useId()
   const root = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   useEffect(() => {
     if (!open) return
+    // The row (the control before the tags, the tags and this menu) is one place: removing a tag keeps the menu open.
+    const row = root.current?.parentElement
     const outside = (event: MouseEvent) => {
-      // The row (the tags and this menu) is one place: removing a tag keeps the menu open. The path is the one the
-      // click took, so it still holds when the pressed button is gone by now.
-      const row = root.current?.parentElement
+      // The path is the one the click took, so it still holds when the pressed button is gone by now.
       if (row && !event.composedPath().includes(row)) setOpen(false)
     }
+    // Escape closes it from anywhere in the row.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setOpen(false)
+      buttonRef.current?.focus()
+    }
     document.addEventListener('click', outside)
+    row?.addEventListener('keydown', escape)
+    // Opened near the end of the screen it would be under what is fixed there (scroll-padding keeps that free).
+    panel.current?.scrollIntoView({ block: 'nearest' })
     return () => {
       document.removeEventListener('click', outside)
+      row?.removeEventListener('keydown', escape)
     }
-  }, [open])
+  }, [open, buttonRef])
   const shown = searchPlaylists(offered, query)
   const full = !canAttach(tags)
   return (
-    <div
-      ref={root}
-      className="contents"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation()
-          setOpen(false)
-          buttonRef.current?.focus()
-        }
-      }}
-    >
+    <div ref={root} className="contents">
       <button
         ref={buttonRef}
         type="button"
@@ -83,6 +85,7 @@ export function AddMusicMenu({
       {open ? (
         <div className="w-full basis-full">
           <div
+            ref={panel}
             id={panelId}
             role="group"
             aria-label={t('composer.music.panel')}

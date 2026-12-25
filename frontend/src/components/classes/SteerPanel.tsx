@@ -28,7 +28,7 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
   const on = composer.flag === 'on'
   const pending = usePendingMessages(classId, version, on)
   const [text, setText] = useState('')
-  const { send, busy, error } = useSendMessage(classId, pending.refresh)
+  const { send, busy, error } = useSendMessage(classId, pending.news)
   if (composer.failure !== null) return <ReadFailed failure={composer.failure} reading={composer.reading} onRetry={composer.retry} />
   if (!on) return null
   const messages = pending.messages ?? []
@@ -98,7 +98,7 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
             maxLength={MAX_MESSAGE_CHARS}
             disabled={busy}
             placeholder={t('steer.placeholder')}
-            className="rounded-xl border border-line bg-surface p-3.5"
+            className="font-sans rounded-xl border border-line bg-surface p-3.5"
             onChange={(e) => {
               setText(e.target.value)
             }}

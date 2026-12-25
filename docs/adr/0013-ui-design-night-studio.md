@@ -362,6 +362,10 @@ four bars.
 - **Phone (< 640 px):** a bottom tab bar with Home, Classes, a round **+** (New class), Music and
   Account, plus the avatar top right. Detail pages (a class, songs for approval) replace the tab
   bar with a sticky bar holding their one or two actions.
+  *Amended 2026-12-24 (#1656, [ADR 0043](0043-the-ride-is-the-page.md) section 3): a composer class page has one
+  fixed bar in the tab bar's place, with the message box and the class's next step (Approve and save, Save or
+  Update workout). The tab bar is not rendered there; the link to My classes at the top is the way out. Below
+  1024 px the bar is at the bottom; from 1024 px the button is in the title line. Every other page keeps its bars.*
 - **Focus mode.** New class and Designing hide the sidebar and show a slim bar with the logo and
   Close / Back to home, so the instructor isn't distracted mid-task.
 
