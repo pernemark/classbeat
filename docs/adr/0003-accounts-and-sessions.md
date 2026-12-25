@@ -1591,10 +1591,14 @@ arrives. A sign-in sent with it does the same, but only to a session a *rotation
     token are needed as for any anonymous write (section 4);
   - without it the browser that was told "signed out" is signed in as B, which is worse.
 
-  Two small effects are accepted. The event in B's list carries the address the sign-out came from, which
-  is that browser's unless the token was stolen. And a thief who signs in to an account of their own with
-  A's old token can have that session ended by A's sign-out, and then reads A's address in their own list;
-  with the token itself they had that address before.
+  Three small effects are accepted. A thief can keep A's old token known for longer than 20 minutes: each
+  sign-in to an account of their own with it writes it down again. If A's browser still holds that dead
+  cookie by then, A's next sign-in is linked to it as well, and the thief can end that session, once. The
+  sign-in after that is safe: the browser then sends the token of the ended session, which nobody
+  replaced. This too only ends a session. The event in B's list carries the address the sign-out came
+  from, which is that browser's unless the token was stolen. And a thief who signs in to an account of
+  their own with A's old token can have that session ended by A's sign-out, and then reads A's address in
+  their own list; with the token itself they had that address before.
 - **A token that is dead already gains nothing.** Only the token of a session that lived until the
   sign-in, or one that was replaced less than 20 minutes ago, is written down. If the session was revoked,
   had expired, or its user was disabled or deleted, a sign-in with that cookie writes nothing.
@@ -1615,6 +1619,9 @@ arrives. A sign-in sent with it does the same, but only to a session a *rotation
   section 6), so a rotation or sign-in under way is waited for. The lock also keeps the order of an account
   deletion: the event needs the user row, so a sign-out that took the session first would deadlock with
   one. If the sessions belong to two users it takes one transaction for each, never two user rows in one.
+  If it fails between the two, the answer is a 500 that leaves the cookie alone. The first user's sessions
+  stay ended, with their events, and the token still leads to the rest, so a retry within its time
+  finishes them.
   A sign-in holds the lock of the user who signs in. It does not take the other user's: two sign-ins the
   opposite way round could then deadlock. It deletes the session row; if a rotation had just replaced that
   row it finds nothing, looks again and finds the newer one. Everyone locks the session before its
