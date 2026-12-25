@@ -5,6 +5,7 @@ import '@fontsource-variable/archivo/wdth.css'
 import { App } from './App'
 import { I18nProvider } from './i18n/I18n'
 import { installChunkReload } from './lib/chunkReload'
+import { sweepWords } from './lib/waitingWords'
 import { awaitCatalogue } from './takeover'
 import { applyTheme, readTheme } from './theme/theme'
 import './styles/tokens.css'
@@ -24,6 +25,8 @@ import './styles/class-bar.css'
 
 // theme-init.js sets the theme before first paint; this keeps it if that script was blocked.
 applyTheme(readTheme())
+// Words of the front page that are more than a day old go now (ADR 0043 section 6).
+sweepWords()
 // A page chunk whose load failed reloads the page once rather than leaving it blank.
 installChunkReload({
   target: window,

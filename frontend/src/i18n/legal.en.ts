@@ -11,7 +11,7 @@ export const legalEn = {
   'cookies.more': 'More in the {privacy}.',
   'legal.inline.privacy': 'privacy notice',
   'legal.inline.terms': 'terms of use',
-  'legal.updated': 'Last updated 7 November 2026.',
+  'legal.updated': 'Last updated 25 December 2026.',
   'legal.contactEmail': 'support@classbeat.eu',
   'legal.controller.title': 'Who is responsible',
   'legal.controller.note':
@@ -96,6 +96,8 @@ export const legalEn = {
     'The security check runs in a frame from challenges.cloudflare.com and may use cookies or local storage there for the check only; classbeat sets none for it.',
   'privacy.cookies.p5':
     'When you open the link of an example class (Create a class like this), we keep the short name of that example (classbeat.example) in your browser for up to 24 hours. That way the request can still be filled in after you sign in, join or connect MOWL. It is removed as soon as the class screen has used it.',
+  'privacy.cookies.p6':
+    'When you write a class on the front page and then go on to sign in or join, we keep your words (classbeat.words) in your browser for up to 24 hours, so that they are in the box when you start your class. They are not sent to us before you start a class yourself. They are removed when the class screen has used them, when you sign out, and when you delete them on the front page. On a shared computer, delete them before you leave.',
 
   'privacy.retention.title': 'How long we keep it',
   'privacy.retention.li1':

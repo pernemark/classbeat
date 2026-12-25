@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { WORDS, type Code } from './lang-url-helpers'
 
-// #1270: on a phone the Landing's first screen (badge, title, lead and the sign-up button) is in view
-// with no scroll. The viewports are the three the owner named, and 320x568 (the smallest phone the signed-out
+// #1270, #1663: on a phone the Landing's first screen (title, box, the sign-up button and the top of the ride)
+// is in view with no scroll. The viewports are the three the owner named, and 320x568 (the smallest phone the signed-out
 // header is checked at); Swedish and Danish are checked at 360, where their longer words put the most pressure
 // on it. The header is two rows at most (113 px; #1272, signed-out-header-phone.spec.ts), which is what the
 // hero's `--hero-chrome` allowance in imagery.css assumes (frontend/src/styles/heroPhone.test.ts).
@@ -27,19 +27,20 @@ async function expectFirstScreen(page: Page, code: Code, height: number) {
   await expect(hero).toBeVisible()
   const link = hero.getByRole('link', { name: WORDS[code].landingSignUp })
   await expect(link).toBeVisible()
-  await expect(page.locator('.hero .badge')).toBeVisible()
   await expect(page.locator('.hero h1')).toBeVisible()
   expect(await page.evaluate(() => window.scrollY)).toBe(0)
   const boxes = {
-    badge: await page.locator('.hero .badge').boundingBox(),
+    box: await hero.locator('textarea').boundingBox(),
+    ride: await hero.getByTestId('start-ride').locator('svg').boundingBox(),
     link: await link.boundingBox(),
     hero: await hero.boundingBox(),
   }
-  expect(boxes.badge?.y ?? -1).toBeGreaterThanOrEqual(0)
+  expect(boxes.box?.y ?? -1).toBeGreaterThanOrEqual(0)
   expect(boxes.link, 'the sign-up link has a box').not.toBeNull()
-  // the button's bottom edge, and the hero's, are inside the viewport
+  // the button's bottom edge is inside the viewport; so is the ride's top from 640 px of height, and all of it from 800
   expect((boxes.link?.y ?? 0) + (boxes.link?.height ?? 0)).toBeLessThanOrEqual(height)
-  expect((boxes.hero?.y ?? 0) + (boxes.hero?.height ?? 0)).toBeLessThanOrEqual(height)
+  if (height >= 640) expect(boxes.ride?.y ?? Infinity).toBeLessThan(height)
+  if (height > 800) expect((boxes.hero?.y ?? 0) + (boxes.hero?.height ?? 0)).toBeLessThanOrEqual(height)
 }
 
 for (const scheme of ['light', 'dark'] as const) {

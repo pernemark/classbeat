@@ -47,13 +47,13 @@ export interface ComposerDraft {
  */
 export function initialDraft(options: {
   kept: KeptRequest | null
-  exampleWords: string | null
+  handedWords: string | null
   offered: readonly PlaylistTag[]
   noMusicOffered: boolean
 }): ComposerDraft {
-  const { kept, exampleWords, offered, noMusicOffered } = options
+  const { kept, handedWords, offered, noMusicOffered } = options
   if (kept === null) {
-    const request = exampleWords ?? ''
+    const request = handedWords ?? ''
     return { request, tags: NO_TAGS, sport: initialToggle(request) }
   }
   const toggle = initialToggle(kept.request, kept.sport, kept.manual === true)

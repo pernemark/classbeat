@@ -59,7 +59,7 @@ describe('the composer request payload', () => {
 })
 
 describe('the composer first state', () => {
-  const base = { exampleWords: null, offered: [A, B], noMusicOffered: true }
+  const base = { handedWords: null, offered: [A, B], noMusicOffered: true }
   const auto = (sport: 'cycling' | 'running') => ({ sport, manual: false })
 
   it('is empty without a kept request or an example', () => {
@@ -67,13 +67,13 @@ describe('the composer first state', () => {
   })
 
   it('starts from an example\'s words, the sport following them', () => {
-    expect(initialDraft({ ...base, kept: null, exampleWords: 'An example.' }).request).toBe('An example.')
-    expect(initialDraft({ ...base, kept: null, exampleWords: 'A 30 minute run' }).sport).toEqual(auto('running'))
+    expect(initialDraft({ ...base, kept: null, handedWords: 'An example.' }).request).toBe('An example.')
+    expect(initialDraft({ ...base, kept: null, handedWords: 'A 30 minute run' }).sport).toEqual(auto('running'))
   })
 
   it('restores a kept request with its playlists still on offer, and drops the others', () => {
     const kept = { request: 'Again', music: 'playlist:x', playlists: [B.id, 'gone', A.id], sport: 'cycling' as const }
-    const draft = initialDraft({ ...base, kept, exampleWords: 'ignored' })
+    const draft = initialDraft({ ...base, kept, handedWords: 'ignored' })
     expect(draft.request).toBe('Again')
     expect(draft.tags).toEqual({ kind: 'playlists', tags: [B, A] })
   })

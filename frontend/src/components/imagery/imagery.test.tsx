@@ -176,13 +176,13 @@ describe('EmptyPicture', () => {
 })
 
 describe('LandingHero', () => {
-  it('keeps the title, the lead and the one button over the example ride, with no photo (ADR 0043)', () => {
+  it('keeps the title, the lead, the box and the one button over the ride, with no photo (ADR 0043)', () => {
     setTheme('dark')
     const { container } = wrap(<LandingHero />)
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Join the beta' })).toHaveAttribute('href', '/en/signup')
+    expect(screen.getByRole('link', { name: 'Join by invite' })).toHaveAttribute('href', '/en/signup')
     expect(container.querySelectorAll('img')).toHaveLength(0)
-    expect(container.querySelector('.hero__ride svg')).toHaveClass('h-full')
+    expect(container.querySelector('.hero__ride svg')).toHaveClass('flex-1')
   })
 })
 

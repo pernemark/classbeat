@@ -8,7 +8,7 @@ import { audit, type Findings } from './mu-helpers'
 
 export interface Words {
   code: 'en' | 'sv' | 'da'
-  /** landing.signUp */
+  /** landing.box.join, the Landing's own button */
   landingSignUp: string
   /** auth.signIn, the sign-in heading and button */
   signIn: string

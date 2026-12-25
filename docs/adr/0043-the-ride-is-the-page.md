@@ -169,3 +169,29 @@ Section 2 named colours, type and theme. These were settled when it was built.
   card's delete is a quiet icon in its top right corner.
 - **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
   mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.
+
+## Notes of 2026-12-25 (the front page's box, #1663)
+
+Section 6 said what the visitor's words may do. These were settled when it was built.
+
+- **When they are written.** Not while typing. They are kept at the moment the visitor presses a link that leads to sign-in or sign-up, on
+  the page or in its header. Someone who writes and walks away leaves nothing. The key is `classbeat.words` in local storage, since the
+  link in a sign-up mail opens another tab.
+- **Who can see them.** After such a press, whoever signs in next in the same browser within 24 hours gets them in the box; that cannot be
+  told from the visitor who wrote them. So: the front page says that words are kept, never which, and deletes them on one press; the box
+  has no form memory of the browser's own; a page the browser brings back is emptied when the words have been used or removed; the start
+  page says that they were written on the front page and clears them on one press; nothing starts by itself. Signing out and deleting the
+  account remove them.
+- **Used** means that the start page has put them in its box and its button can be pressed. While MOWL or Spotify must be connected first,
+  they stay for the way back.
+- **Order on the start page.** The instructor's own draft ("Try again"), then an example just asked for by its link, then the words, then
+  an example kept earlier. What is not used stays kept for its day.
+- **Age.** Every page load removes words that are more than a day old, that carry a time in the future or that are not what the box can hold.
+- **After sign-in** the start page opens when words wait and the link asked for no other page. `return_to` then holds `/classes/new` alone.
+- **Before the scripts run** the box can be written in. The takeover (ADR 0030 section 5) carries the text, the focus and the caret over. A
+  press on the button before then goes to sign-up without the words.
+- **The first screen** is the title, one line, the box, what was read, the button and the ride. "Private beta" is no longer a badge: the
+  button and the line under it say that sign-up is by invite.
+- **Loading.** The reader is part of the first script (17 kB gzip more, 240 of the 250 kB allowed). The prerendered page is painted before it.
+- **No API client**, checked for the Landing on everything it imports, directly or not. The walk stops at the session that the router shares
+  with the shell.

@@ -21,16 +21,6 @@
   --cb-ease-edge: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* A dot in the beta badge; it pulses below. */
-.pulse-dot {
-  display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-right: 0.5rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-
 /* A card that lifts under the pointer, its edge turning to ink (ADR 0043: no glow, no shadow). */
 .glow-card {
   position: relative;
@@ -79,9 +69,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pulse-dot {
-    animation: pulse-dot 2.3s ease-out infinite;
-  }
   @media (hover: hover) {
     .glow-card:hover {
       transform: translateY(-3px);
@@ -151,15 +138,6 @@
   }
 }
 
-@keyframes pulse-dot {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 0.6rem transparent;
-  }
-}
 @keyframes mini-veil {
   0% {
     transform: translateX(0);

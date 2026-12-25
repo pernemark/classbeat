@@ -11,6 +11,9 @@ const words = (text: string) => text.split(/\s+/).filter((w) => w !== '').length
 
 const LIMITS: readonly [CatalogueKey, number][] = [
   ['landing.signUp', 3],
+  ['landing.box.join', 3],
+  ['landing.box.forget', 3],
+  ['landing.box.waiting', 12],
   ['home.design.button', 3],
   ['home.seeAll', 3],
   ['home.recent', 4],

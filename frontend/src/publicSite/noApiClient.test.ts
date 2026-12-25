@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runtimeImports, srcPathOf } from './importScan'
@@ -81,6 +81,73 @@ describe('the prerendered pages load no API client', () => {
 
   it.each(guarded)('%s imports nothing from src/api but pure types', (file) => {
     expect(apiClientImports(file, readFileSync(join(srcDir, file), 'utf8'))).toEqual([])
+  })
+})
+
+// The guard above reads what a file imports directly. The Landing holds a box for personal text (#1663, ADR 0043
+// section 6), so everything it reaches is followed too. One module is where the walk stops: the session the
+// router and the shell share, which asks who is signed in and knows nothing of the page.
+const SHARED = ['auth/SessionContext']
+
+/** The chains from `start` to an API client module, through the source files `read` gives. */
+function apiChains(start: string, read: (path: string) => { file: string; source: string } | null): string[] {
+  const seen = new Set<string>()
+  const found: string[] = []
+  const walk = (path: string, chain: string[]) => {
+    const name = path.replace(/\.(ts|tsx)$/, '')
+    if (seen.has(name) || SHARED.includes(name) || PURE_API.includes(name)) return
+    seen.add(name)
+    const here = [...chain, name]
+    if (name.startsWith('api/')) {
+      found.push(here.join(' > '))
+      return
+    }
+    const module = read(name)
+    if (module === null) return
+    for (const specifier of runtimeImports(module.source)) {
+      const next = srcPathOf(module.file, specifier)
+      if (next !== null) walk(next, here)
+    }
+  }
+  walk(start, [])
+  return found
+}
+
+function readModule(name: string): { file: string; source: string } | null {
+  for (const file of [`${name}.tsx`, `${name}.ts`, `${name}/index.ts`]) {
+    if (existsSync(join(srcDir, file))) return { file, source: readFileSync(join(srcDir, file), 'utf8') }
+  }
+  if (/\.(json|css|svg|png|webp|avif|jpg)$/.test(name)) return null
+  throw new Error(`cannot find ${name}`)
+}
+
+describe('the Landing', () => {
+  it('reaches no API client through anything it imports', () => {
+    expect(apiChains('pages/LandingPage', readModule)).toEqual([])
+  })
+
+  it('is followed through the start page pieces it shares', () => {
+    const reached: string[] = []
+    apiChains('pages/LandingPage', (name) => {
+      reached.push(name)
+      return readModule(name)
+    })
+    expect(reached).toEqual(expect.arrayContaining(['components/start/ReadWords', 'components/start/StartRide', 'lib/rideSketch', 'lib/waitingWords']))
+  })
+
+  it('would be caught reaching one two steps away', () => {
+    const files: Record<string, string> = {
+      'pages/A': "import { b } from '../lib/b'",
+      'lib/b': "import type { T } from '../api/types'\nexport { c } from './c'",
+      'lib/c': "const send = () => import('../api/jobs')",
+    }
+    expect(apiChains('pages/A', (name) => ({ file: `${name}.ts`, source: files[name] ?? '' }))).toEqual(['pages/A > lib/b > lib/c > api/jobs'])
+  })
+
+  it('makes no request of its own', () => {
+    for (const file of ['pages/LandingPage.tsx', ...sourcesIn('components/landing'), 'lib/waitingWords.ts', 'lib/dayStore.ts']) {
+      expect(readFileSync(join(srcDir, file), 'utf8'), file).not.toMatch(/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|new Image\(/)
+    }
   })
 })
 

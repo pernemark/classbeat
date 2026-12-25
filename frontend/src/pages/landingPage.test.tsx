@@ -6,12 +6,12 @@ import { fakeApi } from '../test/fakeApi'
 import { renderAt } from '../test/render'
 
 describe('Landing', () => {
-  it('has the headline, one call to action and the sign-in link only in the header', async () => {
+  it('has the headline, the box, one call to action and the sign-in link only in the header', async () => {
     setWidth(390)
     fakeApi({})
     renderAt('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'Your class, timed to the music.' })).toBeInTheDocument()
-    const cta = screen.getByRole('link', { name: 'Join the beta' })
+    const cta = screen.getByRole('link', { name: 'Join by invite' })
     expect(cta).toHaveAttribute('href', '/en/signup')
     // The page body has the one action; Sign in and Sign up are the header's.
     const body = screen.getByRole('main')

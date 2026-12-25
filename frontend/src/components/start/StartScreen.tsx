@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
 import { createInterpretJob, type InterpretInput } from '../../api/interpret'
 import { useT } from '../../i18n/I18n'
-import { forgetExample } from '../../lib/exampleHandoff'
 import { chooseSport, followText, initialToggle, sportOverride } from '../../lib/sportHint'
-import { exampleKey, type ExampleSlug } from '../../publicSite/examples'
 import { newIdempotencyKey } from '../../lib/submittedInput'
 import { addPhrase, MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
 import { Link, useQuery, useRouter } from '../../router/Router'
@@ -18,6 +16,8 @@ import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { Chip, ChipButton } from '../ui/chip'
 import { BriefFrame, BRIEF_AREA } from './BriefFrame'
+import { FrontPageNote } from './FrontPageNote'
+import { handedText, useHanded, type Handed } from './handed'
 import { STARTERS } from './ideas'
 import { IdeasRow } from './IdeasRow'
 import { MusicAsk } from './MusicAsk'
@@ -41,17 +41,17 @@ import { useWordsEdit } from './useWordsEdit'
  * follows the words while the instructor types, until they pick a sport by hand (`lib/sportHint`).
  * The advanced form (every setting) is one link away.
  */
-export function StartScreen({ source, example = null }: { source: ReadySource; example?: ExampleSlug | null }) {
+export function StartScreen({ source, handed = null }: { source: ReadySource; handed?: Handed | null }) {
   const t = useT()
   const { navigate } = useRouter()
   const from = useQuery().get('from')
   const kept = useMemo(() => (from === null ? null : recallRequest(from)), [from])
   const action = useAction()
   const { allowed, plan, classesLeft, settled } = usePlanAllowance()
-  // A request kept for `from` (the revise hand-off) wins over an example: then the example is not used, so it
-  // is neither removed nor given focus, and stays kept for a day like any slug the start screen has not used.
-  const usedExample = kept === null ? example : null
-  const [request, setRequest] = useState(kept?.request ?? (example === null ? '' : t(exampleKey(example, 'prompt'))))
+  // A request kept for `from` (the revise hand-off) wins over what another page handed over: that is then
+  // not used, so it is neither removed nor given focus, and stays kept for its day.
+  const used = kept === null ? handed : null
+  const [request, setRequest] = useState(kept?.request ?? handedText(t, used) ?? '')
   const [musicKey, setMusicKey] = useState<string | null>(kept?.music ?? null)
   const [toggle, setToggle] = useState(() => initialToggle(request, kept?.sport ?? null, kept?.manual === true))
   const sport = toggle.sport
@@ -70,18 +70,12 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
   // A choice that the sport no longer offers falls back to "classbeat chooses".
   const chosen = rows.find((r) => r.key === musicKey) ?? null
   // One key per distinct request: a repeated click or a retry after a lost answer returns the same job.
-  // "Create a class like this" (PP6): the example's own words fill the prompt, which takes focus. This only
-  // fills a field: nothing is sent until the instructor presses the button.
   const promptRef = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    if (usedExample === null) return
-    forgetExample()
-    promptRef.current?.focus()
-  }, [usedExample])
   const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const spotify = spotifyConnectionId(source.songs)
   // A class with music needs Spotify (roadmap Amendment 25): say so before the request is sent.
   const gate = spotifyGate(source.songs, source.swedebeat, chosen?.override ?? null)
+  useHanded(used, promptRef, gate?.blocking === true)
   useBlockedToast(gate) // the button is disabled: say why and how to fix it (owner, 2026-11-28)
 
   const submit = (event: FormEvent) => {
@@ -153,6 +147,7 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
               }}
             />
           </BriefFrame>
+          <FrontPageNote handed={used} words={request} box={promptRef} onClear={() => { changeRequest('') }} />
           <ReadWords sketch={sketch} edit={edit} maxMinutes={maxMinutes} />
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>

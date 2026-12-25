@@ -9,7 +9,7 @@ export const legalDa: Catalogue = {
   'cookies.more': 'Mere i {privacy}.',
   'legal.inline.privacy': 'privatlivspolitikken',
   'legal.inline.terms': 'brugsvilkårene',
-  'legal.updated': 'Senest opdateret 7. november 2026.',
+  'legal.updated': 'Senest opdateret 25. december 2026.',
   'legal.contactEmail': 'support@classbeat.eu',
   'legal.controller.title': 'Hvem der er ansvarlig',
   'legal.controller.note':
@@ -96,6 +96,8 @@ export const legalDa: Catalogue = {
     'Sikkerhedstjekket kører i en ramme fra challenges.cloudflare.com og kan bruge cookies eller lokal lagring dér, kun til tjekket; classbeat sætter ingen til det.',
   'privacy.cookies.p5':
     'Når du åbner linket til et eksempelhold (Lav et hold som dette), gemmer vi eksemplets korte navn (classbeat.example) i din browser i op til 24 timer. På den måde kan anmodningen stadig udfyldes, efter at du har logget ind, oprettet dig eller tilsluttet MOWL. Den fjernes, så snart holdskærmen har brugt den.',
+  'privacy.cookies.p6':
+    'Når du skriver et hold på forsiden og derefter går videre for at logge ind eller oprette dig, gemmer vi dine ord (classbeat.words) i din browser i op til 24 timer, så de står i feltet, når du starter dit hold. De sendes ikke til os, før du selv starter et hold. De fjernes, når holdskærmen har brugt dem, når du logger ud, og når du sletter dem på forsiden. Slet dem, før du går, hvis du bruger en delt computer.',
 
   'privacy.retention.title': 'Hvor længe vi gemmer det',
   'privacy.retention.li1':

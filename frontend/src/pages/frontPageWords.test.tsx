@@ -1,0 +1,165 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it } from 'vitest'
+import { DAY_MS } from '../lib/dayStore'
+import { recallExample, rememberExample } from '../lib/exampleHandoff'
+import { rememberRequest } from '../lib/startRequest'
+import { keepWords, recallWords } from '../lib/waitingWords'
+import { SIGNED_IN, fakeApi, json, reason } from '../test/fakeApi'
+import { SESSION_ROUTES, jobBody } from '../test/jobFixtures'
+import { renderAt } from '../test/render'
+import { SPOTIFY_STATUS_OK, connectionsBody } from '../test/songFixtures'
+
+// #1663: the front page's words on the start page after sign-in, in both flows. The API is faked.
+
+const WORDS = '30 minutes, two climbs, hard'
+const CLASS_ID = '11111111-2222-3333-4444-555555555555'
+
+const routes = (composer: boolean) => ({
+  ...SESSION_ROUTES,
+  'GET /api/connections': { ...connectionsBody(true), composer_flow: composer },
+  'GET /api/connections/spotify': SPOTIFY_STATUS_OK,
+  'GET /api/music/mowl-playlists': { playlists: [] },
+  'POST /api/jobs': () => json(jobBody('queued', { kind: 'interpret_request' }), 201),
+})
+const box = () => screen.findByLabelText<HTMLTextAreaElement>('Describe your class')
+const kept = () => window.localStorage.getItem('classbeat.words')
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})
+
+describe.each([
+  ['composer', true, /^Start/],
+  ['classic', false, 'Design my class'],
+] as const)('the start page, %s', (_, composer, startName) => {
+  it('has the words waiting, uses them once and starts nothing by itself', async () => {
+    keepWords(WORDS)
+    const api = fakeApi(routes(composer))
+    renderAt('/classes/new')
+    expect(await box()).toHaveValue(WORDS)
+    expect(await box()).toHaveFocus()
+    expect(screen.getByTestId('front-page-note')).toHaveTextContent('Written on the front page, in this browser.')
+    await waitFor(() => {
+      expect(kept()).toBeNull()
+    })
+    expect(await screen.findByText('A rough shape')).toBeInTheDocument()
+    expect(api.calls.filter((c) => c.method !== 'GET')).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: startName }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]?.body).toMatchObject({ input: { request: WORDS } })
+    cleanup()
+    renderAt('/classes/new')
+    expect(await box()).toHaveValue('')
+  })
+
+  it('takes them away on one press, and says nothing more once they are changed', async () => {
+    keepWords(WORDS)
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    fireEvent.change(await box(), { target: { value: `${WORDS}!` } })
+    expect(screen.queryByTestId('front-page-note')).toBeNull()
+    fireEvent.change(await box(), { target: { value: WORDS } })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the box' }))
+    expect(await box()).toHaveValue('')
+    expect(await box()).toHaveFocus()
+    expect(kept()).toBeNull()
+  })
+
+  it("leaves the instructor's own draft alone, and the words where they are", async () => {
+    keepWords(WORDS)
+    rememberRequest(CLASS_ID, { request: 'My own words', music: null, sport: 'cycling' })
+    fakeApi(routes(composer))
+    renderAt(`/classes/new?from=${CLASS_ID}`)
+    expect(await box()).toHaveValue('My own words')
+    expect(screen.queryByTestId('front-page-note')).toBeNull()
+    expect(recallWords()).toBe(WORDS)
+  })
+
+  it('goes before an example kept earlier, and after one asked for by its link', async () => {
+    keepWords(WORDS)
+    rememberExample('hill-challenge')
+    fakeApi(routes(composer))
+    renderAt('/classes/new?example=hill-challenge')
+    expect((await box()).value).not.toBe(WORDS)
+    expect(recallWords()).toBe(WORDS)
+    cleanup()
+    rememberExample('hill-challenge')
+    renderAt('/classes/new')
+    expect(await box()).toHaveValue(WORDS)
+    expect(recallExample()).toBe('hill-challenge')
+  })
+
+  it('ignores and removes words that are too old', async () => {
+    keepWords(WORDS, Date.now() - DAY_MS)
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    expect(await box()).toHaveValue('')
+    expect(kept()).toBeNull()
+  })
+
+  it('takes no text from a link', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new?words=hello&prompt=hello&request=hello')
+    expect(await box()).toHaveValue('')
+  })
+})
+
+describe('the words stay for the way back', () => {
+  it('while MOWL is not connected', async () => {
+    keepWords(WORDS)
+    fakeApi({ ...routes(true), 'GET /api/connections': { connections: [], composer_flow: true } })
+    renderAt('/classes/new')
+    expect(await screen.findByText(/connect/i)).toBeInTheDocument()
+    expect(recallWords()).toBe(WORDS)
+  })
+
+  it('while Spotify must be connected before the button works', async () => {
+    keepWords(WORDS)
+    fakeApi({ ...routes(false), 'GET /api/connections': connectionsBody(false), 'GET /api/connections/spotify': { ...SPOTIFY_STATUS_OK, status: 'not_connected' } })
+    renderAt('/classes/new')
+    expect(await box()).toHaveValue(WORDS)
+    expect(screen.getByRole('button', { name: 'Design my class' })).toBeDisabled()
+    expect(recallWords()).toBe(WORDS)
+  })
+})
+
+describe('signed out', () => {
+  it('the start page neither shows nor removes them', async () => {
+    keepWords(WORDS)
+    fakeApi({})
+    renderAt('/classes/new')
+    await screen.findByText('This page is for signed-in users.')
+    expect(document.body).not.toHaveTextContent(WORDS)
+    expect(recallWords()).toBe(WORDS)
+  })
+
+  it('a sign-out removes them, and one that failed does not', async () => {
+    const home = { 'GET /api/auth/session': SIGNED_IN, 'GET /api/classes': { classes: [] } }
+    fakeApi({ ...home, 'POST /api/auth/logout': reason(500, 'boom') })
+    keepWords(WORDS)
+    renderAt('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'ann@example.test' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    await screen.findByRole('alert')
+    expect(recallWords()).toBe(WORDS)
+    fakeApi({ ...home, 'POST /api/auth/logout': {} })
+    await userEvent.click(screen.getByRole('button', { name: 'ann@example.test' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    await waitFor(() => {
+      expect(kept()).toBeNull()
+    })
+  })
+})
+
+describe('the privacy page', () => {
+  it('lists the words among the browser storage', async () => {
+    fakeApi({})
+    renderAt('/privacy')
+    expect(await screen.findByText(/classbeat\.words/)).toHaveTextContent('up to 24 hours')
+  })
+})

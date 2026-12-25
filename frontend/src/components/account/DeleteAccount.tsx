@@ -4,6 +4,7 @@ import { useGuard } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
 import { useSessionLost } from '../../auth/useSessionLost'
 import { useT } from '../../i18n/I18n'
+import { forgetWords } from '../../lib/waitingWords'
 import { useRouter } from '../../router/Router'
 import { Field, Notice, useAction } from '../forms'
 import { Button } from '../ui/button'
@@ -40,6 +41,7 @@ export function DeleteAccount({ email }: { email: string }) {
       })
       .then((deleted) => {
         if (deleted === true) {
+          forgetWords()
           ended()
           navigate('/')
           void refresh()
