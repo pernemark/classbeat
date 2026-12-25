@@ -23,19 +23,18 @@ with the expected one catches a privilege of any kind, in any database of the cl
 """
 
 import weakref
-from collections.abc import Sequence
-from typing import Any
+from typing import LiteralString
 
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from classbeat.db.queue_digests import GUARD_TRIGGER_DIGESTS, QUEUE_DIGESTS
+from classbeat.db.queue_digests import GUARD_TRIGGER_DIGESTS
 
 QUEUE_ROLE = "classbeat_queue"
 QUEUE_VERSION = "classbeat-queue v6"
 SEARCH_PATH = "search_path=pg_catalog, pg_temp"
 # name -> identity arguments, as pg_get_function_identity_arguments renders them.
-QUEUE_FUNCTIONS: dict[str, str] = {
+QUEUE_FUNCTIONS: dict[LiteralString, str] = {
     "queue_claim": (
         "p_worker text, p_lease_seconds integer, p_kinds text[], p_spotdown_slots integer"
     ),
@@ -295,69 +294,6 @@ SELECT
 # 16384 is FirstNormalObjectId: below it is only what initdb created (pg_catalog, information_schema
 # and the two rules of the pg_settings view). Anything at or above it, in any schema, is user-made.
 COLUMN_COUNT = 8
-
-
-def queue_problems(row: Sequence[Any] | None) -> list[str]:
-    """Problems for one ``QUEUE_QUERY`` row; empty when the queue matches ADR 0005 section 3."""
-    if row is None or len(row) != COLUMN_COUNT:
-        raise ValueError("the queue query must return eight columns")
-    attributes, memberships, settings, dependencies, privileges, functions, foreign, guards = row
-    if attributes is None:
-        return [f"the role {QUEUE_ROLE} does not exist (run docker/postgres/queue/20-queue.sql)"]
-    found: list[str] = []
-    if list(attributes) != EXPECTED_ATTRIBUTES:
-        found.append(
-            f"{QUEUE_ROLE} must be NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION "
-            "BYPASSRLS NOINHERIT"
-        )
-    if memberships:
-        found.append(f"{QUEUE_ROLE} must be a member of no role and have no members")
-    if settings:
-        found.append(f"{QUEUE_ROLE} must have no role settings and no default privileges")
-    if set(dependencies) != EXPECTED_DEPENDENCIES or len(dependencies) != len(set(dependencies)):
-        found.append(f"{QUEUE_ROLE} owns or holds privileges other than the expected ones")
-    if set(privileges) != EXPECTED_PRIVILEGES or len(privileges) != len(set(privileges)):
-        found.append(f"{QUEUE_ROLE} must have exactly its table privileges and USAGE on public")
-    if foreign:
-        found.append(
-            "user-defined functions, operators, triggers or rules, or expressions calling a "
-            "built-in that runs SQL text, exist besides the queue functions (ADR 0005 section 3): "
-            + ", ".join(foreign)
-        )
-    # The M5 guard triggers must be there too, not only allowed (review of #233): a dropped or
-    # disabled ledger trigger would let maint release a reservation.
-    expected_guards = sorted([*guard_function_signatures(), *guard_trigger_signatures()])
-    if sorted(guards) != expected_guards:
-        found.append(
-            "the M5 guard triggers (credit_ledger_guard, admin_audit_guard, redeem_codes_guard) "
-            "are missing or differ from their pinned definition (ADR 0005 section 3, amendments of "
-            "2026-10-30 and 2026-10-31)"
-        )
-    by_name: dict[str, list[list[str]]] = {}
-    for item in functions:
-        parts = item.split("|")
-        by_name.setdefault(parts[0], []).append(parts)
-    for name, args in QUEUE_FUNCTIONS.items():
-        rows = by_name.get(name, [])
-        if len(rows) != 1:
-            found.append(f"public.{name} must exist exactly once, found {len(rows)}")
-            continue
-        expected = [
-            name,
-            args,
-            "true",
-            QUEUE_ROLE,
-            SEARCH_PATH,
-            QUEUE_VERSION,
-            QUEUE_DIGESTS.get(name, ""),
-            EXPECTED_ACL,
-        ]
-        if rows[0] != expected:
-            found.append(
-                f"public.{name} differs from the shipped definition (owner, SECURITY DEFINER, "
-                "search_path, version, md5 or ACL)"
-            )
-    return found
 
 
 _verified: "weakref.WeakKeyDictionary[Engine, bool]" = weakref.WeakKeyDictionary()
