@@ -45,7 +45,7 @@ export function MixTiles({
           return (
             <label
               key={mix.mixId}
-              className="relative flex min-h-11 cursor-pointer flex-col gap-2 rounded-md border border-line bg-raised p-3 hover:bg-line has-checked:border-brand has-checked:bg-surface has-checked:outline-2 has-checked:outline-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand"
+              className="relative flex min-h-11 cursor-pointer flex-col gap-2 rounded-md border border-line bg-raised p-3 hover:bg-line has-checked:border-selected has-checked:bg-surface has-checked:outline-2 has-checked:outline-selected has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
             >
               <input
                 type="radio"

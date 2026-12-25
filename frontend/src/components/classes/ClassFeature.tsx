@@ -22,9 +22,9 @@ export function ClassFeature({ cls, actions }: { cls: ClassSummary; actions?: Re
       aria-labelledby={`feature-${cls.id}`}
       className="glow-card relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:flex-row"
     >
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-heat" />
-      <div className="flex min-w-0 flex-col gap-3 bg-stage p-5 pt-6 sm:p-7 sm:pt-8 lg:flex-[3]">
-        <span className="text-xs font-semibold tracking-[0.14em] text-stage-muted uppercase">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 z-10 h-1 bg-mark" />
+      <div className="flex min-w-0 flex-col gap-3 bg-ride-ground p-5 pt-6 sm:p-7 sm:pt-8 lg:flex-[3]">
+        <span className="text-xs font-semibold tracking-[0.14em] text-ride-label uppercase">
           {t('class.list.latest')}
         </span>
         <MiniProfile profile={cls.profile} motion="hover" className="h-40 sm:h-48" />

@@ -25,7 +25,7 @@ export function SketchBars({
       aria-label={label ?? (total > 0 ? t('newclass.sketch') : t('newclass.sketch.none'))}
       viewBox="0 0 200 56"
       preserveAspectRatio="none"
-      className={cn('block h-14 w-full rounded-md bg-stage', className)}
+      className={cn('block h-14 w-full rounded-md bg-ride-ground', className)}
     >
       {total > 0
         ? profile.map(([level, sec], i) => {
@@ -39,7 +39,7 @@ export function SketchBars({
                 y={56 - height}
                 width={Math.max((sec / total) * 200 - 0.5, 0.5)}
                 height={height}
-                className="fill-stage-muted"
+                className="fill-ride-bar"
               />
             )
           })

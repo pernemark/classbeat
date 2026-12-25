@@ -33,7 +33,7 @@ export function TopBar({ pathname, menu }: { pathname: string; menu: ReactNode }
         </nav>
         <Link
           to={NEW.to}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-heat px-5 text-[0.9375rem] font-bold text-on-heat no-underline shadow-glow transition-[filter] duration-150 hover:brightness-110"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-action px-5 text-[0.9375rem] font-bold text-on-action no-underline shadow-lift-action transition-[filter] duration-150 hover:brightness-110"
         >
           <Plus aria-hidden="true" size={18} strokeWidth={2.5} />
           {t(NEW.label)}

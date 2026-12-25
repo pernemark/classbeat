@@ -17,7 +17,7 @@
   width: 3px;
   height: 100%;
   border-radius: 1.5px;
-  background: var(--cb-brand);
+  background: var(--cb-progress);
   transform-origin: 50% 100%;
 }
 

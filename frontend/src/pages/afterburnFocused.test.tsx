@@ -65,16 +65,16 @@ describe("the Designing page", () => {
     expect(ghost.getAttribute("class")).toContain("motion-safe:animate-pulse");
     expect(ghost.getAttribute("class")).not.toMatch(/(^|\s)animate-/);
     for (const rect of ghost.querySelectorAll("rect"))
-      expect(rect.getAttribute("class")).toMatch(/fill-brand/);
+      expect(rect.getAttribute("class")).toMatch(/fill-ride-ghost/);
     // The current step carries the heat dot, pulsing only under motion-safe (never the text).
     await waitFor(() => {
       expect(card.querySelector('[aria-current="step"]')).not.toBeNull();
     });
     const current = card.querySelector('[aria-current="step"]');
-    expect(current?.querySelector(".bg-heat")?.className).toContain(
+    expect(current?.querySelector(".bg-meter")?.className).toContain(
       "motion-safe:animate-pulse",
     );
-    expect(current?.querySelector(".bg-heat")?.className).not.toMatch(
+    expect(current?.querySelector(".bg-meter")?.className).not.toMatch(
       /(^|\s)animate-/,
     );
   });

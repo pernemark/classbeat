@@ -35,7 +35,7 @@ function Question({
             onClick={() => {
               setKept(true)
             }}
-            className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-brand bg-surface px-4 text-sm font-semibold text-brand"
+            className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-action-outline bg-surface px-4 text-sm font-semibold text-action-outline"
           >
             {t('cw.answer.keep', { answer: assumed })}
           </button>

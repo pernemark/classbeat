@@ -12,7 +12,7 @@ export function MowlSteps() {
         <li key={key} className="flex items-start gap-3.5">
           <span
             aria-hidden="true"
-            className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${i === 0 ? 'bg-heat text-on-heat' : 'bg-raised text-text'}`}
+            className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${i === 0 ? 'bg-mark text-on-mark' : 'bg-raised text-text'}`}
           >
             {i + 1}
           </span>

@@ -28,7 +28,7 @@ export function OneStepLeft({
     >
       <span
         aria-hidden="true"
-        className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-heat text-on-heat"
+        className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-mark text-on-mark"
       >
         <Link2 size={22} />
       </span>
@@ -40,7 +40,7 @@ export function OneStepLeft({
         <Progress
           value={(linked / 2) * 100}
           aria-label={t('conn.oneStep.progress', { count: linked })}
-          className="h-2 w-full sm:w-36 [&>div]:bg-heat"
+          className="h-2 w-full sm:w-36 [&>div]:bg-meter"
         />
         <Button onClick={onConnect}>{t('conn.oneStep.action', { name: missing })}</Button>
       </div>

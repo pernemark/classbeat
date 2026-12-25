@@ -24,9 +24,9 @@ export function UsageRing({ held, limit }: { held: number; limit: number }) {
       <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden="true">
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" className="[stop-color:var(--cb-heat-from)]" />
-            <stop offset="0.55" className="[stop-color:var(--cb-heat-mid)]" />
-            <stop offset="1" className="[stop-color:var(--cb-heat-to)]" />
+            <stop offset="0" className="[stop-color:var(--cb-meter-from)]" />
+            <stop offset="0.55" className="[stop-color:var(--cb-meter-mid)]" />
+            <stop offset="1" className="[stop-color:var(--cb-meter-to)]" />
           </linearGradient>
         </defs>
         <circle
