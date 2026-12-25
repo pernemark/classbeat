@@ -190,11 +190,14 @@ async def get(factory: Factory, ctx: UserContext, job_id: UUID) -> JobView | Non
         return await _view(db, ctx, job_id)
 
 
-async def cancel(factory: Factory, ctx: UserContext, job_id: UUID) -> JobView | None:
-    """A queued job cancelled now ends here, so the discard of an empty first creation (ADR 0039)
-    runs in this transaction, under the job's row lock; a running one ends in the worker's."""
+async def cancel(
+    factory: Factory, ctx: UserContext, job_id: UUID, *, only_while_working: bool = False
+) -> JobView | None:
+    """``user.cancel`` in its own transaction, and the job as it is afterwards. A queued job
+    cancelled now ends here, so the discard of an empty first creation (ADR 0039) runs in this
+    transaction, under the job's row lock; a running one ends in the worker's."""
     async with user_session(factory, ctx) as db:
-        state = await user.cancel(db, ctx, job_id)
+        state = await user.cancel(db, ctx, job_id, only_while_working=only_while_working)
         if state is None:
             return None
         if state == "cancelled":

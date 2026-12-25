@@ -26,7 +26,9 @@
   ``unknown_bpm`` is ``[{index, title}]`` (the user's own track titles, shown back to them). No
   provenance, link id, fingerprint or hash.
 - ``POST /api/jobs/{id}/cancel``: 200 with the state (idempotent); 409 ``not_cancellable`` for a
-  job that ended otherwise.
+  job that ended otherwise. The body is optional: ``{only_while_working: true}`` (#1665) stops the
+  work and never throws its result away, so a job that waits for approval is then 409
+  ``not_working`` and nothing changes. Without it such a job is cancelled. 413 and 422 as below.
 - ``POST /api/jobs/{id}/approve`` with ``{revision_id, content_hash, save?}`` (64 hex): 200
   with the state (a repeated approval too); 409 with ``not_waiting``, ``expired``,
   ``superseded``, ``hash_mismatch``, ``not_connected``, ``invalid_input``, ``quota`` or the
@@ -105,6 +107,11 @@ class ApproveIn(BaseModel):
     revision_id: UUID
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     save: bool = False  # ADR 0038 section 7: a composer list's approval covers the save
+
+
+class CancelIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    only_while_working: bool = False
 
 
 class JobUsageOut(BaseModel):
@@ -345,16 +352,34 @@ async def get_revision(
     return out or JSONResponse({"detail": {"reason": "internal"}}, status_code=500)
 
 
-@router.post("/{job_id}/cancel", response_model=JobOut, responses={404: {}, 409: {}})
+@router.post(
+    "/{job_id}/cancel",
+    response_model=JobOut,
+    responses={404: {}, 409: {}, 413: {}, 422: {}},
+)
 async def cancel_job(
     job_id: str, request: Request, ctx: Annotated[UserContext, Depends(auth.require_user)]
 ) -> JobOut | JSONResponse:
     wanted = _job_id(job_id)
     if wanted is None:
         return _refuse("not_found")
-    view = await service.cancel(request.app.state.session_factory, ctx, wanted)
+    try:
+        raw = await _body(request)
+        body = CancelIn.model_validate_json(raw) if raw else CancelIn()  # no body: a plain cancel
+    except _TooLarge:
+        return _refuse("too_large", 413)
+    except ValidationError as error:
+        return _invalid(error)
+    view = await service.cancel(
+        request.app.state.session_factory,
+        ctx,
+        wanted,
+        only_while_working=body.only_while_working,
+    )
     if view is None:
         return _refuse("not_found")
+    if view.state == "waiting_for_approval":  # only with ``only_while_working``
+        return _refuse("not_working")
     if view.state in ("completed", "failed", "expired"):
         return _refuse("not_cancellable")
     return JobOut.of(view)

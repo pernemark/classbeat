@@ -1,20 +1,23 @@
+import { useContext } from 'react'
 import { designSteps, mixStageLabel, retryLabel, stageLabel, waitingForSlot, waitingToStart, youCanLeave } from '../../api/jobMessages'
-import { cancelJob, type Job } from '../../api/jobs'
-import { ApiError } from '../../api/client'
+import type { Job } from '../../api/jobs'
 import { isSongKind } from '../../api/songs'
 import type { Progress } from '../../hooks/useJobProgress'
 import { useNow } from '../../hooks/useNow'
+import { useStopJob } from '../../hooks/useStopJob'
 import { clock, estimate, stepTimes } from '../../lib/jobEstimate'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
-import { t as translate } from '../../i18n/t'
+import { readySongs } from '../../lib/songMarks_calc'
 import { recallInput, recallPick } from '../../lib/submittedInput'
-import { Notice, useAction } from '../forms'
-import { Button } from '../ui/button'
 import { Card as Panel } from '../ui/card'
 import { PageHeading } from '../ui/page-heading'
 import { DesigningSteps, stepNumber } from './DesigningSteps'
+import { RideShown } from '../ride/rideShown'
+import { SongLine } from '../ride/SongLine'
+import { SongSlots } from '../ride/SongSlots'
 import { GhostProfile } from './GhostProfile'
+import { StopButton } from './StopButton'
 
 // What the current step is doing, by the tools it called (owner, 2026-11-28): plain words with a count.
 const ACTIVITY: readonly { tool: string; key: CatalogueKey }[] = [
@@ -25,12 +28,6 @@ const ACTIVITY: readonly { tool: string; key: CatalogueKey }[] = [
   { tool: 'get_music', key: 'job.activity.get_music' },
   { tool: 'preview_draft', key: 'job.activity.preview_draft' },
 ]
-
-function cancelError(error: unknown): string {
-  // 409: the design ended on its own meanwhile; the page switches to the result by itself.
-  if (error instanceof ApiError && error.status === 409) return translate('job.cancelError.finished')
-  return translate('common.didNotWork')
-}
 
 /**
  * The designing state: the checklist, the live stage and Stop. On its own page it is the page's
@@ -48,15 +45,12 @@ export function Designing({
   embedded?: boolean
 }) {
   const t = useT()
-  const action = useAction()
+  const rideShown = useContext(RideShown)
   const stopping = job.cancelRequested || progress.cancelRequested
-  const stop = () => {
-    void action.run(async () => {
-      onJob(await cancelJob(job.id))
-    }, cancelError)
-  }
+  const stop = useStopJob({ job, progress, onJob })
   const waiting = job.state === 'queued' && progress.stage === null
   const picking = isSongKind(job.kind) && job.approvedAt === null
+  const songs = picking ? readySongs(progress.songs) : null
   // The class name comes from the form this browser remembered; without it the title says "your class".
   const name = recallInput(job.id)?.title ?? recallPick(job.id)?.title ?? t('job.yourClass')
   const source = recallInput(job.id)?.music.source
@@ -85,6 +79,8 @@ export function Designing({
       role="region"
       aria-labelledby="designing-title"
     >
+      {/* Under the class's own ride (the designing view) the slots come first and no second ride is drawn. */}
+      {rideShown && songs !== null ? <SongSlots songs={songs} /> : null}
       <div className="flex flex-col gap-2">
         <PageHeading
           eyebrow={embedded ? undefined : t('job.eyebrow')}
@@ -106,9 +102,15 @@ export function Designing({
           )}
         </p>
       </div>
-      <GhostProfile />
+      {rideShown ? null : (
+        <div>
+          <GhostProfile />
+          {songs !== null ? <SongSlots songs={songs} /> : null}
+        </div>
+      )}
       <DesigningSteps steps={steps} current={current} times={times} />
-      <div role="status" aria-live="polite" data-testid="progress" className="flex flex-col gap-1">
+      <div role="status" aria-live="polite" aria-atomic="false" data-testid="progress" className="flex flex-col gap-1">
+        <SongLine songs={songs} />
         {stopping ? (
           <p className="m-0">{t('job.stopping')}</p>
         ) : progress.retry !== null ? (
@@ -119,7 +121,8 @@ export function Designing({
           <p className="m-0">{waitingToStart()}</p>
         ) : mixStage ? (
           <p className="m-0">{mixStageLabel()}</p>
-        ) : (
+        ) : songs?.counted === true ? null : (
+          // With the count shown, the step is named once: by the checklist.
           <p className="m-0">{stageLabel(current)}</p>
         )}
         {progress.operation === 'pending' ? <p className="m-0">{t('job.addingPlaylist')}</p> : null}
@@ -135,12 +138,7 @@ export function Designing({
         {left.slow && !stopping ? <p className="m-0 text-muted">{t('job.slowStep')}</p> : null}
       </div>
       <p className="m-0 text-muted">{youCanLeave()}</p>
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      <p className="m-0">
-        <Button variant="secondary" disabled={action.busy || stopping} onClick={stop}>
-          {t('job.stop')}
-        </Button>
-      </p>
+      <StopButton stop={stop}>{t(picking ? 'job.stopSongs' : 'job.stop')}</StopButton>
     </Panel>
   )
 }

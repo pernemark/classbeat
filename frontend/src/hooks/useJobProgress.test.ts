@@ -1,5 +1,10 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { foldEvent, type Progress } from './useJobProgress'
+import { decodeJob } from '../api/jobs'
+import { NO_MARKS } from '../lib/songMarks_calc'
+import { fakeApi } from '../test/fakeApi'
+import { JOB_ID, SESSION_ROUTES, jobBody, openStream, sse } from '../test/jobFixtures'
+import { foldEvent, useJobProgress, type Progress } from './useJobProgress'
 
 const WAITING: Progress = {
   stage: null,
@@ -8,10 +13,12 @@ const WAITING: Progress = {
   retry: null,
   operation: null,
   cancelRequested: false,
+  over: false,
   waitingForSlot: true,
   startedAt: null,
   stageStarts: [],
   stageTools: {},
+  songs: NO_MARKS,
 }
 
 describe('foldEvent and the mix-slot wait (#572)', () => {
@@ -95,5 +102,72 @@ describe('foldEvent and the server times of the events (#1579)', () => {
     const next = fold([['stage_started', { stage: 'design', at: T1 }]], called)
     expect(next.stageTools).toEqual({})
     expect(next.toolCalls).toBe(4)
+  })
+})
+
+describe('foldEvent and the songs that are ready (#1665)', () => {
+  it('collects them beside the rest, which a `song_timed` leaves alone', () => {
+    const next = foldEvent(WAITING, { seq: 4, kind: 'song_timed', payload: { position: 2, of: 5 } })
+    expect(next.songs.timed).toEqual([{ seq: 4, position: 2, of: 5 }])
+    expect({ ...next, songs: WAITING.songs }).toEqual(WAITING)
+  })
+})
+
+describe('foldEvent and whether the job works (#1665)', () => {
+  it.each(['waiting_for_approval', 'completed', 'failed', 'cancelled', 'expired'])('%s: it does not', (kind) => {
+    expect(fold([['claimed', { attempt: 1 }], [kind, {}]]).over).toBe(true)
+  })
+
+  it('works again once the wait is approved or an attempt is claimed, and another event changes nothing', () => {
+    expect(fold([['waiting_for_approval', {}], ['revision_created', {}]]).over).toBe(true)
+    expect(fold([['waiting_for_approval', {}], ['approved', {}]]).over).toBe(false)
+    expect(fold([['claimed', { attempt: 1 }], ['stage_started', { stage: 'choose' }]]).over).toBe(false)
+  })
+})
+
+describe('an older answer never takes back what is known (#1665)', () => {
+  const JOB = `/api/jobs/${JOB_ID}`
+
+  it('keeps a job that waits, until it is approved', async () => {
+    fakeApi({ ...SESSION_ROUTES, [`GET ${JOB}`]: jobBody('waiting_for_approval') })
+    const { result } = renderHook(() => useJobProgress(JOB_ID))
+    await waitFor(() => {
+      expect(result.current.job?.state).toBe('waiting_for_approval')
+    })
+    act(() => {
+      result.current.setJob(decodeJob(jobBody('running')))
+    })
+    expect(result.current.job?.state).toBe('waiting_for_approval')
+    act(() => {
+      result.current.setJob(decodeJob(jobBody('queued', { approved_at: '2026-10-29T10:01:00Z' })))
+    })
+    expect(result.current.job?.state).toBe('queued')
+  })
+
+  it('keeps an accepted stop when a read from before it comes in', async () => {
+    let reads = 0
+    let end: (stream: Response) => void = () => undefined
+    fakeApi({
+      ...SESSION_ROUTES,
+      [`GET ${JOB}`]: () => {
+        reads += 1
+        return jobBody('running', { stage: reads === 1 ? 'search' : 'choose' })
+      },
+      [`GET ${JOB}/events`]: () => (reads === 1 ? new Promise<Response>((resolve) => { end = resolve }) : openStream()),
+    })
+    const { result } = renderHook(() => useJobProgress(JOB_ID))
+    await waitFor(() => {
+      expect(result.current.job?.stage).toBe('search')
+    })
+    act(() => {
+      result.current.setJob(decodeJob(jobBody('running', { stage: 'search', cancel_requested: true })))
+    })
+    act(() => {
+      end(sse([1, 'claimed', { attempt: 1 }]))
+    })
+    await waitFor(() => {
+      expect(result.current.job?.stage).toBe('choose')
+    }, { timeout: 5000 })
+    expect(result.current.job?.cancelRequested).toBe(true)
   })
 })

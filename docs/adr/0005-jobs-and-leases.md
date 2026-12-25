@@ -3,6 +3,7 @@
 Status: Proposed
 
 > **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** one more event kind, `song_timed`; what a payload may hold is unchanged.
+> **Amendment (2026-12-25, #1665):** a cancel may say `only_while_working` (§2, Cancel).
 
 ## Context
 
@@ -160,6 +161,13 @@ class if none was named, reserve credit (§5), insert the job and its `queued` e
 `revision_id` and hash after the job left the wait (`approved_at` set for that revision) returns
 200 with the current state, and cancelling a job that is cancelled or has a cancel requested
 returns 200; neither writes a second event.
+
+**Amendment (2026-12-25, #1665): stop the work, or throw the result away.** A cancel of a job that waits for approval
+throws its list away, and a Stop button is pressed to end work. The body of `POST /api/jobs/{id}/cancel` is optional and may be
+`{"only_while_working": true}`: under the same row lock as the cancel, a job that is `waiting_for_approval` is then refused with 409
+`not_working` and nothing changes, no event is written. So a stop that was on its way when the list became ready never costs the list, and a
+repeated one is harmless. Without the condition (older pages, "Ask for changes", which does throw the list away) a cancel is as before. An
+older web process ignores the body.
 
 **Approve** (`POST /api/jobs/{id}/approve`, body `{revision_id, content_hash}`): recent auth is
 not required (it is the user's own work); CSRF is. In one transaction, `SELECT … FOR UPDATE` on

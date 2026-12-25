@@ -9,7 +9,8 @@ import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
 import { ChartMarkers, MarkerList } from './ChartMarkers'
-import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
+import { useSmallPhone } from '../../hooks/useSmallPhone'
+import { RIDE_PX, SHORT_RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
 import { SongStrip } from './SongStrip'
 import { isFaintZone, zoneFill } from './zoneClasses'
 
@@ -28,6 +29,7 @@ export function ProfileChart({
   title,
   songs,
   overlay = null,
+  under,
   tall = false,
 }: {
   segments: DraftSegment[]
@@ -35,6 +37,8 @@ export function ProfileChart({
   songs: Song[] | null
   /** A picture laid over the plot, and only the plot (the arriving placeholder of `ChartCard`). */
   overlay?: ReactNode
+  /** Under the drawing and as wide as it (the song slots, #1665); the hint under the chart then waits for a chosen bar. */
+  under?: ReactNode
   /** The class pages: a taller plot than every other chart. */
   tall?: boolean
 }) {
@@ -47,8 +51,9 @@ export function ProfileChart({
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
   const total = bars.reduce((sum, bar) => sum + bar.sec, 0)
   const [selected, setSelected] = useState<number | null>(null)
+  const short = useSmallPhone() && tall
   if (total <= 0) return null
-  const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
+  const geometry = chartShape(bars, zones.length, short ? SHORT_RIDE_PX : tall ? TALL_RIDE_PX : RIDE_PX)
   const { plotH, axisY } = geometry
   const H = axisY + 28
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
@@ -83,7 +88,7 @@ export function ProfileChart({
         role="group"
         aria-label={t('class.chart.keys', { title })}
         onKeyDown={move}
-        className="rounded-lg bg-ride-ground px-2 py-3 text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className={`rounded-lg bg-ride-ground px-2 ${short ? 'py-1' : 'py-3'} text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
         data-testid="profile"
       >
         <div className="flex">
@@ -123,6 +128,7 @@ export function ProfileChart({
               )}
             </svg>
             {overlay}
+            {under}
           </div>
         </div>
         <MarkerList bars={bars} />
@@ -132,33 +138,35 @@ export function ProfileChart({
           </div>
         ) : null}
       </div>
-      <figcaption className="m-0 rounded-md bg-raised px-3 py-2 text-[0.9375rem] text-text" data-testid="profile-detail" aria-live="polite">
-        {chosen === undefined ? (
-          <span className="text-muted">
-            {t('class.chart.select')}
-          </span>
-        ) : (
-          <>
-            <strong>
-              {t('class.chart.zoneName', { zone: chosen.zone, name: zoneName(chosen.zone) })}
-            </strong>
-            {', '}
-            {t('class.chart.range', { from: clock(chosen.start), to: clock(chosen.start + chosen.sec) })}
-            {', '}
-            {running ? (
-              inclineText(chosen.gradient).toLowerCase()
-            ) : (
-              <>
-                {cadenceText(chosen.rpm)}
-                {', '}
-                {chosen.standing ? t('class.position.standingLower') : t('class.position.seatedLower')}
-              </>
-            )}
-            {chosen.game !== undefined ? <>{', '}{gameLabel(chosen.game)}</> : null}
-            {chosen.cue ? <>{': '}{chosen.cue}</> : null}
-          </>
-        )}
-      </figcaption>
+      {under !== undefined && chosen === undefined ? null : (
+        <figcaption className="m-0 rounded-md bg-raised px-3 py-2 text-[0.9375rem] text-text" data-testid="profile-detail" aria-live="polite">
+          {chosen === undefined ? (
+            <span className="text-muted">
+              {t('class.chart.select')}
+            </span>
+          ) : (
+            <>
+              <strong>
+                {t('class.chart.zoneName', { zone: chosen.zone, name: zoneName(chosen.zone) })}
+              </strong>
+              {', '}
+              {t('class.chart.range', { from: clock(chosen.start), to: clock(chosen.start + chosen.sec) })}
+              {', '}
+              {running ? (
+                inclineText(chosen.gradient).toLowerCase()
+              ) : (
+                <>
+                  {cadenceText(chosen.rpm)}
+                  {', '}
+                  {chosen.standing ? t('class.position.standingLower') : t('class.position.seatedLower')}
+                </>
+              )}
+              {chosen.game !== undefined ? <>{', '}{gameLabel(chosen.game)}</> : null}
+              {chosen.cue ? <>{': '}{chosen.cue}</> : null}
+            </>
+          )}
+        </figcaption>
+      )}
     </figure>
   )
 }

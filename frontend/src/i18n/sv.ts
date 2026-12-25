@@ -1078,6 +1078,8 @@ const sv: Catalogue = {
   'job.mixStage': 'Hämtar och analyserar din mix',
   'job.waitingForSlot': 'Väntar på en ledig plats. Andra mixar analyseras före din.',
   'job.waitingToStart': 'Väntar på en ledig plats.',
+  'job.songs.ready': { one: '{ready} av {count} låt klar', other: '{ready} av {count} låtar klara' },
+  'job.songs.restarted': 'Arbetet startade om, så låtarna räknas från början.',
   'job.youCanLeave':
     'Du kan lämna den här sidan. Ditt pass fortsätter, och du kan komma tillbaka till den här adressen eller hitta passet under Mina pass.',
   'job.use.changeSongs':
@@ -1235,7 +1237,6 @@ const sv: Catalogue = {
   'job.expired.detail': 'Starta en ny.',
   'job.waitingForYou.title': 'Väntar på dig',
   'job.waitingForYou.text': 'Den här utformningen väntar på ett svar från dig.',
-  'job.cancelError.finished': 'Den här utformningen blev precis klar.',
   'job.yourClass': 'ditt pass',
   'job.findingSongs': 'Hittar låtar till {name}…',
   'job.eyebrow': 'Utformar',
@@ -1255,6 +1256,9 @@ const sv: Catalogue = {
   'job.activity.check_song_list': { one: 'Provade 1 låtordning mot ditt pass', other: 'Provade {count} låtordningar mot ditt pass' },
   'job.activity.get_music': { one: 'Läste musikkartan', other: 'Läste musikkartan {count} gånger' },
   'job.activity.preview_draft': { one: 'Kontrollerade 1 utkast av passet mot musiken', other: 'Kontrollerade {count} utkast av passet mot musiken' },
+  'job.stopSongs': 'Sluta söka låtar',
+  'job.stop.notTaken': 'Inget svar kom och arbetet pågår fortfarande. Du kan stoppa det igen.',
+  'job.stop.unsure': 'Inget svar kom, så vi kan inte säga om arbetet stoppas.',
   'job.stop': 'Sluta utforma',
   'job.ready.title': 'Ditt pass är klart',
   'job.ready.loadingDraft': 'Laddar utkastet',

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { InterpretationItem } from '../../api/interpretationItems'
 import { useT } from '../../i18n/I18n'
 import { rideParts } from '../../lib/rideTimeline'
+import { RideShown } from '../ride/rideShown'
 import { Card } from '../ui/card'
 import { RideTimeline } from './RideTimeline'
 import { SteerPanel } from './SteerPanel'
@@ -37,7 +38,7 @@ export function DesigningView({
             <RideTimeline parts={parts} cards={false} />
           </Card>
         ) : null}
-        {design}
+        <RideShown.Provider value={parts !== null}>{design}</RideShown.Provider>
       </section>
       <aside className="flex min-w-0 flex-[1_1_22rem] flex-col gap-4 lg:sticky lg:top-6" aria-label={t('steer.title')}>
         <SteerPanel classId={classId} version={version} />

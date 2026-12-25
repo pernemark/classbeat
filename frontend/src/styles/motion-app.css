@@ -130,6 +130,36 @@
     animation-delay: 200ms;
   }
 
+  /* The titles of a list whose search the page has just watched (#1665): the parts' songs slide in
+     one part after another, the last one done within 1.5 s. Nothing waits for it to be pressed. */
+  .songs-arrive li > div + div {
+    animation: row-in 0.45s var(--cb-ease) backwards;
+  }
+  .songs-arrive li:nth-child(2) > div {
+    animation-delay: 130ms;
+  }
+  .songs-arrive li:nth-child(3) > div {
+    animation-delay: 260ms;
+  }
+  .songs-arrive li:nth-child(4) > div {
+    animation-delay: 390ms;
+  }
+  .songs-arrive li:nth-child(5) > div {
+    animation-delay: 520ms;
+  }
+  .songs-arrive li:nth-child(6) > div {
+    animation-delay: 650ms;
+  }
+  .songs-arrive li:nth-child(7) > div {
+    animation-delay: 780ms;
+  }
+  .songs-arrive li:nth-child(8) > div {
+    animation-delay: 910ms;
+  }
+  .songs-arrive li:nth-child(n + 9) > div {
+    animation-delay: 1040ms;
+  }
+
   /* While a class is being made: the placeholder ride rises and falls from its foot, as one, so that
      its outline stays on its bars. */
   .ghost-bars .ride-drawing {

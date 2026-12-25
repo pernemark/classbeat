@@ -204,11 +204,10 @@ describe('the job hook', () => {
     })
     renderAt(`/jobs/${JOB_ID}`)
     fireEvent.click(await screen.findByRole('button', { name: 'Stop designing' }))
-    expect(await screen.findByText('This design has just finished.')).toBeInTheDocument()
-    // The action is released in a later tick than its error text: wait for it.
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Stop designing' })).not.toBeDisabled()
-    })
+    // The refusal is no error: the job is read again, although its stream is still open.
+    expect(await screen.findByRole('heading', { name: 'Your class is ready' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop designing' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
 
