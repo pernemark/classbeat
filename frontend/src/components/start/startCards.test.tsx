@@ -27,9 +27,8 @@ describe('start screen cards', () => {
     expect(await screen.findByRole('link', { name: 'Connect MOWL again' })).toBeInTheDocument()
   })
 
-  it('shows the example sketch and the three steps of what happens next', async () => {
+  it('shows the three steps of what happens next', () => {
     show(<StartAside />)
-    expect(await screen.findByRole('img', { name: /Example class shape/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'What happens next' })).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(3)
   })

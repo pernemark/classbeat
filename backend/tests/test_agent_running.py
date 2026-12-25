@@ -74,11 +74,12 @@ RUN = {"sport": "running", "length_min": 30, "intensity": "moderate"}
 # #1493 (the ride shape): design and revise changed on purpose: the section tag and the shape rules.
 # #1578 (ADR 0018 Amendment 7): pick_pool and choose_songs changed on purpose: the song stages are
 # shared by both sports now, and their prompts name running classes ("sport": "running").
+# #1662 (suite version 38): a later correction in the instructor's words wins.
 CYCLING_PROMPT_VERSIONS = {
-    "design": "f35eca26e771544373e63fcef1e36d6a36ad4a05e060837d65e04c1bec722f83",
-    "revise": "c5e9582a5641f81cc1689a46f8bdbbd80e353b51c7db36c90c2e058c26d34632",
-    "pick_pool": "9f8f8cb50e7556f6dc678d64fa0599ac0c90f47a8dcd5d6d7b47570acebc1089",
-    "choose_songs": "8aa6e04016ab4e6c2af0e319bb362b748a94a261343658e059ab0925d4978f4c",
+    "design": "0264b0c2aa1e59385f323a5906c271f6e2679105740b40d96a4c33abb897bc3c",
+    "revise": "a0cf484644047c5e85f4e99e524c5ecf44dbcbb3014d076a5662be7fb3c98e17",
+    "pick_pool": "a49748d588a391281a5779331b4f1ed6c2f5afecf11360a99dc3a66498517cd8",
+    "choose_songs": "80ae4bbc0d130e51253c5f64635bfaf1aa2a45223f449e3a137010a29c25ffc9",
 }
 # Words of cycling's that a running prompt must never use (ADR 0018 section 2).
 CYCLING_WORDS = re.compile(

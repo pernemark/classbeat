@@ -52,6 +52,9 @@ test('the Start button is on the first phone screen in both flows, in en, sv and
       expect(box!.y, where).toBeGreaterThanOrEqual(0)
       expect(box!.y + box!.height, `${where}: the button ends on the first screen`).toBeLessThanOrEqual(PHONE.height)
       expect(box!.height, where).toBeGreaterThanOrEqual(44)
+      // #1662: the ride under the form starts on the first screen too.
+      const ride = await page.getByTestId('start-ride').locator('svg').boundingBox()
+      expect(ride!.y, `${where}: the ride's top is on the first screen`).toBeLessThan(PHONE.height)
       // Nothing lies over it: the topmost element at its centre is the button or inside it.
       const topmost = await button.evaluate((element) => {
         const r = element.getBoundingClientRect()

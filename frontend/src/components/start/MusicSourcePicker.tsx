@@ -15,10 +15,13 @@ export function MusicSourcePicker({
   rows,
   value,
   onChange,
+  inRow = false,
 }: {
   rows: MusicRow[]
   value: string | null
   onChange: (key: string | null) => void
+  /** The button and the panel are items of the caller's wrapping row; the panel takes a whole line. */
+  inRow?: boolean
 }) {
   const t = useT()
   const id = useId()
@@ -27,12 +30,12 @@ export function MusicSourcePicker({
   const chosen = rows.find((r) => r.key === value)
   const shown = searchRows(rows, query)
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className={inRow ? 'contents' : 'flex min-w-0 flex-col gap-2'}>
       <Button
         variant="secondary"
         aria-expanded={open}
         aria-controls={id}
-        className="self-start"
+        className={inRow ? 'max-w-full' : 'self-start'}
         onClick={() => {
           setOpen((o) => !o)
         }}
@@ -40,7 +43,7 @@ export function MusicSourcePicker({
         {chosen ? t('start.music.chosen', { name: chosen.title }) : t('start.music.button')}
         <ChevronDown aria-hidden="true" size={16} className={cn('transition-transform', open && 'rotate-180')} />
       </Button>
-      <div id={id} hidden={!open} className="flex flex-col gap-2">
+      <div id={id} hidden={!open} className={cn('flex min-w-0 flex-col gap-2', inRow && 'w-full')}>
         <input
           type="search"
           aria-label={t('start.music.search')}

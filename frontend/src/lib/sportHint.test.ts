@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AUTO_CYCLING, chooseSport, followText, initialToggle, sportHint, sportOverride, words, type Sport } from './sportHint'
+import { LOCALES, SPORTS } from '../test/rideSentences'
 
 // #1544: the start screen's toggle follows the request (en, sv, da) until the instructor chooses by hand.
 
@@ -52,6 +53,11 @@ describe('the sport a request names', () => {
     ['', 'cycling'],
   ])('%j is %s', (text, sport) => {
     expect(sportHint(text)).toBe(sport)
+  })
+
+  it.each(LOCALES.flatMap((locale) => SPORTS[locale]))('%j is %s, whatever else is refused', (text, sport) => {
+    expect(sportHint(text)).toBe(sport)
+    expect(followText(AUTO_CYCLING, text).sport).toBe(sport)
   })
 
   it('splits on anything that is not a letter or a digit, in any script', () => {

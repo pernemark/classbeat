@@ -392,6 +392,10 @@ class credit.
   plan's class length (no "Length" card) and the other notes. The page's intro is the only text explaining
   the box. With MOWL and Spotify connected, Start is on the first screen at 390×844. The **Add music** panel opens in
   the page's flow and pushes what is below it down, so it never lies over Start; this holds wherever the menu is used.*
+- *Amended 2026-12-25 (#1662, Architect): at 1280×800 the first screen must hold the words, what was read and
+  chosen (the chips), Start and the whole ride drawn under the form; the rest of the page may scroll. This
+  replaces "No scrolling at 1280×800". **Surprise me** is offered only while the text box is empty, so that it
+  never hides or replaces the instructor's own words.*
 
 **10.2 The workspace** (the class page of a composer class, flag on):
 - **The chat, left:** the request with its tags, the reading with its questions and quick answers, the
