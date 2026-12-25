@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { PlayerOutcome } from './PlayerOutcome'
 import { PlayerRun } from './PlayerRun'
 import { ConfirmButtons } from './SaveProgress'
@@ -22,7 +23,7 @@ export default function SendToPlayerNotices({ flow }: { flow: PlayerFlow }) {
   return (
     <>
       {ended ? <PlayerOutcome ended={ended} onSendAgain={() => { flow.setConfirming(true) }} /> : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {run === null && ended === null ? <StartNotice start={action} classId={flow.summary.id} /> : null}
       {flow.lost ? <Notice>{t('player.send.lost')}</Notice> : null}
       {run ? (
         <PlayerRun
@@ -33,7 +34,7 @@ export default function SendToPlayerNotices({ flow }: { flow: PlayerFlow }) {
           onFinished={flow.onRunFinished}
         />
       ) : null}
-      {flow.confirming ? (
+      {flow.confirming && !(flow.action.unknown && flow.run !== null) ? (
         <div className="notice" role="group" aria-label={t('player.send.group')} tabIndex={-1} ref={confirmRef}>
           <p>{t('player.send.confirm', { number: String(flow.number ?? '?') })}</p>
           <ConfirmButtons

@@ -1,4 +1,4 @@
-import { get, listening, postGivingUp, request } from './client'
+import { ApiError, get, listening, postGivingUp, request } from './client'
 import { ANSWER_TIMEOUT_MS, PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
 import { DecodeError, flag, list, object, optionalText, text } from './decode'
 
@@ -52,6 +52,13 @@ export async function getConnections(): Promise<Connection[]> {
 const NOT_STORED = ['upstream_unavailable', 'key_unavailable', 'unknown'] as const
 
 /** Sends the MOWL email and password once, in the JSON body (never the URL). */
+/** The connection a job is started with, or the server's own refusal when there is none that works. */
+export async function connectedId(provider: string): Promise<string> {
+  const connection = (await getConnections()).find((c) => c.provider === provider)
+  if (connection === undefined || connection.status !== 'connected') throw new ApiError(409, 'not_connected', null, undefined)
+  return connection.id
+}
+
 export async function connectMowl(email: string, password: string, listener: Listener): Promise<Connection> {
   const body = { email, password }
   const answer = await listening('POST', '/api/connections/mowl', listener, { body, refusals: NOT_STORED })

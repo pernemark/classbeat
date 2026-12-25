@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { WINDOW_MS, flush, rig, type Rig } from '../test/fakeClips'
 import { LISTEN_LIMIT_MS } from './listenTimer'
 import { hasCursor } from './transport'
@@ -280,5 +281,40 @@ describe('the cursor is only what observe() says', () => {
     expect(await r.transport.audition({ ...PLAY, classMs: 100_000 })).toEqual({ ok: false, reason: 'outside_class' })
     expect(await r.transport.audition({ ...PLAY, classMs: -1 })).toEqual({ ok: false, reason: 'outside_class' })
     expect(r.service.sessions).toHaveLength(0)
+  })
+})
+
+describe('a clip that brings no sound', () => {
+  it('says so at the limit instead of "starting" for ever, and Play gets a fresh clip in the same session', async () => {
+    const r = rig()
+    await r.transport.audition({ ...PLAY, classMs: 30_000 })
+    await r.advance(ANSWER_TIMEOUT_MS - 1000)
+    expect(r.transport.observe().status).toBe('starting')
+    await r.advance(1000)
+    expect(r.transport.observe()).toMatchObject({ status: 'error', reason: 'network' })
+    await r.transport.audition({ ...PLAY, classMs: 30_000 })
+    r.current().fire('playing')
+    expect(r.transport.observe()).toMatchObject({ status: 'playing', transportMs: 30_000 })
+    expect(r.service.requests).toHaveLength(2)
+    expect(r.service.sessions).toHaveLength(1)
+  })
+
+  it('a stall in the middle keeps the place, and its silence is not listening time', async () => {
+    const r = rig()
+    await play(r)
+    await r.advance(10_000)
+    r.current().currentTime = 10
+    r.current().fire('waiting')
+    await r.advance(ANSWER_TIMEOUT_MS)
+    expect(r.transport.observe()).toMatchObject({ status: 'error', reason: 'network' })
+    expect(r.transport.listenedMs()).toBe(10_000)
+  })
+
+  it('a pause while it loads is no failure', async () => {
+    const r = rig()
+    await r.transport.audition({ ...PLAY, classMs: 0 })
+    void r.transport.pause()
+    await r.advance(ANSWER_TIMEOUT_MS * 2)
+    expect(r.transport.observe().status).not.toBe('error')
   })
 })

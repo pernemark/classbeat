@@ -1,14 +1,15 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { ApiError } from '../../api/client'
+import { useState, type FormEvent } from 'react'
 import { classReasonText, describeChange, isStale } from '../../api/classMessages'
 import type { ClassMessage, ClassSummary, RevisionSummary } from '../../api/classes'
-import { getConnections } from '../../api/connections'
+import { connectedId } from '../../api/connections'
 import { createReviseJob, isTerminal } from '../../api/jobs'
 import { createStudioReviseJob } from '../../api/studioOutputs'
 import { studioError } from '../../api/studioSongs'
+import { useDoubtReload } from '../../hooks/useDoubtReload'
+import { useStart } from '../../hooks/useStart'
 import { useT } from '../../i18n/I18n'
-import { newIdempotencyKey } from '../../lib/submittedInput'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { UpgradeLink } from '../plans/UpgradeLink'
 import { ReviseRun, Unanswered, type SongsWay } from './ChatRuns'
 import { PageHeading } from '../ui/page-heading'
@@ -151,10 +152,7 @@ export function ChatPanel({
   const t = useT()
   const [request, setRequest] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
-  const action = useAction()
-  // One key per user action: the same request on the same base keeps it, so a repeated click or
-  // a retry after a lost answer returns the same job instead of a second one.
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
+  const action = useStart()
   const numbers = new Map(revisions.map((r) => [r.id, r.number]))
   const running = summary.openJob
   const revising =
@@ -171,55 +169,31 @@ export function ChatPanel({
     setProblem(invalid)
     const base = summary.currentRevisionId
     if (invalid !== null || base === null) return
-    const fingerprint = JSON.stringify([summary.id, base, text])
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: newIdempotencyKey() }
-    }
-    const key = attempt.current.key
-    void action
-      .run(
-        async () => {
-          const provider = studio ? 'swedebeat' : 'mowl'
-          const connection = (await getConnections()).find((c) => c.provider === provider)
-          if (connection === undefined || connection.status !== 'connected') {
-            throw new ApiError(409, 'not_connected', null, undefined)
-          }
-          if (studio) {
-            await createStudioReviseJob(
-              {
-                class_id: summary.id,
-                base_revision_id: base,
-                request: text,
-                swedebeat_connection_id: connection.id,
-              },
-              key,
-            )
-          } else {
-            await createReviseJob(
-              {
-                class_id: summary.id,
-                base_revision_id: base,
-                request: text,
-                mowl_connection_id: connection.id,
-              },
-              key,
-            )
-          }
-          return true
-        },
-        (error) => {
-          if (isStale(error)) onReload()
-          return studio ? studioError(error) : classReasonText(error)
-        },
-      )
-      .then((sent) => {
-        if (sent === true) {
-          setRequest('')
-          attempt.current = null
-          onReload()
-        }
-      })
+    void action.start({
+      // One key for the changes of this class: the same request again gets the same job, and another one
+      // after a press with no answer never becomes a second change.
+      scope: `chat.${summary.id}`,
+      button: t('class.chat.title'),
+      about: studio ? 'swedebeat' : 'mowl',
+      prepare: () => connectedId(studio ? 'swedebeat' : 'mowl'),
+      task: (key, listener, connection) => {
+        const input = { class_id: summary.id, base_revision_id: base, request: text }
+        return studio
+          ? createStudioReviseJob({ ...input, swedebeat_connection_id: connection }, key, listener)
+          : createReviseJob({ ...input, mowl_connection_id: connection }, key, listener)
+      },
+      done: () => {
+        // What was typed while the answer was awaited stays.
+        setRequest((now) => (now.trim() === text ? '' : now))
+        onReload()
+      },
+      describe: (error) => {
+        if (isStale(error)) onReload()
+        return studio ? studioError(error) : classReasonText(error)
+      },
+    })
   }
+  useDoubtReload(action, onReload)
 
   // Before the first version there is nothing to change: the reading above takes corrections ("Anything to
   // correct?"), so no disabled form is shown here (owner, 2026-11-28), only the history when there is one.
@@ -266,7 +240,8 @@ export function ChatPanel({
         {blocked !== null ? <Notice>{blocked}</Notice> : null}
         <form onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
           {problem ? <Notice kind="error">{problem}</Notice> : null}
-          {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+          {/* A change that runs says what became of the press. */}
+          {revising ? null : <StartNotice start={action} classId={summary.id} />}
           {action.upgrade ? <UpgradeLink /> : null}
           <div className="field">
             <label htmlFor="change-request">{t('class.chat.label')}</label>

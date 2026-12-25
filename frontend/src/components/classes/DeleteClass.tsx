@@ -1,11 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { classReasonText, isStale } from '../../api/classMessages'
-import { deleteClass, type ClassSummary, type Deleted } from '../../api/classes'
+import type { ClassSummary, Deleted } from '../../api/classes'
+import { classIsThere, deleteClass } from '../../api/classWrites'
+import { isGone, useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useT } from '../../i18n/I18n'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { WriteUnknown, type WriteTexts } from '../WriteUnknown'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
+
+const TEXTS: Partial<WriteTexts> = { late: 'class.delete.late', lost: 'class.delete.lost' }
+
+/** Whether a newer press took over or the card is gone. */
+function isOver(turn: () => void): boolean {
+  try {
+    turn()
+    return false
+  } catch {
+    return true
+  }
+}
 
 /**
  * Delete class (ADR 0007 section 11) with its warning: the class, its versions and its
@@ -29,7 +44,7 @@ export function DeleteClass({
 }) {
   const t = useT()
   const [uncertain, setUncertain] = useState(false)
-  const action = useAction()
+  const action = useCheckedWrite<boolean>({ read: () => classIsThere(summary.id) })
   const card = useRef<HTMLDivElement>(null)
   // Opened from the header's menu, the card is under the Save card: on a phone it is off screen.
   // Bring it into view and move focus to it (a labelled region) so the warning is read first.
@@ -40,10 +55,26 @@ export function DeleteClass({
   }, [open])
 
   const run = (confirmUncertain: boolean) => {
-    void action
-      .run(
-        async () => deleteClass(summary.id, confirmUncertain),
-        (error) => {
+    void action.send(
+      async (listener, turn) => {
+        try {
+          const deleted = await deleteClass(summary.id, confirmUncertain, listener)
+          // The card was closed, or the page saw that the class is gone: the answer still says what stays in MOWL.
+          if (isOver(turn)) onDeleted(deleted)
+          return deleted
+        } catch (error) {
+          if (isOver(turn)) onReload()
+          throw error
+        }
+      },
+      {
+        went: (there) => !there,
+        // A repeat after a delete that went through finds no class.
+        already: (error, doubt) => doubt && isGone(error),
+        done: (deleted) => {
+          onDeleted(deleted ?? { mowlWorkoutsKept: summary.saved.count, playerRemovalJobId: null, playerUnread: summary.player !== null })
+        },
+        describe: (error) => {
           if (error instanceof ApiError && error.reason === 'uncertain_write') {
             setUncertain(true)
             return t('class.delete.uncertain')
@@ -51,10 +82,8 @@ export function DeleteClass({
           if (isStale(error)) onReload()
           return classReasonText(error)
         },
-      )
-      .then((done) => {
-        if (done !== undefined) onDeleted(done)
-      })
+      },
+    )
   }
 
   if (!open) return null
@@ -70,10 +99,10 @@ export function DeleteClass({
       </Notice>
       {summary.player !== null ? <Notice>{t('class.delete.player')}</Notice> : null}
       {summary.swedebeatWritten ? <Notice kind="error">{t('class.delete.swedebeat')}</Notice> : null}
+      <WriteUnknown write={action} texts={TEXTS} />
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <p>
         <Button
-          
           disabled={action.busy}
           onClick={() => {
             run(uncertain)

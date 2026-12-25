@@ -1,6 +1,6 @@
-import { get, post } from './client'
+import { get, post, postListening } from './client'
 import { decodeInterpretationItems, type InterpretationItem } from './interpretationItems'
-import type { Listener } from './deadline'
+import { readAnswer, type Listener } from './deadline'
 import { decodeJob, getJob, startJob, type Job } from './jobs'
 import { isObject, object, optionalText, text } from './decode'
 import { decodeReadingExtras, type ReadingExtras } from './readingExtras'
@@ -44,6 +44,8 @@ export function startInterpretJob(input: InterpretInput, idempotencyKey: string,
   return startJob('interpret_request', input, idempotencyKey, listener)
 }
 
+const jobIdOf = (answer: unknown): string => text(object(answer, 'started job'), 'job_id')
+
 export interface Interpretation {
   /** The `interpret_request` job that read the request; the class's first message belongs to it. */
   interpretJobId: string | null
@@ -75,10 +77,9 @@ export async function getInterpretation(classId: string, signal?: AbortSignal): 
  * `interpretJobId` names the reading the instructor confirmed: the server refuses `not_ready` when
  * another was stored since (#1538), so a stale tab never designs a reading it did not show.
  */
-export async function designFromInterpretation(classId: string, interpretJobId: string | null = null, retry = false): Promise<string> {
+export async function designFromInterpretation(classId: string, interpretJobId: string | null, retry: boolean, listener: Listener): Promise<string> {
   const sent = { ...(retry ? { retry: true } : {}), ...(interpretJobId !== null ? { interpret_job_id: interpretJobId } : {}) }
-  const body = object(await post(`/api/classes/${encodeURIComponent(classId)}/design-from-interpretation`, sent), 'design job')
-  return text(body, 'job_id')
+  return readAnswer(await postListening(`/api/classes/${encodeURIComponent(classId)}/design-from-interpretation`, sent, listener), jobIdOf)
 }
 
 /** One answer to a reading question: an option of it, or the instructor's own words (backend `Answer`). */
@@ -98,7 +99,7 @@ export interface RereadBody {
 }
 
 /** Reads the request again with the answers, before any design: a new `interpret_request` job, no class credit. */
-export async function rereadClass(classId: string, input: RereadBody): Promise<string> {
+export async function rereadClass(classId: string, input: RereadBody, listener: Listener): Promise<string> {
   const body = {
     interpret_job_id: input.interpretJobId,
     answers: input.answers.map((a) =>
@@ -108,7 +109,7 @@ export async function rereadClass(classId: string, input: RereadBody): Promise<s
     ...(input.noMusic === true ? { no_music: true } : {}),
     ...(input.musicSources !== undefined ? { music_sources: input.musicSources.map((id) => ({ kind: 'spotify_playlist', id })) } : {}),
   }
-  return text(object(await post(`/api/classes/${encodeURIComponent(classId)}/reread`, body), 'reread job'), 'job_id')
+  return readAnswer(await postListening(`/api/classes/${encodeURIComponent(classId)}/reread`, body, listener), jobIdOf)
 }
 
 /**
@@ -116,8 +117,8 @@ export async function rereadClass(classId: string, input: RereadBody): Promise<s
  * connections, in a new class (no credit). The answer names the new `interpret_request` job; its
  * job says which class it made. The same job comes back for every later call.
  */
-export async function interpretAgain(classId: string): Promise<{ classId: string }> {
-  const started = object(await post(`/api/classes/${encodeURIComponent(classId)}/interpret-again`, {}), 'interpret job')
-  const job = await getJob(text(started, 'job_id'))
+export async function interpretAgain(classId: string, listener: Listener): Promise<{ classId: string }> {
+  const answer = await postListening(`/api/classes/${encodeURIComponent(classId)}/interpret-again`, {}, listener)
+  const job = await getJob(readAnswer(answer, jobIdOf))
   return { classId: job.classId }
 }

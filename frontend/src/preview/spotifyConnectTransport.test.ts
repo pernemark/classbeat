@@ -451,3 +451,40 @@ describe('seek detection', () => {
     expect(transport.view().note).toBeNull()
   })
 })
+
+describe('a play with no answer', () => {
+  const NO_ANSWER: PreviewFailure = { reason: 'no_answer', status: 0, retryAfterS: null }
+
+  it('reads the player, and shows what it does when the play did reach it', async () => {
+    const transport = make()
+    await play(transport, 0, 10_000)
+    await poll(transport)
+    player.failNext('audition', NO_ANSWER)
+    expect(await play(transport, 0, 60_000)).toEqual({ ok: false, reason: 'no_answer' })
+    expect(transport.wantsPolling()).toBe(true)
+    expect(transport.view().failure?.reason).toBe('no_answer')
+    await poll(transport)
+    expect(transport.observe().status).toBe('playing')
+  })
+
+  it('says idle once the grace is over and the player never started', async () => {
+    const transport = make()
+    player.failNext('audition', NO_ANSWER)
+    await play(transport, 0, 10_000)
+    await clock.advance(STARTING_GRACE_MS + 1000)
+    await poll(transport)
+    expect(transport.observe().status).toBe('idle')
+  })
+
+  it('the answer of an older play says nothing about the last one', async () => {
+    const transport = make()
+    player.latency('audition', { out: 50, back: 5000 }, { out: 50, back: 50 })
+    player.failNext('audition', NO_ANSWER)
+    const first = transport.audition({ piece: 0, sourceMs: 0, classMs: 0 })
+    await clock.advance(1000)
+    expect(await play(transport, 1, 0)).toEqual({ ok: true })
+    await clock.advance(6000)
+    expect(await first).toEqual({ ok: false, reason: 'superseded' })
+    expect(transport.view().failure).toBeNull()
+  })
+})

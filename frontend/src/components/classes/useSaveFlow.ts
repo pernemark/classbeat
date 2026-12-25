@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { getClass, getRevision, type ClassSummary } from '../../api/classes'
-import { getConnections } from '../../api/connections'
+import { connectedId } from '../../api/connections'
 import type { Job } from '../../api/jobs'
 import {
   outcomeText,
@@ -10,11 +10,11 @@ import {
   type WriteKind,
   type WriteOutcome,
 } from '../../api/saveMessages'
-import { createSaveJob, createUpdateJob, SAVE_KIND, UPDATE_KIND } from '../../api/saving'
+import { SAVE_KIND, startSave, startUpdate, UPDATE_KIND } from '../../api/saving'
+import { useDoubtReload } from '../../hooks/useDoubtReload'
+import { useStart } from '../../hooks/useStart'
 import { useT } from '../../i18n/I18n'
 import { contentHash } from '../../lib/canonical'
-import { newIdempotencyKey } from '../../lib/submittedInput'
-import { useAction } from '../forms'
 
 export type Mode = 'save' | 'update' | 'overwrite'
 
@@ -51,8 +51,9 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
   const [again, setAgain] = useState<WriteKind | null>(null)
   const [version, setVersion] = useState(0)
   const t = useT()
-  const action = useAction()
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
+  const action = useStart()
+  /** The jobs this page has followed to their end. */
+  const over = useRef(new Set<string>())
 
   const { saved, openJob } = summary
   const current = summary.currentRevisionId
@@ -68,45 +69,41 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
       : started
   const savedId = saved.latestSavedWorkoutId
 
+  /** What the confirmation's button says, for the notice of a press with no answer. */
+  const labelOf = (kind: WriteKind, overwrite: boolean) =>
+    t(kind === 'save' ? 'class.save.title' : overwrite ? 'class.save.replace' : 'class.save.updateButton')
+
   const start = (kind: WriteKind, overwrite: boolean) => {
     if (current === null) return
-    const fingerprint = JSON.stringify([summary.id, current, kind, overwrite, savedId])
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: newIdempotencyKey() }
-    }
-    const key = attempt.current.key
-    void action
-      .run(
-        async () => {
-          if (kind === 'update' && savedId === null) throw new ApiError(409, 'invalid_input', null, undefined)
-          const connection = (await getConnections()).find((c) => c.provider === 'mowl')
-          if (connection === undefined || connection.status !== 'connected') {
-            throw new ApiError(409, 'not_connected', null, undefined)
-          }
-          // The hash of the content this page holds for the current version: the server refuses
-          // (409 `hash_mismatch`) unless the revision is the one that was shown (section 5).
-          const full = await getRevision(summary.id, current)
-          const base = {
-            class_id: summary.id,
-            revision_id: current,
-            content_hash: await contentHash(full.raw),
-            mowl_connection_id: connection.id,
-          }
-          if (kind === 'save') return createSaveJob(base, key)
-          return createUpdateJob({ ...base, saved_workout_id: savedId!, overwrite }, key)
-        },
-        (error) => {
-          if (refusalChangesPage(error)) onReload()
-          // The undecided list changes the same way: read it again.
-          if (error instanceof ApiError && error.reason === 'write_unresolved') {
-            setVersion((n) => n + 1)
-          }
-          return saveReasonText(error)
-        },
-      )
-      .then((job) => {
-        if (job === undefined) return
-        attempt.current = null
+    setFinished(null)
+    void action.start({
+      // One key for every write of this class to MOWL, whatever version or kind was pressed: after a lost
+      // press another one is answered with that job, or refused, and never becomes a second write.
+      scope: `mowl.${summary.id}`,
+      button: labelOf(kind, overwrite),
+      about: JSON.stringify([current, kind, overwrite, savedId]),
+      prepare: async () => {
+        if (kind === 'update' && savedId === null) throw new ApiError(409, 'invalid_input', null, undefined)
+        const connection = await connectedId('mowl')
+        // The hash of the content this page holds for the current version: the server refuses
+        // (409 `hash_mismatch`) unless the revision is the one that was shown (section 5).
+        const full = await getRevision(summary.id, current)
+        return {
+          class_id: summary.id,
+          revision_id: current,
+          content_hash: await contentHash(full.raw),
+          mowl_connection_id: connection,
+        }
+      },
+      task: async (key, listener, base) => {
+        const job = await (kind === 'save'
+          ? startSave(base, key, listener)
+          : startUpdate({ ...base, saved_workout_id: savedId!, overwrite }, key, listener))
+        // An earlier press with no answer made this job, and the page has shown its end: this press started nothing.
+        if (over.current.has(job.id)) throw new ApiError(409, 'idempotency_mismatch', null, undefined)
+        return job
+      },
+      done: (job) => {
         setMode(null)
         setFinished(null)
         setStarted({ id: job.id, kind })
@@ -115,8 +112,18 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
         setAgain(null)
         if (kind === 'update' && overwrite) setOverwriteNext(false)
         onReload()
-      })
+      },
+      describe: (error) => {
+        if (refusalChangesPage(error)) onReload()
+        // The undecided list changes the same way: read it again.
+        if (error instanceof ApiError && error.reason === 'write_unresolved') {
+          setVersion((n) => n + 1)
+        }
+        return saveReasonText(error)
+      },
+    })
   }
+  useDoubtReload(action, onReload)
 
   const decided = (kind: WriteKind, outcome: WriteOutcome) => {
     setDecision(outcomeText(kind, outcome))
@@ -135,6 +142,9 @@ export function useSaveFlow(summary: ClassSummary, onReload: () => void) {
   const onRunFinished = (ended: { kind: WriteKind; job: Job }) => {
     const needsRead = ended.kind === 'update' && ended.job.state === 'completed'
     const done: Finished = { ...ended, verified: needsRead ? 'checking' : true }
+    over.current.add(ended.job.id)
+    // Still asking after a press with no answer: this was its job, so there is nothing left to confirm.
+    if (action.unknown) setMode(null)
     setFinished(done)
     if (needsRead) {
       // Read the class once more for the saved row's verified flag; a failed read is

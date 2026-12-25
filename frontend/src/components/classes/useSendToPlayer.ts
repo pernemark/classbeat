@@ -5,9 +5,10 @@ import type { Job } from '../../api/jobs'
 import { getPlayerStatus, type PlayerStatus } from '../../api/player'
 import { playerReasonText, playerRefusalChangesPage } from '../../api/playerMessages'
 import { PLAYER_SEND_KIND, createSendToPlayerJob } from '../../api/playerSend'
+import { useDoubtReload } from '../../hooks/useDoubtReload'
+import { useStart } from '../../hooks/useStart'
+import { useT } from '../../i18n/I18n'
 import { contentHash } from '../../lib/canonical'
-import { newIdempotencyKey } from '../../lib/submittedInput'
-import { useAction } from '../forms'
 
 /** A send that has ended: its job and the version it carried (the version of the press). */
 export interface SendEnded {
@@ -49,8 +50,10 @@ export function useSendToPlayer(summary: ClassSummary, onReload: () => void) {
   const [ended, setEnded] = useState<SendEnded | null>(null)
   const [lost, setLost] = useState(false)
   const [version, setVersion] = useState(0)
-  const action = useAction()
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
+  const t = useT()
+  const action = useStart()
+  /** The jobs this page has followed to their end. */
+  const over = useRef(new Set<string>())
   const player = usePlayerStatus()
 
   const { openJob } = summary
@@ -64,40 +67,43 @@ export function useSendToPlayer(summary: ClassSummary, onReload: () => void) {
 
   const press = () => {
     if (current === null) return
-    const fingerprint = JSON.stringify([summary.id, current])
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: newIdempotencyKey() }
-    }
-    const key = attempt.current.key
-    void action
-      .run(
-        async () => {
-          // The hash of the content this page holds for the current version: the server refuses
-          // (409 `hash_mismatch`) unless the revision is the one that was shown.
-          const full = await getRevision(summary.id, current)
-          return createSendToPlayerJob(
-            { class_id: summary.id, revision_id: current, content_hash: await contentHash(full.raw) },
-            key,
-          )
-        },
-        (error) => {
-          if (playerRefusalChangesPage(error)) onReload()
-          if (error instanceof ApiError && error.reason === 'unresolved_write') setVersion((n) => n + 1)
-          return playerReasonText(error)
-        },
-      )
-      .then((job) => {
-        if (job === undefined) return
-        attempt.current = null
+    setEnded(null)
+    void action.start({
+      // One key for every send of this class, whatever version was pressed (`useSaveFlow`).
+      scope: `player.${summary.id}`,
+      button: t('player.send.button'),
+      about: current,
+      prepare: async () => {
+        // The hash of the content this page holds for the current version: the server refuses
+        // (409 `hash_mismatch`) unless the revision is the one that was shown.
+        const full = await getRevision(summary.id, current)
+        return { class_id: summary.id, revision_id: current, content_hash: await contentHash(full.raw) }
+      },
+      task: async (key, listener, input) => {
+        const job = await createSendToPlayerJob(input, key, listener)
+        // An earlier press with no answer made this job, and the page has shown its end: this press started nothing.
+        if (over.current.has(job.id)) throw new ApiError(409, 'idempotency_mismatch', null, undefined)
+        return job
+      },
+      done: (job) => {
         setConfirming(false)
         setEnded(null)
         setLost(false)
         setStarted({ id: job.id, number: number ?? 0 })
         onReload()
-      })
+      },
+      describe: (error) => {
+        if (playerRefusalChangesPage(error)) onReload()
+        if (error instanceof ApiError && error.reason === 'unresolved_write') setVersion((n) => n + 1)
+        return playerReasonText(error)
+      },
+    })
   }
+  useDoubtReload(action, onReload)
 
   const onRunFinished = (done: SendEnded) => {
+    over.current.add(done.job.id)
+    if (action.unknown) setConfirming(false)
     setEnded(done)
     setStarted(null)
     setVersion((n) => n + 1)
@@ -129,8 +135,8 @@ export function useSendToPlayer(summary: ClassSummary, onReload: () => void) {
     run,
     sending,
     busy,
-    // Something to show under the header: the confirmation, a run, how one ended, or a refusal.
-    active: confirming || run !== null || ended !== null || lost || action.error !== null,
+    // Something to show under the header: the confirmation, a run, how one ended, a refusal, or no answer.
+    active: confirming || run !== null || ended !== null || lost || action.error !== null || action.unknown || action.other,
     canSend: current !== null && !busy && !action.busy && run === null,
     press,
     onRunFinished,

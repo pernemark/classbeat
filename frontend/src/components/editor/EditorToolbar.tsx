@@ -1,6 +1,7 @@
 import { Redo2, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import type { EditOp } from '../../api/classEdits'
+import { useTyped } from '../../hooks/editor/useTyped'
 import { useT } from '../../i18n/I18n'
 import { TextInput } from '../newclass/inputs'
 import { Button } from '../ui/button'
@@ -19,7 +20,8 @@ interface Props {
 /** Undo, redo, the class length and "Clear all edits". */
 export function EditorToolbar({ canUndo, canRedo, hasOverlay, totalSec, busy, onUndo, onRedo, onEdit }: Props) {
   const t = useT()
-  const [minutes, setMinutes] = useState(String(Math.round(totalSec / 60)))
+  const length = useTyped(String(Math.round(totalSec / 60)))
+  const minutes = length.text
   const wanted = Math.round(Number(minutes) * 60)
   const valid = minutes !== '' && Number.isFinite(wanted) && wanted >= 60 && wanted <= 4 * 3600 && wanted !== totalSec
   const [confirming, setConfirming] = useState(false)
@@ -43,11 +45,11 @@ export function EditorToolbar({ canUndo, canRedo, hasOverlay, totalSec, busy, on
           step={1}
           value={minutes}
           onChange={(event) => {
-            setMinutes(event.target.value)
+            length.type(event.target.value)
           }}
           className="w-28"
         />
-        <Button variant="secondary" disabled={!valid || busy} onClick={() => { onEdit({ op: 'duration', total_sec: wanted }) }}>
+        <Button variant="secondary" disabled={!valid || busy} onClick={() => { length.sent(); onEdit({ op: 'duration', total_sec: wanted }) }}>
           {t('editor.duration.set')}
         </Button>
       </div>

@@ -2,6 +2,7 @@ import { Ellipsis } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import type { ClassSummary, RevisionSummary } from '../../api/classes'
 import { PLAYER_PATH } from '../../api/player'
+import { Notice } from '../forms'
 import { useUseRevision } from '../../hooks/useUseRevision'
 import { useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
@@ -135,6 +136,7 @@ export function MorePanel({
           <SendToPlayerNotices flow={player} />
         </Suspense>
       ) : null}
+      {using.error !== null ? <Notice kind="error">{using.error}</Notice> : null}
       {section === null ? null : (
         <section data-testid="more-panel" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
           {section === 'beatOne' ? (

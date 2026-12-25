@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { SessionProvider } from '../../auth/SessionContext'
 import { CLASS_PATH } from '../../test/classFixtures'
-import { fakeApi, json } from '../../test/fakeApi'
+import { SIGNED_IN, fakeApi, json } from '../../test/fakeApi'
 import { useSpotifyPreview } from './useSpotifyPreview'
 
 // The hook's own guarantees, below the page: one correction write at a time, each on the draft the
@@ -41,8 +42,8 @@ beforeEach(() => {
 })
 
 async function ready(routes: Record<string, unknown>) {
-  const api = fakeApi({ [`GET ${A}/alignment`]: alignment('r1'), ...routes })
-  const hook = renderHook(() => useSpotifyPreview(CLASS_ID))
+  const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, [`GET ${A}/alignment`]: alignment('r1'), ...routes })
+  const hook = renderHook(() => useSpotifyPreview(CLASS_ID), { wrapper: SessionProvider })
   await waitFor(() => { expect(hook.result.current.load.status).toBe('ready') })
   return { api, hook }
 }
@@ -59,13 +60,13 @@ describe('correct', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(api.to('PUT', `${A}/corrections/1`)).toHaveLength(1) // the second call was refused, not queued
     await flushed(() => { answer(alignment('r1')) })
-    await waitFor(() => { expect(hook.result.current.saving).toBe(false) })
+    await waitFor(() => { expect(hook.result.current.correction.busy).toBe(false) })
   })
 
   it('names, in the next write, the draft the last answer named', async () => {
     const { api, hook } = await ready({ [`PUT ${A}/corrections/1`]: alignment('r2') })
     await flushed(() => { hook.result.current.correct(1, 100) })
-    await waitFor(() => { expect(hook.result.current.saving).toBe(false) })
+    await waitFor(() => { expect(hook.result.current.correction.busy).toBe(false) })
     await flushed(() => { hook.result.current.correct(1, 200) })
     await waitFor(() => { expect(api.to('PUT', `${A}/corrections/1`)).toHaveLength(2) })
     expect(api.to('PUT', `${A}/corrections/1`).map((c) => (c.body as { revision_id: string }).revision_id)).toEqual(['r1', 'r2'])
@@ -76,7 +77,7 @@ describe('correct', () => {
     hooks.throwOnWrite = true
     await flushed(() => { hook.result.current.correct(1, 100) })
     await waitFor(() => { expect(hook.result.current.correctionFailure).toEqual({ reason: 'unknown', status: 0, retryAfterS: null }) })
-    expect(hook.result.current.saving).toBe(false)
+    expect(hook.result.current.correction.busy).toBe(false)
     hooks.throwOnWrite = false
     await flushed(() => { hook.result.current.correct(1, 100) })
     await waitFor(() => { expect(hook.result.current.correctionFailure).toBeNull() })
@@ -85,8 +86,8 @@ describe('correct', () => {
 
 describe('load', () => {
   it('reads nothing of a player until Play, and has no view before the preview is ready', async () => {
-    const api = fakeApi({ [`GET ${A}/alignment`]: () => json({ detail: { reason: 'no_draft' } }, 409) })
-    const hook = renderHook(() => useSpotifyPreview(CLASS_ID))
+    const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, [`GET ${A}/alignment`]: () => json({ detail: { reason: 'no_draft' } }, 409) })
+    const hook = renderHook(() => useSpotifyPreview(CLASS_ID), { wrapper: SessionProvider })
     await waitFor(() => { expect(hook.result.current.load.status).toBe('none') })
     expect(hook.result.current.view).toBeNull()
     expect(api.to('GET', `${A}/state`)).toHaveLength(0)

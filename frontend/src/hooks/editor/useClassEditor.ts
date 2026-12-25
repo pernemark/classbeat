@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { refusalReason, isStale, pickStep, postEdit, type EditOp } from '../../api/classEdits'
+import { refusalReason, isStale, type EditOp } from '../../api/classEdits'
+import { sendEdit, sendStep } from '../../api/classEditWrites'
+import type { Listener } from '../../api/deadline'
 import { pieceLabels } from '../../lib/editor/clips'
 import { pendingOf, stillApplies, type PendingEdit } from '../../lib/editor/pendingEdit'
+import { useWrite } from '../useWrite'
 import { loadEditor, type EditorData, type EditorLoad } from './loadEditor'
 
 /** `round` counts the reads: a state of round n is the answer to the n-th read. */
@@ -13,6 +16,8 @@ type Held =
   | { kind: 'stale'; pending: PendingEdit | null; afterRound: number }
   | { kind: 'refused'; reason: string }
   | { kind: 'failed' }
+  /** No answer to a change made on draft `base`; `unread`: the class could not be read either. */
+  | { kind: 'unknown'; pending: PendingEdit | null; base: string; afterRound: number; unread: boolean }
 
 export type Outcome =
   | null
@@ -21,6 +26,12 @@ export type Outcome =
   /** The server refused the edit by a reason code: nothing changed. */
   | { kind: 'refused'; reason: string }
   | { kind: 'failed' }
+  /**
+   * No answer: the class was read to find out. `not`: it is as it was, and the edit, when there is one, can be
+   * applied again (at most one of the two is ever carried out). `moved`: it is another draft now, and only the
+   * instructor can tell whose change that was, so the edit is not offered again.
+   */
+  | { kind: 'unknown'; seen: 'checking' | 'not' | 'moved' | 'unread'; pending: PendingEdit | null }
 
 export interface ClassEditor {
   state: EditorState
@@ -33,23 +44,29 @@ export interface ClassEditor {
   reapply: () => void
   dismiss: () => void
   reload: () => void
+  /** Reads the class again after a change with no answer; a read that fails keeps what the page shows. */
+  lookAgain: () => void
 }
 
 /**
  * The editor's state and its edits. Every edit sends the draft it was made on as `base_revision_id`
  * and every undo or redo the current draft as `expected_current_id`; on a 409 `stale_revision`
  * the page reloads, keeps the unsent edit and offers it again (only when it still means the same
- * block). The new content is never taken from an edit's answer: it is read again.
+ * block). The new content is never taken from an edit's answer: it is read again. With no answer the
+ * page reads the class too, and works again at once: the draft each change names keeps it from being made twice.
  */
 export function useClassEditor(classId: string): ClassEditor {
   const [state, setState] = useState<EditorState>({ status: 'loading' })
   const [round, setRound] = useState(0)
   const roundRef = useRef(0)
-  const [inFlight, setBusy] = useState(false)
+  const { send, busy: inFlight } = useWrite({ repeat: true })
   const loadedRound = useRef(0) // the read the page's data came from
   const [held, setOutcome] = useState<Held>(null)
   const current = useRef<EditorData | null>(null)
-  const working = useRef(false)
+  /** The read that finds out what became of a change: when it fails the page keeps what it shows, and what was typed. */
+  const gentle = useRef(0)
+  /** The last change with no answer, and the draft it was made on. */
+  const doubt = useRef<{ base: string; what: string } | null>(null)
 
   useEffect(() => {
     const abort = new AbortController()
@@ -61,7 +78,14 @@ export function useClassEditor(classId: string): ClassEditor {
         setState({ status: 'done', round, ...found })
       },
       () => {
-        if (!abort.signal.aborted) setState({ status: 'failed' })
+        if (abort.signal.aborted) return
+        if (gentle.current !== round || current.current === null) {
+          setState({ status: 'failed' })
+          return
+        }
+        loadedRound.current = round
+        setState((was) => (was.status === 'done' ? { ...was, round } : was))
+        setOutcome((was) => (was?.kind === 'unknown' ? { ...was, unread: true } : was))
       },
     )
     return () => {
@@ -74,51 +98,76 @@ export function useClassEditor(classId: string): ClassEditor {
     setRound(roundRef.current)
   }, [])
 
+  const lookAgain = useCallback(() => {
+    gentle.current = roundRef.current + 1
+    setOutcome((was) => (was?.kind === 'unknown' ? { ...was, afterRound: gentle.current, unread: false } : was))
+    reload()
+  }, [reload])
+
   const run = useCallback(
-    async (work: (data: EditorData) => Promise<void>, pending: PendingEdit | null) => {
+    (work: (data: EditorData, listener: Listener) => Promise<void>, what: string, pending: PendingEdit | null) => {
       const data = current.current
       // Nothing is sent from a page that is still reading the draft its last edit made: it would be a stale edit.
-      if (data === null || working.current || loadedRound.current < roundRef.current) return
-      working.current = true
-      setBusy(true)
-      setOutcome(null)
-      try {
-        await work(data)
-        reload()
-      } catch (error) {
-        const reason = refusalReason(error)
-        if (isStale(error)) setOutcome({ kind: 'stale', pending, afterRound: roundRef.current + 1 })
-        else if (reason !== null) setOutcome({ kind: 'refused', reason })
-        else setOutcome({ kind: 'failed' })
-        // A refusal that says the draft can no longer be edited, and a stale answer, need the new truth.
-        if (reason !== null && (isStale(error) || reason === 'music_changed' || reason === 'mix_not_applied' || reason === 'class_busy' || reason === 'hash_mismatch')) reload()
-      } finally {
-        working.current = false
-        setBusy(false)
+      if (data === null || loadedRound.current < roundRef.current) return
+      const base = data.revisionId
+      const unknown = () => {
+        doubt.current = { base, what }
+        setOutcome({ kind: 'unknown', pending, base, afterRound: roundRef.current + 1, unread: false })
+        lookAgain()
       }
+      void send(
+        (listener) => {
+          setOutcome(null)
+          return work(data, listener)
+        },
+        {
+          done: () => {
+            doubt.current = null
+            setOutcome(null)
+            reload()
+          },
+          unknown,
+          describe: (error) => {
+            const reason = refusalReason(error)
+            if (isStale(error)) {
+              // The same change sent before on this draft may be what moved the class: then it is not "not made".
+              if (doubt.current?.base === base && doubt.current.what === what) {
+                unknown()
+                return null
+              }
+              setOutcome({ kind: 'stale', pending, afterRound: roundRef.current + 1 })
+            } else if (reason !== null) setOutcome({ kind: 'refused', reason })
+            else setOutcome({ kind: 'failed' })
+            // A refusal that says the draft can no longer be edited, and a stale answer, need the new truth.
+            if (reason !== null && ['stale_revision', 'music_changed', 'mix_not_applied', 'class_busy', 'hash_mismatch'].includes(reason)) reload()
+            return null
+          },
+        },
+      )
     },
-    [reload],
+    [send, reload, lookAgain],
+  )
+
+  const edit = useCallback(
+    (op: EditOp, pending: PendingEdit | null) => {
+      run((d, listener) => sendEdit(classId, d.revisionId, op, listener), JSON.stringify(op), pending)
+    },
+    [classId, run],
   )
 
   const apply = useCallback(
     (op: EditOp) => {
       const data = current.current
-      if (data === null) return
-      const pending = pendingOf(op, data.blocks, pieceLabels(data.timeline))
-      void run(async (d) => {
-        await postEdit(classId, d.revisionId, op)
-      }, pending)
+      if (data !== null) edit(op, pendingOf(op, data.blocks, pieceLabels(data.timeline)))
     },
-    [classId, run],
+    [edit],
   )
 
   const step = useCallback(
     (which: 'undo' | 'redo') => {
       const picked = current.current?.overlay[which]
       if (picked === null || picked === undefined) return
-      void run(async (d) => {
-        await pickStep(classId, picked, d.revisionId)
-      }, null)
+      run((d, listener) => sendStep(classId, picked, d.revisionId, listener), picked.revisionId, null)
     },
     [classId, run],
   )
@@ -131,6 +180,12 @@ export function useClassEditor(classId: string): ClassEditor {
 
   // After the reload that follows a stale answer, the kept edit is checked against the new blocks.
   const outcome: Outcome = useMemo(() => {
+    if (held?.kind === 'unknown') {
+      const { pending } = held
+      if (held.unread) return { kind: 'unknown', seen: 'unread', pending }
+      if (state.status !== 'done' || state.round < held.afterRound) return { kind: 'unknown', seen: 'checking', pending }
+      return { kind: 'unknown', seen: state.kind === 'ready' && state.data.revisionId === held.base ? 'not' : 'moved', pending }
+    }
     if (held?.kind !== 'stale') return held
     const ready = state.status === 'done' && state.kind === 'ready' && state.round >= held.afterRound // the reload this answer asked for has come back
     const applies =
@@ -139,14 +194,9 @@ export function useClassEditor(classId: string): ClassEditor {
   }, [held, state])
 
   const reapply = useCallback(() => {
-    if (outcome?.kind !== 'stale' || outcome.pending === null || !outcome.applies) return
-    const op = outcome.pending.op
-    const data = current.current
-    if (data === null) return
-    void run(async (d) => {
-      await postEdit(classId, d.revisionId, op)
-    }, null)
-  }, [classId, outcome, run])
+    if (outcome?.kind === 'unknown' && outcome.seen === 'not' && outcome.pending !== null) edit(outcome.pending.op, outcome.pending)
+    else if (outcome?.kind === 'stale' && outcome.pending !== null && outcome.applies) edit(outcome.pending.op, null)
+  }, [edit, outcome])
 
   const dismiss = useCallback(() => {
     setOutcome(null)
@@ -154,5 +204,5 @@ export function useClassEditor(classId: string): ClassEditor {
 
   // Busy while an edit is in flight and until the page has read the draft it made.
   const busy = inFlight || (state.status === 'done' && state.round < round)
-  return { state, busy, outcome, apply, undo, redo, reapply, dismiss, reload }
+  return { state, busy, outcome, apply, undo, redo, reapply, dismiss, reload, lookAgain }
 }

@@ -41,10 +41,22 @@ export async function pass(ms: number) {
   })
 }
 
+/** The hashes being made: the engine makes one on a thread of its own, which no fake timer waits for. */
+const hashes = new Set<Promise<unknown>>()
+const digest = crypto.subtle.digest.bind(crypto.subtle)
+crypto.subtle.digest = (...args) => {
+  const made = digest(...args)
+  const over = () => hashes.delete(made)
+  hashes.add(made)
+  made.then(over, over)
+  return made
+}
+
 export async function settle() {
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 2 || hashes.size > 0; i++) {
     await act(async () => {
       await vi.dynamicImportSettled()
+      await Promise.allSettled(hashes)
     })
     await pass(10)
   }

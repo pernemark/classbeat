@@ -1,6 +1,8 @@
 import { Info, StickyNote } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { dismissRule, showRuleAgain, type RuleHit } from '../../api/classes'
+import type { RuleHit } from '../../api/classes'
+import { setRuleDismissed } from '../../api/classWrites'
+import { OutcomeUnknownError } from '../../api/deadline'
 import { useT } from '../../i18n/I18n'
 import { MAX_NOTES, RULE_COPY, valueText } from '../../lib/patternNotes'
 
@@ -34,18 +36,21 @@ export function PatternNotes({
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set())
   const [failure, setFailure] = useState('')
   const focusRule = useRef<string | null>(null)
+  const block = useRef<HTMLDetailsElement>(null)
+  /** Per rule, which press is the last: an older one's answer changes nothing. */
+  const sent = useRef(new Map<string, number>())
   const notes = hits.filter((hit) => Object.hasOwn(RULE_COPY, hit.rule)).slice(0, MAX_NOTES)
 
   if (notes.length === 0) return null
 
-  const flip = (rule: string, on: boolean) => {
+  const flip = (rule: string, on: boolean, focus = true) => {
     setHidden((before) => {
       const next = new Set(before)
       if (on) next.add(rule)
       else next.delete(rule)
       return next
     })
-    focusRule.current = rule
+    if (focus) focusRule.current = rule
   }
 
   const change = (rule: string, dismiss: boolean) => {
@@ -54,19 +59,40 @@ export function PatternNotes({
     setFailure('')
     flip(rule, dismiss)
     setPending((before) => new Set(before).add(rule))
-    const call = dismiss ? dismissRule(classId, rule) : showRuleAgain(classId, rule)
-    call
-      .catch(() => {
-        flip(rule, !dismiss)
-        setFailure(
-          dismiss
-            ? t('class.notes.dismissFailed')
-            : t('class.notes.showAgainFailed'),
-        )
-      })
-      .finally(() => {
+    const mine = (sent.current.get(rule) ?? 0) + 1
+    sent.current.set(rule, mine)
+    const latest = () => sent.current.get(rule) === mine
+    /** The note is as it was; its control takes the focus only from the one it replaces. */
+    const undo = (why: string) => {
+      flip(rule, !dismiss, block.current?.contains(document.activeElement) === true)
+      setFailure(why)
+      setPending((before) => without(before, rule))
+    }
+    const unknown = () => {
+      undo(t('class.notes.unknown', { button: t(dismiss ? 'class.notes.dismiss' : 'class.notes.showAgain') }))
+    }
+    let late = false
+    setRuleDismissed(classId, rule, dismiss, (isLate) => {
+      if (isLate && latest()) {
+        late = true
+        unknown()
+      }
+    }).then(
+      () => {
+        if (!latest()) return
+        if (late) {
+          flip(rule, dismiss, block.current?.contains(document.activeElement) === true)
+          setFailure('')
+        }
         setPending((before) => without(before, rule))
-      })
+      },
+      (error: unknown) => {
+        if (!latest()) return
+        // Sending it twice does no harm (`classes/dismissals.py`), so the control is there again.
+        if (error instanceof OutcomeUnknownError) unknown()
+        else undo(t(dismiss ? 'class.notes.dismissFailed' : 'class.notes.showAgainFailed'))
+      },
+    )
   }
 
   const remember = (rule: string) => (node: HTMLButtonElement | null) => {
@@ -79,7 +105,7 @@ export function PatternNotes({
   }
 
   return (
-    <details className="rounded-md border border-line bg-surface" data-testid="pattern-notes">
+    <details ref={block} className="rounded-md border border-line bg-surface" data-testid="pattern-notes">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-[0.9375rem] text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
         <StickyNote aria-hidden="true" size={16} />
         <span>

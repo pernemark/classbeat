@@ -194,9 +194,8 @@ export interface ReviseInput {
   mowl_connection_id: string
 }
 
-export async function createReviseJob(input: ReviseInput, idempotencyKey: string): Promise<Job> {
-  const body = { kind: 'revise_draft', input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createReviseJob(input: ReviseInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('revise_draft', input, idempotencyKey, listener)
 }
 
 /** What `POST /api/jobs` takes for `refit_draft` (ADR 0007 amendment "beat-one corrections"). */
@@ -206,9 +205,8 @@ export interface RefitInput {
   mowl_connection_id: string
 }
 
-export async function createRefitJob(input: RefitInput, idempotencyKey: string): Promise<Job> {
-  const body = { kind: 'refit_draft', input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createRefitJob(input: RefitInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('refit_draft', input, idempotencyKey, listener)
 }
 
 // The user's Spotify playlists as MOWL lists them (backend/src/classbeat/design/routes.py).

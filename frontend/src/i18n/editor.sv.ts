@@ -176,6 +176,9 @@ export const editorSv: Catalogue = {
   'editor.prov.missing': 'inte registrerat',
 
   'editor.outcome.failed': 'Ändringen gick inte att göra. Inget ändrades. Försök igen om en stund.',
+  'editor.unknown.not': 'Vi fick inget svar. När vi tittade nyss fanns din ändring inte i passet. Du kan göra den igen: den görs bara en gång.',
+  'editor.unknown.moved': 'Vi fick inget svar, men passet har ändrats sedan dess. Se efter om din ändring finns med innan du gör den igen.',
+  'editor.unknown.unread': 'Vi fick inget svar, och vi kunde inte titta heller, så din ändring kan ha gjorts. Det du har skrivit finns kvar. Kontrollera din internetanslutning och tryck sedan på {check}.',
   'editor.stale.reloaded': 'Passet ändrades någon annanstans, till exempel i en annan flik. Det har laddats om.',
   'editor.stale.kept': 'Din senaste ändring gjordes inte. Den passar fortfarande, så du kan göra den nu.',
   'editor.stale.moved': 'Din senaste ändring gjordes inte, och blocket den gällde har ändrats. Gör om den om du fortfarande vill ha den.',

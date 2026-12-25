@@ -1,4 +1,5 @@
-import { ApiError, post } from './client'
+import { ApiError, listening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { object, text } from './decode'
 import { errorMessage } from './messages'
 import { planRefusalText } from './planMessages'
@@ -20,25 +21,20 @@ export async function duplicateClass(
   revisionId: string,
   contentHash: string,
   title: string,
-  /** Made once per dialog: a retried request makes no second class and takes no second credit. */
+  /** Kept until a copy is known to be made: a retried request makes no second class and takes no second credit. */
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Duplicated> {
-  const body = object(
-    await post(
-      `/api/classes/${encodeURIComponent(classId)}/duplicate`,
-      {
-        revision_id: revisionId,
-        content_hash: contentHash,
-        title,
-      },
-      { 'Idempotency-Key': idempotencyKey },
-    ),
-    'duplicated',
-  )
-  return {
-    classId: text(body, 'class_id'),
-    revisionId: text(body, 'revision_id'),
-  }
+  const answer = await listening('POST', `/api/classes/${encodeURIComponent(classId)}/duplicate`, listener, {
+    body: { revision_id: revisionId, content_hash: contentHash, title },
+    headers: { 'Idempotency-Key': idempotencyKey },
+    // A 500 the route gives by name: the stored version cannot be read, and nothing was made.
+    refusals: ['internal'],
+  })
+  return readAnswer(answer, (value) => {
+    const body = object(value, 'duplicated')
+    return { classId: text(body, 'class_id'), revisionId: text(body, 'revision_id') }
+  })
 }
 
 /** The name the dialog proposes: the title with " (copy)" (in the active language), cut to the server's limit. */
