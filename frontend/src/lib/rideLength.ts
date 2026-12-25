@@ -4,6 +4,7 @@ import type { Clause } from './rideClause'
 import { groupsIn, isRepeated } from './rideGroup'
 import { kindOf } from './rideKnown'
 import { WHEN, WISH } from './rideNeutral'
+import type { Mention } from './ridePlaces'
 import { MAX_LENGTH, spans, type Span } from './rideSpan'
 import { numberAt } from './rideTokens'
 import * as w from './rideWords'
@@ -74,15 +75,20 @@ function isRival({ words }: Clause): boolean {
 
 const bounded = (minutes: number) => Math.min(Math.round(minutes), MAX_LENGTH)
 
+/** Where a length stands. */
+function mention({ words, at }: Clause, { start, end }: Span): Mention {
+  return { at: [at[start]![0], at[end - 1]![1]], number: numberAt(words, start) === null ? null : at[start]!, close: true }
+}
+
 /**
- * The class's length, within the backend's bounds: the one a sound clause ties to the class, or the
- * only length in the whole text when its clause is sound and names no part. Else null, and the
- * sketch assumes. Under `MIN_LENGTH` is a part's length.
+ * The class's length, within the backend's bounds, and where it stands: the one a sound clause ties to
+ * the class, or the only length in the whole text when its clause is sound and names no part. Else null,
+ * and the sketch assumes. Under `MIN_LENGTH` is a part's length, and a range is no length.
  */
-export function readLength(clauses: Clause[]): number | null {
-  const tied = new Set<number>()
+export function readLength(clauses: Clause[]): { minutes: number; mentions: Mention[] } | null {
+  const tied = new Map<number, Mention[]>()
   let count = 0
-  let lone: number | null = null
+  let lone: { minutes: number; mentions: Mention[] } | null = null
   for (const clause of clauses) {
     const parts = hasParts(clause) // once: a clause may hold many lengths
     const groups = new Set(groupsIn(clause.words)) // "3 blokke af 20 minutter"
@@ -92,13 +98,14 @@ export function readLength(clauses: Clause[]): number | null {
       if (!clause.sound || (!clause.plain && span.minutes < MIN_UNPLAIN)) {
         tied.clear()
         lone = null
-      } else if (span.minutes >= MIN_LENGTH && !groups.has(span.start) && !isPart(clause.words, span)) {
-        if (isTheClass(clause.words, span)) tied.add(bounded(span.minutes))
-        else if (!parts) lone = bounded(span.minutes)
+      } else if (!span.range && span.minutes >= MIN_LENGTH && !groups.has(span.start) && !isPart(clause.words, span)) {
+        const minutes = bounded(span.minutes)
+        if (isTheClass(clause.words, span)) tied.set(minutes, [...(tied.get(minutes) ?? []), mention(clause, span)])
+        else if (!parts) lone = { minutes, mentions: [mention(clause, span)] }
       }
     }
   }
   const [only] = tied
-  if (tied.size > 0) return tied.size === 1 ? (only ?? null) : null
+  if (tied.size > 0) return tied.size === 1 && only ? { minutes: only[0], mentions: only[1] } : null
   return count === 1 && !clauses.some(isRival) ? lone : null
 }

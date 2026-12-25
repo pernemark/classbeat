@@ -34,6 +34,8 @@ export function useWordsEdit(words: string, box: RefObject<HTMLTextAreaElement |
   }
   return {
     written,
+    /** A choice made outside the words ("No music"): focus is put back as after an edit. */
+    chose: wrote,
     /** Whether the words could be changed so that the field reads as `value`. */
     correct(field: Field, value: Value): void {
       const next = correctWords(words, field, value, locale as CorrectLocale)

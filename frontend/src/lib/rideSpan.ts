@@ -13,6 +13,8 @@ export interface Span {
   minutes: number
   start: number
   end: number
+  /** "30 to 45": which of the two is meant is not said, so it is no length. */
+  range?: true
 }
 
 /**
@@ -75,7 +77,7 @@ export function spanAt(list: string[], i: number): Span | null {
   return null
 }
 
-/** Every length written in the clause, a range counting as its lower end. */
+/** Every length written in the clause; a range is marked as one. */
 export function spans(list: string[]): Span[] {
   const out: Span[] = []
   for (let i = 0; i < list.length; i += 1) {
@@ -84,7 +86,7 @@ export function spans(list: string[]): Span[] {
     const link = list[i - 1] ?? ''
     const low = numberAt(list, i - 2)
     const range = low !== null && low < span.minutes && (link === RANGE || link === 'to' || link === 'till' || link === 'til')
-    out.push(range ? { minutes: low, start: i - 2, end: span.end } : span)
+    out.push(range ? { minutes: low, start: i - 2, end: span.end, range: true } : span)
     i = span.end - 1
   }
   return out

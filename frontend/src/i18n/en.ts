@@ -969,7 +969,6 @@ export const en = {
   'start.read.build': 'builds up',
   'start.read.steady': 'steady',
   'start.read.musicNamed': 'your music',
-  'start.read.musicNone': 'no music',
   'start.music.ask': 'Which music?',
   'start.music.short': 'Music?',
   'start.music.saidNone': 'You wrote no music. Choose it here too:',

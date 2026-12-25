@@ -7,22 +7,24 @@ import * as w from './rideWords'
 
 const isUnit = (token: string) => token === 'm' || w.MINUTE_UNITS.has(token) || w.SECOND_UNITS.has(token) || w.HOUR_UNITS.has(token)
 
-/** The count a number at `i` says; a range is its lower end, a zone is none. */
+/** The count a number at `i` says; a range says no one number, and a zone is none. */
 function countAt(list: string[], i: number): number | null {
   const number = numberAt(list, i)
   const link = list[i - 1] ?? ''
   if (number === null || link === 'zone' || link === 'zon') return null
-  const low = link === RANGE || link === 'to' || link === 'till' || link === 'til' ? numberAt(list, i - 2) : null
-  return low ?? number
+  const range = link === RANGE || link === 'to' || link === 'till' || link === 'til'
+  return range && numberAt(list, i - 2) !== null ? null : number
 }
 
 /** A count, and whether a number says it ("a climb" is one, but only a word). */
 export interface Counted {
   n: number | 'some'
   numbered: boolean
+  /** The word that says it, when a number does. */
+  by?: number
 }
 
-const numbered = (n: number | null): Counted | null => (n === null ? null : { n, numbered: true })
+const numbered = (n: number | null, by: number): Counted | null => (n === null ? null : { n, numbered: true, by })
 
 /** How far after a part the class it describes may stand: "a hill and sprint repeats session". */
 const PHRASE = 4
@@ -61,7 +63,7 @@ function countBefore(list: string[], i: number): Counted | null {
   // "3 x 4 sprints", "3 times 4 sprints"
   if (numberAt(list, j) !== null && (isTimes(list[j - 1]) || list[j - 1] === 'times')) return { n: 'some', numbered: true }
   const n = article ? (duration ? null : 1) : countAt(list, j)
-  return n !== null && countsParts(list, i, n) ? { n, numbered: !article } : null
+  return n !== null && countsParts(list, i, n) ? { n, numbered: !article, by: j } : null
 }
 
 /** "sprints: 8", "sprints x 8". */
@@ -69,7 +71,7 @@ function countAfter(list: string[], i: number): Counted | null {
   const link = list[i + 1]
   if (!isTimes(link) && link !== COLON) return null
   const after = list[i + 3]
-  return after === undefined || isTimes(after) ? numbered(numberAt(list, i + 2)) : null
+  return after === undefined || isTimes(after) ? numbered(numberAt(list, i + 2), i + 2) : null
 }
 
 /** What the clause counts at each part: its number, or "some" for a number inside a group. */

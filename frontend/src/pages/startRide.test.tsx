@@ -71,10 +71,59 @@ describe.each([
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     expect(await box()).toHaveValue('two climbs, hard')
     fireEvent.click(within(ask()!).getByRole('button', { name: 'Rock' }))
-    expect(await box()).toHaveValue('two climbs, hard, rock music')
+    expect(await box()).toHaveValue('two climbs, hard. Make it rock music.')
     await waitFor(() => {
       expect(ask()).toBeNull()
     })
+  })
+
+  it('draws the shape dashed, a rough one', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await type('3 climbs')
+    await screen.findByText('A rough shape')
+    const outline = screen.getByTestId('start-ride').querySelectorAll('.ride-outline')
+    expect(outline.length).toBeGreaterThan(0)
+    for (const path of outline) expect(path).toHaveAttribute('stroke-dasharray')
+  })
+
+  it('has its live region there, empty, before it has anything to say, and Undo outside it', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await box()
+    const said = screen.getByTestId('words-said')
+    expect(said).toHaveAttribute('role', 'status')
+    expect(said).toHaveTextContent('')
+    await type('two climbs')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change 2 climbs' }))
+    fireEvent.click(screen.getByRole('button', { name: '3 climbs' }))
+    expect(screen.getByTestId('words-said')).toBe(said)
+    expect(said).toHaveTextContent('Your words are changed.')
+    expect(said).not.toContainElement(screen.getByRole('button', { name: 'Undo' }))
+  })
+
+  it('never lists "no music" as read, for a ride or a run', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    for (const words of ['45 min ride, no music', '45 min run, no music']) {
+      await type(words)
+      await screen.findByText('A rough shape')
+      await waitFor(() => {
+        expect(read().getByRole('button', { name: 'Change 45 min' })).toBeInTheDocument()
+      })
+      expect(read().queryByRole('button', { name: /no music/i })).toBeNull()
+    }
+  })
+
+  it('keeps the focus on the page after "No music"', async () => {
+    fakeApi(routes(composer))
+    renderAt('/classes/new')
+    await type('3 climbs')
+    await screen.findByText('A rough shape')
+    const choice = within(ask()!).getByRole('button', { name: 'No music' })
+    choice.focus()
+    fireEvent.click(choice)
+    expect(screen.getByTestId('read-words')).toContainElement(document.activeElement as HTMLElement)
   })
 
   it('takes "No music" as the screen\'s own choice, never as words', async () => {

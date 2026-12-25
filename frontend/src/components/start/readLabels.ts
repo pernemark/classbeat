@@ -31,7 +31,7 @@ export function readLabel(t: TFunction, { field, value }: Listed): string {
     case 'sport':
       return t('newclass.sport.running')
     default:
-      return t(value === 'none' ? 'start.read.musicNone' : 'start.read.musicNamed')
+      return t('start.read.musicNamed')
   }
 }
 
@@ -58,6 +58,7 @@ export function choices(t: TFunction, item: Listed, assumed: boolean, maxMinutes
   }
   if (field === 'effort') return ['easy', 'moderate', 'hard'].filter((next) => assumed || next !== value).map(as)
   if (field === 'sport') return [{ value: 'cycling', label: t('newclass.sport.cycling') }]
-  // "No music" read from the words: the music question below holds the choice.
+  // another kind of music is one tap; "No music" is the screen's own choice (the music question)
+  if (field === 'music') return (['house', 'pop', 'rock'] as const).map((genre) => ({ value: genre, label: t(`start.music.${genre}`) }))
   return [remove]
 }

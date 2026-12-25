@@ -121,10 +121,15 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
       },
     )
   }
-  // "Surprise me" starts at once, as if the words had been typed: they are shown in the box and sent as they are.
+  // "Surprise me" starts at once, as if the words had been typed: they are sent as they are, and shown in
+  // the box unless the instructor has words of their own there, which are never written over (#1662).
+  const ours = useRef('')
   const surprise = () => {
     const words = pickSurprise(locale, allowed?.maxMinutes ?? null, sport)
-    setRequest(words)
+    if (request.trim() === '' || request === ours.current) {
+      ours.current = words
+      setRequest(words)
+    }
     start(words)
   }
   // While the instructor types, the select follows the words; a sport picked by hand stays (#1544).

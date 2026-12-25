@@ -2045,7 +2045,6 @@ const da: Catalogue = {
   'start.read.build': 'stigende',
   'start.read.steady': 'jævnt',
   'start.read.musicNamed': 'din musik',
-  'start.read.musicNone': 'ingen musik',
   'start.music.ask': 'Hvilken musik?',
   'start.music.short': 'Musik?',
   'start.music.saidNone': 'Du skrev ingen musik. Vælg det også her:',

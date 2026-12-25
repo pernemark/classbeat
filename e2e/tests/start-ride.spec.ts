@@ -173,7 +173,7 @@ test("a tap changes the words, the browser's own undo takes it back, and only th
   await page.keyboard.press('ControlOrMeta+z')
   await expect(box(page)).toHaveValue('30 minutes, two climbs, hard')
   await page.getByTestId('music-ask').getByRole('button', { name: 'Rock' }).click()
-  await expect(box(page)).toHaveValue('30 minutes, two climbs, hard, rock music')
+  await expect(box(page)).toHaveValue('30 minutes, two climbs, hard. Make it rock music.')
   await expect(page.getByTestId('music-ask')).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(box(page)).toHaveValue('30 minutes, two climbs, hard')

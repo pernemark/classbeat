@@ -420,6 +420,18 @@ describe('Surprise me', () => {
     expect(body.input.music_sources).toEqual([{ kind: 'spotify_playlist', id: IDS[0] }])
   })
 
+  it('never writes over words of the instructor\'s own', async () => {
+    const api = fakeApi(routes({ 'POST /api/jobs': () => reason(409, 'class_busy') }))
+    renderAt('/classes/new')
+    const area = await prompt()
+    fireEvent.change(area, { target: { value: 'my own class, three climbs' } })
+    fireEvent.click(screen.getByRole('button', { name: /Surprise me/ }))
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(area).toHaveValue('my own class, three climbs')
+  })
+
   it('stays within the plan length', async () => {
     const short = { ...PLAN_FREE, limits: { ...PLAN_FREE.limits, max_class_minutes: 30 } }
     const api = fakeApi(routes({ 'GET /api/account/plan': short }))

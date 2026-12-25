@@ -117,20 +117,18 @@ export function ReadWords({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
           ) : null}
         </div>
       )}
-      {edit.undo !== null ? (
-        <p className="m-0 flex flex-wrap items-center gap-2 text-[0.875rem] text-muted" role="status">
-          {t('start.read.changed')}
+      {/* The live region stands empty from the start, so that what it is given is read; Undo is beside it. */}
+      <div className={edit.undo === null && !edit.failed ? 'contents' : 'flex flex-wrap items-center gap-2'}>
+        <p className="m-0 text-[0.875rem] text-muted empty:sr-only" role="status" data-testid="words-said">
+          {edit.undo !== null ? t('start.read.changed') : edit.failed ? t('start.read.failed') : ''}
+        </p>
+        {edit.undo !== null ? (
           <button type="button" onClick={edit.undo} className={`${CHOSEN} gap-1.5`}>
             <Undo2 aria-hidden="true" size={14} />
             {t('start.read.undo')}
           </button>
-        </p>
-      ) : null}
-      {edit.failed ? (
-        <p className="m-0 text-[0.875rem] text-text" role="status">
-          {t('start.read.failed')}
-        </p>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   )
 }

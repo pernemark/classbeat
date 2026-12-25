@@ -2058,7 +2058,6 @@ const sv: Catalogue = {
   'start.read.build': 'stegrande',
   'start.read.steady': 'jämnt',
   'start.read.musicNamed': 'din musik',
-  'start.read.musicNone': 'ingen musik',
   'start.music.ask': 'Vilken musik?',
   'start.music.short': 'Musik?',
   'start.music.saidNone': 'Du skrev ingen musik. Välj det även här:',
