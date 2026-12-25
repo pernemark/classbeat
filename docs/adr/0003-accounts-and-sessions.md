@@ -1424,8 +1424,12 @@ second case the newer cookie could be the one another tab had just been given fo
 | Sign-out, sign-out everywhere, ending this session from the list, deleting the account | cleared, after the commit |
 | Sign-in (password, passkey, provider) | set to the new session |
 | Rotation (re-authentication, turning on TOTP, MFA verification, step-up) | set to the new session |
-| Any request whose session is unknown, expired, idle, revoked, replaced or of a disabled user, also when it ended while the request ran | **left alone** |
+| Any request whose session is unknown, expired, idle, revoked, replaced or of a disabled user, also when it ended while the request ran; a sign-out is the exception below | **left alone** |
 
+- **The exception: a sign-out whose session was replaced while it ran.** If a rotation takes the user
+  row lock first, `revoke_session` finds no row and returns `False`, but `logout` clears the cookie all
+  the same: the session was valid when it was read, and the user asked for this browser to be signed
+  out. The replacement row lives on (#1695).
 - **Nothing is weakened.** The server decides on the row, never on the presence of the cookie. A
   refused session's row is deleted as before, so it does not come back when a user is enabled again or
   a limit is raised. The dead cookie is a random value that matches nothing.
@@ -1447,13 +1451,16 @@ second case the newer cookie could be the one another tab had just been given fo
 
 - *A sign-out's own answer.* It clears the cookie, so arriving after a newer sign-in it would remove
   that one's. One page guards against it: a sign-in drops the open sign-out
-  (`frontend/src/api/sessionWrites.ts`), and a provider sign-in leaves the page. It takes a second tab that signs in while the first tab's
-  sign-out has been carried out but not answered. The user is then signed out shortly after asking for
-  it, and the new session is in the device list until it expires. Accepted: the alternative is a
-  sign-out that leaves its cookie in the browser.
+  (`frontend/src/api/sessionWrites.ts`), and a provider sign-in leaves the page. It takes a second tab
+  that signs in while the first tab's sign-out has been carried out but not answered. The user is then
+  signed out shortly after asking for it, and the new session is in the device list until it expires.
+  Accepted: the alternative is a sign-out that leaves its cookie in the browser.
 - *A late answer that sets a cookie.* A rotation or a sign-in answered after a newer sign-in puts its
   own, valid session back in the browser. It is that browser's own earlier sign-in, and only another
-  tab can cause it for a sign-in (same file); no page guards a rotation. Not changed here.
+  tab can cause it for a sign-in (same file); no page guards a rotation. The same happens after a
+  sign-out: a rotation commits, its answer is late, and the user signs out with the old cookie and gets
+  204. One session row, the replacement, stays alive, and the late answer signs the browser in again.
+  Not changed here: #1695.
 
 **Alternatives.**
 

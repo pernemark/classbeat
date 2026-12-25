@@ -295,6 +295,7 @@ async def test_deleting_my_own_other_session_works(env: Env) -> None:
         f"/api/auth/sessions/{spare.id}", headers=unsafe_headers(mine.token, csrf)
     )
     assert response.status_code == 204
+    assert set_cookies(response) == []  # ending another device leaves this browser signed in
     assert await env.scalar("SELECT count(*) FROM sessions") == 1
 
 
