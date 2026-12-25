@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import type { InterpretationItem } from '../../api/interpretationItems'
 import { classStatus } from '../../lib/classCards'
@@ -64,6 +64,9 @@ export function ClassHeader({
   const t = useT()
   const status = classStatus(summary)
   const narrow = useNarrow()
+  const [duplicating, setDuplicating] = useState(false)
+  const duplicateButton = useRef<HTMLButtonElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
   // On a phone the chip is not said a second time under it: not saved yet, or saved and up to date.
   const saidByChip = narrow && summary.openJob === null && !flow.detached && (!flow.hasSaved || flow.upToDate)
   const actions = (
@@ -80,23 +83,30 @@ export function ClassHeader({
           {t('class.page.changeSongs')}
         </Button>
       ) : null}
-      {early === null && !narrow ? (
-        <DuplicateClass
-          classId={summary.id}
-          title={summary.title}
-          revisionId={viewingId}
-          versionNumber={versionNumber}
-        />
+      {early === null && !narrow && viewingId !== null ? (
+        <Button
+          ref={duplicateButton}
+          variant="secondary"
+          aria-label={t('class.duplicate.trigger', { label: t('class.duplicate.label'), title: summary.title })}
+          onClick={() => {
+            setDuplicating(true)
+          }}
+        >
+          {t('class.duplicate.label')}
+        </Button>
       ) : null}
       <ClassHeaderMenu
-        summary={summary}
         player={player}
         folded={narrow}
         early={early !== null}
         viewingId={viewingId}
-        versionNumber={versionNumber}
         canChangeSongs={canChangeSongs}
         deleting={deleting}
+        duplicating={duplicating}
+        onDuplicate={() => {
+          setDuplicating(true)
+        }}
+        triggerRef={menuButton}
         onGoTo={onGoTo}
         onDelete={onDelete}
       />
@@ -125,6 +135,20 @@ export function ClassHeader({
         ) : null}
         {actions}
       </div>
+      {/* One dialog for both ways in, outside what a change of width swaps: it stays open and keeps the typed name. */}
+      {duplicating ? (
+        <DuplicateClass
+          classId={summary.id}
+          title={summary.title}
+          revisionId={viewingId}
+          versionNumber={versionNumber}
+          onClosed={() => {
+            setDuplicating(false)
+            // The button that opened it, or the menu's where the window is narrow by now.
+            ;(duplicateButton.current ?? menuButton.current)?.focus()
+          }}
+        />
+      ) : null}
       {early !== null ? null : (
         <>
           {saidByChip ? null : <SaveStatus flow={flow} />}

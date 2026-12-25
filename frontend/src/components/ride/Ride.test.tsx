@@ -98,6 +98,13 @@ describe('the place on the ride', () => {
     expect(light().closest('[aria-live], [role="status"]')).toBeNull()
   })
 
+  it('puts no `style` attribute in the chart', () => {
+    render(<Page />)
+    press('Climb')
+    expect(screen.getByTestId('ride-head')).toHaveAttribute('x', '25%')
+    expect(screen.getByTestId('profile').querySelectorAll('[style]')).toHaveLength(0)
+  })
+
   it('is one slider with the whole text of the place', () => {
     render(<Page />)
     expect(screen.getAllByRole('slider')).toHaveLength(1)
@@ -213,7 +220,7 @@ describe('Rehearse', () => {
     render(<Page />)
     press('Rehearse')
     await pass(30_000)
-    expect(Number((screen.getByTestId('ride-head').style.left).replace('%', ''))).toBeCloseTo(50, 0)
+    expect(Number.parseFloat(screen.getByTestId('ride-head').getAttribute('x') ?? '')).toBeCloseTo(50, 0)
     press('Pause')
     await pass(10_000)
     expect(light()).toHaveTextContent('Climb')
@@ -268,7 +275,7 @@ describe('Rehearse', () => {
     expect(light()).toHaveTextContent('Warm up')
     await pass(200)
     expect(light()).toHaveTextContent('Climb')
-    expect(screen.getByTestId('ride-head').style.left).toBe('25%')
+    expect(screen.getByTestId('ride-head')).toHaveAttribute('x', '25%')
     await pass(STEP_MS * 2)
     expect(screen.getByRole('button', { name: 'Rehearse' })).toBeInTheDocument()
   })

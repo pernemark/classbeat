@@ -16,7 +16,7 @@ const flow = (over: Partial<Record<string, unknown>> = {}) =>
 
 function menu(over: Partial<Parameters<typeof ClassHeaderMenu>[0]> = {}) {
   const props = {
-    summary, player: flow(), folded: true, early: false, viewingId: 'r1', versionNumber: 1,
+    player: flow(), folded: true, early: false, viewingId: 'r1', duplicating: false, onDuplicate: vi.fn(), triggerRef: null,
     canChangeSongs: true, deleting: false, onGoTo: vi.fn(), onDelete: vi.fn(), ...over,
   }
   render(
@@ -56,16 +56,10 @@ describe("the class header's menu", () => {
     expect(screen.getAllByRole('menuitem')[0]).toHaveAttribute('href')
   })
 
-  it('opens the duplicate dialog and gives the focus back to the menu button', async () => {
-    menu()
+  it('asks the header for the duplicate dialog', () => {
+    const { onDuplicate } = menu()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }))
-    expect(screen.getByRole('dialog', { name: 'Duplicate this class' })).toBeInTheDocument()
-    await act(async () => {
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
-      await new Promise((done) => setTimeout(done, 10))
-    })
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: 'More actions' })).toHaveFocus()
+    expect(onDuplicate).toHaveBeenCalled()
   })
 })
 
@@ -79,7 +73,7 @@ function Sends({ composer }: { composer: boolean }) {
       {composer ? (
         <MoreMenu summary={{ ...summary, beatOne: { available: false }, swedebeatOn: false } as unknown as ClassSummary} player={player} current deleting={false} onPick={none} onDelete={none} />
       ) : (
-        <ClassHeaderMenu summary={summary} player={player} folded early={false} viewingId="r1" versionNumber={1} canChangeSongs deleting={false} onGoTo={none} onDelete={none} />
+        <ClassHeaderMenu player={player} folded early={false} viewingId="r1" canChangeSongs deleting={false} duplicating={false} onDuplicate={none} triggerRef={null} onGoTo={none} onDelete={none} />
       )}
       <SendToPlayerNotices flow={player} />
     </RouterProvider>

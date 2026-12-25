@@ -94,14 +94,12 @@ export function RideSeek({ title }: { title: string }) {
           take(Number(event.target.value))
         }}
       />
-      <span
-        aria-hidden="true"
-        data-testid="ride-head"
-        className="ride-head pointer-events-none absolute top-0 bottom-7 w-[3px] -translate-x-1/2 bg-ride-ink"
-        style={{ left: percent }}
-      >
-        <span className="absolute -bottom-2.5 left-1/2 size-5 -translate-x-1/2 rounded-full border-2 border-ride-ground bg-ride-ink" />
-      </span>
+      {/* Drawn with attributes, not `style`: the chart carries none (ADR 0030 and the CSP). It ends on
+          the time axis, above the minute labels. */}
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%-1.75rem)] w-full overflow-visible">
+        <rect data-testid="ride-head" x={percent} width="3" height="100%" transform="translate(-1.5 0)" className="ride-head fill-ride-ink" />
+        <circle cx={percent} cy="100%" r="9" strokeWidth="2" className="fill-ride-ink stroke-ride-ground" />
+      </svg>
     </div>
   )
 }
