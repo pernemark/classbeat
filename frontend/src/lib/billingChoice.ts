@@ -60,10 +60,15 @@ export function doneKey(kind: ChoiceKind): CatalogueKey {
   return kind === 'resume' ? 'plan.done.resume' : 'plan.done.scheduled'
 }
 
-/** Whether the plan is already what the choice asked for: what a lost answer would have said. */
-export function carriedOut(billing: Billing, choice: Choice): boolean {
+/**
+ * Whether the plan is what the choice asked for: what a lost answer would have said. `before` is the
+ * subscription it was sent over. A buy over an active one takes it to another provider (Paddle sees none over
+ * a Dummy one, `billing/views.py`), so the same plan at the old provider is not what was bought.
+ */
+export function carriedOut(billing: Billing, choice: Choice, before: Subscription | null): boolean {
   const sub = billing.subscription
   if (sub === null || sub.status !== 'active') return false
+  if (choice.kind === 'buy' && before?.status === 'active' && before.provider === sub.provider) return false
   if (choice.kind === 'cancel') return sub.cancelAtEnd
   if (choice.kind === 'downgrade') return sub.nextPlan === choice.plan
   return sub.plan === choice.plan && (choice.kind !== 'resume' || !scheduled(sub))

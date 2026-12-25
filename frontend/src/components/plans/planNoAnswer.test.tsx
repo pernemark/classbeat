@@ -130,6 +130,19 @@ describe('a buy with no answer', () => {
     expect(sent(CHECKOUT)).toHaveLength(1)
   })
 
+  it('at Paddle over a test subscription of the same plan is not taken for done', async () => {
+    const over = billing(sub(), offer('instructor', 'Individual', 'buy', 2900))
+    const sent = await show(over, { [CHECKOUT]: lost })
+    await click('Buy Individual')
+    await click('Confirm')
+    expect(box()).toHaveTextContent('When we looked just now, your plan had not changed.')
+    expect(document.body).not.toHaveTextContent('Done.')
+    state = billing(sub({ provider: 'fake_paddle' }))
+    await click('Check again')
+    expect(screen.getByText('Done. Your plan is now Individual.')).toBeInTheDocument()
+    expect(sent(CHECKOUT)).toHaveLength(1)
+  })
+
   it('a late answer that leads to the payment page says nothing of a plan that changed', async () => {
     const answer = later()
     await show(NONE, { [CHECKOUT]: answer.handler })

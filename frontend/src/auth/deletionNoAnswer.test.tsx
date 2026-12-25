@@ -164,3 +164,30 @@ describe('when no answer can come any more', () => {
     expect(screen.queryByTestId('unknown-outcome')).toBeNull()
   })
 })
+
+it.each([['late', false], ['lost', true]])('an open notice (%s) is not shown to another user who signs in', async (_, isLost) => {
+  await show(isLost ? lost : later().handler, {
+    'POST /api/auth/logout': () => {
+      session = ANON
+      return {}
+    },
+    'POST /api/auth/login': () => {
+      session = { ...SIGNED_IN, user: { id: 'u2', email: 'bo@example.test', role: 'user' }, session: { ...SIGNED_IN.session, id: 's2' } }
+      return { id: 'u2', role: 'user' }
+    },
+  })
+  await remove()
+  if (!isLost) await pass(ANSWER_TIMEOUT_MS)
+  await settle()
+  expect(box()).toHaveTextContent('account')
+  fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).at(-1) as HTMLElement)
+  await settle()
+  fireEvent.click(screen.getAllByRole('link', { name: 'Sign in' })[0] as HTMLElement)
+  await settle()
+  expect(box()).toHaveTextContent('still there')
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'bo@example.test' } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a password' } })
+  await press('Sign in')
+  expect(screen.getByRole('button', { name: 'bo@example.test' })).toBeInTheDocument()
+  expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+})

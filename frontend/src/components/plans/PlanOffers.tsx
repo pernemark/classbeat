@@ -111,7 +111,7 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
       },
       {
         about: of,
-        went: (seen) => carriedOut(seen, chosen),
+        went: (seen) => carriedOut(seen, chosen, sub),
         done: (answer) => {
           attempt.current = null
           if (answer !== null && (chosen.kind === 'buy' || chosen.kind === 'upgrade')) {

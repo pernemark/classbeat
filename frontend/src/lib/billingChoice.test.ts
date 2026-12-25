@@ -67,17 +67,25 @@ describe('billingChoice', () => {
 
   it('knows a change that was carried out', () => {
     const now = (subscription: Subscription | null): Billing => ({ subscription, offers: [], checkoutUrl: null })
-    expect(carriedOut(now(null), { kind: 'buy', plan: 'instructor' })).toBe(false)
-    expect(carriedOut(now(sub()), { kind: 'buy', plan: 'instructor' })).toBe(true)
-    expect(carriedOut(now(sub({ status: 'past_due' })), { kind: 'buy', plan: 'instructor' })).toBe(false)
-    expect(carriedOut(now(sub()), { kind: 'upgrade', plan: 'pro' })).toBe(false)
-    expect(carriedOut(now(sub({ plan: 'pro' })), { kind: 'upgrade', plan: 'pro' })).toBe(true)
-    expect(carriedOut(now(sub()), { kind: 'cancel', plan: 'free' })).toBe(false)
-    expect(carriedOut(now(sub({ cancelAtEnd: true })), { kind: 'cancel', plan: 'free' })).toBe(true)
-    expect(carriedOut(now(sub({ plan: 'pro' })), { kind: 'downgrade', plan: 'instructor' })).toBe(false)
-    expect(carriedOut(now(sub({ plan: 'pro', nextPlan: 'instructor' })), { kind: 'downgrade', plan: 'instructor' })).toBe(true)
-    expect(carriedOut(now(sub({ cancelAtEnd: true })), { kind: 'resume', plan: 'instructor' })).toBe(false)
-    expect(carriedOut(now(sub()), { kind: 'resume', plan: 'instructor' })).toBe(true)
+    expect(carriedOut(now(null), { kind: 'buy', plan: 'instructor' }, null)).toBe(false)
+    expect(carriedOut(now(sub()), { kind: 'buy', plan: 'instructor' }, null)).toBe(true)
+    expect(carriedOut(now(sub({ status: 'past_due' })), { kind: 'buy', plan: 'instructor' }, null)).toBe(false)
+    expect(carriedOut(now(sub()), { kind: 'upgrade', plan: 'pro' }, null)).toBe(false)
+    expect(carriedOut(now(sub({ plan: 'pro' })), { kind: 'upgrade', plan: 'pro' }, null)).toBe(true)
+    expect(carriedOut(now(sub()), { kind: 'cancel', plan: 'free' }, null)).toBe(false)
+    expect(carriedOut(now(sub({ cancelAtEnd: true })), { kind: 'cancel', plan: 'free' }, null)).toBe(true)
+    expect(carriedOut(now(sub({ plan: 'pro' })), { kind: 'downgrade', plan: 'instructor' }, null)).toBe(false)
+    expect(carriedOut(now(sub({ plan: 'pro', nextPlan: 'instructor' })), { kind: 'downgrade', plan: 'instructor' }, null)).toBe(true)
+    expect(carriedOut(now(sub({ cancelAtEnd: true })), { kind: 'resume', plan: 'instructor' }, null)).toBe(false)
+    expect(carriedOut(now(sub()), { kind: 'resume', plan: 'instructor' }, null)).toBe(true)
+  })
+
+  it('tells a buy at Paddle from the Dummy subscription of the same plan it was sent over', () => {
+    const buy = { kind: 'buy', plan: 'instructor' } as const
+    const now = (subscription: Subscription): Billing => ({ subscription, offers: [], checkoutUrl: null })
+    expect(carriedOut(now(sub()), buy, sub())).toBe(false)
+    expect(carriedOut(now(sub({ provider: 'paddle' })), buy, sub())).toBe(true)
+    expect(carriedOut(now(sub()), buy, sub({ status: 'ended' }))).toBe(true)
   })
 
   it('knows which change is paid before the plan shows it', () => {

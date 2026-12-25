@@ -26,6 +26,8 @@ interface Card {
   answer?: unknown
   /** What is said once it went through; else the general note. */
   went?: string
+  /** What is said instead when the page found it by looking, without the answer. */
+  found?: string
   lost?: string
   more?: Record<string, Handler | object>
 }
@@ -92,6 +94,7 @@ const CARDS: Card[] = [
     more: { 'POST /api/auth/passkeys/register/start': { publicKey: CREATION_OPTIONS } },
     act: () => click('Add a passkey'), button: () => named('Add a passkey'),
     lost: 'Your device may have saved it anyway: delete it there, then add a passkey again.',
+    found: 'there is a new passkey in your list now: Work laptop. If that is not the one you just made, add yours again.',
   },
   {
     name: 'unlink a sign-in method', url: '#security', write: 'DELETE /api/auth/identities/i1',
@@ -269,6 +272,7 @@ afterEach(() => {
 
 describe.each(CARDS)('$name, with no answer', (card) => {
   const went = card.went ?? en['unknown.write.went']
+  const found = card.found ?? went
 
   it('waits, reads the state, sends nothing twice, and uses the answer that comes late', async () => {
     const answer = later()
@@ -298,9 +302,9 @@ describe.each(CARDS)('$name, with no answer', (card) => {
     await pass(ANSWER_TIMEOUT_MS)
     await settle()
     quiet()
-    expect(screen.getByText(went, { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(found, { exact: false })).toBeInTheDocument()
     await answer.give(card.answer ?? {})
-    expect(screen.getAllByText(went, { exact: false })).toHaveLength(1)
+    expect(screen.getAllByText(found, { exact: false })).toHaveLength(1)
     expect(sent()).toBe(1)
   })
 
@@ -332,7 +336,7 @@ describe.each(CARDS)('$name, with no answer', (card) => {
     state = card.after
     await click('Check again')
     quiet()
-    expect(screen.getByText(went, { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(found, { exact: false })).toBeInTheDocument()
     expect(sent()).toBe(1)
   })
 
@@ -389,4 +393,25 @@ it.each([
   await card.act()
   expect(document.body).toHaveTextContent(en['player.disconnected'])
   expect(document.body.textContent.includes(en['player.linkMayRemain'])).toBe(may)
+})
+
+describe('renaming a passkey that was removed elsewhere meanwhile', () => {
+  const card = CARDS.find((one) => one.name === 'rename a passkey')!
+
+  it.each([
+    ['no answer', lost],
+    ['the answer that it is gone', () => json({ detail: 'Not Found' }, 404)],
+  ] as [string, Handler][])('says that it is no longer there, after %s', async (_, handler) => {
+    const { sent } = await show(card, (body, headers) => {
+      state = keys()
+      return handler(body, headers)
+    })
+    await card.act()
+    quiet()
+    expect(screen.getByText(en['passkey.gone'])).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/had not gone through|went through/)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rename Work laptop' })).toBeNull()
+    expect(sent()).toBe(1)
+  })
 })
