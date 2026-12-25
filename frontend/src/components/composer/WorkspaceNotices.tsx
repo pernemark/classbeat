@@ -9,10 +9,12 @@ import { useT } from '../../i18n/I18n'
 import { HandoffStatus } from '../classes/HandoffStatus'
 import { NotCurrent } from '../classes/ClassNotes'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 function Failure({ children }: { children: string }) {
   return (
     <p className="notice" data-kind="error" role="alert">
+      <NoticeIcon kind="error" />
       {children}
     </p>
   )

@@ -6,6 +6,7 @@ import { claimNudge, dismissNudge, nudgeDismissed } from '../../lib/nudge'
 import { nextPlan } from '../../lib/planUpgrade'
 import { Link } from '../../router/Router'
 import { Button } from '../ui/button'
+import { NoticeIcon } from '../NoticeIcon'
 
 /** When it shows: one class left this month, the session's first refusal, or once on the account page. */
 export type NudgeTrigger = 'low' | 'refusal' | 'account'
@@ -28,6 +29,7 @@ export function PlanNudge({ trigger, plan }: { trigger: NudgeTrigger; plan: Plan
   if (next === null) return null
   return (
     <aside className="notice flex flex-col gap-2" data-kind="info" aria-label={t('plan.nudge.label')} data-testid="plan-nudge">
+      <NoticeIcon kind="info" />
       <p className="m-0">
         {t('plan.nudge.body', {
           name: next.name,

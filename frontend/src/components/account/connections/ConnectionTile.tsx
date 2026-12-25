@@ -59,7 +59,6 @@ export function ConnectionTile({
         <span className="flex flex-wrap items-center gap-2 text-lg font-bold text-text">
           {name}
           <Chip
-            tone={optional ? 'neutral' : 'warn'}
             className={cn('px-2 py-0.5 text-xs font-semibold', optional && 'text-muted')}
           >
             {optional ? t('conn.optional') : t('conn.required')}

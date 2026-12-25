@@ -1,4 +1,5 @@
-import { del, get, post } from './client'
+import { get, listening, postGivingUp } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { flag, object, optionalText, text } from './decode'
 
 // The classbeat-player connection (ADR 0034 section 3, backend/src/classbeat/player_link/routes.py).
@@ -32,9 +33,12 @@ export async function getPlayerStatus(signal?: AbortSignal): Promise<PlayerStatu
   return decodePlayerStatus(await get('/api/connections/player', signal))
 }
 
-/** The player's own address to send the browser to (it needs a recent sign-in: the guard asks). */
+/**
+ * The player's own address to send the browser to (it needs a recent sign-in: the guard asks). The server
+ * only prepares the round trip (`player_link/connect.py`), so a start with no answer is given up.
+ */
 export async function startPlayerLink(): Promise<string> {
-  return text(object(await post('/api/connections/player/start'), 'start'), 'link_url')
+  return text(object(await postGivingUp('/api/connections/player/start'), 'start'), 'link_url')
 }
 
 export interface PlayerDisconnected {
@@ -43,7 +47,11 @@ export interface PlayerDisconnected {
   linkMayRemain: boolean
 }
 
-export async function disconnectPlayer(): Promise<PlayerDisconnected> {
-  const body = object(await del('/api/connections/player'), 'disconnect')
-  return { disconnected: flag(body, 'disconnected'), linkMayRemain: flag(body, 'link_may_remain') }
+/** Only this answer says whether the link is gone at the player too: one that cannot be read is a lost one. */
+export async function disconnectPlayer(listener: Listener): Promise<PlayerDisconnected> {
+  const answer = await listening('DELETE', '/api/connections/player', listener)
+  return readAnswer(answer, (value) => {
+    const body = object(value, 'disconnect')
+    return { disconnected: flag(body, 'disconnected'), linkMayRemain: flag(body, 'link_may_remain') }
+  })
 }

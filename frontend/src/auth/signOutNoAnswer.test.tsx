@@ -187,7 +187,7 @@ it('a sign-out that worked, after which a dropped sign-in turns out to have too,
   void sessionWrite('in', () => new Promise(() => undefined)).catch(() => undefined)
   session = { ...SIGNED_IN, session: { ...SIGNED_IN.session, id: 's2' } }
   await ask('Sign out')
-  expect(alert()).toHaveTextContent('This browser is signed in again, as ann@example.test: an earlier sign-in went through after all. Press Sign out again.')
+  expect(alert()).toHaveTextContent('This browser is signed in again, as ann@example.test: an earlier sign-in or security check went through after all. Press Sign out again.')
   expect(alert()).toHaveTextContent(en['unknown.signOut.shared'])
   expect(box().querySelector('button')).toBeEnabled()
 })

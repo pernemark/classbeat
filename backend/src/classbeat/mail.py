@@ -22,7 +22,7 @@ from email.utils import format_datetime, make_msgid, parseaddr
 
 from classbeat.config import Settings
 from classbeat.egress import refuse_in_worker, tls_client_context
-from classbeat.operator_words import OperatorWords
+from classbeat.operator_words import OperatorWords, error_type
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +126,7 @@ class Mailer:
             await asyncio.to_thread(self._send_blocking, message)
         except (OSError, smtplib.SMTPException, ValueError) as exc:
             # The text of these can hold the recipient; only the class is kept.
-            raise MailError(f"delivery failed ({type(exc).__name__})") from None
+            raise MailError(f"delivery failed ({error_type(exc)})") from None
 
 
 async def send_logged(mailer: Mailer, message: MailMessage) -> None:

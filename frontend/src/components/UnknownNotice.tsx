@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { NoticeIcon } from './NoticeIcon'
 
 interface Props {
   /** What may have happened, then what to do next: whole sentences, one per paragraph. */
@@ -15,10 +16,15 @@ function focusIsFree(): boolean {
   return held === null || held === document.body || held.matches(':disabled')
 }
 
+/** The user is in a field of the same card, where Enter sent the form; not busy somewhere else on the page. */
+function focusIsNear(box: HTMLElement): boolean {
+  return box.closest('section, form, [role="dialog"], main')?.contains(document.activeElement) === true
+}
+
 /**
  * What a form says when the answer to a write is late or lost (`useWrite`). The whole text is one alert,
  * so a screen reader hears what to do as well. It takes the focus only where that takes it from nobody:
- * someone typing keeps their place. Shown again with another text, it is announced again.
+ * someone typing keeps their place, and it is scrolled into view when it is out of it. Shown again with another text, it is announced again.
  */
 export function UnknownNotice({ children, actions, checking = false }: Props) {
   const box = useRef<HTMLDivElement>(null)
@@ -28,17 +34,22 @@ export function UnknownNotice({ children, actions, checking = false }: Props) {
     const node = box.current
     if (node === null) return
     if (focusIsFree()) node.focus()
-    else if (document.activeElement instanceof HTMLButtonElement) node.scrollIntoView?.({ block: 'nearest' })
+    else if (document.activeElement instanceof HTMLButtonElement || focusIsNear(node)) {
+      // `nearest` does nothing when it is in view. At once, so there is no motion to reduce.
+      node.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+    }
   }, [text])
 
   return (
-    <div ref={box} tabIndex={-1} className="mb-4 flex flex-col items-start gap-3" data-testid="unknown-outcome">
+    // The margins are the page's top bar and, on a phone, its tab bar, which would cover it.
+    <div ref={box} tabIndex={-1} className="mb-4 flex scroll-mt-20 scroll-mb-28 flex-col items-start gap-3" data-testid="unknown-outcome">
       <div
         key={text}
         role={checking ? 'status' : 'alert'}
         className="notice m-0 flex flex-col gap-2"
         data-kind={checking ? 'info' : 'error'}
       >
+        <NoticeIcon kind={checking ? 'info' : 'error'} />
         {children.map((line) => (
           <p key={line} className="m-0">
             {line}

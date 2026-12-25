@@ -1,4 +1,5 @@
-import { ApiError, del, get, post, request } from './client'
+import { ApiError, get, listening, postGivingUp } from './client'
+import type { Listener } from './deadline'
 import { decodeSentence, type SentenceRef } from './sentences'
 import { flag, object, optionalCount, optionalFlag, optionalText, text } from './decode'
 
@@ -61,7 +62,8 @@ export async function getSpotifyStatus(signal?: AbortSignal): Promise<SpotifySta
 }
 
 /**
- * Starts a connect. The body has exactly these fields: there is no Client Secret. `preview` is the
+ * Starts a connect: the server only prepares the round trip (`spotify/connect.py`), so a start with no
+ * answer is given up. The body has exactly these fields: there is no Client Secret. `preview` is the
  * user's opt-in to the listening-preview scopes (ADR 0042 section 7.1), sent only when chosen.
  */
 export async function startSpotify(
@@ -70,7 +72,7 @@ export async function startSpotify(
   preview = false,
 ): Promise<string> {
   const body = object(
-    await post('/api/connections/spotify/start', {
+    await postGivingUp('/api/connections/spotify/start', {
       client_id: clientId,
       confirm_account_change: confirmAccountChange,
       ...(preview ? { preview: true } : {}),
@@ -80,14 +82,14 @@ export async function startSpotify(
   return text(body, 'authorize_url')
 }
 
-export async function disconnectSpotify(): Promise<void> {
-  await del('/api/connections/spotify')
+export async function disconnectSpotify(listener: Listener): Promise<void> {
+  await listening('DELETE', '/api/connections/spotify', listener)
 }
 
-export async function giveSpotifyConsent(): Promise<void> {
-  await request('PUT', '/api/connections/spotify/pool-consent')
+export async function giveSpotifyConsent(listener: Listener): Promise<void> {
+  await listening('PUT', '/api/connections/spotify/pool-consent', listener)
 }
 
-export async function revokeSpotifyConsent(): Promise<void> {
-  await del('/api/connections/spotify/pool-consent')
+export async function revokeSpotifyConsent(listener: Listener): Promise<void> {
+  await listening('DELETE', '/api/connections/spotify/pool-consent', listener)
 }

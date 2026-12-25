@@ -1,4 +1,5 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get, listening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { flag, list, object, optionalCount, optionalText, text } from './decode'
 
 // The user's billing API (ADR 0031 sections 3 and 6, backend/src/classbeat/billing/routes.py). Only a
@@ -88,14 +89,23 @@ export async function getBilling(signal?: AbortSignal): Promise<Billing | null> 
   }
 }
 
+/** One order: the server carries out a key once, so sending the same one again never makes a second. */
+function order(path: string, body: object, key: string, listener: Listener): Promise<Billing> {
+  const headers = { 'Idempotency-Key': key }
+  return listening('POST', `/api/account/billing/${path}`, listener, {
+    body,
+    headers,
+    refusals: ['billing_unavailable'], // before anything is asked of the provider (`billing/hosted.py`)
+  }).then((answer) => readAnswer(answer, decodeBilling))
+}
+
 /** A buy or an upgrade. `expectedAmountMinor` is the quote the page showed; 409 `quote_changed` if it moved. */
-export async function checkout(plan: string, expectedAmountMinor: number, key: string): Promise<Billing> {
-  const body = { plan, expected_amount_minor: expectedAmountMinor }
-  return decodeBilling(await post('/api/account/billing/checkout', body, { 'Idempotency-Key': key }))
+export async function checkout(plan: string, expectedAmountMinor: number, key: string, listener: Listener): Promise<Billing> {
+  return order('checkout', { plan, expected_amount_minor: expectedAmountMinor }, key, listener)
 }
 
 /** A downgrade, a cancel (`free`) or a resume (the current plan), all at the period end. */
-export async function changePlan(plan: string, key: string): Promise<Billing> {
-  return decodeBilling(await post('/api/account/billing/change', { plan }, { 'Idempotency-Key': key }))
+export async function changePlan(plan: string, key: string, listener: Listener): Promise<Billing> {
+  return order('change', { plan }, key, listener)
 }
 

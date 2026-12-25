@@ -6,7 +6,7 @@ here; the non-secret field groups are pure mixins in ``config_accounts``, ``conf
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal, LiteralString
 from urllib.parse import urlsplit
 
 from pydantic import SecretStr, ValidationInfo, field_validator, model_validator
@@ -41,6 +41,10 @@ from classbeat.config_roles import (  # noqa: F401 (re-exported from classbeat.c
     model_sdk_environment_problems,
     worker_model_providers,
 )
+from classbeat.config_secret_files import (
+    OPTIONAL_SECRET_FILE_FIELDS,
+    SECRET_FILE_VARIABLES,
+)
 from classbeat.config_secrets import (  # noqa: F401 (re-exported from classbeat.config)
     DEFAULT_SECRETS_DIR,
     MIN_APP_SECRET_BYTES,
@@ -60,12 +64,12 @@ from classbeat.config_turnstile import (  # noqa: F401 (re-exported from classbe
 )
 from classbeat.config_turnstile import check_secret_key as check_turnstile_secret_key
 from classbeat.config_turnstile import check_settings as check_turnstile_settings
-from classbeat.operator_words import SettingRefused
+from classbeat.operator_words import SettingRefused, field_of
 from classbeat.spotdown.key_policy import check_key as check_spotdown_service_key
 from classbeat.swedebeat_gateway.key_policy import check_key as check_swedebeat_gateway_key
 
 # Fields read from secret files, and never from the environment.
-SECRET_FILE_FIELDS = (
+SECRET_FILE_FIELDS: Final = (
     "database_password",
     "database_owner_password",
     "database_maint_password",
@@ -82,22 +86,6 @@ SECRET_FILE_FIELDS = (
     "turnstile_secret_key",
     "paddle_webhook_secret",
 )
-# Secret files the app runs without (the feature is off): an unreadable one is not set, with a
-# warning naming the field (#511). Every other secret file that exists but cannot be read is fatal.
-OPTIONAL_SECRET_FILE_FIELDS = frozenset(
-    {
-        "smtp_password",
-        "oauth_google_client_secret",
-        "oauth_github_client_secret",
-        "oauth_microsoft_client_secret",
-        "swedebeat_gateway_key",
-        "spotdown_service_key",
-        "turnstile_secret_key",
-        "paddle_webhook_secret",
-    }
-)
-# A secret file whose variable names another path for it (ADR 0035 section 2: the gateway key).
-SECRET_FILE_VARIABLES = {"swedebeat_gateway_key": "CLASSBEAT_SWEDEBEAT_GATEWAY_KEY_FILE"}
 # Read by the SQL init scripts too, with the same bytes (tests/test_roles_script.py): kept exact.
 BYTE_EXACT_SECRET_FIELDS = frozenset(
     {"database_password", "database_owner_password", "database_maint_password"}
@@ -105,7 +93,7 @@ BYTE_EXACT_SECRET_FIELDS = frozenset(
 
 
 def read_secret_files(
-    directory: Path, names: tuple[str, ...], optional: frozenset[str] = frozenset()
+    directory: Path, names: tuple[LiteralString, ...], optional: frozenset[str] = frozenset()
 ) -> dict[str, str]:
     """``classbeat.config_secrets.read_files`` with the database passwords read byte for byte
     (``BYTE_EXACT_SECRET_FIELDS``): missing files are skipped, an unreadable one of a name in
@@ -226,7 +214,7 @@ class Settings(
     @field_validator("database_url", "migrations_database_url", "maint_database_url")
     @classmethod
     def _check_database_url(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
-        return check_database_url(value, info.field_name or "database_url")
+        return check_database_url(value, field_of(info))
 
     @field_validator("app_secret_key")
     @classmethod
@@ -238,7 +226,7 @@ class Settings(
     def _check_model_api_key(
         cls, value: SecretStr | None, info: ValidationInfo
     ) -> SecretStr | None:
-        return check_model_api_key(value, info.field_name or "model_api_key")
+        return check_model_api_key(value, field_of(info))
 
     @field_validator("spotdown_service_key")
     @classmethod

@@ -3,15 +3,15 @@ callback outcomes). Identities are keyed by ``(provider, subject)``, never by em
 
 The flow purpose is evaluated first (``link``, ``reauth``), then the ``sign_in`` and
 ``sign_up`` rows from the top: a new identity on a ``sign_in`` flow ends ``no_account`` before any
-invite check, so only a ``sign_up`` flow can create an account (#617). Everything runs in the
-caller's transaction; the multi-step writes sit in a savepoint that rolls back as a whole (for
-example when the invite is gone by the time the account is created).
+invite check, so only a ``sign_up`` flow can create an account (#617). All runs in the caller's
+transaction; the multi-step writes roll back as a whole (say, the invite is gone by then).
 """
 
 import secrets
 import time
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import LiteralString
 from uuid import UUID
 
 from sqlalchemy import delete, func, insert, select
@@ -65,7 +65,7 @@ class Request:
 class Outcome:
     """``code`` is ``ok`` or the reason; the rest is what the route turns into cookies and mail."""
 
-    code: str
+    code: LiteralString
     issued: IssuedSession | None = None
     device_token: str | None = None
     new_pending_token: str | None = None
@@ -73,10 +73,10 @@ class Outcome:
     next: str = ""  # "signed_in", "linked", "reauthed" or "email_needed"
     # Why a non-ok outcome happened, for the operator's log line (#522): a fixed word, never a
     # code, state, nonce, token or email.
-    why: str = ""
+    why: LiteralString = ""
 
 
-def _fail(code: str, why: str = "") -> Outcome:
+def _fail(code: LiteralString, why: LiteralString = "") -> Outcome:
     return Outcome(code, why=why or code)
 
 
@@ -128,7 +128,7 @@ async def _link(db: AsyncSession, req: Request) -> Outcome:
     return _fail("identity_taken", "linked_to_another_user")  # on another user: refused
 
 
-def _stale_auth_time(auth_time: int | None, now: float) -> str | None:
+def _stale_auth_time(auth_time: int | None, now: float) -> LiteralString | None:
     """Why an OIDC re-authentication is not fresh, or None when it is (ADR 0003 section 5 and its
     #522 amendment). Without ``auth_time`` nothing in the ID token proves the user signed in again:
     a provider that ignores ``max_age=0`` mints a fresh token, with a fresh ``iat``, from a
@@ -142,7 +142,7 @@ def _stale_auth_time(auth_time: int | None, now: float) -> str | None:
     return None
 
 
-def _google_only(req: Request) -> tuple[str, str] | None:
+def _google_only(req: Request) -> tuple[LiteralString, LiteralString] | None:
     """Google re-authentication of an account without a password (#687, ADR 0003 section 5, the
     2026-11-06 amendment). Google ignores ``max_age=0`` and the ``auth_time`` claims request, so
     its answer is accepted without a fresh ``auth_time``, but only as the answer to this flow: the
@@ -162,7 +162,7 @@ def _google_only(req: Request) -> tuple[str, str] | None:
     return None
 
 
-def _freshness(req: Request, *, has_password: bool) -> tuple[str, str] | None:
+def _freshness(req: Request, *, has_password: bool) -> tuple[LiteralString, LiteralString] | None:
     """``(outcome, why)`` when the provider's answer does not count as a re-authentication.
 
     - Google: never for an account with a password (it confirms with the password, #687); for an
