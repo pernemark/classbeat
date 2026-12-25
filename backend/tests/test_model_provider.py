@@ -192,7 +192,7 @@ def test_the_worker_installs_the_allowlist_before_reading_settings(
         seen.append(_field(urllib.request, "_opener"))
         raise Stop
 
-    monkeypatch.setattr(worker_main, "Settings", settings_probe)
+    monkeypatch.setattr(worker_main, "load_settings", settings_probe)
     with pytest.raises(Stop):
         worker_main.main()
     [opener] = seen

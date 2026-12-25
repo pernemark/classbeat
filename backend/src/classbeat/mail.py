@@ -22,13 +22,14 @@ from email.utils import format_datetime, make_msgid, parseaddr
 
 from classbeat.config import Settings
 from classbeat.egress import refuse_in_worker, tls_client_context
+from classbeat.operator_words import OperatorWords
 
 logger = logging.getLogger(__name__)
 
 SMTP_TIMEOUT_SECONDS = 15.0
 
 
-class MailError(Exception):
+class MailError(OperatorWords, Exception):
     """A mail could not be delivered. The message never contains the recipient or the body."""
 
 

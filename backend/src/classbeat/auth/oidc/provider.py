@@ -24,6 +24,7 @@ from classbeat.auth.oidc.keyset_policy import KeysetRefused, parse
 from classbeat.auth.oidc.request_policy import Client
 from classbeat.auth.oidc.signing import Signer, SignerRefused
 from classbeat.config import Settings, secrets_dir
+from classbeat.operator_words import OperatorWords
 
 SECRET_HASH_FILE = "oidc_client_secret_hash"  # noqa: S105 (a file name)
 PAIRWISE_KEY_FILE = "oidc_pairwise_key"
@@ -33,7 +34,7 @@ _CLIENT_SECRET = re.compile(r"[A-Za-z0-9_-]{43}")
 _SIGNING_KEYS_MAX = 64 * 1024
 
 
-class OidcConfigError(RuntimeError):
+class OidcConfigError(OperatorWords, RuntimeError):
     """Web refuses to start: the provider is configured but a secret file is missing or bad."""
 
 

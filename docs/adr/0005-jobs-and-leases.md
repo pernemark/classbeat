@@ -429,7 +429,8 @@ to `CLASSBEAT_SPOTDOWN_MIX_CONCURRENCY`; the `requeued` event value `analysis_sl
 ### 6. Progress: events and SSE
 
 **Event kinds and payloads.** `queued`, `claimed {attempt}`, `stage_started {stage}`, `tool_called
-{tool, ok, error?}` (`error` an enum code, never text), `revision_created {revision_id, kind,
+{tool, ok, error?}` (`error` an enum code, never text), `song_timed {position, of}` (whole numbers;
+ADR 0043 §7), `revision_created {revision_id, kind,
 number}`, `waiting_for_approval {revision_id, expires_at}`, `approved`, `retry_scheduled
 {category, available_at}`, `cancel_requested`, `cancelled`, `completed {revision_id}`, `failed
 {category}`, `expired`, `requeued {reason?}`, `external_operation {kind, state}`. Each kind has a Pydantic

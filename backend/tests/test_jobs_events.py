@@ -16,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from authtools import Env
+from classbeat.agent.schemas import MAX_SONGS
 from classbeat.db import user_session
 from classbeat.jobs import fenced_session, queue, transitions
 from classbeat.jobs import hub as hub_module
@@ -53,6 +54,8 @@ def test_every_event_kind_has_a_model_and_the_database_accepts_exactly_those(
         ("stage_started", {"stage": "pick"}),
         ("tool_called", {"tool": "get_music", "ok": True}),
         ("tool_called", {"tool": "get_music", "ok": False, "error": "not_found"}),
+        ("song_timed", {"position": 1, "of": 1}),
+        ("song_timed", {"position": 5, "of": MAX_SONGS}),  # ADR 0043 section 7
         ("revision_created", {"revision_id": REVISION, "kind": "draft", "number": 1}),
         ("waiting_for_approval", {"revision_id": str(REVISION), "expires_at": NOW}),
         ("approved", {}),
@@ -86,6 +89,12 @@ def test_valid_payloads_are_accepted_and_json_ready(kind: str, payload: dict[str
         ("tool_called", {"tool": "get_music", "ok": True, "args": {"q": SECRET}}),
         ("tool_called", {"tool": "x" * 41, "ok": True}),
         ("tool_called", {"tool": "get_music", "ok": True, "error": "not_found"}),  # ok and error
+        ("song_timed", {"position": 1, "of": 8, "title": SECRET}),  # never which song
+        ("song_timed", {"position": 9, "of": 8}),
+        ("song_timed", {"position": 0, "of": 8}),
+        ("song_timed", {"position": 1, "of": MAX_SONGS + 1}),
+        ("song_timed", {"position": 1}),
+        ("song_timed", {"of": 8}),
         ("revision_created", {"revision_id": REVISION, "kind": "draft"}),  # number missing
         ("revision_created", {"revision_id": "not-a-uuid", "kind": "draft", "number": 1}),
         ("waiting_for_approval", {"revision_id": REVISION}),
@@ -102,6 +111,15 @@ def test_other_payloads_are_refused_without_echoing_them(
 ) -> None:
     with pytest.raises(ValueError, match="event") as error:
         validated_payload(kind, payload)
+    assert SECRET not in str(error.value)
+
+
+@pytest.mark.parametrize("field", ["position", "of"])
+@pytest.mark.parametrize("value", [SECRET, "1", 1.0, 1.5, True, None, [1], {"title": SECRET}])
+def test_a_song_mark_holds_two_whole_numbers_and_nothing_else(field: str, value: Any) -> None:
+    assert set(MODELS["song_timed"].model_fields) == {"position", "of"}
+    with pytest.raises(ValueError, match="event") as error:
+        validated_payload("song_timed", {"position": 1, "of": 1, field: value})
     assert SECRET not in str(error.value)
 
 

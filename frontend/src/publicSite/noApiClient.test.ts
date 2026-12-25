@@ -121,8 +121,7 @@ describe('the scan', () => {
   })
 
   it('catches the shell-style import in a guarded place, so only the named files may have it', () => {
-    const shell = readFileSync(join(srcDir, 'components/shell/AppShell.tsx'), 'utf8')
-    expect(apiClientImports('components/shell/AppShell.tsx', shell)).toEqual(['api/auth'])
+    expect(apiClientImports('components/shell/AppShell.tsx', "import { logout } from '../../api/auth'")).toEqual(['api/auth'])
     const support = readFileSync(join(srcDir, 'components/SupportLink.tsx'), 'utf8')
     expect(apiClientImports('components/SupportLink.tsx', support)).toEqual(['api/plan'])
   })

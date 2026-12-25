@@ -1,4 +1,5 @@
-import { del, get, post } from './client'
+import { del, get, postListening } from './client'
+import type { Listener } from './deadline'
 import { flag, object, optionalText, text } from './decode'
 
 // The consent step of the OpenID Connect provider for classbeat-player (ADR 0034 section 1,
@@ -9,8 +10,8 @@ import { flag, object, optionalText, text } from './decode'
 /** The server refuses an unknown, expired or other browser's request with this reason (400). */
 export const REQUEST_EXPIRED = 'request_expired'
 
-export async function answerPlayerConsent(requestId: string, allow: boolean): Promise<string> {
-  const answer = object(await post('/oidc/authorize/consent', { r: requestId, allow }), 'consent')
+export async function answerPlayerConsent(requestId: string, allow: boolean, listener: Listener): Promise<string> {
+  const answer = object(await postListening('/oidc/authorize/consent', { r: requestId, allow }, listener), 'consent')
   return text(answer, 'redirect')
 }
 

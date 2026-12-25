@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { SignInOutcome } from '../../auth/passkeyCeremony'
+import type { SignIn } from '../../auth/useSignIn'
 import { getOAuthProviders, startOAuth } from '../../api/auth'
 import { providerName } from '../../api/messages'
 import { Trans, useT } from '../../i18n/I18n'
@@ -28,18 +28,19 @@ interface Props {
    * Passkey sign-in (ADR 0019 section 5): given only on the sign-in page, where the flag is on and
    * the browser has WebAuthn. Adds the button, and the `webauthn` autofill token to the email field.
    */
-  onPasskeySignedIn?: (outcome: SignInOutcome) => Promise<void>
+  passkeySignIn?: SignIn | null
   /** Sign-up while sign-up is invite-only (ADR 0033): where the "Request an invite" link goes. */
   inviteRequestTo?: string | null
   /** Takes that link's place when it is not known whether sign-up is invite-only. */
   inviteUnread?: ReactNode
-  /** The email and password path; throws on failure, which is shown in plain language. */
-  onSubmit: (values: {
-    email: string
-    password: string
-    invite: string
-    captchaToken: string | null
-  }) => Promise<void>
+  /** The email and password path. The page owns it, so it knows what to say when no answer comes. */
+  form: { busy: boolean; error: string | null; clear: () => void }
+  unknown?: ReactNode
+  /** `spent`: call it once the captcha token was sent and did not end in success; the check runs again. */
+  onSubmit: (
+    values: { email: string; password: string; invite: string; captchaToken: string | null },
+    spent: () => void,
+  ) => void
 }
 
 const COPY = {
@@ -65,7 +66,7 @@ const COPY = {
  * server lists (`oauth_visible_providers`); none listed means no buttons and no divider.
  * Sign up carries the beta invite code once, for both ways of creating the account.
  */
-export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySignedIn, inviteRequestTo, inviteUnread = null, onSubmit }: Props) {
+export function AuthScreen({ mode, returnTo, notice, noticeLink, passkeySignIn = null, inviteRequestTo, inviteUnread = null, form, unknown = null, onSubmit }: Props) {
   const t = useT()
   const copy = COPY[mode]
   const offer = useRead(getOAuthProviders)
@@ -76,7 +77,9 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
   // Sign-up only: a provider was chosen with the invite field empty (#617). Nothing is sent.
   const [inviteMissing, setInviteMissing] = useState(false)
   const inviteRef = useRef<HTMLInputElement>(null)
-  const action = useAction()
+  // Going to a provider only prepares the round trip: with no answer it is given up and may be repeated.
+  const leaving = useAction()
+  const busy = form.busy || leaving.busy
   // ADR 0025 section 1: the email and password form waits for the check; the provider buttons do not.
   const captcha = useCaptcha(mode)
 
@@ -84,28 +87,25 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
     event.preventDefault()
     if (!captcha.ready) return
     const captchaToken = captcha.token
-    void action.run(async () => {
-      try {
-        await onSubmit({ email, password, invite, captchaToken })
-      } catch (error) {
-        // The token was sent, so it is spent whatever the answer: the check runs again.
-        if (captchaToken !== null) captcha.reset()
-        throw error
-      }
+    leaving.clear()
+    onSubmit({ email, password, invite, captchaToken }, () => {
+      // The token was sent, so it is spent whatever the answer: the check runs again.
+      if (captchaToken !== null) captcha.reset()
     })
   }
 
   const start = (provider: string) => {
+    form.clear()
     const inviteCode = mode === 'signup' ? invite.trim() : ''
     if (mode === 'signup' && inviteCode === '') {
       // A provider sign-up needs the invite in the flow: stay on the page and say so.
-      action.clear()
+      leaving.clear()
       setInviteMissing(true)
       inviteRef.current?.focus()
       return
     }
     setInviteMissing(false)
-    void action.run(async () => {
+    void leaving.run(async () => {
       // Sign-in never creates an account and sends no invite; sign-up carries the invite.
       const url = await startOAuth(provider, mode === 'signup' ? 'sign_up' : 'sign_in', {
         inviteCode,
@@ -126,7 +126,9 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
           </p>
         ) : null}
         {inviteMissing ? <Notice kind="error">{t('auth.inviteFirst')}</Notice> : null}
-        {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+        {form.error ? <Notice kind="error">{form.error}</Notice> : null}
+        {leaving.error ? <Notice kind="error">{leaving.error}</Notice> : null}
+        {unknown}
         {mode === 'signup' ? (
           <Field
             ref={inviteRef}
@@ -146,15 +148,15 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
             <Link to={inviteRequestTo}>{t('inviteRequest.link')}</Link>
           </p>
         ) : null}
-        {providers.length > 0 || onPasskeySignedIn ? (
+        {providers.length > 0 || passkeySignIn ? (
           <>
             <div className="auth__social">
-              {onPasskeySignedIn ? <PasskeySignIn onSignedIn={onPasskeySignedIn} /> : null}
+              {passkeySignIn ? <PasskeySignIn signIn={passkeySignIn} /> : null}
               {providers.map((provider) => (
                 <ProviderButton
                   key={provider}
                   provider={provider}
-                  disabled={action.busy}
+                  disabled={busy}
                   onClick={() => {
                     start(provider)
                   }}
@@ -179,7 +181,7 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
           <Field
             label={t('common.email')}
             type="email"
-            autoComplete={mode === 'signin' ? (onPasskeySignedIn ? 'username webauthn' : 'username') : 'email'}
+            autoComplete={mode === 'signin' ? (passkeySignIn ? 'username webauthn' : 'username') : 'email'}
             value={email}
             onChange={(e) => {
               setEmail(e.target.value)
@@ -200,7 +202,7 @@ export function AuthScreen({ mode, returnTo, notice, noticeLink, onPasskeySigned
           {captcha.element}
           <Button className="w-full"
             type="submit"
-            disabled={action.busy || !captcha.ready}
+            disabled={busy || !captcha.ready}
             aria-describedby={captcha.describedBy}
           >
             {t(copy.submit)}

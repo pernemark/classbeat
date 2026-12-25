@@ -40,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionm
 from classbeat.config import secrets_dir
 from classbeat.crypto.envelope import Kek, check_value, is_key_id
 from classbeat.db import system_session
+from classbeat.operator_words import OperatorWords
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ connection_keks = Table(
 )
 
 
-class KekError(RuntimeError):
+class KekError(OperatorWords, RuntimeError):
     """Web and worker refuse to start: the current KEK is missing, malformed or swapped."""
 
 

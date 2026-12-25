@@ -104,6 +104,34 @@ for m in \
   's/^( *proxy_set_header Host \$host;)$/\1\n    proxy_set_header X-Real-IP a\\;proxy_set_header X-Forwarded-For x;/'; do
   expect_site_accepted "$m"
 done
+# The access log names a request only by its path (#1648): each way back to an address with its query,
+# and each way around the map, is refused.
+# shellcheck disable=SC2016  # literal nginx variables, not shell ones
+{
+  named='the access log names a request only by $classbeat_path'
+  for v in uri request request_uri document_uri args query_string http_referer http_cookie arg_code host classbeat_plain; do
+    expect_site_refused 's/"\$request_method \$classbeat_path"/"$request_method $'"$v"'"/' 'log_format holds a variable'
+    expect_site_refused 's/\$request_time'\'';$/$request_time ${'"$v"'}'\'';/' 'log_format holds a variable'
+  done
+  for m in \
+    's/ classbeat_noquery;$/;/' \
+    's/ classbeat_noquery;$/ combined;/' \
+    '/^    access_log /d' \
+    's/^( *)location \/ \{$/&\n        access_log \/config\/log\/nginx\/other.log combined;/' \
+    's/^map \$request_uri /map $uri /' \
+    's/^map \$request_uri \$classbeat_path /map $request_uri $other /' \
+    's/^    default other;$/    default $request_uri;/' \
+    '/^    default other;$/d' \
+    '/^    default other;$/a\    "~reset" $request_uri;' \
+    's/\[A-Za-z0-9\/\._-\]/[A-Za-z0-9\/._%-]/' \
+    's/_-\]\*\)"/_-]*.*)"/' \
+    '/^log_format /i\map $request_uri $second { default $request_uri; }' \
+    's/^    server_tokens off;$/&\n    set $classbeat_path $request_uri;/'; do
+    expect_site_refused "$m" "$named"
+  done
+  expect_site_accepted 's/\$request_time'\'';$/$request_time $upstream_status ${ssl_protocol}'\'';/'
+  expect_site_accepted 's/^(    access_log .*) classbeat_noquery;$/\1\n        "classbeat_noquery";/'
+}
 # nginx_log_summary prints no word of the log (#470): a planted canary in every place nginx quotes
 # file content must not appear; the level and the site file's line number must.
 canary="CANARY-$RANDOM$RANDOM-not-to-be-printed"
@@ -127,4 +155,19 @@ if grep -qF -- "$canary" "$tmp/nginx-summary.log" || [[ "$(wc -l < "$tmp/nginx-s
   echo "check-prod-compose: self-test: the nginx -t summary is not bounded to 5 lines" >&2; exit 1
 fi
 nginx_site_t "$site" || exit 1
+# And nginx itself keeps the rule: the sample serves one request for each way a rewritten link can
+# carry a value, and its access log holds every path and no value.
+value="mk$RANDOM$RANDOM"
+marks=('?t=' '%3Ft=' '%3ft=' '%253Ft=' '%23token=' '%2523token=' ';t=' '%3Bt=' '&t=' '%26t=' ',' ':' '=' '+' '~' '@'
+  '%20' '%0A' '%C2%85' '%E2%80%A8' '%EF%BC%9F' '%FF' '%22' '|')
+# shellcheck disable=SC2016  # $1 and the rest belong to the shell in the container
+if ! nginx_site_run 'nginx -c /check/nginx.conf
+  for m in '"$(printf "'%s' " "${marks[@]}")"'; do
+    curl -gsk --path-as-is -o /dev/null -A '"$value"' -e "https://x.test/'"$value"'" -b "c='"$value"'" "https://127.0.0.1/reset${m}'"$value"'" &
+  done
+  wait $(jobs -p); nginx -s quit -c /check/nginx.conf; sleep 1; cat /config/log/nginx/classbeat.access.log' > "$tmp/nginx-access.log" 2>/dev/null \
+  || [[ "$(grep -cE '"GET /reset" [0-9]{3} ' "$tmp/nginx-access.log")" -ne ${#marks[@]} ]] \
+  || grep -qF -- "$value" "$tmp/nginx-access.log"; then
+  echo "check-prod-compose: self-test: the sample's access log does not name each request by its path alone" >&2; exit 1
+fi
 fi

@@ -1,7 +1,7 @@
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { reloadPage } from '../../lib/reloadPage'
-import { Notice } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 
 /** What was asked: two-factor on, off, new recovery codes, or a code or password check. */
 export type Change = 'on' | 'off' | 'codes' | 'check'
@@ -21,16 +21,15 @@ const TEXTS: Record<Change, [CatalogueKey, ...CatalogueKey[]]> = {
  */
 export function UnknownOutcome({ of }: { of: Change }) {
   const t = useT()
-  const [first, ...next] = TEXTS[of]
   return (
-    <>
-      <Notice kind="error">{t(first)}</Notice>
-      {next.map((key) => (
-        <p key={key}>{t(key)}</p>
-      ))}
-      <button className="button" type="button" onClick={reloadPage}>
-        {t('common.reload')}
-      </button>
-    </>
+    <UnknownNotice
+      actions={
+        <button className="button" type="button" onClick={reloadPage}>
+          {t('common.reload')}
+        </button>
+      }
+    >
+      {TEXTS[of].map((key) => t(key))}
+    </UnknownNotice>
   )
 }

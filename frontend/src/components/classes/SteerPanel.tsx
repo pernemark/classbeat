@@ -29,7 +29,7 @@ export function SteerPanel({ classId, version }: { classId: string; version: unk
   const on = composer.flag === 'on'
   const pending = usePendingMessages(classId, version, on)
   const [text, setText] = useState('')
-  const { send, busy, error } = useSendMessage(classId, pending.refresh)
+  const { send, busy, error } = useSendMessage(classId, pending.news)
   if (composer.failure !== null) return <ReadFailed failure={composer.failure} reading={composer.reading} onRetry={composer.retry} />
   if (!on) return null
   const messages = pending.messages ?? []
