@@ -136,6 +136,7 @@ if TYPE_CHECKING:
     )
     from classbeat.auth.reset_mail import make_reset_link_sender
     from classbeat.auth.session_list import list_sessions
+    from classbeat.auth.session_rotation import rotate_session
     from classbeat.auth.sessions import (
         IssuedSession,
         Resolution,
@@ -144,7 +145,6 @@ if TYPE_CHECKING:
         resolve_session,
         revoke_session,
         revoke_user_sessions,
-        rotate_session,
         start_session,
     )
     from classbeat.auth.setup import attach_state, detach_state, install

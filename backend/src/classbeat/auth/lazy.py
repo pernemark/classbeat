@@ -127,7 +127,7 @@ EXPORTS: dict[str, str] = {
     "resolve_session": "sessions",
     "revoke_session": "sessions",
     "revoke_user_sessions": "sessions",
-    "rotate_session": "sessions",
+    "rotate_session": "session_rotation",
     "start_session": "sessions",
     "attach_state": "setup",
     "detach_state": "setup",
