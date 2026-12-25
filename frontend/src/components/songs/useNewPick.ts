@@ -52,14 +52,19 @@ export function useNewPick(job: Job, list: SongList, onStarted?: () => void) {
       about: JSON.stringify([replace, note]),
       unknown: 'unknown.start.newPick',
       prepare: (listener) => stopAndRead(replace, note, listener),
-      task: async (key, listener, input) => ({ input, created: await startAfterCancel(() => createPickJob(input, key, listener)) }),
+      task: async (key, listener, input, turn) => ({
+        input,
+        created: await startAfterCancel(() => createPickJob(input, key, listener), turn),
+      }),
+      unsent: 'songs.approval.stopped',
       done: ({ input, created }) => {
         rememberPick(created.id, input)
         // In the class workspace the new pick shows up on the class itself.
         if (onStarted) onStarted()
         else navigate(`/jobs/${created.id}`)
       },
-      describe: describeStart,
+      describe: (error, doubt) =>
+        doubt && error instanceof StoppedError ? translate('unknown.start.newPick', { button }) : describeStart(error),
     })
   }
   return { start, action }

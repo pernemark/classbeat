@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { ClassSummary } from '../../api/classes'
-import { NoAnswerError, type Listener } from '../../api/deadline'
+import { NoAnswerError } from '../../api/deadline'
 import { failureText } from '../../api/jobMessages'
 import { getJob, isTerminal } from '../../api/jobs'
 import {
@@ -132,11 +132,14 @@ export function useNextStep(summary: ClassSummary, onReload: () => void) {
       scope: checkScope,
       button: t(checked ? 'swnext.checkAgain' : 'swnext.made'),
       unknown: 'unknown.start.check',
-      about: picked ?? '',
-      prepare: async (listener: Listener) => {
-        setHandoff(handoff ?? (await startHandoff(classId, listener)))
+      task: async (key, listener, _none, turn) => {
+        if (handoff === null) {
+          const opened = await startHandoff(classId, listener)
+          turn()
+          setHandoff(opened)
+        }
+        return checkHandoff(classId, picked, key, listener)
       },
-      task: (key, listener) => checkHandoff(classId, picked, key, listener),
       done: async (answer) => {
         if (answer.handoff !== null) setHandoff(answer.handoff)
         if (answer.jobId !== null) await waitFor(answer.jobId)

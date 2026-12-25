@@ -192,6 +192,25 @@ it('a cancel with no answer is found in the subscription', async () => {
   expect(sent(CHANGE)).toHaveLength(1)
 })
 
+it('a refusal that comes after the change was found leaves the key of the next order alone', async () => {
+  const answer = later()
+  const sent = await show(BOUGHT, { [CHANGE]: answer.handler })
+  await click('Cancel subscription')
+  await click('Confirm')
+  state = CANCELLED
+  await pass(ANSWER_TIMEOUT_MS)
+  await settle()
+  expect(screen.getByText('Done. The change takes effect when your period ends.')).toBeInTheDocument()
+  await click(/^Keep|^Resume/)
+  await click('Confirm')
+  await answer.give(reason(409, 'x'), 0)
+  await answer.give(Promise.reject(new TypeError('Failed to fetch')), 1)
+  await click('Confirm')
+  const [, second, third] = sent(CHANGE)
+  expect(keyOf(second)).toMatch(/.{16}/)
+  expect(keyOf(third)).toBe(keyOf(second))
+})
+
 it.each([
   ['redeem', 'already_redeemed', 'The code is redeemed.'],
   ['trial', 'trial_used', 'Your trial has started.'],

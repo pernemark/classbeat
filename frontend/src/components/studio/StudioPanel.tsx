@@ -65,6 +65,7 @@ export function StudioPanel({ summary, view, studioList }: { summary: ClassSumma
           songs={summary.songs}
           disabled={summary.openJob !== null}
           enabled={loaded?.enabled ?? null}
+          shown={loaded?.outputs}
           onRetry={outputs.retry}
           limitReached={outputLimitReached(summary.id)}
         />

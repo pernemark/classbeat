@@ -112,8 +112,8 @@ export function AdvancedForm({
     void action.start({
       scope: NEW_CLASS,
       button: t('newclass.side.submit'),
-      task: (key, listener) =>
-        startPlanned(plan, key, listener, () => {
+      task: (key, listener, _none, turn) =>
+        startPlanned(plan, key, listener, turn, () => {
           asDraft = true
         }),
       done: (id) => {

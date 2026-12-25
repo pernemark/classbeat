@@ -1208,7 +1208,7 @@ const sv: Catalogue = {
   'common.didNotWork': 'Det fungerade inte. Försök igen.',
   'songs.uncertain.mayStillRunning':
     'Vi kanske fortfarande skriver till Spotify, så det går inte att avgöra ännu. Vänta några minuter.',
-  'songs.uncertain.alreadySettled': 'Det var redan avgjort. Ladda om sidan.',
+  'songs.uncertain.alreadySettled': 'Det var redan avgjort.',
   'songs.uncertain.waiting':
     'Vi kanske fortfarande skickar det här till Spotify, så Kontrollera igen och Gör det ändå väntar några minuter.',
   'songs.uncertain.confirm': 'Bekräfta',
@@ -1319,7 +1319,7 @@ const sv: Catalogue = {
   'songs.ended.startNew': 'Starta nytt pass',
   'songs.ended.backToClass': 'Tillbaka till passet',
   'songs.approval.privacy': 'Offentlig, så att MOWL hittar den; alla med länken kan öppna den.',
-  'songs.approval.stopped': 'Låtarna stoppades, men vi kunde inte läsa passet. Tryck på Be om ändringar igen.',
+  'songs.approval.stopped': 'Låtarna stoppades, men den nya sökningen startade inte. Tryck på Be om ändringar igen.',
   'songs.approval.cannotChange': 'Låtarna kan inte ändras längre, så inget startades. Välj låtar igen.',
   'songs.approval.loading': 'Laddar låtarna',
   'songs.approval.loadFailedTitle': 'Låtarna kunde inte laddas',

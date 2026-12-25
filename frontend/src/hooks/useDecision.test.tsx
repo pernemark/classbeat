@@ -128,6 +128,81 @@ describe.each(PANELS)('$name', (one) => {
   })
 })
 
+describe('a playlist card whose operation was settled in another way', () => {
+  const PLAYLIST = PANELS[1]!
+  const shut = () => {
+    for (const name of ['Check again', 'Do it anyway']) expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(over).toHaveBeenCalledOnce()
+    expect(screen.getByRole('heading')).toHaveFocus()
+  }
+
+  it('loses its buttons when it is gone', async () => {
+    await panel(PLAYLIST, { [CHECK]: lost, [READ]: () => reason(404, 'not_found') })
+    await press('Check again')
+    expect(document.body).toHaveTextContent('That was already settled.')
+    shut()
+  })
+
+  it.each([
+    ['succeeded', 'That was already settled.', 'The playlist is in your Spotify.'],
+    // Whether it was checked or decided is not in the row: nothing is claimed about Spotify.
+    ['failed', 'That was already settled.', null],
+  ])('loses its buttons after a refusal when it %s meanwhile', async (state, settled, found) => {
+    const { server } = await panel(PLAYLIST, { [ANYWAY]: () => reason(409, 'not_uncertain') })
+    server.state = state
+    await press('Do it anyway')
+    await press(PLAYLIST.yes)
+    expect(screen.getByRole('alert')).toHaveTextContent(settled)
+    if (found === null) expect(document.body).not.toHaveTextContent('Nothing was written')
+    else expect(document.body).toHaveTextContent(found)
+    expect(screen.queryByRole('button')).toBeNull()
+    shut()
+  })
+
+  it.each([
+    ['it is undecided still', {}],
+    ['it cannot be read', { [READ]: () => reason(503, 'x') }],
+  ])('keeps its buttons when %s', async (_, routes) => {
+    await panel(PLAYLIST, { [CHECK]: () => reason(409, 'call_may_be_running'), ...routes })
+    await press('Check again')
+    expect(screen.getByRole('alert')).toHaveTextContent('We may still be writing to Spotify')
+    expect(button('Check again')).toBeEnabled()
+    expect(over).not.toHaveBeenCalled()
+  })
+
+  it('counts two that are decided at the same time', async () => {
+    const other = '99999999-9999-4999-8999-999999999999'
+    const answers = [later(), later()]
+    const both = [operation('spotify_create_playlist'), { ...operation('spotify_replace_items'), id: other }]
+    await mount(<UncertainPlaylist operations={both} onResolved={over} />, {
+      [CHECK]: answers[0]!.handler,
+      [`POST /api/external-operations/${other}/check-again`]: answers[1]!.handler,
+    })
+    for (const one of screen.getAllByRole('button', { name: 'Check again' })) fireEvent.click(one)
+    await settle()
+    await answers[0]!.give(json(row('spotify_create_playlist', 'succeeded')))
+    expect(over).not.toHaveBeenCalled()
+    await answers[1]!.give(json({ ...row('spotify_replace_items', 'failed'), id: other }))
+    expect(over).toHaveBeenCalledOnce()
+  })
+})
+
+it('a refusal that comes after the operation was found decided changes nothing more', async () => {
+  const answer = later()
+  const changed = vi.fn()
+  const { server } = await panel(
+    { ...PANELS[2]!, show: () => <UncertainWrite classId={CLASS_ID} version={0} onDecided={() => { over() }} onChanged={changed} /> },
+    { [CHECK]: answer.handler },
+  )
+  await press('Check again')
+  server.state = 'succeeded'
+  await pass(ANSWER_TIMEOUT_MS)
+  await settle()
+  expect(over).toHaveBeenCalledOnce()
+  await answer.give(reason(409, 'not_uncertain'))
+  expect(changed).not.toHaveBeenCalled()
+})
+
 it('a late answer that does come takes the place of the notice', async () => {
   const answer = later()
   await panel(PANELS[0]!, { [CHECK]: answer.handler })

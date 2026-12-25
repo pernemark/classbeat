@@ -526,7 +526,7 @@ describe('a song job with an undecided MOWL attach', () => {
     fireEvent.click(checks[0]!) // the playlist write
     await screen.findByText(/Nothing was written to Spotify/)
     expect(resume()).toBeNull()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Check again' })[1]!) // the attach
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' })) // the attach
     expect(await screen.findByRole('button', { name: 'Create playlist again' })).toBeInTheDocument()
   })
 })

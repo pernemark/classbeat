@@ -35,11 +35,14 @@ export function useDecision({ onAnswer, onSettled, texts }: DecisionOptions) {
     asked.current = operation.id
     setGone(false)
     void write.send(
-      async (listener) => {
+      async (listener, turn) => {
         try {
           return await (which === 'check' ? checkAgain(operation.id, listener) : doItAnyway(operation.id, listener))
         } catch (error) {
-          if (error instanceof ApiError && error.status === 409) await onSettled()
+          if (error instanceof ApiError && error.status === 409) {
+            turn() // found by the look meanwhile: the page is past this one
+            await onSettled()
+          }
           throw error
         }
       },

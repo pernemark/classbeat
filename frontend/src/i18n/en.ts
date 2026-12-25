@@ -1379,7 +1379,7 @@ export const en = {
   'common.didNotWork': 'That did not work. Try again.',
   'songs.uncertain.mayStillRunning':
     'We may still be writing to Spotify, so this cannot be decided yet. Wait a few minutes.',
-  'songs.uncertain.alreadySettled': 'That was already settled. Reload the page.',
+  'songs.uncertain.alreadySettled': 'That was already settled.',
   'songs.uncertain.waiting':
     'We may still be sending this to Spotify, so Check again and Do it anyway wait a few minutes.',
   'songs.uncertain.confirm': 'Confirm',
@@ -1490,7 +1490,7 @@ export const en = {
   'songs.ended.startNew': 'Start new class',
   'songs.ended.backToClass': 'Back to class',
   'songs.approval.privacy': 'Public so MOWL finds it; anyone with the link can open it.',
-  'songs.approval.stopped': 'The songs were stopped, but we could not read the class. Press Ask for changes again.',
+  'songs.approval.stopped': 'The songs were stopped, but the new search did not start. Press Ask for changes again.',
   'songs.approval.cannotChange': 'These songs can no longer be changed, so nothing was started. Pick songs again.',
   'songs.approval.loading': 'Loading the songs',
   'songs.approval.loadFailedTitle': 'The songs could not be loaded',

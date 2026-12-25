@@ -88,15 +88,17 @@ export const timing = { classBusyPauseMs: 1000, classBusyTries: 4 }
 
 /**
  * Runs `start` (a job creation). A `class_busy` answer means the cancel before it is still
- * settling (ADR 0008 section 5): wait a moment and try again with the same request and key.
+ * settling (ADR 0008 section 5): wait a moment and try again with the same request and key. `turn` throws
+ * when a newer press took over meanwhile (`hooks/useWrite.ts`).
  */
-export async function startAfterCancel<T>(start: () => Promise<T>): Promise<T> {
+export async function startAfterCancel<T>(start: () => Promise<T>, turn: () => void): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await start()
     } catch (error) {
       if (!isClassBusy(error) || attempt >= timing.classBusyTries) throw error
       await new Promise((resolve) => setTimeout(resolve, timing.classBusyPauseMs))
+      turn()
     }
   }
 }

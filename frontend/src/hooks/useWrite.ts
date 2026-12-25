@@ -31,6 +31,12 @@ export interface SendOptions<T> {
   describe?: (error: unknown, doubt: boolean) => string | null
 }
 
+/**
+ * Ends a replaced send: throws when a newer one took its place or the page was left. A task that waits for
+ * something and then sends, or shows what it found, calls this in between.
+ */
+export type Turn = () => void
+
 /** `shut`: another send is open, nothing was sent. */
 export type Sent = 'done' | 'refused' | 'unknown' | 'stale' | 'shut'
 
@@ -69,7 +75,7 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
   }, [])
 
   const send = useCallback(
-    async <T,>(task: (listener: Listener) => Promise<T>, options: SendOptions<T> = {}): Promise<Sent> => {
+    async <T,>(task: (listener: Listener, turn: Turn) => Promise<T>, options: SendOptions<T> = {}): Promise<Sent> => {
       if (shut.current || !mounted.current) return 'shut'
       shut.current = true
       if (unsettled.current) doubt.current = true
@@ -107,6 +113,8 @@ export function useWrite({ repeat = false, isUnknown = isLost }: WriteOptions = 
               if (!current()) return
               if (late) doubtIt('late')
               else settled()
+            }, () => {
+              if (!current()) throw new SupersededError()
             })
           } catch (error) {
             const lost = lostBy.current(error)

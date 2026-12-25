@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { ClassSongs } from '../../api/classSongs'
 import { recordedChoices } from '../../api/studioMix'
+import type { OutputStatus } from '../../api/studioOutputStates'
 import { studioError } from '../../api/studioSongs'
 import {
-  chooseOutputs,
   DEFAULT_OUTPUTS,
   OUTPUTS,
   toggleOutput,
@@ -11,6 +11,7 @@ import {
   type Timeline,
 } from '../../api/studioOutputs'
 import { useT } from '../../i18n/I18n'
+import { approveOutputs } from './approveOutputs'
 import { forgetOutputLimit } from './studioAction'
 import { useRouter } from '../../router/Router'
 import { useStart } from '../../hooks/useStart'
@@ -58,6 +59,7 @@ export function StudioOutputs({
   songs,
   disabled,
   enabled,
+  shown = [],
   onRetry,
   limitReached = false,
 }: {
@@ -69,6 +71,8 @@ export function StudioOutputs({
   disabled: boolean
   /** The outputs the server runs; null when the list could not be read. */
   enabled: readonly Output[] | null
+  /** The states of the class's outputs, as the page shows them. */
+  shown?: readonly OutputStatus[]
   /** Reads the enabled list again. */
   onRetry: () => void
   /** The class's last approval stopped at the limit: a notice only, Approve stays on. */
@@ -115,11 +119,12 @@ export function StudioOutputs({
 
   const approve = () => {
     const input = { revisionId: timeline.revisionId, contentHash: timeline.contentHash, outputs: chosen }
+    const scope = `studio-outputs.${timeline.revisionId}`
     void action.start({
-      scope: `studio-outputs.${timeline.revisionId}`,
+      scope,
       button: t('studio.consent.approve'),
       unknown: 'unknown.start.outputs',
-      task: (key, listener) => chooseOutputs(classId, input, key, listener),
+      task: (key, listener, _none, turn) => approveOutputs({ classId, scope, input, shown }, key, listener, turn),
       done: (job) => {
         forgetOutputLimit(classId)
         navigate(`/jobs/${job.id}`)

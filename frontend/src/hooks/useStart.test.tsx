@@ -208,6 +208,125 @@ describe('what is read before the start', () => {
   })
 })
 
+describe('a press that a newer one replaced while it was preparing', () => {
+  const preparing: { late: Listener; ready: (value: string) => void }[] = []
+  beforeEach(() => {
+    preparing.length = 0
+    options = { prepare: (late) => new Promise((ready) => preparing.push({ late, ready })), about: 'a' }
+  })
+  const lateThenAgain = async () => {
+    const page = show()
+    await go()
+    await tick(() => { preparing[0]?.late(true) })
+    options = { ...options, about: 'b' }
+    await go()
+    return page
+  }
+  const ready = (nth: number) => tick(() => { preparing[nth]?.ready(`step ${String(nth)}`) })
+  const kept = () => Object.keys(window.sessionStorage)
+
+  it('starts nothing and makes no key when the newer one is done', async () => {
+    await lateThenAgain()
+    await ready(1)
+    await tick(() => { calls[0]?.answer('job-2') })
+    expect(kept()).toEqual([])
+    await ready(0)
+    expect(calls.map((c) => c.prepared)).toEqual(['step 1'])
+    expect(kept()).toEqual([])
+    expect(done).toHaveBeenCalledExactlyOnceWith('job-2')
+  })
+
+  it('starts nothing when it is ready first, and the newer one still does', async () => {
+    await lateThenAgain()
+    await ready(0)
+    expect(calls).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Go' })).toBeDisabled()
+    await ready(1)
+    expect(calls.map((c) => c.prepared)).toEqual(['step 1'])
+  })
+
+  it('leaves the refusal of the newer one as it is, and what that one prepared', async () => {
+    await lateThenAgain()
+    await ready(1)
+    await tick(() => { calls[0]?.refuse(new ApiError(409, 'open_job_limit', null, undefined)) })
+    await ready(0)
+    expect(calls).toHaveLength(1)
+    expect(screen.getByText('Refused.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Go' })).toBeEnabled()
+  })
+
+  it('starts nothing after the page was left', async () => {
+    const { unmount } = await lateThenAgain()
+    unmount()
+    await ready(0)
+    await ready(1)
+    expect(calls).toHaveLength(0)
+  })
+
+  it('sends the key that was there when it was pressed', async () => {
+    show()
+    await go()
+    const [scope] = kept()
+    const pressed = window.sessionStorage.getItem(scope ?? '')
+    expect(pressed).not.toBeNull()
+    window.sessionStorage.clear()
+    await ready(0)
+    expect(calls[0]?.key).toBe(pressed)
+    expect(kept()).toEqual([])
+  })
+
+  it('can ask in its own task whether it still counts', async () => {
+    const waiting: (() => void)[] = []
+    options = {
+      task: async (key, late, prepared, turn) => {
+        const nth = waiting.length
+        late(true)
+        await new Promise<void>((go) => waiting.push(go))
+        turn()
+        return task(`${key} ${String(nth)}`, late, prepared)
+      },
+    }
+    show()
+    await go()
+    await go()
+    await tick(() => { waiting[0]?.() })
+    expect(calls).toHaveLength(0)
+    await tick(() => { waiting[1]?.() })
+    expect(calls.map((c) => c.key.split(' ')[1])).toEqual(['1'])
+  })
+})
+
+describe('a start that could not be sent', () => {
+  const unsent = 'songs.approval.stopped'
+  const STOPPED = 'The songs were stopped, but the new search did not start.'
+
+  it('says what the preparation did', async () => {
+    options = { prepare: () => Promise.resolve(1), unsent }
+    show()
+    await go()
+    await tick(() => { calls[0]?.refuse(new TypeError('Failed to fetch')) })
+    expect(screen.getByRole('alert')).toHaveTextContent(STOPPED)
+  })
+
+  it('does not say so when the preparation is what failed', async () => {
+    options = { prepare: () => Promise.reject(new TypeError('Failed to fetch')), unsent }
+    show()
+    await go()
+    expect(screen.getByRole('alert')).not.toHaveTextContent(STOPPED)
+  })
+
+  it('says that an earlier press may have started it', async () => {
+    options = { prepare: () => Promise.resolve(1), unsent }
+    show()
+    await go()
+    await loseIt(0)
+    await go()
+    await tick(() => { calls[1]?.refuse(new NoAnswerError()) })
+    expect(screen.getByRole('alert')).toHaveTextContent(LOST)
+    expect(calls[1]?.key).toBe(calls[0]?.key)
+  })
+})
+
 it('waits as long as every other write', () => {
   expect(ANSWER_TIMEOUT_MS).toBe(35_000)
 })

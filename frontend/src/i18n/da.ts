@@ -1196,7 +1196,7 @@ const da: Catalogue = {
   'common.didNotWork': 'Det virkede ikke. Prøv igen.',
   'songs.uncertain.mayStillRunning':
     'Vi skriver måske stadig til Spotify, så det kan ikke afgøres endnu. Vent nogle minutter.',
-  'songs.uncertain.alreadySettled': 'Det var allerede afgjort. Genindlæs siden.',
+  'songs.uncertain.alreadySettled': 'Det var allerede afgjort.',
   'songs.uncertain.waiting':
     'Vi sender måske stadig dette til Spotify, så Tjek igen og Gør det alligevel venter nogle minutter.',
   'songs.uncertain.confirm': 'Bekræft',
@@ -1308,7 +1308,7 @@ const da: Catalogue = {
   'songs.ended.startNew': 'Start nyt hold',
   'songs.ended.backToClass': 'Tilbage til holdet',
   'songs.approval.privacy': 'Offentlig, så MOWL kan finde den; alle med linket kan åbne den.',
-  'songs.approval.stopped': 'Sangene blev stoppet, men vi kunne ikke læse holdet. Tryk på Bed om ændringer igen.',
+  'songs.approval.stopped': 'Sangene blev stoppet, men den nye søgning startede ikke. Tryk på Bed om ændringer igen.',
   'songs.approval.cannotChange': 'Disse sange kan ikke ændres mere, så intet blev startet. Vælg sange igen.',
   'songs.approval.loading': 'Indlæser sangene',
   'songs.approval.loadFailedTitle': 'Sangene kunne ikke indlæses',

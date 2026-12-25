@@ -21,7 +21,14 @@ export const NEW_CLASS = 'new-class'
  * finds the key taken by a job of another kind (`idempotency_mismatch`): it asks for the draft again, and
  * gets either that draft or, when something else was started with the key, the same refusal.
  */
-export async function startPlanned(plan: JobPlan, key: string, listener: Listener, onDraft: () => void): Promise<string> {
+export async function startPlanned(
+  plan: JobPlan,
+  key: string,
+  listener: Listener,
+  /** Throws when a newer press took over: then the draft is not asked for. */
+  turn: () => void,
+  onDraft: () => void,
+): Promise<string> {
   if (plan.kind === 'draft') return draft(plan.draft, key, listener)
   try {
     const job = await createPickJob(plan.pick, key, listener)
@@ -30,6 +37,7 @@ export async function startPlanned(plan: JobPlan, key: string, listener: Listene
   } catch (error) {
     const asDraft = error instanceof ApiError && (error.reason === 'song_picking_off' || error.reason === 'idempotency_mismatch')
     if (plan.kind !== 'source' || !asDraft) throw error
+    turn()
     onDraft()
     return draft(plan.fallback, key, listener)
   }
