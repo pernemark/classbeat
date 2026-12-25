@@ -13,7 +13,7 @@ import { safeReturnTo, useQuery, useRouter } from '../router/Router'
 export function SignInPage() {
   const t = useT()
   const { navigate } = useRouter()
-  const { refresh, session } = useSession()
+  const { session } = useSession()
   const query = useQuery()
   const outcome = query.get('oauth')
   const returnTo = safeReturnTo(query.get('return_to'))
@@ -26,8 +26,7 @@ export function SignInPage() {
   // After sign-in the account's language wins once, as it does for a provider sign-in (the
   // backend's unprefixed redirect); an account that follows the browser keeps the URL's
   // language (ADR 0027 section 3). `returnTo` stays language-neutral.
-  const signIn = useSignIn(async (role: string, seen?: SessionState) => {
-    const next = seen ?? (await refresh({ newSession: true }))
+  const signIn = useSignIn((role: string, next: SessionState | null) => {
     const saved = next?.user?.locale ?? null
     const lang = saved !== null && isLocale(saved) ? bestLocale(next?.locales ?? [], saved) : undefined
     navigate(returnTo ?? (role === 'admin' ? '/admin' : '/account'), { lang })
@@ -48,7 +47,7 @@ export function SignInPage() {
       form={signIn}
       unknown={<SignInUnknown signIn={signIn} />}
       onSubmit={({ email, password, captchaToken }, spent) => {
-        void signIn.send((listener) => login(email, password, captchaToken, listener), { spent })
+        void signIn.send((listener) => login(email, password, captchaToken, listener), { spent, email })
       }}
     />
   )

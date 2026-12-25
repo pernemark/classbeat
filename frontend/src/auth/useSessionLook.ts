@@ -35,5 +35,10 @@ export function useSessionLook<V extends string>() {
     latest.current += 1
     setVerdict(null)
   }, [])
-  return { verdict, look, forget }
+  /** Sets what is known without a look of its own. */
+  const say = useCallback((known: V) => {
+    latest.current += 1
+    setVerdict(known)
+  }, [])
+  return { verdict, look, forget, say }
 }

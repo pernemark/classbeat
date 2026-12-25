@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
+import { sessionWrite } from '../api/sessionWrites'
 import { en } from '../i18n/en'
 import { SIGNED_IN, reason, type Handler } from '../test/fakeApi'
 import { firstThen, later, lost, never, open, pass, press, settle } from '../test/openApp'
@@ -48,8 +49,9 @@ beforeEach(() => {
   session = anon
   goToProvider.mockReset()
 })
-afterEach(() => {
+afterEach(async () => {
   cleanup()
+  await sessionWrite('in', () => Promise.resolve()) // a sign-in that is still open would be dropped by the next test's
   uninstallPasskeys()
   setPhoneSignIn(false)
   vi.useRealTimers()
@@ -159,6 +161,120 @@ describe('a password sign-in with no answer', () => {
     expect(screen.getByTestId('account-email')).toHaveTextContent('bo@example.test')
     await answers.give(ANN, 0)
     expect(screen.getByTestId('account-email')).toHaveTextContent('bo@example.test')
+  })
+
+  describe('when the dropped sign-in as A had already signed this browser in', () => {
+    const BO_ANSWER = { id: 'u2', email: 'bo@example.test', role: 'user' }
+    const AS_ANN = 'This browser is signed in as ann@example.test. To use another account, sign in with it now.'
+    /** A gets no answer, then B is tried; A's cookie has landed by the time B is settled. */
+    async function tryBo(bo: Handler | object, email = 'bo@example.test') {
+      const answers = later()
+      const api = await show({ [LOGIN]: firstThen(answers.handler, bo) })
+      fill('ann@example.test')
+      await submit()
+      await pass(ANSWER_TIMEOUT_MS)
+      expect(screen.getByRole('alert')).toHaveTextContent(NOT)
+      fill(email)
+      session = SIGNED_IN
+      await submit()
+      return api
+    }
+
+    it('says who is signed in after B is refused, and why B was not', async () => {
+      await tryBo(() => reason(401, 'invalid_credentials'))
+      expect(screen.getByText(en['error.reason.invalid_credentials'])).toBeInTheDocument()
+      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(AS_ANN)
+      expect(screen.getByRole('button', { name: 'ann@example.test' })).toBeInTheDocument() // the header agrees
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+      await press('Continue')
+      expect(window.location.pathname).toBe('/en/account')
+    })
+
+    it.each([['lost', lost], ['late', never]])('says who is signed in when the answer to B is %s, and does not go on as B', async (how, bo) => {
+      await tryBo(bo)
+      if (how === 'late') await pass(ANSWER_TIMEOUT_MS)
+      expect(window.location.pathname).toBe('/en/signin')
+      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(AS_ANN)
+    })
+
+    it('goes on when the second try was for the same account', async () => {
+      await tryBo(lost, ' Ann@Example.test')
+      expect(window.location.pathname).toBe('/en/account')
+    })
+
+    it('says who is signed in when A came last although B was answered', async () => {
+      await tryBo(BO_ANSWER)
+      expect(window.location.pathname).toBe('/en/signin')
+      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(AS_ANN)
+      session = BO
+      await submit()
+      expect(screen.getByTestId('account-email')).toHaveTextContent('bo@example.test')
+    })
+
+    it('keeps the form shut while the session cannot be read after the refusal', async () => {
+      const { sent } = await tryBo(() => {
+        session = () => reason(500, 'boom')
+        return reason(401, 'invalid_credentials')
+      })
+      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(/we cannot tell whether you are signed in/)
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
+      session = SIGNED_IN
+      await press('Check again')
+      expect(screen.getByTestId('unknown-outcome')).toHaveTextContent(AS_ANN)
+      expect(sent()).toBe(2)
+    })
+
+    it('shows it in the header when the page was left before B was refused', async () => {
+      const bo = later()
+      await tryBo(bo.handler)
+      fireEvent.click(screen.getByRole('link', { name: 'New here? Create an account' }))
+      await settle()
+      expect(screen.queryByRole('button', { name: 'ann@example.test' })).toBeNull()
+      await bo.give(reason(401, 'invalid_credentials'))
+      expect(screen.getByRole('button', { name: 'ann@example.test' })).toBeInTheDocument()
+    })
+  })
+
+  it.each([['ended the session', anon, 0], ['did not', SIGNED_IN, 1]])('a refused sign-in shows whether the sign-out it dropped %s', async (_, after, shown) => {
+    session = SIGNED_IN
+    await show({ [LOGIN]: () => reason(401, 'invalid_credentials') })
+    void sessionWrite('out', () => new Promise(() => undefined)).catch(() => undefined)
+    fill('bo@example.test')
+    session = after
+    await submit()
+    expect(screen.getByRole('alert')).toHaveTextContent(en['error.reason.invalid_credentials'])
+    expect(screen.queryAllByRole('button', { name: 'ann@example.test' })).toHaveLength(shown)
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+  })
+
+  it('a refusal that dropped nothing reads no session', async () => {
+    const api = await open('/en/signin', {
+      'GET /api/auth/session': anon,
+      'GET /api/auth/oauth/providers': { providers: [] },
+      [LOGIN]: () => reason(401, 'invalid_credentials'),
+    })
+    fill()
+    const reads = api.to('GET', '/api/auth/session').length
+    await submit()
+    expect(screen.getByRole('alert')).toHaveTextContent(en['error.reason.invalid_credentials'])
+    expect(api.to('GET', '/api/auth/session').length).toBe(reads)
+  })
+
+  it.each([['lost', lost], ['late', never]])('signing out from the menu clears what the form said about a %s sign-in', async (how, answer) => {
+    session = SIGNED_IN
+    await show({ [LOGIN]: answer, 'POST /api/auth/logout': () => { session = anon; return {} } })
+    fill('bo@example.test')
+    session = () => reason(500, 'boom')
+    await submit()
+    if (how === 'late') await pass(ANSWER_TIMEOUT_MS)
+    expect(screen.getByRole('alert')).toHaveTextContent(/we cannot tell whether you are signed in/)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'ann@example.test' }), { button: 0, ctrlKey: false })
+    await settle()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    await settle()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
   })
 
   it('a session that was there before is not taken for the new sign-in', async () => {

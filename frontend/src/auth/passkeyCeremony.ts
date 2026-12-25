@@ -10,6 +10,7 @@ import {
   type Passkey,
 } from '../api/passkeys'
 import type { Listener } from '../api/deadline'
+import type { SignedIn } from '../api/signedIn'
 import { t } from '../i18n/t'
 import {
   createCredential,
@@ -42,8 +43,7 @@ export async function registerPasskey(label: string | undefined): Promise<Passke
   return passkey
 }
 
-export interface SignInOutcome {
-  role: string
+export interface SignInOutcome extends SignedIn {
   crossPlatform: boolean
 }
 
@@ -74,8 +74,7 @@ export async function pickPasskey(
  */
 export async function finishPasskey({ options, got }: PickedPasskey, listener: Listener): Promise<SignInOutcome> {
   try {
-    const { role } = await signinFinish(got.json, listener)
-    return { role, crossPlatform: got.crossPlatform }
+    return { ...(await signinFinish(got.json, listener)), crossPlatform: got.crossPlatform }
   } catch (error) {
     await reportUnknown(error, options, got)
     throw error

@@ -10,16 +10,30 @@ import { SupersededError } from './deadline'
 // - a dropped sign-out ends the old session, or leaves it for the new sign-in to replace
 //   (`replacing_token` in `auth/signin_routes.py` and `passkey_signin_session.py`).
 // A sign-out never drops another sign-out: both clear the cookie, and "everywhere" does more.
+//
+// Dropping stops a cookie that has not arrived. One that came with the answer's first bytes is there
+// already, so whoever dropped a request must read the session before saying who is signed in (`sessionMark`).
 
 type Kind = 'in' | 'out'
 
 const open = new Set<{ kind: Kind; controller: AbortController }>()
+let signIns = 0
+let drops = 0
+
+/** How many sign-ins were sent and how many requests were dropped so far: compare two to see what happened between. */
+export function sessionMark(): { signIns: number; drops: number } {
+  return { signIns, drops }
+}
 
 /** Sends a sign-in or a sign-out, and drops the open ones it takes the place of (`SupersededError`). */
 export async function sessionWrite<T>(kind: Kind, task: (signal: AbortSignal) => Promise<T>): Promise<T> {
   for (const other of open) {
-    if (kind === 'in' || other.kind === 'in') other.controller.abort()
+    if (kind === 'out' && other.kind === 'out') continue
+    other.controller.abort()
+    open.delete(other)
+    drops += 1
   }
+  if (kind === 'in') signIns += 1
   const mine = { kind, controller: new AbortController() }
   const { signal } = mine.controller
   open.add(mine)

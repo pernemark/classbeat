@@ -69,11 +69,6 @@ export function SignUpConfirmPage() {
       </p>
       {write.error ? <Notice kind="error">{write.error}</Notice> : null}
       {write.unknown ? <UnknownNotice>{[t('unknown.confirm', { button: t('confirm.submit') })]}</UnknownNotice> : null}
-      {write.unknown || write.error ? (
-        <p className="card__links">
-          <Link to="/signin">{t('auth.signIn')}</Link>
-        </p>
-      ) : null}
       <form onSubmit={submit}>
         <Field
           label={t('common.password')}

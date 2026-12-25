@@ -57,6 +57,25 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'pages/admin/StepUp.tsx StepUpDialog: stepUp': 'unknown: mfa.unknown.check',
 }
 
+/**
+ * Writes of signed-in pages whose late answer also sets the session cookie, and which `sessionWrite`
+ * (`api/sessionWrites.ts`) does not know yet: a late one can put an old session over a newer sign-in.
+ * Issue 1651 decides what each may drop, and empties this list.
+ */
+export const COOKIE_PENDING: Record<'issue 1651', readonly string[]> = {
+  'issue 1651': [
+    'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword',
+    'auth/GuardPrompts.tsx ReauthPrompt: reauthWithTotp',
+    'auth/GuardPrompts.tsx StepUpPrompt: stepUp',
+    'components/account/DeleteAccount.tsx DeleteAccount: deleteAccount',
+    'components/account/Devices.tsx Devices: signOutDevice',
+    'components/account/TotpEnroll.tsx TotpEnroll: confirmTotp',
+    'components/account/TwoFactor.tsx MfaPrompt: verifyMfa',
+    'components/auth/PasskeyReauth.tsx PasskeyReauth: reauthFinish',
+    'pages/admin/StepUp.tsx StepUpDialog: stepUp',
+  ],
+}
+
 /** Buttons that still stay busy for ever when no answer comes. Never add to these: handle the new one. */
 export const PENDING: Record<`issue ${number}`, readonly string[]> = {
   // Account and connection pages, and the plan.

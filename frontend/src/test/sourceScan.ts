@@ -12,7 +12,7 @@ export const CLIENT = 'api/client.ts'
 export type Owner = ts.Declaration & { name: ts.Identifier }
 
 /** The function, constant or class at the top of the file that holds the node. */
-function ownerOf(node: ts.Node): Owner | null {
+export function ownerOf(node: ts.Node): Owner | null {
   let owner: Owner | null = null
   for (let at: ts.Node = node; !ts.isSourceFile(at); at = at.parent) {
     if (!ts.isFunctionDeclaration(at) && !ts.isVariableDeclaration(at) && !ts.isClassDeclaration(at)) continue

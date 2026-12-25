@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
+import { sessionWrite } from '../api/sessionWrites'
 import { en } from '../i18n/en'
 import { SIGNED_IN, reason, type Handler } from '../test/fakeApi'
-import { later, lost, mount, never, open, pass, press, settle } from '../test/openApp'
+import { firstThen, later, lost, mount, never, open, pass, press, settle } from '../test/openApp'
+import { useRouter } from '../router/Router'
 import { SessionProvider, useSession } from './SessionContext'
 import { useSignOutFlow } from './useSignOut'
 
@@ -48,8 +50,9 @@ beforeEach(() => {
   vi.useFakeTimers()
   session = SIGNED_IN
 })
-afterEach(() => {
+afterEach(async () => {
   cleanup()
+  await sessionWrite('in', () => Promise.resolve()) // drops what a test left open
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -176,5 +179,158 @@ describe('a sign-out whose answer is late', () => {
     expect(flow.verdict).toBeNull()
     await read(ANON)
     expect(flow.verdict).toBeNull()
+  })
+})
+
+it('a sign-out that worked, after which a dropped sign-in turns out to have too, says so on the page', async () => {
+  await show({ 'POST /api/auth/logout': {} }, 'data')
+  void sessionWrite('in', () => new Promise(() => undefined)).catch(() => undefined)
+  session = { ...SIGNED_IN, session: { ...SIGNED_IN.session, id: 's2' } }
+  await ask('Sign out')
+  expect(alert()).toHaveTextContent('This browser is signed in again, as ann@example.test: an earlier sign-in went through after all. Press Sign out again.')
+  expect(alert()).toHaveTextContent(en['unknown.signOut.shared'])
+  expect(box().querySelector('button')).toBeEnabled()
+})
+
+describe('two sign-outs, the first of them answered late', () => {
+  const OUT = 'POST /api/auth/logout'
+  const ALL = 'POST /api/auth/logout-all'
+  let flow!: ReturnType<typeof useSignOutFlow>
+  let known!: ReturnType<typeof useSession>
+  let at!: ReturnType<typeof useRouter>
+  function Probe() {
+    flow = useSignOutFlow()
+    known = useSession()
+    at = useRouter()
+    return null
+  }
+  const mountFlow = (routes: Record<string, Handler | object>) =>
+    mount(<SessionProvider><Probe /></SessionProvider>, {
+      'GET /api/auth/session': (body: unknown, headers: Headers) => (typeof session === 'function' ? (session as Handler)(body, headers) : session),
+      ...routes,
+    })
+  const signOut = async (all: boolean) => {
+    act(() => {
+      flow.signOut(all)
+    })
+    await settle()
+  }
+  const signedOut = () => {
+    expect(at.path).toBe('/signin')
+    expect(known.session?.user).toBeNull()
+  }
+
+  it.each([
+    ['the session cannot be read', () => reason(500, 'boom')],
+    ['the session says so too', ANON],
+  ])('the 200 of the first counts while the second waits: %s', async (_, after) => {
+    const first = later()
+    await mountFlow({ [OUT]: firstThen(first.handler, never) })
+    await signOut(false)
+    await pass(ANSWER_TIMEOUT_MS)
+    await signOut(false)
+    expect(flow.busy).toBe(true)
+    session = after
+    await first.give({})
+    signedOut()
+    await pass(ANSWER_TIMEOUT_MS) // the second gets no answer: nothing more to say
+    signedOut()
+    expect(flow.verdict).toBeNull()
+  })
+
+  it('the 200 of the first counts after the second is without an answer too', async () => {
+    const first = later()
+    await mountFlow({ [OUT]: firstThen(first.handler, never) })
+    await signOut(false)
+    await pass(ANSWER_TIMEOUT_MS)
+    await signOut(false)
+    await pass(ANSWER_TIMEOUT_MS)
+    expect(flow.verdict).toBe('in')
+    session = () => reason(500, 'boom')
+    await first.give({})
+    signedOut()
+    expect(flow.verdict).toBeNull()
+  })
+
+  it.each([['late', never], ['refused', () => reason(401, 'not_authenticated')]])(
+    'a plain one that worked says nothing about "everywhere": %s',
+    async (_, second) => {
+      const first = later()
+      const all = later()
+      await mountFlow({ [OUT]: first.handler, [ALL]: second === never ? never : all.handler })
+      await signOut(false)
+      await pass(ANSWER_TIMEOUT_MS)
+      await signOut(true)
+      session = ANON
+      await first.give({})
+      signedOut()
+      expect(flow.verdict).toBeNull() // the second is still open
+      if (second === never) await pass(ANSWER_TIMEOUT_MS)
+      else await all.give((second as () => unknown)())
+      expect(flow.verdict).toBe('elsewhere')
+    },
+  )
+
+  it('an "everywhere" that worked leaves nothing open for the plain one after it', async () => {
+    const first = later()
+    await mountFlow({ [ALL]: first.handler, [OUT]: never })
+    await signOut(true)
+    await pass(ANSWER_TIMEOUT_MS)
+    await signOut(false)
+    session = ANON
+    await first.give({})
+    await pass(ANSWER_TIMEOUT_MS)
+    signedOut()
+    expect(flow.verdict).toBeNull()
+  })
+
+  it('does not count, and leaves nothing, when someone has signed in since', async () => {
+    const first = later()
+    await mountFlow({ [OUT]: firstThen(first.handler, never) })
+    await signOut(false)
+    await pass(ANSWER_TIMEOUT_MS)
+    await signOut(false)
+    await sessionWrite('in', () => Promise.resolve())
+    await first.give({})
+    expect(at.path).not.toBe('/signin')
+    expect(known.session?.user?.email).toBe('ann@example.test')
+  })
+
+  it('a look that is still open says nothing about someone who has signed in since', async () => {
+    await mountFlow({ [OUT]: lost })
+    const read = later()
+    session = read.handler
+    await signOut(false)
+    await sessionWrite('in', () => Promise.resolve())
+    await read.give(ANON)
+    expect(at.path).not.toBe('/signin')
+    expect(flow.verdict).toBeNull()
+  })
+
+  it('says who is signed in when the sign-in it dropped went through after all', async () => {
+    await mountFlow({ [OUT]: {} })
+    void sessionWrite('in', () => new Promise(() => undefined)).catch(() => undefined)
+    session = { ...SIGNED_IN, user: { id: 'u2', email: 'bo@example.test', role: 'user' }, session: { ...SIGNED_IN.session, id: 's2' } }
+    await signOut(false)
+    expect(flow.verdict).toBe('again')
+    expect(flow.email).toBe('bo@example.test')
+  })
+
+  it('says that the browser is signed in when neither it nor the sign-in it dropped was answered', async () => {
+    await mountFlow({ [OUT]: lost })
+    void sessionWrite('in', () => new Promise(() => undefined)).catch(() => undefined)
+    session = { ...SIGNED_IN, session: { ...SIGNED_IN.session, id: 's2' } }
+    await signOut(false)
+    expect(flow.verdict).toBe('in')
+    expect(at.path).not.toBe('/signin')
+  })
+
+  it('shows a refusal although the sign-in it dropped changed the session', async () => {
+    await mountFlow({ [OUT]: () => reason(429, 'rate_limited') })
+    void sessionWrite('in', () => new Promise(() => undefined)).catch(() => undefined)
+    session = { ...SIGNED_IN, session: { ...SIGNED_IN.session, id: 's2' } }
+    await signOut(false)
+    expect(known.session?.session?.id).toBe('s2')
+    expect(flow.error).toBe(en['error.tooMany'])
   })
 })

@@ -2,6 +2,7 @@ import { del, get, post, postGivingUp, postListening, request } from './client'
 import { count, flag, list, object, optionalText, strings, text } from './decode'
 import type { Listener } from './deadline'
 import { sessionWrite } from './sessionWrites'
+import { signedInOf, type SignedIn } from './signedIn'
 
 // Endpoints of ADR 0019 (backend/src/classbeat/auth/passkey_*_routes.py). The credentials the
 // browser makes travel as the `toJSON()` form of a PublicKeyCredential; the server verifies
@@ -77,11 +78,11 @@ export async function registerFinish(credential: CredentialJson, label?: string)
   return decodePasskey(body)
 }
 
-export async function signinFinish(credential: CredentialJson, listener: Listener): Promise<{ role: string }> {
+export async function signinFinish(credential: CredentialJson, listener: Listener): Promise<SignedIn> {
   const answer = await sessionWrite('in', (signal) =>
     postListening('/api/auth/passkeys/signin/finish', { credential }, listener, signal),
   )
-  return { role: text(object(answer, 'sign-in'), 'role') }
+  return signedInOf(answer)
 }
 
 /** Replaces the session, so it is never given up once sent (`deadline.ts`). */

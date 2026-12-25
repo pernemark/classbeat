@@ -12,6 +12,7 @@ import {
   text,
 } from './decode'
 import { sessionWrite } from './sessionWrites'
+import { signedInOf, type SignedIn } from './signedIn'
 
 export type { CaptchaAction, CaptchaConfig } from './captcha'
 
@@ -106,11 +107,11 @@ export async function login(
   password: string,
   captchaToken: string | null,
   listener: Listener,
-): Promise<{ role: string }> {
+): Promise<SignedIn> {
   const answer = await sessionWrite('in', (signal) =>
     postListening('/api/auth/login', { email, password, ...captchaField(captchaToken) }, listener, signal),
   )
-  return { role: text(object(answer, 'login'), 'role') }
+  return signedInOf(answer)
 }
 
 export async function logout(listener: Listener): Promise<void> {

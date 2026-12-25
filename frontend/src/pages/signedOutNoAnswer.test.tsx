@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { en, type CatalogueKey } from '../i18n/en'
@@ -244,6 +244,14 @@ describe.each(FORMS)('$name with no answer', (form) => {
     expect(screen.getByRole('alert')).toHaveTextContent(say('error.reason.invalid_token'))
     expect(screen.queryByText(form.used ?? '')).toBeNull()
   })
+})
+
+it.each([['an unknown outcome', lost], ['a refusal', reason(400, 'invalid_token')]])('the sign-up confirmation has one way to sign in after %s', async (_, answer) => {
+  const form = FORMS.find((one) => one.name === 'sign-up confirmation') as Form
+  await show(form, answer)
+  await press(form.button)
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: say('confirm.title') })).getAllByRole('link', { name: say('auth.signIn') })).toHaveLength(1)
 })
 
 describe('the e-mail change with no answer looks at the address of the account', () => {

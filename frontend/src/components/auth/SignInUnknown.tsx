@@ -16,6 +16,13 @@ export function SignInUnknown({ signIn }: { signIn: SignIn }) {
       </UnknownNotice>
     )
   }
+  if (verdict === 'other') {
+    return (
+      <UnknownNotice actions={<Button variant="secondary" onClick={signIn.goOn}>{t('common.continue')}</Button>}>
+        {[t('unknown.signIn.other', { email: signIn.other })]}
+      </UnknownNotice>
+    )
+  }
   return (
     <UnknownNotice checking={verdict === 'checking'}>
       {[t(verdict === 'checking' ? 'unknown.signIn.checking' : 'unknown.signIn.not')]}

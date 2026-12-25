@@ -1,8 +1,9 @@
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { en } from '../i18n/en'
 import { scanWritesSource, scanWritesText } from './writeScan'
-import { PENDING, WRITE_SITES } from './writeSites'
+import { COOKIE_PENDING, PENDING, WRITE_SITES } from './writeSites'
 
 const HELP = 'what each word means is at the top of src/test/writeSites.ts'
 const MISSING = `Writes that are not in src/test/writeSites.ts. Read what the server does with each one, decide what the user gets when no answer comes, build and test that, then list it there (${HELP}). A write that only moved needs its new name`
@@ -29,6 +30,22 @@ describe('every write of the page is listed with what happens when no answer com
 
   it('keeps nothing pending that has been given a listener or a deadline', () => {
     expect(without(pending, scan.unbounded), `Say in WRITE_SITES what the user gets now (${HELP})`).toEqual([])
+  })
+
+  it('knows which writes set the session cookie without `sessionWrite`', () => {
+    const api = join(import.meta.dirname, '../api')
+    const parts = readdirSync(api)
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .flatMap((file) => readFileSync(join(api, file), 'utf8').split(/^export /m))
+    const ordered = (name: string) => {
+      const found = parts.filter((part) => new RegExp(`^(async function|function|const) ${name}\\b`).test(part))
+      expect(found, name).toHaveLength(1)
+      return found[0]?.includes('sessionWrite(') === true
+    }
+    const listed = Object.values(COOKIE_PENDING).flat()
+    expect(without(listed, scan.sites), STALE).toEqual([])
+    expect(['login', 'signinFinish', 'logout', 'logoutAll'].map(ordered)).toEqual([true, true, true, true])
+    expect(listed.filter((site) => ordered(site.split(': ')[1] ?? '')), 'In `sessionWrite` now: take it off COOKIE_PENDING').toEqual([])
   })
 
   it('names a text that exists, or says why another try is harmless', () => {

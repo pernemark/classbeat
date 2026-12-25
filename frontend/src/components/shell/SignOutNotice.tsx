@@ -9,7 +9,7 @@ import { UnknownNotice } from '../UnknownNotice'
  */
 export function SignOutNotice() {
   const t = useT()
-  const { verdict, everywhere, error, busy, signOut, lookAgain } = useSignOut()
+  const { verdict, everywhere, email, error, busy, signOut, lookAgain } = useSignOut()
   const button = t(everywhere ? 'devices.signOutAll' : 'account.signOut')
   const check = t('unknown.check')
 
@@ -34,8 +34,9 @@ export function SignOutNotice() {
       {button}
     </Button>
   )
-  return verdict === 'in' ? (
-    <UnknownNotice actions={again}>{[t('unknown.signOut.in', { button }), t('unknown.signOut.shared')]}</UnknownNotice>
+  const still = verdict === 'in' ? t('unknown.signOut.in', { button }) : t('unknown.signOut.again', { email, button })
+  return verdict !== 'unread' ? (
+    <UnknownNotice actions={again}>{[still, t('unknown.signOut.shared')]}</UnknownNotice>
   ) : (
     <UnknownNotice
       actions={
