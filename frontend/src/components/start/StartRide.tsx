@@ -89,7 +89,7 @@ export function StartRide({
         aria-label={sketch === null ? t('start.sketch.aria') : spoken}
         viewBox="0 0 200 56"
         preserveAspectRatio="none"
-        className={cn('@container block w-full bg-ride-ground', fill ? 'shrink-0 grow basis-24' : 'h-28 sm:rounded-md lg:h-32')}
+        className={cn('@container block w-full bg-ride-ground', fill ? 'shrink-0 grow basis-24' : 'h-28 sm:rounded-md')}
       >
         <RideDrawing shape={shape} dashed fill={(i) => zoneFill(steps[i]?.zone ?? 1)} faint={(i) => isFaintZone(steps[i]?.zone ?? 1)} />
       </svg>

@@ -37,7 +37,7 @@ export function NewClassPage() {
   }, [words])
   return (
     <RequireAuth>
-      <div className="mx-auto -mt-3 flex w-full max-w-6xl flex-col gap-4 lg:-mt-6">
+      <div className="mx-auto -mt-10 flex w-full max-w-6xl flex-col gap-4 sm:-mt-3 lg:-mt-6">
         <header className="flex flex-col gap-2">
           <h1 className="m-0 font-display text-4xl font-extrabold leading-none sm:text-5xl">{t('newclass.title')}</h1>
           <p className="m-0 max-w-[32.5rem] text-[0.9375rem] leading-normal text-muted sm:text-[1.0625rem] lg:max-w-none">{t('start.hero.intro')}</p>

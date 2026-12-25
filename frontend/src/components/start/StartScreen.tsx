@@ -150,25 +150,28 @@ export function StartScreen({ source, handed = null }: { source: ReadySource; ha
           <FrontPageNote handed={used} words={request} box={promptRef} onClear={() => { changeRequest('') }} />
           <ReadWords sketch={sketch} edit={edit} maxMinutes={maxMinutes} />
           <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>
-              <ChipButton
-                pressed={!running}
-                onClick={() => {
-                  setToggle(chooseSport('cycling'))
-                }}
-              >
-                {t('newclass.sport.cycling')}
-              </ChipButton>
-              <ChipButton
-                pressed={running}
-                onClick={() => {
-                  setToggle(chooseSport('running'))
-                }}
-              >
-                {t('newclass.sport.running')}
-              </ChipButton>
+            {/* Sport and music share a row; the open music panel takes a line of its own (#1662). */}
+            <div className="flex min-w-0 flex-wrap items-start gap-2">
+              <div className="flex flex-wrap gap-2" role="group" aria-label={t('newclass.sport')}>
+                <ChipButton
+                  pressed={!running}
+                  onClick={() => {
+                    setToggle(chooseSport('cycling'))
+                  }}
+                >
+                  {t('newclass.sport.cycling')}
+                </ChipButton>
+                <ChipButton
+                  pressed={running}
+                  onClick={() => {
+                    setToggle(chooseSport('running'))
+                  }}
+                >
+                  {t('newclass.sport.running')}
+                </ChipButton>
+              </div>
+              <MusicSourcePicker inRow rows={rows} value={chosen?.key ?? null} onChange={setMusicKey} />
             </div>
-            <MusicSourcePicker rows={rows} value={chosen?.key ?? null} onChange={setMusicKey} />
             {sketch !== null && sketch.music !== 'named' && chosen === null ? (
               <MusicAsk
                 edit={edit}

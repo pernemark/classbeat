@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { CODES, WORDS as UI, type Code } from './lang-url-helpers'
+import { canned } from './start-canned'
 
 // #1663, ADR 0043 section 6: the box on the front page, before there is an account. The page is the served
 // one: prerendered, with the real scripts, styles and headers. Every request is watched, because the words
@@ -137,3 +138,32 @@ test('the ride is there at once under reduced motion', async ({ page }) => {
   await page.waitForTimeout(400)
   expect(await shape()).toBe(first)
 })
+
+for (const composer of [true, false]) {
+  test(`after sign-in the words wait on the start page, ${composer ? 'composer' : 'classic'}: once, and nothing starts`, async ({ page }) => {
+    const sent = await canned(page, composer)
+    for (const code of CODES) {
+      for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+        await page.setViewportSize({ width, height })
+        await page.goto(`/${code}/help`)
+        await page.evaluate(([key, words]) => {
+          window.localStorage.setItem(key!, JSON.stringify({ words, at: Date.now() }))
+        }, [KEY, TYPED[code]])
+        await page.goto(`/${code}/classes/new`)
+        const area = page.locator('form textarea')
+        await expect(area).toHaveValue(TYPED[code])
+        await expect(page.getByTestId('front-page-note')).toBeVisible()
+        await expect(page.getByTestId('plan-length')).toBeVisible()
+        await expect(page.getByTestId('music-ask')).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        const button = (await page.locator('form button[type="submit"]').boundingBox())!
+        expect(button.y + button.height, `${code}, ${String(width)}: the button`).toBeLessThanOrEqual(height)
+        expect((await ride(page).boundingBox())!.y, `${code}, ${String(width)}: the ride's top`).toBeLessThan(height - 20)
+        expect(await kept(page)).toBeNull()
+      }
+    }
+    expect(sent).toEqual([])
+    await page.reload()
+    await expect(page.locator('form textarea')).toHaveValue('')
+  })
+}

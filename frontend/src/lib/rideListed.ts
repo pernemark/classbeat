@@ -9,17 +9,20 @@ export type Field = 'length' | PartKind | 'finish' | 'build' | 'effort' | 'stead
 
 export interface Listed {
   field: Field
-  /** Minutes, a count, "some", an effort, "running", "named" or "none"; true for a yes. */
+  /** Minutes, a count, an effort, "running", "named" or "none"; true for a yes. */
   value: number | string | true
 }
 
 const ORDER: readonly Field[] = ['sport', 'length', 'climbs', 'sprints', 'finish', 'intervals', 'build', 'effort', 'steady', 'music']
 
-/** What the words said, in a fixed order. Cycling is the sport unless the words say running. */
+/**
+ * What the words said, in a fixed order. Cycling is the sport unless the words say running. A part named
+ * without a number is not listed here: it shows once, with the number chosen for it (`assumedList`).
+ */
 export function readList({ read }: RideSketch): Listed[] {
   return ORDER.flatMap((field) => {
     const value = read[field]
-    return value === undefined || (field === 'sport' && value !== 'running') ? [] : [{ field, value }]
+    return value === undefined || value === 'some' || (field === 'sport' && value !== 'running') ? [] : [{ field, value }]
   })
 }
 
