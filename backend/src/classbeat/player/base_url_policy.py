@@ -18,7 +18,7 @@ list, no redirects and its size cap bound what such a mistake could reach.
 
 import ipaddress
 import re
-from typing import Final
+from typing import Final, LiteralString
 from urllib.parse import urlsplit
 
 from classbeat.operator_words import SettingRefused
@@ -37,7 +37,7 @@ class PlayerUrlRefused(SettingRefused):
     """``CLASSBEAT_PLAYER_BASE_URL`` breaks a rule; the message names it, never the value."""
 
 
-def _host_refusal(host: str) -> str | None:
+def _host_refusal(host: str) -> LiteralString | None:
     if not host or len(host) > HOST_MAX:
         return "a DNS name of 1 to 253 characters"
     if host != host.lower():
@@ -58,7 +58,7 @@ def _host_refusal(host: str) -> str | None:
     return None
 
 
-def _refusal(value: str) -> str | None:
+def _refusal(value: str) -> LiteralString | None:
     if len(value) > URL_MAX or not value.isprintable() or any(c.isspace() for c in value):
         return "a printable URL of at most 300 characters"
     if not value.startswith(f"{SCHEME}://"):

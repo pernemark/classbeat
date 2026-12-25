@@ -24,7 +24,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from classbeat.config import MIN_APP_SECRET_BYTES, Settings
-from classbeat.operator_words import AppSecretMissing, SettingRefused
+from classbeat.operator_words import AppSecretMissing, SettingRefused, number
 
 HKDF_SALT = b"classbeat-v1"
 KEY_LENGTH = 32
@@ -60,7 +60,7 @@ class Keys:
     def from_secret(cls, secret: bytes) -> "Keys":
         if len(secret) < MIN_APP_SECRET_BYTES:
             raise SettingRefused(
-                f"app_secret_key must be at least {MIN_APP_SECRET_BYTES} bytes long"
+                f"app_secret_key must be at least {number(MIN_APP_SECRET_BYTES)} bytes long"
             )
         return cls(
             csrf=derive_key(secret, "csrf"),

@@ -4,7 +4,7 @@ verifies it at startup and on every pooled connection. Moved out of ``classbeat.
 ``MAINT_NAMES``. ``classbeat.admin.db`` re-exports everything here.
 """
 
-from typing import Any, Final
+from typing import Any, Final, LiteralString
 
 from sqlalchemy.exc import DisconnectionError
 
@@ -45,7 +45,7 @@ class MaintRoleError(OperatorWords, RuntimeError):
     Never contains credentials."""
 
 
-def role_problems(row: Any) -> list[str]:
+def role_problems(row: Any) -> list[LiteralString]:
     """Problems for one ``ROLE_QUERY`` row; empty when the role is exactly classbeat_maint."""
     if row is None:
         return ["the connected role does not exist in pg_roles"]
@@ -62,7 +62,7 @@ def role_problems(row: Any) -> list[str]:
         settings,
         owns,
     ) = row
-    found: list[str] = []
+    found: list[LiteralString] = []
     if user != MAINT_ROLE:
         found.append(f"connected as another role than {MAINT_ROLE}")
     if superuser:

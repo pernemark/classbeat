@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { withoutComments } from '../test/withoutComments'
 
 // Issue #1658 (ADR 0043 section 2): a component or stylesheet names the job a colour does, never the
 // raw heat line, glow, brand colour or stage, so that the look is changed in tokens.css alone.
@@ -17,7 +18,7 @@ function walk(dir: string): string[] {
 const sources = walk(srcDir)
   .map((path) => [relative(srcDir, path).split(sep).join('/'), path] as const)
   .filter(([name]) => /\.(css|ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name))
-  .filter(([name]) => name !== 'styles/tokens.css' && name !== 'styles/tailwind.css' && !name.startsWith('i18n/'))
+  .filter(([name]) => name !== 'styles/tokens.css' && !name.startsWith('i18n/'))
   .map(([name, path]) => [name, readFileSync(path, 'utf8')] as const)
 
 const RAW = 'heat|glow|brand|on-brand|on-heat|stage'
@@ -26,7 +27,13 @@ const RAW_NAME = new RegExp(
   String.raw`--(?:cb|color|shadow)-(?:${RAW})(?![a-z])|(?<![\w-])(?:bg|text|border|outline|ring|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder)(?:-(?:[trblxyse]{1,2}|offset))?-(?:${RAW})(?![a-z])`,
 )
 
-const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+// A token's name put together at run time is one the patterns above cannot read, so only these files
+// may do it, each for a reason that bounds what the name can be.
+const BUILT_NAME = /--(?:cb|color|shadow)-[a-z0-9-]*(?:\$\{|['"]\s*\+)/
+const BUILDS_NAMES: Record<string, string> = {
+  'components/auth/ProviderButton.tsx': "the providers' own logo colours: its callers pass the Google and Microsoft tokens only",
+  'components/classes/RevisionView.tsx': "a zone's colour, from a number held to 1 to 7",
+}
 
 describe('the raw look tokens', () => {
   it('the checker finds them, and only them', () => {
@@ -57,8 +64,26 @@ describe('the raw look tokens', () => {
     expect(sources.map(([name]) => name)).toEqual(expect.arrayContaining(['styles/motion.css', 'components/ui/button.tsx']))
   })
 
-  it.each(sources)('%s names jobs only', (_name, source) => {
-    expect(RAW_NAME.exec(withoutComments(source))?.[0]).toBeUndefined()
+  it.each(sources)('%s names jobs only', (name, source) => {
+    expect(RAW_NAME.exec(withoutComments(name, source))?.[0]).toBeUndefined()
+  })
+
+  it('finds a raw name where a comment stripper is easily fooled', () => {
+    const planted = "const route = '/admin/*'\nconst x = 'bg-heat'\n/* end */\n"
+    expect(RAW_NAME.test(withoutComments('a.ts', planted))).toBe(true)
+    // The same in the two files that once hid lines from this guard.
+    for (const name of ['App.tsx', 'api/auth.ts']) {
+      const source = sources.find(([found]) => found === name)?.[1] ?? ''
+      expect(RAW_NAME.test(withoutComments(name, `${source}\nexport const planted = 'bg-heat'\n/* end */\n`)), name).toBe(true)
+    }
+  })
+
+  it('lets only the named files put a token name together at run time', () => {
+    expect(BUILT_NAME.test('`var(--cb-${token})`')).toBe(true)
+    expect(BUILT_NAME.test("'var(--cb-' + token + ')'")).toBe(true)
+    expect(BUILT_NAME.test("'var(--cb-text)'")).toBe(false)
+    const built = sources.filter(([name, source]) => BUILT_NAME.test(withoutComments(name, source))).map(([name]) => name)
+    expect(built.sort()).toEqual(Object.keys(BUILDS_NAMES).sort())
   })
 })
 

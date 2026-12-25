@@ -18,6 +18,7 @@ import { newIdempotencyKey } from '../../lib/submittedInput'
 import { clock } from '../../lib/workout'
 import { Button } from '../ui/button'
 import { Notice, useAction } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 
 // Beat-one corrections (ADR 0007 amendment "beat-one corrections", BC5): per song of the current
 // version, move beat 1 earlier or later by whole beats. A change is stored at once; the version
@@ -236,6 +237,7 @@ export function BeatOnePanel({
       ) : null}
       {view.pending ? (
         <div className="notice" data-kind="info" role="status" data-testid="beat-one-pending">
+          <NoticeIcon kind="info" />
           <p>
             {t('class.beat.pending')}
           </p>

@@ -148,7 +148,7 @@ describe('no third-party hosts', () => {
     // the manifest, whose one directory is the site's own `/img` (issue 854).
     const slot = scripts[SLOT_PICTURE] ?? ''
     expect(slot.match(/\bsrc=\{[^}]+\}/g)).toEqual(["src={fileUrl(set, width, 'jpg')}"])
-    expect(slot.match(/srcSet=\{[^}]+\}/g)).toEqual(['srcSet={srcSet(from, ext)}'])
+    expect(slot.match(/srcSet=\{[^}]+\}/g)).toEqual(['srcSet={srcSet(set, ext)}'])
     expect(scripts[IMAGE_SLOTS] ?? '').toContain("export const IMG_DIR = '/img'")
     // The logo's images come from the two bundled brand files and nothing else.
     const logo = scripts[SPOTIFY_LOGO] ?? ''

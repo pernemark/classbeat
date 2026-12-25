@@ -1,23 +1,31 @@
 import { useState } from 'react'
-import { adminError } from '../../api/admin'
 import {
   DECLINE_MAX,
   PENDING_CAP,
-  declineInviteRequest,
-  declineInviteRequests,
   type InviteRequest,
   type Issued,
   type RequestState,
 } from '../../api/adminInviteRequests'
-import { Notice, Section, useAction } from '../../components/forms'
+import { Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { SegmentedControl } from '../../components/ui/segmented-control'
+import { WriteUnknown } from '../../components/WriteUnknown'
+import { adminText } from './noAnswerTexts'
 import { ApproveRequest } from './ApproveRequest'
 import { OneTimeCode } from './OneTimeCode'
+import { OneTimeUnknown } from './OneTimeUnknown'
 import { Pager } from './Pager'
 import { RequestTable } from './RequestTable'
-import { useAdminWrite } from './StepUp'
+import { APPROVAL_TEXTS, useApproval } from './useApproval'
+import { useDecline, type DeclineNote } from './useDecline'
 import { useRequests, useSettingsFacts } from './useInviteRequests'
+import { NoticeIcon } from '../../components/NoticeIcon'
+
+// Several requests are declined one by one, so "nothing happened" may be untrue of some of them.
+const DECLINE_TEXTS = {
+  late: (params: Record<string, string>) => adminText('unknown.admin.declined.late', params),
+  lost: () => adminText('unknown.admin.declined.lost'),
+}
 
 const TABS = [
   { value: 'pending', label: 'Pending' },
@@ -45,16 +53,15 @@ function requestsWord(n: number): string {
  * is one page at a time; the server counts the whole pending queue against its cap (#989).
  */
 export function InviteRequests() {
-  const write = useAdminWrite()
-  const action = useAction()
   const facts = useSettingsFacts()
   const [state, setState] = useState<RequestState>('pending')
   const [offset, setOffset] = useState(0)
   const [approving, setApproving] = useState<InviteRequest | null>(null)
-  const [issued, setIssued] = useState<Issued | null>(null)
+  // Each one until it is closed: an answer that comes late must not take another code off the screen.
+  const [issued, setIssued] = useState<Issued[]>([])
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirming, setConfirming] = useState<InviteRequest[] | null>(null)
-  const [note, setNote] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+  const [note, setNote] = useState<DeclineNote | null>(null)
   const list = useRequests(state, offset)
 
   const refresh = () => {
@@ -62,30 +69,35 @@ export function InviteRequests() {
     list.reload()
   }
 
+  const declining = useDecline({
+    reload: list.reload,
+    onDeclined: (made) => {
+      setNote(made)
+      refresh()
+    },
+  })
+  /** Closes the form only if it is still the one for that request: an answer may come late. */
+  const closeForm = (id: string) => {
+    setApproving((open) => (open?.id === id ? null : open))
+  }
+  const approval = useApproval({
+    reload: list.reload,
+    onStale: (id, words) => {
+      // Decided meanwhile (#994): close the form, say so here and show the current queue.
+      closeForm(id)
+      setNote({ kind: 'error', text: words })
+      refresh()
+    },
+    onIssued: (made) => {
+      closeForm(made.request.id)
+      setIssued((now) => [made, ...now])
+      refresh()
+    },
+  })
   const decline = (requests: InviteRequest[]) => {
     setConfirming(null)
     setNote(null)
-    // One request keeps its own route (a 409 says it was decided); several go in one call that
-    // skips the ones decided meanwhile. The reload shows the current queue either way.
-    const [only] = requests
-    const task =
-      requests.length === 1 && only !== undefined
-        ? () => declineInviteRequest(only.id).then((r) => ({ declined: [r.id], skipped: [] }))
-        : () => declineInviteRequests(requests.map((r) => r.id))
-    void action
-      .run(() => write(task), adminError)
-      .then((done) => {
-        if (done !== undefined) {
-          const skipped = done.skipped.length
-          setNote({
-            kind: 'success',
-            text:
-              `Declined ${requestsWord(done.declined.length)}.` +
-              (skipped > 0 ? ` ${requestsWord(skipped)} had been decided already.` : ''),
-          })
-        }
-      })
-      .then(refresh)
+    declining.decline(requests)
   }
 
   const rows = list.items
@@ -93,16 +105,18 @@ export function InviteRequests() {
   const chosen = (rows ?? []).filter((r) => selected.has(r.id)).slice(0, DECLINE_MAX)
   return (
     <div className="flex flex-col gap-4">
-      {issued !== null ? (
+      {issued.map((made) => (
         <OneTimeCode
-          shown={{ what: 'invite', code: issued.code }}
+          key={made.code}
+          shown={{ what: 'invite', code: made.code }}
           onDone={() => {
-            setIssued(null)
+            setIssued((now) => now.filter((other) => other.code !== made.code))
           }}
         >
-          <p className="m-0 mb-3">{deliveryNote(issued)}</p>
+          <p className="m-0 mb-3">{deliveryNote(made)}</p>
         </OneTimeCode>
-      ) : null}
+      ))}
+      <OneTimeUnknown write={approval} texts={APPROVAL_TEXTS} params={approval.params} />
       {approving !== null ? (
         <ApproveRequest
           key={approving.id}
@@ -113,16 +127,12 @@ export function InviteRequests() {
           onCancel={() => {
             setApproving(null)
           }}
-          onStale={(words) => {
-            // Decided meanwhile (#994): close the form, say so here and show the current queue.
-            setApproving(null)
-            setNote({ kind: 'error', text: words })
-            refresh()
-          }}
-          onIssued={(made) => {
-            setApproving(null)
-            setIssued(made)
-            refresh()
+          busy={approval.busy}
+          error={approval.error}
+          onGone={approval.withdraw}
+          onApprove={(input) => {
+            setNote(null)
+            approval.approve(approving, input)
           }}
         />
       ) : null}
@@ -149,10 +159,15 @@ export function InviteRequests() {
           </p>
         ) : null}
         {note !== null ? <Notice kind={note.kind}>{note.text}</Notice> : null}
-        {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+        {declining.error !== null ? <Notice kind="error">{declining.error}</Notice> : null}
+        <WriteUnknown write={declining} texts={DECLINE_TEXTS}>
+          {/* The note above says what became of it. */}
+          <></>
+        </WriteUnknown>
         {list.error !== null ? <Notice kind="error">{list.error}</Notice> : null}
         {confirming !== null ? (
-          <div className="notice mb-3" role="group" aria-label="Confirm the decline">
+          <div className="notice mb-3" data-kind="warning" role="group" aria-label="Confirm the decline">
+            <NoticeIcon kind="warning" />
             <p className="m-0 mb-2">
               {confirming.length === 1
                 ? `Decline the request from ${confirming[0]?.email ?? ''}?`
@@ -161,7 +176,7 @@ export function InviteRequests() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
-                disabled={action.busy}
+                disabled={declining.busy}
                 onClick={() => {
                   decline(confirming)
                 }}
@@ -183,7 +198,7 @@ export function InviteRequests() {
           <div className="mb-3">
             <Button
               variant="secondary"
-              disabled={action.busy}
+              disabled={declining.busy}
               onClick={() => {
                 setConfirming(chosen)
               }}
@@ -200,7 +215,7 @@ export function InviteRequests() {
             rows={rows}
             pending={pending}
             plans={facts.plans}
-            busy={action.busy}
+            busy={declining.busy}
             selected={selected}
             onSelect={(ids, on) => {
               setSelected((before) => {
@@ -215,6 +230,7 @@ export function InviteRequests() {
             onApprove={(request) => {
               setConfirming(null)
               setNote(null)
+              approval.clear()
               setApproving(request)
             }}
             onDecline={(request) => {

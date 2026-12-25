@@ -23,6 +23,12 @@
     color: var(--cb-text);
   }
 
+  /* Every placeholder is readable: the browser's grey is 4:1 on the dark page. */
+  ::placeholder {
+    color: var(--cb-muted);
+    opacity: 1;
+  }
+
   a {
     color: var(--cb-link);
     text-underline-offset: 0.2em;
@@ -207,10 +213,26 @@
   background: var(--cb-raised);
 }
 
+/* The first line stands level with the icon. */
+.notice > .notice__icon + * {
+  margin-top: 0;
+}
+
 .notice__icon {
   position: absolute;
   top: calc(var(--cb-space-3) + 0.15em);
   left: var(--cb-space-3);
+}
+
+/* A warning, a confirmation among them. */
+.notice[data-kind='warning'] {
+  border: 2px solid var(--cb-text);
+  background: var(--cb-surface);
+}
+
+/* Inside a column that already spaces its parts. */
+.notice--flush {
+  margin: 0;
 }
 
 .notice[data-kind='success'] {

@@ -33,6 +33,15 @@ export class OutcomeUnknownError extends Error {
   }
 }
 
+/** Reads the answer of a write that went through. One that cannot be read says nothing, like a lost one. */
+export function readAnswer<T>(answer: unknown, decode: (answer: unknown) => T): T {
+  try {
+    return decode(answer)
+  } catch {
+    throw new OutcomeUnknownError()
+  }
+}
+
 /** Dropped by the page itself, because a newer sign-in or sign-out took its place (`sessionWrites.ts`): nothing to say. */
 export class SupersededError extends Error {
   constructor() {
@@ -42,7 +51,11 @@ export class SupersededError extends Error {
 }
 
 /** Told `true` when an answer is late, and `false` if it then comes. */
-export type Listener = (late: boolean) => void
+export interface Listener {
+  (late: boolean): void
+  /** Asked right before the request goes out, after everything it had to wait for: throws to keep it back. */
+  still?: () => void
+}
 
 /**
  * Runs `task` with a signal that aborts at the deadline (or with the caller's `outer` signal), and

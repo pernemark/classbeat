@@ -1,4 +1,5 @@
-import { get, post } from './client'
+import { get, postListening } from './client'
+import type { Listener } from './deadline'
 import { count, flag, isObject, object, optionalText, strings, text, type JsonObject } from './decode'
 
 // The account plan API (ADR 0011 section 9, backend/src/classbeat/plans/routes.py) and the public
@@ -86,13 +87,13 @@ export async function getPlan(signal?: AbortSignal): Promise<Plan> {
 }
 
 /** Redeems a code (400 `code_invalid`, 409 `already_redeemed`, 429 when rate limited). */
-export async function redeemCode(code: string): Promise<void> {
-  await post('/api/account/redeem', { code })
+export async function redeemCode(code: string, listener: Listener): Promise<void> {
+  await postListening('/api/account/redeem', { code }, listener)
 }
 
 /** Starts the trial (409 `trial_off` or `trial_used`). */
-export async function startTrial(): Promise<void> {
-  await post('/api/account/trial')
+export async function startTrial(listener: Listener): Promise<void> {
+  await postListening('/api/account/trial', {}, listener)
 }
 
 export type BannerLevel = 'info' | 'warning'

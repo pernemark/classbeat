@@ -74,3 +74,18 @@ it('draws a hairline for exactly the zones that are faint on the light ground', 
     expect(isFaintZone(zone), `zone ${String(zone)}`).toBe(contrast(resolve(light, `zone-${String(zone)}`), ground) < 3)
   }
 })
+
+// The song strip fills every other song with the grid's grey, which is too dark for muted text (4.29:1).
+describe('the text of the song strip', () => {
+  const strip = readFileSync(join(import.meta.dirname, '../components/classes/SongStrip.tsx'), 'utf8')
+
+  it('is ink only', () => {
+    expect(new Set(strip.match(/\btext-(?!ellipsis)[a-z][a-z-]*/g))).toEqual(new Set(['text-ride-ink']))
+  })
+
+  it.each([['dark', dark], ['light', light], ['system, light device', system]])('has 4.5:1 on both fills, %s', (_name, theme) => {
+    const fills = [...new Set(strip.match(/\bbg-[a-z-]+/g))].map((name) => name.slice('bg-'.length))
+    expect(fills.sort()).toEqual(['ride-grid', 'ride-ground'])
+    for (const fill of fills) expect(contrast(resolve(theme, 'ride-ink'), resolve(theme, fill))).toBeGreaterThanOrEqual(4.5)
+  })
+})

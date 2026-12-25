@@ -9,7 +9,7 @@ A ``BaseSettings`` (not a plain ``BaseModel``) only so its ``model_config`` type
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, LiteralString
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings
@@ -67,7 +67,7 @@ class AgentSettings(BaseSettings):
     fit_tolerance_seconds: float = Field(default=2.0, ge=0, le=30)
 
 
-def check_model_api_key(value: SecretStr | None, name: str) -> SecretStr | None:
+def check_model_api_key(value: SecretStr | None, name: LiteralString) -> SecretStr | None:
     """A model API key file's validator (``Settings``): ``None`` for a missing or empty file."""
     if value is None:
         return None

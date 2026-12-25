@@ -14,7 +14,12 @@ from typing import Literal
 from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings
 
-from classbeat.config_hosts import SettingRefused, check_public_base_url, parse_networks
+from classbeat.config_hosts import (
+    SettingRefused,
+    check_public_base_url,
+    field_of,
+    parse_networks,
+)
 from classbeat.emailnorm import normalize_email
 
 # ADR 0004 section 2: the id of the current KEK (the ``connection_kek`` secret file).
@@ -79,7 +84,7 @@ class AccountSettings(BaseSettings):
     @classmethod
     def _check_positive(cls, value: int, info: ValidationInfo) -> int:
         if value < 1:
-            raise SettingRefused(f"{info.field_name} must be at least 1")
+            raise SettingRefused(f"{field_of(info)} must be at least 1")
         return value
 
     @property

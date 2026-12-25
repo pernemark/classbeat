@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { getRevision } from '../../api/classes'
 import { TITLE_MAX, copyTitle, duplicateClass, duplicateReasonText } from '../../api/classDuplicate'
+import { Notice } from '../forms'
 import { useT } from '../../i18n/I18n'
 import { contentHash } from '../../lib/canonical'
 import { newIdempotencyKey } from '../../lib/submittedInput'
@@ -101,9 +102,7 @@ export function DuplicateClass({
             />
           </div>
           {error !== null ? (
-            <p role="alert" className="m-0">
-              {error}
-            </p>
+            <Notice kind="error">{error}</Notice>
           ) : null}
           <p className="m-0">
             <Button type="submit" disabled={sending || name.trim() === ''}>

@@ -1,8 +1,8 @@
-import { CircleAlert, CircleCheck, Info } from 'lucide-react'
 import { useCallback, useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { errorMessage } from '../api/messages'
 import { PromptCancelled } from '../auth/prompts'
 import { isUpgradeRefusal } from '../lib/planUpgrade'
+import { NoticeIcon } from './NoticeIcon'
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   label: string
@@ -26,19 +26,17 @@ export function Field({ label, hint, ...input }: FieldProps) {
   )
 }
 
-const NOTICE_ICONS = { info: Info, success: CircleCheck, error: CircleAlert } as const
-
 export function Notice({
   kind = 'info',
   children,
 }: {
-  kind?: 'info' | 'success' | 'error'
+  /** `warning` is for what is about to be lost: said at once, like an error. */
+  kind?: 'info' | 'success' | 'warning' | 'error'
   children: ReactNode
 }) {
-  const Icon = NOTICE_ICONS[kind]
   return (
-    <p className="notice" data-kind={kind} role={kind === 'error' ? 'alert' : 'status'}>
-      <Icon aria-hidden="true" size={18} strokeWidth={2.25} className="notice__icon" />
+    <p className="notice" data-kind={kind} role={kind === 'error' || kind === 'warning' ? 'alert' : 'status'}>
+      <NoticeIcon kind={kind} />
       {children}
     </p>
   )

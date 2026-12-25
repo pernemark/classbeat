@@ -17,6 +17,7 @@ export function OfferConfirm({
   name,
   sub,
   busy,
+  closed = false,
   onConfirm,
   onBack,
 }: {
@@ -26,6 +27,8 @@ export function OfferConfirm({
   name: string
   sub: Subscription | null
   busy: boolean
+  /** It may have been paid for already: not to be confirmed again, nor left for another offer. */
+  closed?: boolean
   onConfirm: () => void
   onBack: () => void
 }) {
@@ -55,10 +58,10 @@ export function OfferConfirm({
       </p>
       {payment ? <p className="m-0 text-muted">{t('plan.confirm.test')}</p> : null}
       <p className="m-0 flex flex-wrap items-center gap-3">
-        <Button disabled={busy} onClick={onConfirm}>
+        <Button disabled={busy || closed} onClick={onConfirm}>
           {t('plan.confirm.go')}
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={onBack}>
+        <Button variant="ghost" disabled={busy || closed} onClick={onBack}>
           {t('plan.confirm.back')}
         </Button>
       </p>
