@@ -69,6 +69,19 @@ describe('returnFocus', () => {
     expect(document.body).toHaveFocus() // and it no longer waits
   })
 
+  it.each([
+    ['right after a cancel: shown', true, false, false],
+    ['after a cancel, scrolled meanwhile: the page stays', true, true, true],
+    ['when an action that went on has ended: the page stays', false, false, true],
+  ])('%s', async (_name, over, scroll, preventScroll) => {
+    const focus = vi.spyOn(button, 'focus')
+    returnFocus(button, over)
+    if (scroll) document.dispatchEvent(new Event('scroll'))
+    await enable()
+    expect(button).toHaveFocus()
+    expect(focus.mock.calls).toEqual([[{ preventScroll }]])
+  })
+
   it('nor does a dialog below take it from there', () => {
     below()
     other.focus()

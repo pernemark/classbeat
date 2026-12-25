@@ -24,6 +24,8 @@ interface Prompt {
   reject: (reason: unknown) => void
   /** Gives the focus back: to `before`, which had it as the prompt opened, or else to what was pressed. */
   onLeave: (before: HTMLElement | null) => void
+  /** The check was right, so the action goes on after the prompt has closed. */
+  confirmed: boolean
   /** Resolves once it is over, however it ended. */
   settled: Promise<void>
 }
@@ -123,9 +125,9 @@ export function GuardProvider({ children }: { children: ReactNode }) {
         const answer = new Promise<void>((resolve, reject) => {
           const settled = Promise.resolve().then(() => answer).catch(() => undefined)
           const onLeave = (before: HTMLElement | null) => {
-            returnFocus(before ?? pressed, open.current !== prompt) // still the open one: confirmed, and going on
+            returnFocus(before ?? pressed, !prompt.confirmed)
           }
-          const prompt: Prompt = { id: ++ids.current, kind, asked, still, user: who, resolve, reject, onLeave, settled }
+          const prompt: Prompt = { id: ++ids.current, kind, asked, still, user: who, resolve, reject, onLeave, confirmed: false, settled }
           open.current = prompt
           setPending(prompt)
         })
@@ -165,6 +167,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
       end(prompt, failure ?? new PromptCancelled())
       return
     }
+    prompt.confirmed = true
     setPending(null)
     // Bounded by the session read's deadline: with no answer the page stays as it is and the waiting
     // action still runs (the server decides), instead of never.

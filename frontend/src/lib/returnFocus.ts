@@ -17,9 +17,11 @@ export function focusedControl(): HTMLElement | null {
  * the focus once it is on again, and until then a dialog still open below has it, so Tab stays inside. When
  * `to` is gone or stays off, the focus goes to the main region, but only when the action is `over`: one that
  * goes on has its own notice, which takes a focus that nobody has. Never taken from where the user went meanwhile.
+ * The page moves to show `to` only right after a cancel: not for one that goes on, nor once somebody has scrolled.
  */
 export function returnFocus(to: HTMLElement | null, over: boolean): void {
   let rest: HTMLElement | null = null
+  let scrolled = false
   const isFree = () => {
     const held = document.activeElement
     return held === null || held === document.body || held === rest || held.matches(':disabled')
@@ -28,7 +30,7 @@ export function returnFocus(to: HTMLElement | null, over: boolean): void {
   const settle = (last: boolean): boolean => {
     if (!isFree()) return true
     if (to?.isConnected === true && !isShut(to)) {
-      to.focus()
+      to.focus({ preventScroll: !over || scrolled })
       return true
     }
     if (to?.isConnected === true && !last) return false
@@ -46,6 +48,10 @@ export function returnFocus(to: HTMLElement | null, over: boolean): void {
     observer.disconnect()
     clearTimeout(timer)
     document.removeEventListener('focusin', look)
+    document.removeEventListener('scroll', onScroll, true)
+  }
+  const onScroll = () => {
+    scrolled = true
   }
   const look = () => {
     if (settle(false)) stop()
@@ -53,6 +59,7 @@ export function returnFocus(to: HTMLElement | null, over: boolean): void {
   const observer = new MutationObserver(look)
   observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'inert'] })
   document.addEventListener('focusin', look)
+  document.addEventListener('scroll', onScroll, true) // also of a box inside the page
   const timer = over
     ? setTimeout(() => {
         stop()

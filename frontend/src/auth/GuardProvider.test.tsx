@@ -408,7 +408,7 @@ describe('what the prompt says', () => {
 
 describe('where the focus goes when the prompt closes', () => {
   /** A page whose button is off while its action runs. A browser then takes the focus from it; jsdom does not. */
-  function Busy({ stays = true }: { stays?: boolean }) {
+  function Busy({ stays = true, runs }: { stays?: boolean; runs?: Promise<void> }) {
     const guard = useGuard()
     const [busy, setBusy] = useState(false)
     const [over, setOver] = useState(false)
@@ -420,7 +420,12 @@ describe('where the focus goes when the prompt closes', () => {
             disabled={busy}
             onClick={(event) => {
               const button = event.currentTarget
-              const sent = guard(A, () => Promise.reject(refused('reauth')))
+              let asked = false
+              const sent = guard(A, () => {
+                if (asked && runs !== undefined) return runs
+                asked = true
+                return Promise.reject(refused('reauth'))
+              })
               setBusy(true)
               button.blur()
               sent.catch(() => undefined).finally(() => {
@@ -447,6 +452,27 @@ describe('where the focus goes when the prompt closes', () => {
 
   it('Cancel: to the button that asked, once it is on again', async () => {
     await cancelled(true)
+    await waitFor(() => {
+      expect(screen.getByText('go')).toHaveFocus()
+    })
+  })
+
+  it('confirmed, and the action still runs: to nothing, so that its notice can take it, and then to the button', async () => {
+    let end!: () => void
+    const runs = new Promise<void>((resolve) => {
+      end = resolve
+    })
+    fakeApi({ ...ROUTES, 'POST /api/auth/reauth': { status: 'ok' } })
+    render(page(<Busy runs={runs} />))
+    screen.getByText('go').focus()
+    click('go')
+    await confirm()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 1200))) // longer than a cancelled one waits
+    expect(document.body).toHaveFocus()
+    act(end)
     await waitFor(() => {
       expect(screen.getByText('go')).toHaveFocus()
     })
