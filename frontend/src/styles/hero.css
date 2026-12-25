@@ -1,0 +1,52 @@
+/*
+ * The Landing's first screen (ADR 0043 section 2): words on plain ground, then the example ride,
+ * which takes the rest of the screen. The page's main runs the full width here, so that the ride
+ * leaves it on both sides; everything else on the page keeps the content width.
+ */
+.app-main:has(.hero) {
+  max-width: none;
+  padding-inline: 0;
+  padding-top: 0;
+}
+.app-main:has(.hero) > div {
+  max-width: none;
+}
+.app-main:has(.hero) > div > :not(.landing-page) {
+  max-width: var(--cb-content-width);
+  margin-inline: auto;
+  padding-inline: var(--cb-space-4);
+}
+
+/*
+ * As tall as the screen under the header (`svh`: the browser toolbar counts; `100vh` where it is
+ * unknown), so that the ride ends where the screen does. The header is one row (61 px); on a narrow
+ * phone two (issue 1272, at most 113 px). A first-visit cookie notice on a phone takes its height
+ * (`--cb-notice-h`, 0 without it) off. The words never shrink, and the ride keeps at least 4rem.
+ */
+.hero {
+  --hero-chrome: 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-space-5);
+  min-height: clamp(calc(25rem - var(--cb-notice-h)), calc(100vh - var(--hero-chrome) - var(--cb-notice-h)), 56rem);
+  min-height: clamp(calc(25rem - var(--cb-notice-h)), calc(100svh - var(--hero-chrome) - var(--cb-notice-h)), 56rem);
+  padding-top: var(--cb-space-7);
+}
+.hero__text .badge {
+  margin-bottom: 0;
+}
+.hero__ride {
+  position: relative;
+  flex: 1 0 4rem;
+}
+
+@media (max-width: 40rem) {
+  .hero {
+    --hero-chrome: 9rem;
+    gap: var(--cb-space-4);
+    padding-top: var(--cb-space-4);
+  }
+  .hero__lead {
+    font-size: var(--cb-text-md);
+  }
+}

@@ -157,7 +157,12 @@ Section 2 named colours, type and theme. These were settled when it was built.
   lighter or darker under the pointer (`#3A3A38` light, `#D9D9D5` dark). Disabled is `raised`, `muted` text and a `line` edge. The focus
   ring is 3 px of ink. A destructive button is outlined and has a warning icon.
 - **Status weights.** Ok: a 1 to 2 px edge. Warning: 2 px. Error: 3 px. Each with its words and an icon.
-- **Gradients.** None as decoration. Two stay because they are not one: the scrim of the page colour over the hero's photo, which keeps
-  the text readable, and the hatching of a crossfade on the Spotify timeline.
+- **Gradients.** None as decoration. One stays because it is not one: the hatching of a crossfade on the Spotify timeline.
+- **Word space.** Narrow Archivo runs its words together at large sizes: display type has no negative tracking and 0.1em of word spacing.
+- **Landing.** The hero photo and the flywheel are removed. The first screen is the title, the lead and the button on plain ground, and
+  under them the example ride in full colour with its outline, off both edges of the screen, still (no motion to start again at takeover).
+- **Layout.** Signed out, the brand, Sign in and Sign up share a row from 376 px. On a phone the account tabs are two rows of equal
+  cells. On a class page the title has its own line, with the state and the actions under it; on a phone "More" is an icon there. A class
+  card's delete is a quiet icon in its top right corner.
 - **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
   mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.

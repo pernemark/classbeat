@@ -22,11 +22,11 @@ export interface ClassColumnProps {
   hasList: boolean
   attached: number
   currentOrigin: string | null
-  /** The More menu, in the title line. */
+  /** The More menu, on the state's line. */
   menu: ReactNode
-  /** The class's next step, in the title line; null on a phone, where the bottom bar has it. */
+  /** The class's next step, on the state's line; null on a phone, where the bottom bar has it. */
   step: ReactNode
-  /** Under the title line: the save's confirmation, progress and outcome. */
+  /** Under the title and its line: the save's confirmation, progress and outcome. */
   save: ReactNode
   /** Everything under the segments: notices and the More panel. */
   below: ReactNode
@@ -53,15 +53,15 @@ export function ClassColumn(p: ClassColumnProps) {
   const seconds = p.segments === null ? 0 : totalSeconds(p.segments as DraftSegment[])
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-64 flex-col gap-2">
-          <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
-          <div className="flex flex-wrap items-center gap-2">
-            {seconds > 0 ? <span className="text-muted">{lengthLabel(seconds)}</span> : null}
-            <StateChip state={p.chip.state} summary={p.summary} />
-          </div>
+      {/* The title has the column's width to itself; the state and the actions are the line under it. */}
+      <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
+      <div className="flex items-start justify-between gap-3 lg:flex-wrap">
+        <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
+          {/* On a phone the state comes first, so that the menu is on its row. */}
+          {seconds > 0 ? <span className="text-muted max-sm:order-last">{lengthLabel(seconds)}</span> : null}
+          <StateChip state={p.chip.state} summary={p.summary} />
         </div>
-        <div className="flex items-start gap-3">
+        <div className="flex shrink-0 items-start gap-3 lg:ml-auto">
           {p.step}
           {p.menu}
         </div>

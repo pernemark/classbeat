@@ -11,6 +11,7 @@ import './styles/tokens.css'
 import './styles/tailwind.css'
 import './styles/app.css'
 import './styles/imagery.css'
+import './styles/hero.css'
 import './styles/forms.css'
 import './styles/captcha.css'
 import './styles/classes.css'
@@ -20,7 +21,6 @@ import './styles/motion-app.css'
 import './styles/motion-feedback.css'
 import './styles/motion-class.css'
 import './styles/class-bar.css'
-import './styles/flywheel.css'
 
 // theme-init.js sets the theme before first paint; this keeps it if that script was blocked.
 applyTheme(readTheme())

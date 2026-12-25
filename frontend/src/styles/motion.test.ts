@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // ADR 0013 section 2, amendment of 2026-11-11: the rules motion follows, checked on the sheets.
-const SHEETS = ['motion.css', 'flywheel.css', 'motion-app.css', 'motion-feedback.css', 'motion-class.css'] as const
+const SHEETS = ['motion.css', 'motion-app.css', 'motion-feedback.css', 'motion-class.css'] as const
 const css = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 /** The sheet without its `@media <query> { … }` blocks (nested braces included). */
@@ -31,7 +31,7 @@ function keyframes(sheet: string, name: string): string | undefined {
 describe('reduced motion', () => {
   it.each(SHEETS)('%s starts an animation only under prefers-reduced-motion: no-preference', (name) => {
     // Everywhere else in the sheet, before or after that block, an animation may only be declared
-    // paused (the flywheel's still frame), and no scroll timeline may be set.
+    // paused, and no scroll timeline may be set.
     const calm = without(css(name), 'prefers-reduced-motion: no-preference')
     expect(calm.length).toBeLessThan(css(name).length)
     for (const rule of calm.match(/animation:[^;]+;/g) ?? []) expect(rule, name).toMatch(/\bpaused;$/)
@@ -42,18 +42,6 @@ describe('reduced motion', () => {
     const sheet = '@media (prefers-reduced-motion: no-preference) {\n  .a {\n    animation: x 1s;\n  }\n}\n.b {\n  animation: x 1s;\n}\n'
     expect(without(sheet, 'prefers-reduced-motion: no-preference')).toBe('\n.b {\n  animation: x 1s;\n}\n')
   })
-
-  it('keeps the flywheel a still picture: its wave stays paused at its phase, at its own length', () => {
-    // tailwind.css cuts every animation to 0.01 ms and one round under reduced motion. The paused
-    // wave needs its real length and its endless rounds for a negative delay to be a phase.
-    const sheet = css('flywheel.css')
-    const wave = /animation: fw-wave ([\d.]+s) [^;]*\bpaused;/.exec(sheet)?.[1]
-    expect(wave).toBeDefined()
-    const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/.exec(sheet)?.[1] ?? ''
-    expect(reduced).toContain('.flywheel__bars rect')
-    expect(reduced).toContain(`animation-duration: ${String(wave)} !important;`)
-    expect(reduced).toContain('animation-iteration-count: infinite !important;')
-  })
 })
 
 describe('what an entrance may change', () => {
@@ -62,7 +50,7 @@ describe('what an entrance may change', () => {
   it('moves text and never fades or recolours it: only pictures change opacity', () => {
     // A block can rest half-way through its entrance (at the bottom edge of the screen, or in the
     // first frames of a list), so these keyframes must leave contrast alone. The others belong to
-    // pictures: the playhead and veil, the dot, the flywheel, the burst.
+    // pictures: the playhead and veil, the dot, the burst.
     for (const name of ['reveal-in', 'card-arrive', 'badge-fill', 'row-in', 'notice-pop', 'check-pop', 'chart-in', 'draw-in', 'menu-grow']) {
       const body = keyframes(all, name)
       expect(body, name).toBeDefined()
@@ -209,7 +197,6 @@ describe('the public pages', () => {
       'pages/ExamplePage.tsx',
       'components/landing/LandingHero.tsx',
       'components/landing/HowItWorks.tsx',
-      'components/landing/Flywheel.tsx',
       'components/classes/MiniProfile.tsx',
     ]) {
       expect(source(path), path).not.toMatch(/useEffect|useLayoutEffect|IntersectionObserver|setAttribute|classList/)

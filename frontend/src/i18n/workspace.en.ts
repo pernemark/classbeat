@@ -20,6 +20,7 @@ export const workspaceEn = {
   'cw.chat.form': 'Message to classbeat',
   'cw.chat.label': 'Tell classbeat what to change',
   'cw.chat.placeholder': 'Tell classbeat what to change, or add a song…',
+  'cw.chat.placeholder.short': 'Change or add a song…',
   'cw.chat.send': 'Send',
   'cw.chat.addMusic': 'Add music',
   'cw.chat.addMusic.phrase': 'Add this song: ',

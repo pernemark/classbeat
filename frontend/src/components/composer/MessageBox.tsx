@@ -1,5 +1,6 @@
 import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLayout } from '../../hooks/useLayout'
 import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
 
@@ -27,6 +28,8 @@ export function MessageBox({
   restore: { id: string; text: string } | null
 }) {
   const t = useT()
+  // A phone's box is too narrow for the long example: the short words are shown whole.
+  const narrow = useLayout() === 'phone'
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const restored = useRef<string | null>(null)
@@ -68,7 +71,7 @@ export function MessageBox({
           ref={field}
           rows={2}
           value={text}
-          placeholder={t('cw.chat.placeholder')}
+          placeholder={t(narrow ? 'cw.chat.placeholder.short' : 'cw.chat.placeholder')}
           onChange={(event) => {
             setText(event.target.value)
           }}

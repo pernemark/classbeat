@@ -9,7 +9,7 @@ export function PricingPage() {
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-8" aria-labelledby="pricing-title">
       <header className="flex flex-col gap-3">
-        <h1 id="pricing-title" className="m-0 font-display text-4xl font-extrabold leading-tight tracking-tight">
+        <h1 id="pricing-title" className="m-0 font-display text-4xl font-extrabold leading-tight">
           {t('pricing.title')}
         </h1>
         <p className="m-0 text-lg">{t('pricing.lead')}</p>

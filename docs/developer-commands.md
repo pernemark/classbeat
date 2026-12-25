@@ -639,30 +639,28 @@ stays `img-src 'self'`.
   `public/img/`, and list the set in `SLOTS` (`set('name', [w, h], ...)`, smallest first, one aspect
   ratio). A slot with no set is simply not drawn, and the step row shows pictures only when all
   three steps have one in the current theme. `imageSlots.test.ts` checks that every listed file
-  exists with the size the manifest says, that nothing in `public/img/` is unlisted, that a phone
-  crop weighs 150 KB or less and that the alt keys exist in en, sv and da. The alt text is a
+  exists with the size the manifest says, that nothing in `public/img/` is unlisted
+  and that the alt keys exist in en, sv and da. The alt text is a
   catalogue key (`landing.img.*`, short); `alt: null` marks a decorative picture (empty alt,
   hidden from assistive technology).
 - **Themes:** a slot has a picture per theme (`sets.dark`, `sets.light`). With only a light picture,
   `onDark: 'dim'` shows it on the dark page under a dim of the page colour (`--cb-image-dim`) and
   `'hide'` shows nothing. The three steps, the sign-in panel and the two empty states have a picture
   per theme (`<name>-light`, `<name>-dark`, the same sizes, built with `both(name, sizes)` in the manifest),
-  so the dim is only the fallback for a slot that has a light picture alone. The hero text sits on a scrim of the page colour (`--cb-hero-scrim`);
-  `styles/heroScrim.test.ts` checks the text contrast over the worst photo in both themes, so
-  change a scrim strength only together with that test. No colour literals: the scrim and the dim
-  are `color-mix` of `--cb-bg`.
+  so the dim is only the fallback for a slot that has a light picture alone.
+  The dim is `color-mix` of `--cb-bg`; no colour literals. The Landing hero has no picture: it is the example
+  ride (`styles/hero.css`, ADR 0043).
 - **Empty states:** the empty Home and the empty My classes (`emptyHome`, `emptyClasses`, one file set per theme
   `empty-home-light` and `-dark`, 4:3, 480 and 768) draw their text through `EmptyPicture`, which adds the picture
   beside it (below it on a narrow screen): decorative (empty alt), lazy, `max-width` 18rem. A slot with
   no set leaves the text exactly as it was. A source with readable text, a wordmark or a logo-like mark
   is not used.
 - **Encode** (ffmpeg with `libaom-av1` and `libwebp`; source decoded to PNG first). For each width
-  `W` (wide sources: 960 and 1600; a 3:2 card: 480 and 768; a 4:3 empty-state picture: 480 and 768;
-  a phone crop 4:5: 480 and 752):
+  `W` (a 3:2 card: 480 and 768; a 4:3 empty-state picture: 480 and 768;
+  the sign-in panel 4:5: 480 and 960):
 
   ```bash
-  vf="scale=W:-2:flags=lanczos,format=yuv420p"        # a crop first for the phone hero:
-                                                      # vf="crop=752:940:X:0,$vf" (X: the subject in frame)
+  vf="scale=W:-2:flags=lanczos,format=yuv420p"
   ffmpeg -y -i src.png -vf "$vf" -c:v libaom-av1 -crf 34 -b:v 0 -cpu-used 3 -still-picture 1 name-W.avif
   ffmpeg -y -i src.png -vf "$vf" -c:v libwebp -quality 72 -compression_level 6 name-W.webp
   ffmpeg -y -i src.png -vf "$vf" -c:v mjpeg -q:v 6 -huffman optimal -pix_fmt yuvj420p name-W.jpg

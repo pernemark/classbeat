@@ -22,9 +22,9 @@ const SendToPlayerNotices = lazy(() => import('./SendToPlayerNotices'))
 const PlayerSentState = lazy(() => import('./SendToPlayerNotices').then((m) => ({ default: m.PlayerSentState })))
 
 /**
- * The header of the class page (ADR 0028 section 5: the primary action is not buried). The title,
- * the state chips and what MOWL holds are on the left; Save to MOWL, Send to player and the other actions are on the
- * right (they wrap under the title on a phone, the primary one first). The confirmation, progress and
+ * The header of the class page (ADR 0028 section 5: the primary action is not buried). The title has
+ * its own line; the state chips are on the next, with Save to MOWL, Send to player and the other actions
+ * on its right (they wrap, the primary one first). The confirmation, progress and
  * outcome of a save show under the row, still inside the header.
  */
 export function ClassHeader({
@@ -62,6 +62,53 @@ export function ClassHeader({
 }) {
   const t = useT()
   const status = classStatus(summary)
+  const actions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {early === null ? <SaveActions flow={flow} /> : null}
+      {early === null ? <SendToPlayerActions flow={player} /> : null}
+      {canChangeSongs ? (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            onGoTo('change-songs')
+          }}
+        >
+          {t('class.page.changeSongs')}
+        </Button>
+      ) : null}
+      {early === null ? (
+        <DuplicateClass
+          classId={summary.id}
+          title={summary.title}
+          revisionId={viewingId}
+          versionNumber={versionNumber}
+        />
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="secondary" aria-label={t('class.page.moreActions')}>
+            <Ellipsis aria-hidden="true" size={18} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          // Delete class moves focus to its confirmation card; the menu must not take it back.
+          onCloseAutoFocus={(event) => {
+            if (deleting) event.preventDefault()
+          }}
+        >
+          <DropdownMenuItem
+            onSelect={() => {
+              onGoTo('versions')
+            }}
+          >
+            {t('class.versions')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onDelete}>{t('class.page.deleteClass')}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  )
   return (
     <header data-testid="class-header" className="flex flex-col gap-3">
       <PageHeading
@@ -69,62 +116,21 @@ export function ClassHeader({
         title={summary.title}
         titleClassName="break-words"
         intro={versionLine}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {early === null ? <SaveActions flow={flow} /> : null}
-            {early === null ? <SendToPlayerActions flow={player} /> : null}
-            {canChangeSongs ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  onGoTo('change-songs')
-                }}
-              >
-                {t('class.page.changeSongs')}
-              </Button>
-            ) : null}
-            {early === null ? (
-              <DuplicateClass
-                classId={summary.id}
-                title={summary.title}
-                revisionId={viewingId}
-                versionNumber={versionNumber}
-              />
-            ) : null}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" aria-label={t('class.page.moreActions')}>
-                  <Ellipsis aria-hidden="true" size={18} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                // Delete class moves focus to its confirmation card; the menu must not take it back.
-                onCloseAutoFocus={(event) => {
-                  if (deleting) event.preventDefault()
-                }}
-              >
-                <DropdownMenuItem
-                  onSelect={() => {
-                    onGoTo('versions')
-                  }}
-                >
-                  {t('class.versions')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onDelete}>{t('class.page.deleteClass')}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        }
       />
+      {/* The title has the width to itself (ADR 0043); the chips and the actions are the line under it. */}
       {early !== null ? <ClassStages current={early} /> : null}
-      {early !== null ? null : (
-        <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {early === null ? (
           <div className="flex flex-wrap items-center gap-2">
             <Chip tone={status.tone}>{status.label}</Chip>
             {summary.sport === 'running' ? <Chip data-testid="sport">{t('class.page.running')}</Chip> : null}
             {summary.soundless ? <Chip data-testid="soundless">{t('class.page.noMusic')}</Chip> : null}
           </div>
+        ) : null}
+        {actions}
+      </div>
+      {early !== null ? null : (
+        <>
           <SaveStatus flow={flow} />
           <NotAskedBefore items={notAsked} before="save" />
           {player.showsState ? (

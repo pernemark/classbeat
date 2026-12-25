@@ -51,6 +51,11 @@ const ACCOUNT_TABS = [
 
 type TabId = (typeof ACCOUNT_TABS)[number]['id']
 
+// On a phone the tabs are two rows of equal cells, every one in view (ADR 0043): none is cut off or
+// has to be scrolled to.
+const PHONE_TABS = 'max-sm:grid max-sm:w-full max-sm:auto-rows-fr max-sm:grid-cols-3'
+const PHONE_TAB = 'max-sm:min-w-0 max-sm:px-0.5 max-sm:text-[0.8125rem] max-sm:leading-tight max-sm:whitespace-normal max-sm:hyphens-auto max-sm:wrap-anywhere'
+
 function isTab(value: string): value is TabId {
   return ACCOUNT_TABS.some((tab) => tab.id === value)
 }
@@ -166,9 +171,9 @@ function Account() {
       ) : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <Tabs value={tab} onValueChange={choose}>
-        <TabsList aria-label={t('account.tabs')}>
+        <TabsList aria-label={t('account.tabs')} className={PHONE_TABS}>
           {ACCOUNT_TABS.map((item) => (
-            <TabsTrigger key={item.id} value={item.id}>
+            <TabsTrigger className={PHONE_TAB} key={item.id} value={item.id}>
               {t(item.label)}
             </TabsTrigger>
           ))}

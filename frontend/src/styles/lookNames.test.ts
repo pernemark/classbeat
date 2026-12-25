@@ -47,7 +47,7 @@ describe('the raw look tokens', () => {
     ]) {
       expect(RAW_NAME.test(planted), planted).toBe(true)
     }
-    for (const fine of ['className="glow-card brand-link brand-icon"', '.flywheel__glow', 'var(--cb-tab-text)', "stage: 'design'", 'job-stage']) {
+    for (const fine of ['className="glow-card brand-link brand-icon"', '.hero__glow', 'var(--cb-tab-text)', "stage: 'design'", 'job-stage']) {
       expect(RAW_NAME.test(fine), fine).toBe(false)
     }
   })

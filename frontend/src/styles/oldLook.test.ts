@@ -53,10 +53,9 @@ const OLD_TOKEN = new RegExp(
   ].join('|'),
 )
 
-// Gradients that are not paint: the scrim of the page colour over the hero's photo (it keeps the text
-// readable) and the hatching of a crossfade on the Spotify timeline, in the colour of a line.
+// The one gradient that is not paint: the hatching of a crossfade on the Spotify timeline, in the
+// colour of a line.
 const PLAIN_GRADIENTS: Record<string, number> = {
-  'frontend/src/styles/imagery.css': 2,
   'frontend/src/components/editor/spotify/SpotifyTimeline.tsx': 1,
 }
 

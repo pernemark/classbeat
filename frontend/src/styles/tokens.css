@@ -21,10 +21,8 @@
   --cb-scrim: rgb(0 0 0 / 0.6);
   --cb-paper: #ffffff;
 
-  /* Imagery (issue 854): how much of --cb-bg lies over a photo. The hero scrim keeps the text
-     readable whatever the photo (tokens test: worst-case contrast); the dim darkens a light photo
-     on a dark page. Strengths, not colours: imagery.css mixes them with --cb-bg. */
-  --cb-hero-scrim: 0.88;
+  /* Imagery (issue 854): how much of --cb-bg lies over a light photo on a dark page. A strength,
+     not a colour: imagery.css mixes it with --cb-bg. */
   --cb-image-dim: 0.5;
 
   /* Effort zones 1 (recovery) to 7: the same in both themes. Zones 5 to 7 share one red. */
@@ -87,7 +85,7 @@
   /* 11. Mark: the avatar ring, the QR frame and a lead icon. */
   --cb-mark: var(--cb-brand);
   --cb-on-mark: var(--cb-on-brand);
-  /* 12. Highlight: step numbers, a pinned or waiting item, an answer, the flywheel. */
+  /* 12. Highlight: step numbers, a pinned or waiting item, an answer. */
   --cb-highlight: var(--cb-brand);
   --cb-on-highlight: var(--cb-on-brand);
   /* 13. The ride's drawing (ADR 0043 section 2): it stands on the page's own colours. `bar` fills a
@@ -125,6 +123,7 @@
   --cb-font-stretch-display: 68%; /* the wdth axis of Archivo, 62 to 125% (ADR 0043 section 2) */
   --cb-weight-display: 800;
   --cb-leading-display: 1.02;
+  --cb-word-spacing-display: 0.1em;
   --cb-text-xs: 0.75rem;
   --cb-text-label: 0.8125rem;
   --cb-text-sm: 0.9375rem;
@@ -173,7 +172,6 @@
   --cb-on-brand: #ffffff;
   --cb-action-hover: #3a3a38;
   --cb-scrim: rgb(20 20 20 / 0.5);
-  --cb-hero-scrim: 0.94;
   --cb-image-dim: 0;
   --cb-ride-casing: transparent;
   --cb-ride-hair: var(--cb-ride-ink);
@@ -192,7 +190,6 @@
     --cb-on-brand: #ffffff;
     --cb-action-hover: #3a3a38;
     --cb-scrim: rgb(20 20 20 / 0.5);
-    --cb-hero-scrim: 0.94;
     --cb-image-dim: 0;
     --cb-ride-casing: transparent;
     --cb-ride-hair: var(--cb-ride-ink);

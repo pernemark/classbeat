@@ -40,9 +40,14 @@ describe('the signed-out header while the session loads', () => {
 
   it('keeps the buttons\' weight and padding, so the room matches Sign in and Sign up', () => {
     const [signIn = '', signUp = ''] = header.match(/<span class="invisible[^>]*>/g) ?? []
-    for (const label of [signIn, signUp]) expect(label).toContain('font-medium')
-    expect(signIn).toContain('px-4')
-    expect(signUp).toContain('px-5')
+    for (const label of [signIn, signUp]) {
+      // The Button's weight, and on a phone its smaller words and padding.
+      expect(label).toContain('font-semibold')
+      expect(label).toContain('px-2')
+      expect(label).toContain('max-[35rem]:text-[0.875rem]')
+    }
+    expect(signIn).toContain('sm:px-4')
+    expect(signUp).toContain('sm:px-5')
   })
 
   beforeAll(async () => {

@@ -14,7 +14,7 @@ import { ZoneLegend } from './ZoneLegend'
  * zone legend, the status, the title, the user's request as a quote (two lines at most, #1234),
  * Time, TSS and Songs, Open class and the row's other actions.
  */
-export function ClassFeature({ cls, actions }: { cls: ClassSummary; actions?: ReactNode }) {
+export function ClassFeature({ cls, actions, corner }: { cls: ClassSummary; actions?: ReactNode; corner?: ReactNode }) {
   const t = useT()
   const status = classStatus(cls)
   return (
@@ -22,6 +22,7 @@ export function ClassFeature({ cls, actions }: { cls: ClassSummary; actions?: Re
       aria-labelledby={`feature-${cls.id}`}
       className="glow-card relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface lg:flex-row"
     >
+      {corner ? <div className="absolute top-0.5 right-0.5 z-10">{corner}</div> : null}
       <div className="flex min-w-0 flex-col gap-3 bg-ride-ground p-5 sm:p-7 lg:flex-[3]">
         <span className="text-xs font-semibold text-ride-label">
           {t('class.list.latest')}

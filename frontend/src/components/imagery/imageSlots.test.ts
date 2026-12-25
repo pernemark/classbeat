@@ -7,7 +7,6 @@ import da from '../../i18n/da'
 import sv from '../../i18n/sv'
 import {
   FORMATS,
-  PHONE_MEDIA,
   SLOTS,
   filesOf,
   fileUrl,
@@ -57,14 +56,13 @@ const everySet = (): { slot: SlotId; role: string; set: ImageSet }[] =>
     const s = SLOTS[slot]
     return [
       ...Object.entries(s.sets).map(([theme, set]) => ({ slot, role: `${theme}`, set })),
-      ...Object.entries(s.phone ?? {}).map(([theme, set]) => ({ slot, role: `${theme} phone`, set })),
     ]
   })
 
 describe('the slot manifest', () => {
-  it('lists 22 picture sets (hero 4, steps 6, sign-in panel 2, the empty states 2 shared by two slots, games 8)', () => {
-    expect(new Set(everySet().map((e) => e.set.name)).size).toBe(22)
-    expect(everySet().length).toBe(24)
+  it('lists 18 picture sets (steps 6, sign-in panel 2, the empty states 2 shared by two slots, games 8)', () => {
+    expect(new Set(everySet().map((e) => e.set.name)).size).toBe(18)
+    expect(everySet().length).toBe(20)
     expect(SLOTS.emptyHome.sets).toEqual(SLOTS.emptyClasses.sets)
   })
 
@@ -97,19 +95,6 @@ describe('the slot manifest', () => {
     const onDisk = readdirSync(imgDir)
     expect(onDisk.filter((f) => !listed.has(f))).toEqual([])
     expect([...listed].filter((f) => !onDisk.includes(f as string))).toEqual([])
-  })
-
-  it('a phone crop is a smaller picture than the wide one and weighs 150 KB or less', () => {
-    for (const slot of Object.values(SLOTS)) {
-      for (const [theme, phone] of Object.entries(slot.phone ?? {})) {
-        const wide = slot.sets[theme as 'dark' | 'light']
-        expect(wide, theme).toBeDefined()
-        expect(largest(phone)[0]).toBeLessThan(largest(wide as ImageSet)[0])
-        // what a phone downloads: the best format at the largest phone width
-        const best = statSync(diskPath(fileUrl(phone, largest(phone)[0], 'avif'))).size
-        expect(best).toBeLessThanOrEqual(150 * 1024)
-      }
-    }
   })
 
   it('the light and the dark picture of a slot have the same sizes, so the layout does not move with the theme', () => {
@@ -151,11 +136,6 @@ describe('the slot manifest', () => {
     expect(sizeOf(path)).toEqual([1200, 630])
     expect(statSync(path).size).toBeLessThanOrEqual(150 * 1024)
   })
-
-  it('the phone breakpoint is the one imagery.css uses', () => {
-    const queries = [...css.matchAll(/@media \((max-width: [^)]+)\)/g)].map((m) => `(${m[1] ?? ''})`)
-    expect(queries).toContain(PHONE_MEDIA)
-  })
 })
 
 describe('alt text', () => {
@@ -182,19 +162,12 @@ describe('alt text', () => {
     }
   })
 
-  it('the hero, the sign-in panel and the empty states are decorative', () => {
-    for (const id of ['hero', 'authPanel', 'emptyHome', 'emptyClasses'] as const) expect(SLOTS[id].alt, id).toBeNull()
+  it('the sign-in panel and the empty states are decorative', () => {
+    for (const id of ['authPanel', 'emptyHome', 'emptyClasses'] as const) expect(SLOTS[id].alt, id).toBeNull()
   })
 })
 
 describe('resolveSlot', () => {
-  it('gives a theme its own picture', () => {
-    expect(resolveSlot('hero', 'dark')?.set.name).toBe('hero-dark')
-    expect(resolveSlot('hero', 'light')?.set.name).toBe('hero-light')
-    expect(resolveSlot('hero', 'dark')?.dimmed).toBe(false)
-    expect(resolveSlot('hero', 'dark')?.phone?.name).toBe('hero-dark-phone')
-  })
-
   it('gives the steps, the sign-in panel and the empty states a picture of their own in each theme, never dimmed', () => {
     const names = {
       stepDescribe: 'step-describe',

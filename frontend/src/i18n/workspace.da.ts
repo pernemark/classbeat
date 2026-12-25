@@ -20,6 +20,7 @@ export const workspaceDa: Catalogue = {
   'cw.chat.form': 'Besked til classbeat',
   'cw.chat.label': 'Fortæl classbeat, hvad der skal ændres',
   'cw.chat.placeholder': 'Fortæl classbeat, hvad der skal ændres, eller tilføj en sang…',
+  'cw.chat.placeholder.short': 'Ret eller tilføj en sang…',
   'cw.chat.send': 'Send',
   'cw.chat.addMusic': 'Tilføj musik',
   'cw.chat.addMusic.phrase': 'Tilføj denne sang: ',

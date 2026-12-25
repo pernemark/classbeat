@@ -6,14 +6,14 @@ import { fakeApi } from '../../test/fakeApi'
 import { renderAt } from '../../test/render'
 import { App } from '../../App'
 
-// Issue 1272: on a phone the signed-out header is two rows at most in every language (brand and language,
-// then Sign in and Sign up). jsdom has no layout, so this keeps the shape the browser check
+// Issue 1272 and ADR 0043: on a phone the signed-out header is two rows at most in every language. From
+// 23.5rem the brand, Sign in and Sign up share the first; below it the brand and the language do. jsdom has no layout, so this keeps the shape the browser check
 // (e2e/tests/signed-out-header-phone.spec.ts, which counts the rows in sv at 360 px) depends on.
 
 const PHONE = 'max-[35rem]:'
 
 describe('the signed-out header on a phone', () => {
-  it('lets the picker and the buttons join the brand row, and gives the buttons a row of their own', async () => {
+  it('lets the picker and the buttons join the brand row, with the picker last from 23.5rem and the buttons below it under that', async () => {
     fakeApi({ 'GET /api/auth/session': { authenticated: false, csrf_token: 'x', locales: ['en', 'sv', 'da'] } })
     renderAt('/')
     const banner = screen.getByRole('banner')
@@ -26,7 +26,8 @@ describe('the signed-out header on a phone', () => {
     expect(group.className).toContain(`${PHONE}contents`)
     // the row spreads brand and picker, and the buttons' nav takes the full row
     expect(group.parentElement?.className).toContain(`${PHONE}justify-between`)
-    expect(nav.className).toContain(`${PHONE}w-full`)
+    expect(nav.className).toContain('max-[23.5rem]:w-full')
+    expect(picker.parentElement?.className).toContain('min-[23.5rem]:max-[35rem]:order-last')
     // Sign in and Sign up stay in the nav
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Sign in', 'Sign up'])
   })
@@ -39,7 +40,8 @@ describe('the signed-out header on a phone', () => {
     )
     const header = /<header[\s\S]*?<\/header>/.exec(html)?.[0] ?? ''
     const room = /<div aria-hidden="true" data-testid="nav-placeholder" class="([^"]*)"/.exec(header)?.[1] ?? ''
-    expect(room).toContain(`${PHONE}w-full`)
+    expect(room).toContain('max-[23.5rem]:w-full')
+    expect(header).toContain('min-[23.5rem]:max-[35rem]:order-last')
     // the picker's room is named, so the takeover gate masks it as it masks the real picker
     // (e2e/tests/public-takeover-visual.ts); outside the nav's room it would be compared pixel by pixel
     expect(header).toContain('data-testid="picker-placeholder"')

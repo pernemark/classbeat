@@ -16,6 +16,9 @@
   font-stretch: var(--cb-font-stretch-display);
   font-weight: var(--cb-weight-display);
   line-height: var(--cb-leading-display);
+  /* Set narrow, the words run together: no negative tracking, and a wider space between them. */
+  letter-spacing: normal;
+  word-spacing: var(--cb-word-spacing-display);
   text-wrap: balance;
 }
 
