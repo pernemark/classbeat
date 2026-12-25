@@ -8,13 +8,15 @@ import { clock, estimate, stepTimes } from '../../lib/jobEstimate'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { t as translate } from '../../i18n/t'
+import { readySongs } from '../../lib/songMarks_calc'
 import { recallInput, recallPick } from '../../lib/submittedInput'
 import { Notice, useAction } from '../forms'
 import { Button } from '../ui/button'
 import { Card as Panel } from '../ui/card'
 import { PageHeading } from '../ui/page-heading'
 import { DesigningSteps, stepNumber } from './DesigningSteps'
-import { GhostProfile } from './GhostProfile'
+import { SongLine } from '../ride/SongLine'
+import { WorkRide } from '../ride/WorkRide'
 
 // What the current step is doing, by the tools it called (owner, 2026-11-28): plain words with a count.
 const ACTIVITY: readonly { tool: string; key: CatalogueKey }[] = [
@@ -57,6 +59,7 @@ export function Designing({
   }
   const waiting = job.state === 'queued' && progress.stage === null
   const picking = isSongKind(job.kind) && job.approvedAt === null
+  const songs = picking ? readySongs(progress.songs) : null
   // The class name comes from the form this browser remembered; without it the title says "your class".
   const name = recallInput(job.id)?.title ?? recallPick(job.id)?.title ?? t('job.yourClass')
   const source = recallInput(job.id)?.music.source
@@ -106,9 +109,10 @@ export function Designing({
           )}
         </p>
       </div>
-      <GhostProfile />
+      <WorkRide segments={null} songs={songs} />
       <DesigningSteps steps={steps} current={current} times={times} />
       <div role="status" aria-live="polite" data-testid="progress" className="flex flex-col gap-1">
+        <SongLine songs={songs} />
         {stopping ? (
           <p className="m-0">{t('job.stopping')}</p>
         ) : progress.retry !== null ? (

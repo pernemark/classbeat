@@ -1,4 +1,4 @@
-import { get, post } from './client'
+import { get, post, postGivingUp } from './client'
 import { PROVIDER_READ_TIMEOUT_MS } from './deadline'
 import { decodeSentence, type SentenceRef } from './sentences'
 import { count, flag, list, object, optionalText, text } from './decode'
@@ -158,6 +158,11 @@ export async function getJob(id: string, signal?: AbortSignal): Promise<Job> {
 
 export async function cancelJob(id: string): Promise<Job> {
   return decodeJob(await post(`/api/jobs/${encodeURIComponent(id)}/cancel`))
+}
+
+/** `cancelJob` given up at the deadline: a second stop is refused and changes nothing. */
+export async function stopJob(id: string): Promise<Job> {
+  return decodeJob(await postGivingUp(`/api/jobs/${encodeURIComponent(id)}/cancel`))
 }
 
 // The draft summary: GET /api/jobs/{id}/revision answers the stored WorkoutDraft and the tracks

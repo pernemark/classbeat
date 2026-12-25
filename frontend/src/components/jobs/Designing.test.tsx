@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job } from '../../api/jobs'
 import type { Progress } from '../../hooks/useJobProgress'
 import { I18nProvider } from '../../i18n/I18n'
+import { NO_MARKS } from '../../lib/songMarks_calc'
 import { Designing } from './Designing'
 
 // What the page says while a design runs (#1579): the elapsed time, about how long is left, each
@@ -40,6 +41,7 @@ const PROGRESS: Progress = {
     { stage: 'design', at: at(52) },
   ],
   stageTools: {},
+  songs: NO_MARKS,
 }
 
 /** The page `seconds` after the job was claimed. */
@@ -167,5 +169,37 @@ describe('a slow step', () => {
     show(52 + 200, {}, { cancelRequested: true })
     expect(screen.queryByText(/This step is taking longer than usual/)).toBeNull()
     expect(screen.getByText('Stopping. This takes a moment.')).toBeInTheDocument()
+  })
+})
+
+describe('the songs that are ready (#1665)', () => {
+  const songs = {
+    claim: 1,
+    stage: 2,
+    timed: [
+      { seq: 3, position: 1, of: 8 },
+      { seq: 4, position: 6, of: 8 },
+    ],
+  }
+  const search = { kind: 'design_with_songs' }
+
+  it('lands a mark for each on the ride and says how many of how many', () => {
+    show(0, { stage: 'choose', songs }, search)
+    expect(screen.getByTestId('songs-ready')).toHaveTextContent('2 of 8 songs ready')
+    expect(screen.getByTestId('song-marks').children).toHaveLength(2)
+  })
+
+  it('shows none once the songs are approved, or for a job that picks no songs', () => {
+    const approved = show(0, { stage: 'create', songs }, { ...search, approvedAt: '2026-11-28T10:00:00Z' })
+    expect(screen.queryByTestId('song-marks')).toBeNull()
+    expect(screen.queryByTestId('songs-ready')).toBeNull()
+    approved.unmount()
+    show(0, { songs })
+    expect(screen.queryByTestId('song-marks')).toBeNull()
+  })
+
+  it('says that the count started again', () => {
+    show(0, { stage: 'pool_search', songs: { ...songs, claim: 5 } }, search)
+    expect(screen.getByTestId('progress')).toHaveTextContent('The work started again')
   })
 })

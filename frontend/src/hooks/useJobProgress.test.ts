@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { NO_MARKS } from '../lib/songMarks_calc'
 import { foldEvent, type Progress } from './useJobProgress'
 
 const WAITING: Progress = {
@@ -12,6 +13,7 @@ const WAITING: Progress = {
   startedAt: null,
   stageStarts: [],
   stageTools: {},
+  songs: NO_MARKS,
 }
 
 describe('foldEvent and the mix-slot wait (#572)', () => {
@@ -95,5 +97,13 @@ describe('foldEvent and the server times of the events (#1579)', () => {
     const next = fold([['stage_started', { stage: 'design', at: T1 }]], called)
     expect(next.stageTools).toEqual({})
     expect(next.toolCalls).toBe(4)
+  })
+})
+
+describe('foldEvent and the songs that are ready (#1665)', () => {
+  it('collects them beside the rest, which a `song_timed` leaves alone', () => {
+    const next = foldEvent(WAITING, { seq: 4, kind: 'song_timed', payload: { position: 2, of: 5 } })
+    expect(next.songs.timed).toEqual([{ seq: 4, position: 2, of: 5 }])
+    expect({ ...next, songs: WAITING.songs }).toEqual(WAITING)
   })
 })

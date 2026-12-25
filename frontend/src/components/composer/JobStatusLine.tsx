@@ -1,11 +1,15 @@
 import { useEffect, useRef } from 'react'
 import type { ClassSummary } from '../../api/classes'
+import type { DraftSegment } from '../../api/draftTypes'
 import { isTerminal } from '../../api/jobs'
 import { useJobProgress } from '../../hooks/useJobProgress'
 import { useT } from '../../i18n/I18n'
 import type { CatalogueKey } from '../../i18n/en'
 import { SKETCH } from '../../lib/composer/workspaceKind'
+import { rideJob } from '../../lib/songRide_policy'
+import { ReadFailed } from '../ReadFailed'
 import { BeatBars } from '../ui/beat-bars'
+import { RunningRide } from './RunningRide'
 
 type OpenJob = NonNullable<ClassSummary['openJob']>
 
@@ -31,22 +35,26 @@ export function statusKey(job: OpenJob, songsApproved: boolean, currentOrigin: s
 }
 
 /**
- * One status line for the job that runs. It follows the job's events and reads the class again
- * when the job ends, which is what lets the driver take its next step.
+ * One status line for the job that runs, and under it the ride as the picture of the work for a
+ * first sketch and a song search (`RunningRide`, #1665). It follows the job's events and reads the
+ * class again when the job ends, which is what lets the driver take its next step.
  */
 export function JobStatusLine({
   job,
   songsApproved,
   currentOrigin,
+  segments = null,
   onFinished,
 }: {
   job: OpenJob
   songsApproved: boolean
   currentOrigin: string | null
+  /** The class's parts, for the ride a song search is drawn on; null before the first version. */
+  segments?: readonly DraftSegment[] | null
   onFinished: () => void
 }) {
   const t = useT()
-  const { job: followed, problem } = useJobProgress(job.id)
+  const { job: followed, progress, problem, setJob, follow } = useJobProgress(job.id)
   // A job that waits for the approval is over for this line too: the class is read again, which shows
   // the waiting list (the progress hook stops following at that state, so nothing else would). So is one that is gone or
   // no longer ours to read (404, 401): the hook has stopped, and the class's own answer says what is true.
@@ -60,13 +68,19 @@ export function JobStatusLine({
     }
   }, [over, onFinished])
   const songs = job.kind === 'design_with_songs' && !songsApproved
+  const ride = rideJob(job.kind, songsApproved, currentOrigin)
   return (
-    <div role="status" aria-live="polite" data-testid="job-status" className="flex flex-col gap-1 text-[0.9375rem] text-muted">
-      <p className="m-0 flex items-center gap-2">
-        <BeatBars />
-        {t(statusKey(job, songsApproved, currentOrigin))}
-      </p>
-      {songs ? <p className="m-0 text-sm">{t('cw.status.songsHint')}</p> : null}
+    <div className="flex flex-col gap-3 text-[0.9375rem] text-muted">
+      <div role="status" aria-live="polite" data-testid="job-status" className="flex flex-col gap-1">
+        <p className="m-0 flex items-center gap-2">
+          <BeatBars />
+          {t(statusKey(job, songsApproved, currentOrigin))}
+        </p>
+        {songs ? <p className="m-0 text-sm">{t('cw.status.songsHint')}</p> : null}
+      </div>
+      {/* The job cannot be read: what is drawn stays, and reading again is safe (it starts nothing). */}
+      {problem === 'failed' ? <ReadFailed failure="failed" onRetry={follow} message={t('job.dropped')} /> : null}
+      {ride !== null ? <RunningRide job={ride} followed={followed} progress={progress} segments={segments} onJob={setJob} /> : null}
     </div>
   )
 }

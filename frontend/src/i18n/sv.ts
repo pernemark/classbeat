@@ -1078,6 +1078,8 @@ const sv: Catalogue = {
   'job.mixStage': 'Hämtar och analyserar din mix',
   'job.waitingForSlot': 'Väntar på en ledig plats. Andra mixar analyseras före din.',
   'job.waitingToStart': 'Väntar på en ledig plats.',
+  'job.songs.ready': { one: '{ready} av {count} låt klar', other: '{ready} av {count} låtar klara' },
+  'job.songs.restarted': 'Arbetet startade om, så låtarna räknas från början.',
   'job.youCanLeave':
     'Du kan lämna den här sidan. Ditt pass fortsätter, och du kan komma tillbaka till den här adressen eller hitta passet under Mina pass.',
   'job.use.changeSongs':

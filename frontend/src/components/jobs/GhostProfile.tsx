@@ -3,12 +3,12 @@
 // (motion-app.css); still under reduced motion.
 
 import { cn } from '../../lib/cn'
+import { GHOST_HEIGHTS } from '../../lib/rideLevel_calc'
 import { rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
 
-const HEIGHTS = [22, 30, 38, 30, 46, 54, 38, 62, 46, 70, 54, 38, 30, 22]
 const SHAPE = rideShape(
-  HEIGHTS.map((h) => ({ length: 1, level: h / 80 })),
+  GHOST_HEIGHTS.map((h) => ({ length: 1, level: h / 80 })),
   { width: 200, base: 80, rise: 80, slant: 1.5 },
 )
 

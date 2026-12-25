@@ -17,6 +17,8 @@ import type { CatalogueKey } from '../i18n/en'
 export type WriteHandling = `unknown: ${CatalogueKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
+  // A lost stop may have taken: the job's events say so, and a second stop is refused (409).
+  'components/composer/RunningRide.tsx RunningRide: stopJob': 'again: a second stop is refused and changes nothing',
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithTotp': 'unknown: mfa.unknown.check',
   'auth/GuardPrompts.tsx ReauthPrompt: startOAuth': 'again: a flow row nobody uses is left behind',

@@ -6,8 +6,10 @@ import type { WorkspaceChip } from '../../lib/composer/chip'
 import { useT } from '../../i18n/I18n'
 import { lengthLabel } from '../../lib/classCards'
 import { totalSeconds } from '../../lib/workout'
+import { rideJob } from '../../lib/songRide_policy'
 import { Notice } from '../forms'
 import { ProfileChart } from '../classes/ProfileChart'
+import { ArrivingSongs } from '../ride/ArrivingSongs'
 import { Button } from '../ui/button'
 import { JobStatusLine } from './JobStatusLine'
 import { SegmentList } from './SegmentList'
@@ -51,6 +53,9 @@ export function ClassColumn(p: ClassColumnProps) {
   const t = useT()
   const job = p.summary.openJob
   const seconds = p.segments === null ? 0 : totalSeconds(p.segments as DraftSegment[])
+  // The running job is drawn as the ride (#1665): one ride, and nothing about saving a class that has none.
+  const ride = p.runningJob && job !== null ? rideJob(job.kind, p.summary.songs.state === 'approved', p.currentOrigin) : null
+  const quiet = ride !== null || (p.runningJob && p.summary.currentRevisionId === null)
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
@@ -66,13 +71,14 @@ export function ClassColumn(p: ClassColumnProps) {
           {p.menu}
         </div>
       </div>
-      {p.save}
+      {quiet ? null : p.save}
       {p.runningJob && job !== null ? (
         <JobStatusLine
           key={job.id}
           job={job}
           songsApproved={p.summary.songs.state === 'approved'}
           currentOrigin={p.currentOrigin}
+          segments={p.segments}
           onFinished={p.onFinished}
         />
       ) : null}
@@ -89,16 +95,18 @@ export function ClassColumn(p: ClassColumnProps) {
       {p.actionError !== null ? <Notice kind="error">{p.actionError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
         <>
-          <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall />
-          <SegmentList
-            segments={p.segments}
-            songs={p.songs}
-            hasList={p.hasList}
-            attached={p.attached}
-            canSwap={p.canSwap}
-            swapping={p.swapping}
-            onSwap={p.onSwap}
-          />
+          {ride !== null ? null : <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall />}
+          <ArrivingSongs working={ride === 'songs'}>
+            <SegmentList
+              segments={p.segments}
+              songs={p.songs}
+              hasList={p.hasList}
+              attached={p.attached}
+              canSwap={p.canSwap}
+              swapping={p.swapping}
+              onSwap={p.onSwap}
+            />
+          </ArrivingSongs>
         </>
       ) : null}
       {p.below}

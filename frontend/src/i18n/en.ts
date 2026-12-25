@@ -1276,6 +1276,8 @@ export const en = {
   'job.mixStage': 'Fetching and analysing your mix',
   'job.waitingForSlot': 'Waiting for a free slot. Other mixes are ahead of yours.',
   'job.waitingToStart': 'Waiting for a free slot.',
+  'job.songs.ready': { one: '{ready} of {count} song ready', other: '{ready} of {count} songs ready' },
+  'job.songs.restarted': 'The work started again, so the songs are counted from the beginning.',
   'job.youCanLeave': 'You can leave this page. Your class carries on, and you can come back to this address or find the class in My classes.',
   'job.use.changeSongs': 'This request is only about the songs, so nothing changed. Use Change songs to pick other ones.',
   'job.use.newClassForSongs':

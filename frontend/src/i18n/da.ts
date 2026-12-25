@@ -1066,6 +1066,8 @@ const da: Catalogue = {
   'job.mixStage': 'Henter og analyserer dit mix',
   'job.waitingForSlot': 'Venter på en ledig plads. Andre mix bliver analyseret før dit.',
   'job.waitingToStart': 'Venter på en ledig plads.',
+  'job.songs.ready': { one: '{ready} af {count} sang klar', other: '{ready} af {count} sange klar' },
+  'job.songs.restarted': 'Arbejdet startede forfra, så sangene tælles fra begyndelsen.',
   'job.youCanLeave':
     'Du kan forlade denne side. Dit hold fortsætter, og du kan vende tilbage til denne adresse eller finde holdet under Mine hold.',
   'job.use.changeSongs':

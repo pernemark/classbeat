@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import { readJobEvents, type JobEvent } from '../api/jobEvents'
 import { getJob, isTerminal, type Job } from '../api/jobs'
 import { slowPollGate } from '../lib/readState'
+import { foldMarks, NO_MARKS, type SongMarks } from '../lib/songMarks_calc'
 
 /** What the Designing page shows, folded from the job's events (ADR 0005 section 6). */
 export interface Progress {
@@ -25,6 +26,8 @@ export interface Progress {
   stageStarts: readonly { stage: string; at: number | null }[]
   /** The tools the current stage has called, by name, with how often (reset at each stage). */
   stageTools: Readonly<Record<string, number>>
+  /** The songs that are ready while they are found (`song_timed`, #1665). */
+  songs: SongMarks
 }
 
 /** The server's time of an event (`at`, ISO 8601), or null when it has none. */
@@ -45,6 +48,7 @@ const INITIAL: Progress = {
   startedAt: null,
   stageStarts: [],
   stageTools: {},
+  songs: NO_MARKS,
 }
 
 /**
@@ -61,6 +65,12 @@ export function startStage(
 }
 
 export function foldEvent(progress: Progress, event: JobEvent): Progress {
+  const songs = foldMarks(progress.songs, event)
+  const next = foldStep(progress, event)
+  return songs === progress.songs ? next : { ...next, songs }
+}
+
+function foldStep(progress: Progress, event: JobEvent): Progress {
   const { payload } = event
   switch (event.kind) {
     case 'claimed':

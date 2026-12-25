@@ -82,7 +82,8 @@ export function SaveNotices({
   return (
     <>
       {flow.hasSaved && flow.detached ? <p className="muted m-0">{t('class.save.detachedOther')}</p> : null}
-      {flow.current === null ? <p className="muted m-0">{t('class.save.noVersion')}</p> : null}
+      {/* While the first version is being made the job's own panel says so (#1665): no lines here. */}
+      {flow.current === null && !flow.busy ? <p className="muted m-0">{t('class.save.noVersion')}</p> : null}
       {flow.decision ? <Notice kind="info">{flow.decision}</Notice> : null}
       {flow.finished ? (
         <Outcome
@@ -105,7 +106,7 @@ export function SaveNotices({
           onFinished={flow.onRunFinished}
         />
       ) : null}
-      {flow.busy && !flow.writing && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
+      {flow.busy && !flow.writing && flow.current !== null && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
       {mode !== null ? (
         <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
           {before}
