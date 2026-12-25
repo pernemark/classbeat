@@ -9,9 +9,9 @@ export const EDITOR_URL = `/en/classes/${CLASS_ID}/edit`
 /** The edits the page sent, in order. Each is refused, so the class stays as it is. */
 export type SentEdits = { op: string; block: number; delta_sec: number }[]
 
-/** Opens the editor of a class with one block and one song of each length, in seconds; the zones are 2 and 5 by turns. */
-export async function openEditor(page: Page, lengths: number[]): Promise<SentEdits> {
-  const segments = [{ name: 'Ride', kind: 'main', intervals: lengths.map((sec, i) => interval(sec, i % 2 === 0 ? 2 : 5)) }]
+/** Opens the editor of a class with one block and one song of each length, in seconds; the zones are 2 and 5 by turns unless given. */
+export async function openEditor(page: Page, lengths: number[], zones: number[] = []): Promise<SentEdits> {
+  const segments = [{ name: 'Ride', kind: 'main', intervals: lengths.map((sec, i) => interval(sec, zones[i] ?? (i % 2 === 0 ? 2 : 5))) }]
   await cannedClass(page, { composer: false, segments })
   const total = lengths.reduce((sum, sec) => sum + sec, 0)
   const base = `/api/classes/${CLASS_ID}`

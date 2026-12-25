@@ -48,7 +48,7 @@ describe('the class profile', () => {
     const { container } = render(<ProfileChart segments={SEGMENTS} title="Hills" songs={null} />)
     expect(screen.queryByTestId('profile-chosen')).toBeNull()
     fireEvent.click(bars(container)[1]!)
-    expect(bars(container)[1]).toHaveClass('stroke-ride-ink')
+    expect(container.querySelector('.ride-edge')?.getAttribute('d')).toBe(bars(container)[1]?.getAttribute('d'))
     expect(screen.getByTestId('profile-chosen')).toHaveAttribute('cx', '50%')
   })
 
@@ -222,6 +222,15 @@ describe('the outline of the class chart', () => {
     expect(wide?.parentElement).toHaveClass('@min-[52rem]:inline')
     expect(phone?.getAttribute('d')?.match(/M/g)).toHaveLength(3)
     expect(wide?.getAttribute('d')?.match(/M/g)).toHaveLength(1)
+  })
+
+  it('leaves out an interval with no finite length above 0, and never writes NaN', () => {
+    const interval = (sec: number, zone: number) => ({ sec, zone, rpm: 'beat' as const, standing: false, cue: '' })
+    const intervals = [interval(600, 2), interval(Number.NaN, 6), interval(-300, 7), interval(600, Number.NaN)]
+    const { container } = render(<ProfileChart segments={[{ name: 'S', kind: 'main', intervals }]} title="S" songs={null} />)
+    expect([...container.querySelectorAll('.ride-bar')].map((b) => [b.getAttribute('data-x0'), b.getAttribute('data-x1')])).toEqual([['0', '500'], ['500', '1000']])
+    fireEvent.click(container.querySelectorAll('[data-bar]')[1]!)
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
   })
 
   it('seams two intervals of one zone', () => {

@@ -19,10 +19,10 @@ export function SketchBars({
   className?: string
 }) {
   const t = useT()
-  const total = profile.reduce((sum, [, sec]) => sum + sec, 0)
+  const total = profile.reduce((sum, [, sec]) => sum + (Number.isFinite(sec) && sec > 0 ? sec : 0), 0)
   const shape = rideShape(
     profile.map(([level, sec]) => ({ length: sec, level: (6 + (level / MAX_LEVEL) * 44) / 56 })),
-    { width: 200, total, base: 56, rise: 56, slant: 0.8 },
+    { width: 200, base: 56, rise: 56, slant: 0.8 },
   )
   return (
     <svg

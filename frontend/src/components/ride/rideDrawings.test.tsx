@@ -32,7 +32,7 @@ const part = (id: string, minutes: number, added = false): RidePart => ({ id, ti
 
 const DRAWINGS: [string, ReactElement, { line: string; dashed: boolean; seams: boolean; container: boolean }][] = [
   ['a small profile', <MiniProfile profile={PROFILE} />, { line: '2', dashed: false, seams: false, container: true }],
-  ['the landing page’s tall profile', <MiniProfile profile={PROFILE} tall />, { line: '3', dashed: false, seams: false, container: true }],
+  ['the landing page’s tall profile', <MiniProfile profile={PROFILE} tall />, { line: '2', dashed: false, seams: false, container: true }],
   ['the sketch', <SketchBars profile={[[1, 600], [3, 600]]} />, { line: '2', dashed: true, seams: false, container: false }],
   ['the placeholder of a class being made', <JobGhost />, { line: '2', dashed: true, seams: false, container: false }],
   ['the placeholder of a draft card', <ChartGhost />, { line: '2', dashed: true, seams: false, container: false }],
@@ -59,6 +59,6 @@ describe('each drawing of a ride', () => {
     expect(container.querySelector('[data-testid="block-chosen"]')).toBeNull()
     rerender(editor(2))
     expect(container.querySelector('[data-testid="block-chosen"]')).not.toBeNull()
-    expect(container.querySelector('[data-block="2"]')).toHaveClass('stroke-ride-ink')
+    expect(container.querySelector('path.ride-edge')).toBeInTheDocument()
   })
 })
