@@ -4,6 +4,7 @@ import { useT } from '../../i18n/I18n'
 import type { EditorBlock } from '../../lib/editor/blocks'
 import { actionsFor, dragRange } from '../../lib/editor/blockActions'
 import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, widthOf, xOf } from '../../lib/editor/geometry'
+import { GRIP_PX, gripTargets } from '../../lib/editor/gripTargets'
 import type { BlockMarks } from '../../lib/editor/overlayMarks'
 import { useBoxWidth } from '../../hooks/useBoxWidth'
 import { heightShare } from '../../lib/profile'
@@ -12,7 +13,7 @@ import { clock } from '../../lib/workout'
 import type { StudioClip } from '../../preview/timeModel'
 import { isFaintZone, zoneFill } from '../classes/zoneClasses'
 import { RideDrawing } from '../ride/RideDrawing'
-import { BoundaryGrip, GRIP_PX } from './BoundaryGrip'
+import { BoundaryGrip } from './BoundaryGrip'
 
 // The class as the profile chart draws it (x is time, bar height is the zone, `RideDrawing`), with
 // the song lane under it. Blocks are selected here or in the list under the chart; a boundary is
@@ -58,8 +59,8 @@ export function EditorTimeline(props: EditorTimelineProps) {
   // Drawing units to a screen px, so that a grip's target is 44 px at any width.
   const unit = boxPx > 0 ? VIEW_W / boxPx : 1
   // Room under the axis for the grips, kept while the page is busy so that nothing jumps.
-  const grips = blocks.slice(0, -1).some((block) => actionsFor(blocks, marks, block.index).drag)
-  const LANE_Y = AXIS_Y + (grips ? GRIP_PX * unit + 4 : 8)
+  const movable = blocks.slice(0, -1).filter((block) => actionsFor(blocks, marks, block.index).drag)
+  const LANE_Y = AXIS_Y + (movable.length > 0 ? GRIP_PX * unit + 4 : 8)
   const H = LANE_Y + LANE_H + 8
   const totalSec = totalMs / 1000
   const clamp = (index: number, deltaSec: number) => {
@@ -80,16 +81,27 @@ export function EditorTimeline(props: EditorTimelineProps) {
     else return
     event.preventDefault()
   }
+  // The first finger only: a second one on another grip neither takes over the drag nor ends it.
   const pointerDown = (index: number, event: PointerEvent<SVGGElement>) => {
+    if (event.isPrimary === false) return
     event.currentTarget.setPointerCapture(event.pointerId)
     start.current = event.clientX
     setDrag({ index, deltaSec: 0 })
   }
   const pointerMove = (index: number, event: PointerEvent<SVGGElement>) => {
-    if (drag?.index !== index) return
+    if (drag?.index !== index || event.isPrimary === false) return
     const width = svg.current?.getBoundingClientRect().width ?? 0
     setDrag({ index, deltaSec: clamp(index, pxToDeltaSec(event.clientX - start.current, width, totalSec)) })
   }
+  const pointerEnd = (index: number, event: PointerEvent<SVGGElement>, commit: boolean) => {
+    if (drag?.index === index && event.isPrimary !== false) finish(commit)
+  }
+  const shownDelta = (index: number) => (drag?.index === index ? drag.deltaSec : 0)
+  const targets = gripTargets(
+    movable.map((block) => xOf(totalMs, block.endMs + shownDelta(block.index) * 1000)),
+    unit,
+    VIEW_W,
+  )
   // The status is in the label too: the live line under the chart is aria-live="off", so it is never announced.
   const songLabel = (clip: StudioClip) => {
     const base = t('editor.tl.song', { n: clip.piece + 1, title: clip.label })
@@ -107,7 +119,9 @@ export function EditorTimeline(props: EditorTimelineProps) {
         viewBox={`0 0 ${String(VIEW_W)} ${String(H)}`}
         role="group"
         aria-label={t('editor.tl.label')}
-        className="block h-auto w-full rounded-lg bg-ride-ground text-ride-ink"
+        // A finger's sideways drag is the grip's, not the page's (the browser would cancel it). It is
+        // set here because Chromium ignores `touch-action` inside an <svg>.
+        className="block h-auto w-full touch-pan-y touch-pinch-zoom rounded-lg bg-ride-ground text-ride-ink"
         data-testid="editor-timeline"
       >
         <RideDrawing
@@ -140,17 +154,18 @@ export function EditorTimeline(props: EditorTimelineProps) {
           )
         })}
         <line x1={LEFT} x2={LEFT + PLOT_W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-ride-label" strokeWidth={1} />
-        {blocks.slice(0, -1).map((block) => {
-          if (disabled || !actionsFor(blocks, marks, block.index).drag) return null
-          const shown = drag?.index === block.index ? drag.deltaSec : 0
-          const x = xOf(totalMs, block.endMs + shown * 1000)
+        {movable.map((block, i) => {
+          const target = targets[i]
+          if (disabled || target === undefined) return null
+          const shown = shownDelta(block.index)
+          const x = target.x
           const range = dragRange(blocks, block.index)
           const label = t('editor.tl.boundary', { n: block.index + 1, time: clock(block.endMs / 1000 + shown) })
           return (
             <g key={`edge-${String(block.index)}`}>
               {drag?.index === block.index ? <line x1={x} x2={x} y1={TOP - 6} y2={AXIS_Y} className="stroke-ride-ink" strokeWidth={2} strokeDasharray="4 3" /> : null}
               <BoundaryGrip
-                x={x}
+                press={target}
                 top={TOP}
                 axisY={AXIS_Y}
                 unit={unit}
@@ -172,11 +187,11 @@ export function EditorTimeline(props: EditorTimelineProps) {
                 onPointerMove={(event) => {
                   pointerMove(block.index, event)
                 }}
-                onPointerUp={() => {
-                  finish(true)
+                onPointerUp={(event) => {
+                  pointerEnd(block.index, event, true)
                 }}
-                onPointerCancel={() => {
-                  finish(false)
+                onPointerCancel={(event) => {
+                  pointerEnd(block.index, event, false)
                 }}
               />
             </g>
@@ -232,7 +247,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
             x2={xOf(totalMs, cursorMs)}
             y1={TOP - 8}
             y2={LANE_Y + LANE_H}
-            className="stroke-ride-ink"
+            className="pointer-events-none stroke-ride-ink"
             strokeWidth={2}
           />
         ) : null}
