@@ -93,16 +93,17 @@ export function DeleteClass({
       <h2 id="delete-title" className="m-0 font-display text-xl font-bold">
         {t('class.delete.title')}
       </h2>
-      <Notice kind="error">
+      <Notice kind="warning">
         {t('class.delete.warning')}{' '}
         {kept > 0 ? t('class.delete.kept', { count: kept }) : t('class.delete.keptNone')}
       </Notice>
       {summary.player !== null ? <Notice>{t('class.delete.player')}</Notice> : null}
-      {summary.swedebeatWritten ? <Notice kind="error">{t('class.delete.swedebeat')}</Notice> : null}
+      {summary.swedebeatWritten ? <Notice kind="warning">{t('class.delete.swedebeat')}</Notice> : null}
       <WriteUnknown write={action} texts={TEXTS} />
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      <p>
+      <div className="flex flex-wrap gap-2">
         <Button
+          variant="danger"
           disabled={action.busy}
           onClick={() => {
             run(uncertain)
@@ -121,7 +122,7 @@ export function DeleteClass({
         >
           {t('class.delete.keep')}
         </Button>
-      </p>
+      </div>
     </Card>
   )
 }

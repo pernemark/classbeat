@@ -7,6 +7,7 @@ import { PlayerRun } from './PlayerRun'
 import { ConfirmButtons } from './SaveProgress'
 export { default as PlayerSentState } from './PlayerSentState'
 import type { PlayerFlow } from './useSendToPlayer'
+import { NoticeIcon } from '../NoticeIcon'
 
 /** The confirmation, the progress and the outcome of a send, under the header. */
 export default function SendToPlayerNotices({ flow }: { flow: PlayerFlow }) {
@@ -35,7 +36,8 @@ export default function SendToPlayerNotices({ flow }: { flow: PlayerFlow }) {
         />
       ) : null}
       {flow.confirming && !(flow.action.unknown && flow.run !== null) ? (
-        <div className="notice" role="group" aria-label={t('player.send.group')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('player.send.group')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           <p>{t('player.send.confirm', { number: String(flow.number ?? '?') })}</p>
           <ConfirmButtons
             label={t('player.send.button')}

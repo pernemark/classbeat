@@ -21,7 +21,7 @@
   transform-origin: 50% 100%;
 }
 
-/* Good news (Cheer): the notice pops and zone-coloured bits fly out once. At rest the bits are
+/* Good news (Cheer): the notice pops and small bits of ink fly out once. At rest the bits are
    invisible, so nothing is drawn under reduced motion or after the burst. */
 .cheer {
   position: relative;
@@ -38,66 +38,57 @@
   height: 0.75rem;
   border-radius: 2px;
   opacity: 0;
+  background: var(--cb-text);
 }
 .cheer__bits span:nth-child(1) {
   --x: -2.6rem;
   --y: -2.4rem;
   --r: -160deg;
-  background: var(--cb-zone-2);
 }
 .cheer__bits span:nth-child(2) {
   --x: -1.2rem;
   --y: -3.4rem;
   --r: 120deg;
-  background: var(--cb-zone-3);
 }
 .cheer__bits span:nth-child(3) {
   --x: 0.4rem;
   --y: -3.0rem;
   --r: -90deg;
-  background: var(--cb-zone-4);
 }
 .cheer__bits span:nth-child(4) {
   --x: 1.9rem;
   --y: -3.6rem;
   --r: 200deg;
-  background: var(--cb-zone-5);
 }
 .cheer__bits span:nth-child(5) {
   --x: 3.3rem;
   --y: -2.2rem;
   --r: -220deg;
-  background: var(--cb-zone-2);
 }
 .cheer__bits span:nth-child(6) {
   --x: 4.6rem;
   --y: -3.0rem;
   --r: 150deg;
-  background: var(--cb-zone-3);
 }
 .cheer__bits span:nth-child(7) {
   --x: -2.0rem;
   --y: 1.8rem;
   --r: 90deg;
-  background: var(--cb-zone-4);
 }
 .cheer__bits span:nth-child(8) {
   --x: 0.9rem;
   --y: 2.2rem;
   --r: -130deg;
-  background: var(--cb-zone-5);
 }
 .cheer__bits span:nth-child(9) {
   --x: 2.8rem;
   --y: 2.0rem;
   --r: 240deg;
-  background: var(--cb-zone-3);
 }
 .cheer__bits span:nth-child(10) {
   --x: 5.2rem;
   --y: -0.6rem;
   --r: -60deg;
-  background: var(--cb-zone-4);
 }
 
 @media (prefers-reduced-motion: no-preference) {

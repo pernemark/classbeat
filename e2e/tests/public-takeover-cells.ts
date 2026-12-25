@@ -15,14 +15,14 @@ import { DIFF_LIMIT, compare, englishHeading, englishLeaks, noteDifference, rest
 // viewport differ), and `parallel` mode so the cells can be split over shards (one worker per shard,
 // the fakes are shared state). Playwright shards contiguously by test order, and spec files run in
 // file-name order, so one language's cells are one spec file (lang-da-takeover.spec.ts, lang-sv-takeover.spec.ts and
-// public-takeover-en.spec.ts, named to sort into different shards; see the note in each) and the 54 cells do not land on one shard.
+// public-takeover-en.spec.ts, named to sort into different shards; see the note in each) and the 72 cells do not land on one shard.
 
 const BOX_TOLERANCE = 2
 const SHIFT_LIMIT = 0.05
 const ENTRY_HOLD_MS = 600
 const CHUNK_HOLD_MS = 300
 
-/** Defines the 18 cells of one language: Landing, How it works and an example x two sizes x three visits. */
+/** Defines the 24 cells of one language: Landing, How it works and an example x two sizes x four visits. */
 export function defineTakeoverCells(lang: GateLanguage): void {
   test.describe.configure({ mode: 'parallel' })
   for (const path of PAGES) {
@@ -81,15 +81,17 @@ export function defineTakeoverCells(lang: GateLanguage): void {
           await page.waitForTimeout(ENTRY_HOLD_MS)
 
           // Before takeover: the prerendered page, with the chart's zone colours already in place.
-          expect(await page.locator('html').getAttribute('data-theme')).toBe(stored ? theme : 'dark')
+          expect(await page.locator('html').getAttribute('data-theme')).toBe(stored ? theme : 'system')
           const before = await boxes(page)
           const coloursBefore = await zoneColours(page)
           const h1Before = await page.locator('#root h1').textContent()
           expect(before.h1).not.toBeNull()
-          if (path.startsWith('/examples/')) {
-            expect(before.chart).not.toBeNull()
+          if (path.startsWith('/examples/')) expect(before.chart).not.toBeNull()
+          // The landing page's small profile and an example's chart are rides.
+          if (path === '' || path.startsWith('/examples/')) {
             expect(coloursBefore.length).toBeGreaterThan(0)
-            expect(coloursBefore.every((c) => c !== '' && c !== 'rgb(0, 0, 0)')).toBe(true)
+            const unpainted = ['', 'none', 'rgb(0, 0, 0)', 'rgba(0, 0, 0, 0)']
+            expect(coloursBefore.filter((c) => unpainted.includes(c))).toEqual([])
           }
 
           // English text: a scratch page parses the English page; the prerendered page must hold none

@@ -3,10 +3,35 @@
 @layer base {
   html {
     scrollbar-gutter: stable;
+    /* Native boxes, radios and ranges in ink: the browser's own blue is a colour (ADR 0043). */
+    accent-color: var(--cb-selected);
+  }
+
+  /* Without the preflight a native control keeps the browser's own face. */
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  /* A text field that names no look of its own still has a control's edge (ADR 0043). */
+  :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden']), textarea, select) {
+    border: 2px solid var(--cb-edge);
+    border-radius: var(--cb-radius-md);
+    background: var(--cb-bg);
+    color: var(--cb-text);
+  }
+
+  /* Every placeholder is readable: the browser's grey is 4:1 on the dark page. */
+  ::placeholder {
+    color: var(--cb-muted);
+    opacity: 1;
   }
 
   a {
     color: var(--cb-link);
+    text-underline-offset: 0.2em;
   }
 }
 
@@ -27,7 +52,7 @@
   max-width: 28rem;
   padding: var(--cb-space-5);
   border: 1px solid var(--cb-line);
-  border-radius: var(--cb-radius-md);
+  border-radius: var(--cb-radius-lg);
   background: var(--cb-surface);
 }
 
@@ -38,8 +63,6 @@
 .card__title,
 .stack > h1 {
   margin: 0 0 var(--cb-space-4);
-  font-size: var(--cb-text-xl);
-  line-height: var(--cb-leading-tight);
 }
 
 .card__links a {
@@ -72,14 +95,10 @@
   border: 1px solid var(--cb-line);
   border-radius: var(--cb-radius-lg);
   background: var(--cb-surface);
-  box-shadow: var(--cb-shadow);
 }
 
 .panel__title {
   margin: 0;
-  font-family: var(--cb-font-display);
-  font-size: var(--cb-text-lg);
-  font-weight: 800;
 }
 
 .panel p {
@@ -102,9 +121,9 @@
 .field textarea {
   min-height: var(--cb-target);
   padding: var(--cb-space-2) var(--cb-space-4);
-  border: 1px solid var(--cb-line);
+  border: 2px solid var(--cb-edge);
   border-radius: var(--cb-radius-md);
-  background: var(--cb-raised);
+  background: var(--cb-bg);
   color: var(--cb-text);
   font: inherit;
 }
@@ -120,7 +139,7 @@
   margin: 0 0 var(--cb-space-4);
   padding: var(--cb-space-3);
   border: 1px solid var(--cb-line);
-  border-radius: var(--cb-radius-sm);
+  border-radius: var(--cb-radius-md);
 }
 
 .check {
@@ -136,50 +155,95 @@
   min-height: var(--cb-target);
   margin: 0 var(--cb-space-2) var(--cb-space-2) 0;
   padding: var(--cb-space-2) var(--cb-space-5);
-  border: 1px solid var(--cb-action-solid);
-  border-radius: var(--cb-radius-full);
+  border: 2px solid var(--cb-action-solid);
+  border-radius: var(--cb-radius-md);
   background: var(--cb-action-solid);
   color: var(--cb-on-action-solid);
   font: inherit;
-  font-weight: var(--cb-weight-medium);
+  font-weight: 600;
   text-decoration: none;
   cursor: pointer;
 }
 
-.button:disabled {
-  opacity: 0.6;
-  cursor: progress;
+.button:hover {
+  border-color: var(--cb-action-hover);
+  background: var(--cb-action-hover);
 }
 
 .button--secondary {
-  background: transparent;
+  background: var(--cb-bg);
   border-color: var(--cb-action-outline);
   color: var(--cb-action-outline);
 }
 
-.button--link {
+.button--secondary:hover {
+  border-color: var(--cb-action-outline);
+  background: var(--cb-raised);
+}
+
+.button:disabled {
+  border-color: var(--cb-line);
+  background: var(--cb-raised);
+  color: var(--cb-muted);
+  cursor: progress;
+}
+
+.button--link,
+.button--link:hover {
   padding: 0;
   border: 0;
   background: none;
   color: var(--cb-link);
   text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
+.button--link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Status has no colour (ADR 0043): the words, the icon (components/forms.tsx) and the weight of the
+   edge. An error has the strongest. */
 .notice {
+  position: relative;
   margin: 0 0 var(--cb-space-4);
-  padding: var(--cb-space-3);
+  padding: var(--cb-space-3) var(--cb-space-3) var(--cb-space-3) 2.75rem;
   border: 1px solid var(--cb-line);
-  border-radius: var(--cb-radius-sm);
+  border-radius: var(--cb-radius-md);
   background: var(--cb-raised);
 }
 
-.notice[data-kind='error'] {
-  border-color: var(--cb-bad);
-  color: var(--cb-bad);
+/* The first line stands level with the icon. */
+.notice > .notice__icon + * {
+  margin-top: 0;
+}
+
+.notice__icon {
+  position: absolute;
+  top: calc(var(--cb-space-3) + 0.15em);
+  left: var(--cb-space-3);
+}
+
+/* A warning, a confirmation among them. */
+.notice[data-kind='warning'] {
+  border: 2px solid var(--cb-text);
+  background: var(--cb-surface);
+}
+
+/* Inside a column that already spaces its parts. */
+.notice--flush {
+  margin: 0;
 }
 
 .notice[data-kind='success'] {
-  border-color: var(--cb-ok);
+  border: 2px solid var(--cb-text);
+  background: var(--cb-surface);
+}
+
+.notice[data-kind='error'] {
+  border: 3px solid var(--cb-text);
+  background: var(--cb-surface);
+  font-weight: 600;
 }
 
 .button--block {
@@ -314,6 +378,11 @@
 }
 
 .banner[data-level='warning'] {
-  border-color: var(--cb-warn);
-  background: var(--cb-warn-soft);
+  border-bottom: 3px solid var(--cb-text);
+  font-weight: 600;
+}
+
+.banner__icon {
+  margin-right: var(--cb-space-2);
+  vertical-align: -0.2em;
 }

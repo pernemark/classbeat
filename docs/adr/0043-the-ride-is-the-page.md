@@ -55,6 +55,10 @@ illustration beside the controls.
 - **Marks of others keep their rules:** Spotify's logo and cover art unaltered, and the sign-in providers' own buttons.
 - **The ride stands on the page's ground**, not on a charcoal stage, with an ink outline along its top of at least 3 px. The outline
   carries the 3:1 contrast that grey (2.9), blue (2.9), green (2.2) and yellow (1.3) lack on white. Zones stay told by height, number and markers too.
+  *2026-12-25 (#1658):* the outline is 3 px on the class chart and 2 px on the small drawings (profiles, sketch, placeholders, reading
+  timeline, editor): 3 px covers too much of a low drawing. One rule holds for every line on a part's sides (the chosen part's edge, the ink
+  with its casing, the seam between neighbours of one zone): after them at least half of the part's width, and no less than 3 px, shows its
+  colour. What does not fit is left out in that order; the cap on the part's top always stays. It is decided for each container width.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
 - **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
@@ -145,3 +149,27 @@ and that is the longest wait. So a mark lands when a chosen song has been **time
 - "Colour means effort" binds later work: a new accent needs an amendment here.
 - An approval takes one tap more, and in return the consequences are read at the moment of approving.
 - Reading three languages by rules will miss things. The page says "rough" and the words are never changed by it.
+
+## Notes of 2026-12-25 (the switch, #1658)
+
+Section 2 named colours, type and theme. These were settled when it was built.
+
+- **Shape.** Controls have 10 px corners, not pills; cards 14 px; small labels 7 px; cover art keeps ADR 0013's radius. The edge of a
+  control is 2 px of ink (`edge-control`); `line` only separates. Targets stay 44 px. There are no soft shadows: surfaces are told apart
+  by `raised` and lines.
+- **Labels.** The small tracked capitals are ordinary sentence-case labels.
+- **Sizes.** Page titles run from 44 px on a phone to 92 px on a wide screen; line height about 1. Narrow type reads smaller, so the
+  other display steps are larger than the text steps of the same name (`styles/type.css`).
+- **States.** Selected is ink with ground text (with a tick where there is room) or a strong border. The primary button is ink, a shade
+  lighter or darker under the pointer (`#3A3A38` light, `#D9D9D5` dark). Disabled is `raised`, `muted` text and a `line` edge. The focus
+  ring is 3 px of ink. A destructive button is outlined and has a warning icon.
+- **Status weights.** Ok: a 1 to 2 px edge. Warning: 2 px. Error: 3 px. Each with its words and an icon.
+- **Gradients.** None as decoration. One stays because it is not one: the hatching of a crossfade on the Spotify timeline.
+- **Word space.** Narrow Archivo runs its words together at large sizes: display type has no negative tracking and 0.1em of word spacing.
+- **Landing.** The hero photo and the flywheel are removed. The first screen is the title, the lead and the button on plain ground, and
+  under them the example ride in full colour with its outline, off both edges of the screen, still (no motion to start again at takeover).
+- **Layout.** Signed out, the brand, Sign in and Sign up share a row from 376 px. On a phone the account tabs are two rows of equal
+  cells. On a class page the title has its own line, with the state and the actions under it; on a phone "More" is an icon there. A class
+  card's delete is a quiet icon in its top right corner.
+- **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
+  mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.

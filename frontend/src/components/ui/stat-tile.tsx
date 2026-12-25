@@ -12,7 +12,7 @@ export function StatTiles({ className, ...props }: HTMLAttributes<HTMLDListEleme
 }
 
 /**
- * One Afterburn figure (ADR 0013, Afterburn A3): an eyebrow label over a display value, with an
+ * One Afterburn figure (ADR 0013, Afterburn A3): a label over a display value, with an
  * optional sub line, on a raised card. A `dt`/`dd` pair, so it belongs inside `StatTiles`.
  */
 export function StatTile({
@@ -31,8 +31,8 @@ export function StatTile({
 } & Omit<HTMLAttributes<HTMLDivElement>, 'children'>) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5 px-5 py-4', TONE[tone], className)} {...props}>
-      <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{label}</dt>
-      <dd className="m-0 font-display text-3xl font-extrabold tabular-nums">{value}</dd>
+      <dt className="text-sm font-semibold text-muted">{label}</dt>
+      <dd className="m-0 font-display text-2xl font-extrabold wrap-normal tabular-nums">{value}</dd>
       {sub ? <dd className="m-0 text-sm text-muted">{sub}</dd> : null}
     </div>
   )

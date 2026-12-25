@@ -4,6 +4,7 @@ import type { Output } from '../../api/studioOutputs'
 import { useT } from '../../i18n/I18n'
 import type { CatalogueKey } from '../../i18n/en'
 import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { WriteUnknown } from '../WriteUnknown'
 import { useOutputAction } from './useOutputAction'
@@ -149,13 +150,14 @@ function OutputRow({
           </Button>
         ) : null}
         {has('create_another') && !asking ? (
-          <Button disabled={action.busy} onClick={() => { setAsking(true) }}>
+          <Button variant="secondary" disabled={action.busy} onClick={() => { setAsking(true) }}>
             {t('studio.os.createAnother')}
           </Button>
         ) : null}
       </div>
       {asking ? (
-        <div className="mt-2 flex flex-col gap-2" data-testid="studio-duplicate-warning" role="group" aria-label={t('studio.os.createAnother')}>
+        <div className="notice notice--flush mt-2 flex flex-col gap-2" data-kind="warning" data-testid="studio-duplicate-warning" role="group" aria-label={t('studio.os.createAnother')}>
+          <NoticeIcon kind="warning" />
           <p className="m-0 text-text">{t(DUPLICATE_RISK[status.output])}</p>
           <label className="flex min-h-11 cursor-pointer items-start gap-3">
             <input
@@ -168,12 +170,13 @@ function OutputRow({
           </label>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={!accepted || action.busy}
               onClick={() => { press('create_another', close) }}
             >
               {t('studio.os.createAnotherConfirm')}
             </Button>
-            <Button disabled={action.busy} onClick={close}>
+            <Button variant="secondary" disabled={action.busy} onClick={close}>
               {t('studio.os.cancel')}
             </Button>
           </div>

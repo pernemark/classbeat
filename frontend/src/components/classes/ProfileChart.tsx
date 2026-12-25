@@ -1,26 +1,27 @@
-import { Flame, Gamepad2, Zap } from 'lucide-react'
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { cadenceText, flatten, heightShare, inclineText, zoneCount, zoneName, type Bar } from '../../lib/profile'
-import { gameLabel, gameMarkerName } from '../../lib/games'
-import { clock, totalSeconds } from '../../lib/workout'
+import { gameLabel } from '../../lib/games'
+import { clock } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
-import { useBoxWidth } from '../../hooks/useBoxWidth'
-import { useLayout } from '../../hooks/useLayout'
-import { MARKER, classShape, plainShape } from './plotHeight_calc'
+import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
+import { RideDrawing } from '../ride/RideDrawing'
+import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
+import { ChartMarkers, MarkerList } from './ChartMarkers'
+import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
 import { SongStrip } from './SongStrip'
-import { zoneStopBottom, zoneStopTop } from './zoneClasses'
+import { isFaintZone, zoneFill } from './zoneClasses'
 
-// The class profile on the stage (ADR 0013 section 7): x is time, bar height and colour are the
-// zone, each bar fades from its zone colour to a 60/40 mix with the paper colour, a flame sits
-// above zone 6 and a bolt above zone 7. A zone is never told by colour alone: height, the markers,
-// the Z labels, the detail bar and the "Song by song" list under it all carry it.
+// The class profile (ADR 0013 section 7, redrawn by #1658): x is time, bar height and colour are the
+// zone, the ride stands on the page's ground with an ink outline along its top, a flame sits above
+// zone 6 and a bolt above zone 7. A zone is never told by colour alone: height, the markers, the Z
+// labels, the detail bar and the "Song by song" list under it all carry it. The chart is in CSS
+// pixels and its x in percent, so it needs no measuring and its text is never scaled down.
 
-const W = 600
-const LEFT = 34
-const PLOT_W = W - LEFT
-const TICK = 300
+/** The plot's own width in drawing units, and half a shoulder's run in them. */
+const UNITS = 1000
+const SHOULDER = 3
 
 export function ProfileChart({
   segments,
@@ -34,25 +35,27 @@ export function ProfileChart({
   songs: Song[] | null
   /** A picture laid over the plot, and only the plot (the arriving placeholder of `ChartCard`). */
   overlay?: ReactNode
-  /** The class pages: no empty room over the hardest zone, and taller on a phone (`classShape`). Every other chart keeps its shape. */
+  /** The class pages: a taller plot than every other chart. */
   tall?: boolean
 }) {
   const t = useT()
-  const id = useId()
-  const bars = flatten(segments)
+  // An interval without a finite length above 0 is no interval: it is left out of everything drawn.
+  const bars = flatten(segments.map((s) => ({ ...s, intervals: s.intervals.filter((i) => Number.isFinite(i.sec) && i.sec > 0) })))
   // A running class (intervals with an incline and no cadence): five zones, an incline instead of
   // cadence and position, and no flame or bolt (those mark the bike-only zones 6 and 7).
   const running = isRunningDraft(segments)
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
-  const total = totalSeconds(segments)
+  const total = bars.reduce((sum, bar) => sum + bar.sec, 0)
   const [selected, setSelected] = useState<number | null>(null)
-  const plot = useRef<HTMLDivElement>(null)
-  const phone = useLayout() === 'phone' && tall
-  const boxPx = useBoxWidth(plot, phone)
   if (total <= 0) return null
-  const scale = PLOT_W / total
-  const { plotH: PLOT_H, axisY: AXIS_Y } = tall ? classShape(bars, zones.length, W, boxPx, phone) : plainShape(bars)
-  const H = AXIS_Y + 26
+  const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
+  const { plotH, axisY } = geometry
+  const H = axisY + 28
+  const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
+  const shape = rideShape(
+    bars.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone), zone: bar.zone })),
+    { width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3, chosen: selected },
+  )
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {
     title,
@@ -72,8 +75,6 @@ export function ProfileChart({
     event.preventDefault()
     setSelected(next)
   }
-  const ticks: number[] = []
-  for (let at = TICK; at < total; at += TICK) ticks.push(at)
   const chosen: Bar | undefined = selected === null ? undefined : bars[selected]
   return (
     <figure className="m-0 flex flex-col gap-3">
@@ -82,117 +83,54 @@ export function ProfileChart({
         role="group"
         aria-label={t('class.chart.keys', { title })}
         onKeyDown={move}
-        className="rounded-lg bg-ride-ground p-3 text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="rounded-lg bg-ride-ground px-2 py-3 text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         data-testid="profile"
       >
-        <div ref={plot} className="relative">
-          <svg viewBox={`0 0 ${String(W)} ${String(H)}`} role="img" aria-label={summary} className="profile-plot block h-auto w-full">
-            <defs>
-              {zones.map((z) => (
-                <linearGradient key={z} id={`${id}-z${String(z)}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" className={zoneStopTop(z)} />
-                  <stop offset="1" className={zoneStopBottom(z)} />
-                </linearGradient>
-              ))}
-            </defs>
-            {zones.map((z) => {
-              const y = AXIS_Y - PLOT_H * heightShare(z)
-              return (
-                <g key={z}>
-                  <line x1={LEFT} x2={W} y1={y} y2={y} className="stroke-ride-grid" strokeWidth={1} />
-                  <text x={2} y={y + 4} fontSize={13} className="fill-ride-label">
-                    {t('class.zone.short', { zone: z })}
-                  </text>
-                </g>
-              )
-            })}
-            {bars.map((bar, i) => {
-              const height = PLOT_H * heightShare(bar.zone)
-              const x = LEFT + bar.start * scale
-              const w = Math.max(bar.sec * scale - 1, 1)
-              const y = AXIS_Y - height
-              return (
-                <g key={i}>
-                  <rect
-                    data-bar={i}
-                    data-zone={bar.zone}
-                    x={x}
-                    y={y}
-                    width={w}
-                    height={height}
-                    fill={`url(#${id}-z${String(bar.zone)})`}
-                    className={selected === i ? 'stroke-ride-ink' : 'stroke-none'}
-                    strokeWidth={2}
-                    onMouseEnter={() => {
+        <div className="flex">
+          <ZoneColumn zones={zones} shape={geometry} height={H} />
+          <div className="@container relative min-w-0 flex-1">
+            <svg className="profile-plot block w-full" height={H} role="img" aria-label={summary}>
+              <ZoneLines zones={zones} shape={geometry} />
+              <svg viewBox={`0 0 ${String(UNITS)} ${String(H)}`} preserveAspectRatio="none" width="100%" height={H} overflow="visible">
+                <RideDrawing
+                  shape={shape}
+                  line={3}
+                  faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
+                  fill={(i) => zoneFill(bars[i]?.zone ?? 1)}
+                  barProps={(i) => ({
+                    'data-bar': i,
+                    'data-zone': bars[i]?.zone,
+                    onMouseEnter: () => {
                       setSelected(i)
-                    }}
-                    onClick={() => {
+                    },
+                    onClick: () => {
                       setSelected(i)
-                    }}
-                  />
-                  {bar.zone === 6 ? (
-                    <Flame
-                      data-testid="marker-flame"
-                      aria-hidden="true"
-                      x={x + w / 2 - MARKER / 2}
-                      y={y - MARKER - 2}
-                      width={MARKER}
-                      height={MARKER}
-                      className="stroke-ride-ink"
-                    />
-                  ) : null}
-                  {bar.zone === 7 ? (
-                    <Zap
-                      data-testid="marker-bolt"
-                      aria-hidden="true"
-                      x={x + w / 2 - MARKER / 2}
-                      y={y - MARKER - 2}
-                      width={MARKER}
-                      height={MARKER}
-                      className="stroke-ride-ink"
-                    />
-                  ) : null}
-                  {bar.game !== undefined ? (
-                    <Gamepad2
-                      data-testid="marker-game"
-                      data-game={bar.game}
-                      role="img"
-                      aria-label={gameMarkerName(bar.game, bar.sec)}
-                      x={x + w / 2 - MARKER / 2}
-                      y={y - MARKER - 2 - (bar.zone >= 6 ? MARKER + 2 : 0)}
-                      width={MARKER}
-                      height={MARKER}
-                      className="stroke-ride-ink"
-                    />
-                  ) : null}
-                </g>
-              )
-            })}
-            <line x1={LEFT} x2={W} y1={AXIS_Y} y2={AXIS_Y} className="stroke-ride-label" strokeWidth={1} />
-            {ticks.map((tick) => (
-              <g key={tick}>
-                <line
-                  x1={LEFT + tick * scale}
-                  x2={LEFT + tick * scale}
-                  y1={AXIS_Y}
-                  y2={AXIS_Y + 4}
-                  className="stroke-ride-label"
+                    },
+                  })}
                 />
-                <text
-                  x={LEFT + tick * scale}
-                  y={AXIS_Y + 20}
-                  fontSize={13}
-                  textAnchor="middle"
-                  className="fill-ride-label"
-                >
-                  {t('class.chart.minutes', { minutes: tick / 60 })}
-                </text>
-              </g>
-            ))}
-          </svg>
-          {overlay}
+              </svg>
+              <ChartMarkers bars={bars} total={total} top={top} />
+              <TimeAxis total={total} axisY={axisY} />
+              {chosen === undefined ? null : (
+                // A dot under the chosen bar: the choice is told by a shape, not by colour alone.
+                <circle
+                  data-testid="profile-chosen"
+                  cx={`${String(((chosen.start + chosen.sec / 2) / total) * 100)}%`}
+                  cy={axisY + 7}
+                  r="5"
+                  className="fill-ride-ink"
+                />
+              )}
+            </svg>
+            {overlay}
+          </div>
         </div>
-        {songs !== null && songs.length > 0 ? <SongStrip songs={songs} total={total} left={LEFT / W} /> : null}
+        <MarkerList bars={bars} />
+        {songs !== null && songs.length > 0 ? (
+          <div className="pl-5">
+            <SongStrip songs={songs} total={total} left={0} />
+          </div>
+        ) : null}
       </div>
       <figcaption className="m-0 rounded-md bg-raised px-3 py-2 text-[0.9375rem] text-text" data-testid="profile-detail" aria-live="polite">
         {chosen === undefined ? (

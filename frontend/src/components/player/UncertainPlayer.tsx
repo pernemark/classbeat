@@ -11,6 +11,7 @@ import { useDecision } from '../../hooks/useDecision'
 import { outcomeOf } from '../../lib/operationOutcome'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 import { ReadFailed } from '../ReadFailed'
+import { NoticeIcon } from '../NoticeIcon'
 
 function Panel({
   operation,
@@ -58,7 +59,7 @@ function Panel({
         }
       />
       {!confirming ? (
-        <p>
+        <p className="flex flex-wrap gap-2">
           <Button
             disabled={decision.busy}
             onClick={() => {
@@ -78,25 +79,29 @@ function Panel({
           </Button>
         </p>
       ) : (
-        <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           <p>{t(`player.write.confirm.${which}`)}</p>
-          <Button
-            disabled={decision.busy}
-            onClick={() => {
-              decision.decide('anyway', operation)
-            }}
-          >
-            {t(`player.write.yes.${which}`)}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={decision.busy}
-            onClick={() => {
-              setConfirming(false)
-            }}
-          >
-            {t('class.cancel')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="danger"
+              disabled={decision.busy}
+              onClick={() => {
+                decision.decide('anyway', operation)
+              }}
+            >
+              {t(`player.write.yes.${which}`)}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={decision.busy}
+              onClick={() => {
+                setConfirming(false)
+              }}
+            >
+              {t('class.cancel')}
+            </Button>
+          </div>
         </div>
       )}
     </div>

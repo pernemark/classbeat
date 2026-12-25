@@ -128,13 +128,13 @@ export function ConfirmButtons({
 }) {
   const t = useT()
   return (
-    <>
-      <Button  disabled={busy} onClick={onConfirm}>
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={busy} onClick={onConfirm}>
         {label}
       </Button>
       <Button variant="secondary" disabled={busy} onClick={onCancel}>
         {t('class.cancel')}
       </Button>
-    </>
+    </div>
   )
 }

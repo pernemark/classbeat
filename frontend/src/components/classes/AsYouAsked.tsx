@@ -20,7 +20,7 @@ export function AsYouAsked({ items }: { items: readonly InterpretationItem[] }) 
     <section aria-labelledby="as-asked-title" className="flex flex-col gap-4" data-testid="as-you-asked">
       {note.asked.length > 0 ? (
         <>
-          <h2 id="as-asked-title" className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">
+          <h2 id="as-asked-title" className="m-0 text-xs font-semibold text-muted">
             {t('interp.asked')}
           </h2>
           <ul className="m-0 grid list-none grid-cols-2 gap-2.5 p-0">
@@ -38,7 +38,7 @@ export function AsYouAsked({ items }: { items: readonly InterpretationItem[] }) 
       ) : null}
       {note.shapeNotes.length > 0 ? (
         <>
-          <h2 className="m-0 text-xs font-semibold uppercase tracking-wider text-muted">{t('plan.decides')}</h2>
+          <h2 className="m-0 text-xs font-semibold text-muted">{t('plan.decides')}</h2>
           <ul className="m-0 flex flex-col gap-1 pl-5 text-[0.9375rem] text-muted">
             {note.shapeNotes.map((text) => (
               <li key={text}>{text}</li>

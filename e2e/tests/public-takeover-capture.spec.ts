@@ -9,13 +9,13 @@ test.use({ viewport: { width: 1440, height: 900 } })
 
 const LIMIT = 0.05
 
-/** Moves the flywheel (through the CSSOM: the CSP allows it) and waits for the frames that report it. */
-async function moveFlywheel(page: Page, left: string): Promise<void> {
+/** Moves the hero's ride (through the CSSOM: the CSP allows it) and waits for the frames that report it. */
+async function moveRide(page: Page, left: string): Promise<void> {
   await page.evaluate(
     (value) =>
       new Promise<void>((resolve) => {
         const sheet = document.styleSheets[0]
-        sheet?.insertRule(`.flywheel { left: ${value} !important; }`, sheet.cssRules.length)
+        sheet?.insertRule(`.hero__ride { left: ${value} !important; }`, sheet.cssRules.length)
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
       }),
     left,
@@ -25,7 +25,7 @@ async function moveFlywheel(page: Page, left: string): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(observe)
   await page.goto('/en')
-  await expect(page.locator('#root .flywheel')).toBeAttached()
+  await expect(page.locator('#root .hero__ride')).toBeAttached()
   await page.waitForLoadState('networkidle')
 })
 
@@ -38,7 +38,7 @@ test('the gate does not count the shifts its own screenshot makes', async ({ pag
   // Past Chromium's 500 ms, a shift still names the screenshot's resize as the latest input. That is
   // why a late frame of a slow machine (`hadRecentInput` false) is still known as the screenshot's.
   await page.waitForTimeout(700)
-  await moveFlywheel(page, '30%')
+  await moveRide(page, '30%')
   const { entries, captures } = await recorded(page)
   const [from, to] = captures[0] ?? [0, 0]
   const late = entries.at(-1)
@@ -51,13 +51,13 @@ test('the gate does not count the shifts its own screenshot makes', async ({ pag
 
 test('a shift right after a screenshot counts', async ({ page }) => {
   await shoot(page, 'capture-check-soon')
-  await moveFlywheel(page, '30%')
+  await moveRide(page, '30%')
   expect((await seen(page)).shifts, 'a real shift was not counted').toBeGreaterThan(LIMIT)
 })
 
 test('a shift while a screenshot is still being prepared counts', async ({ page }) => {
   await capturing(page, async () => {
-    await moveFlywheel(page, '30%')
+    await moveRide(page, '30%')
     return page.screenshot({ fullPage: true })
   })
   expect((await seen(page)).shifts, 'a real shift was not counted').toBeGreaterThan(LIMIT)
@@ -67,6 +67,6 @@ test('a screenshot that fails still closes its window', async ({ page }) => {
   await expect(capturing(page, () => Promise.reject(new Error('no picture')))).rejects.toThrow('no picture')
   expect((await recorded(page)).captures).toHaveLength(1)
   // No resize happened in that window, so nothing in it is left out.
-  await moveFlywheel(page, '30%')
+  await moveRide(page, '30%')
   expect((await seen(page)).shifts).toBeGreaterThan(LIMIT)
 })

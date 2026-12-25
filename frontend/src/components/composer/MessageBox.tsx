@@ -1,5 +1,6 @@
 import { ArrowRight, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLayout } from '../../hooks/useLayout'
 import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
 
@@ -30,6 +31,8 @@ export function MessageBox({
   sent?: { id: string; text: string } | null
 }) {
   const t = useT()
+  // A phone's box is too narrow for the long example: the short words are shown whole.
+  const narrow = useLayout() === 'phone'
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const restored = useRef<string | null>(null)
@@ -76,17 +79,17 @@ export function MessageBox({
           ref={field}
           rows={2}
           value={text}
-          placeholder={t('cw.chat.placeholder')}
+          placeholder={t(narrow ? 'cw.chat.placeholder.short' : 'cw.chat.placeholder')}
           onChange={(event) => {
             setText(event.target.value)
           }}
-          className="min-h-[3.25rem] min-w-32 flex-1 resize-none rounded-xl border border-line bg-raised px-3 py-3 font-sans text-[0.9375rem] text-text"
+          className="min-h-[3.25rem] min-w-32 flex-1 resize-none edge-control rounded-md bg-bg px-3 py-3 font-sans text-[0.9375rem] text-text"
         />
         <button
           type="button"
           aria-label={t('cw.chat.addMusic')}
           onClick={addMusic}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface text-action-outline"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center edge-control rounded-md bg-surface text-action-outline hover:bg-raised"
         >
           <Plus aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>
@@ -94,7 +97,7 @@ export function MessageBox({
           type="submit"
           aria-label={t('cw.chat.send')}
           disabled={busy || blocked !== null}
-          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-action-solid text-on-action-solid disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-action-solid text-on-action-solid disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted"
         >
           <ArrowRight aria-hidden="true" size={18} strokeWidth={2.2} />
         </button>

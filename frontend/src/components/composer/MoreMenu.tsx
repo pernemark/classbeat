@@ -45,9 +45,10 @@ export function MoreMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" aria-label={t('cw.more')}>
+        {/* An icon on a phone, where the header is short of rows; its name stays. */}
+        <Button variant="secondary" className="max-lg:px-0" aria-label={t('cw.more')}>
           <Ellipsis aria-hidden="true" size={18} />
-          {t('cw.more')}
+          <span className="max-lg:hidden">{t('cw.more')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

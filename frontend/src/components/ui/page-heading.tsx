@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 
 const TITLE_SIZE = {
-  page: 'text-4xl sm:text-5xl',
+  page: 'text-4xl',
   section: 'text-2xl',
 } as const
 
@@ -14,7 +14,7 @@ const LAYOUT = {
 } as const
 
 /**
- * The Afterburn heading block (ADR 0013, Afterburn A3): an optional eyebrow, the display title and
+ * The Afterburn heading block (ADR 0013, Afterburn A3): an optional label (`eyebrow`, sentence case since ADR 0043), the display title and
  * an optional intro, with an optional `actions` slot (right-aligned from 640 px, stacked on a
  * phone). A title alone renders as the bare heading. The title is an `h1` unless `as` says otherwise; `size` picks the page or section scale.
  */
@@ -50,7 +50,7 @@ export function PageHeading({
   return (
     <div className={cn('flex justify-between gap-4', LAYOUT[size].row, className)}>
       <div className="flex min-w-0 flex-col gap-2">
-        {eyebrow ? <p className="m-0 text-xs font-semibold uppercase tracking-[0.14em] text-muted">{eyebrow}</p> : null}
+        {eyebrow ? <p className="m-0 text-sm font-semibold text-muted">{eyebrow}</p> : null}
         {heading}
         {intro ? <p className="m-0 max-w-xl text-base text-muted">{intro}</p> : null}
       </div>

@@ -53,7 +53,7 @@ function AdminNav() {
             aria-current={active ? 'page' : undefined}
             className={cn(
               'inline-flex min-h-11 items-center border-b-2 px-4 font-medium no-underline',
-              active ? 'border-tab-mark text-text' : 'border-transparent text-muted hover:text-text',
+              active ? 'border-selected text-text' : 'border-transparent text-muted hover:text-text',
             )}
           >
             {section.label}

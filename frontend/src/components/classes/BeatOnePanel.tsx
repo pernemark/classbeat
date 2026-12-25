@@ -21,6 +21,7 @@ import { t as translate, type TFunction } from '../../i18n/t'
 import { clock } from '../../lib/workout'
 import { Button } from '../ui/button'
 import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { StartNotice } from '../StartNotice'
 import { WriteUnknown } from '../WriteUnknown'
 
@@ -230,6 +231,7 @@ export function BeatOnePanel({
       ) : null}
       {view.pending ? (
         <div className="notice" data-kind="info" role="status" data-testid="beat-one-pending">
+          <NoticeIcon kind="info" />
           <p>
             {t('class.beat.pending')}
           </p>

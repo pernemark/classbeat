@@ -1972,7 +1972,7 @@ const sv: Catalogue = {
   'account.signOut': 'Logga ut',
   'account.language': 'Språk',
   'account.theme': 'Tema',
-  'account.themeHelp': 'Mörkt är standard. Samma som enheten följer din telefon eller dator.',
+  'account.themeHelp': 'Temat följer din telefon eller dator tills du väljer Mörkt eller Ljust.',
   // ADR 0019: passkeys (#777).
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'De kan också logga in. Ta bort dem du inte känner igen.',

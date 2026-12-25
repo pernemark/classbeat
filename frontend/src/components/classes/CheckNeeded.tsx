@@ -23,7 +23,7 @@ export function CheckNeeded({
 }) {
   const t = useT()
   return (
-    <Card className={cn('flex flex-col gap-3 border-warn', className)} {...props}>
+    <Card className={cn('flex flex-col gap-3 border-2 border-text', className)} {...props}>
       <Chip tone="warn" className="self-start">
         <TriangleAlert aria-hidden="true" size={14} />
         {t('class.checkNeeded')}

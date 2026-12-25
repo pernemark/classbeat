@@ -53,7 +53,7 @@ export function LegalDoc({ doc, sections }: { doc: 'privacy' | 'terms'; sections
       <header className="flex flex-col gap-3">
         <h1
           id="legal-title"
-          className="m-0 font-display text-4xl font-extrabold leading-tight tracking-tight"
+          className="m-0 font-display text-4xl font-extrabold leading-tight"
         >
           {t(`${doc}.title` as Parameters<typeof t>[0])}
         </h1>

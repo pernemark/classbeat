@@ -113,16 +113,7 @@ export function DuplicateClass({
               }}
             />
           </div>
-          <StartNotice
-            start={start}
-            error={
-              start.error ? (
-                <p role="alert" className="m-0">
-                  {start.error}
-                </p>
-              ) : null
-            }
-          />
+          <StartNotice start={start} />
           <p className="m-0">
             <Button type="submit" disabled={start.busy || name.trim() === ''}>
               {start.busy ? t('class.duplicate.sending') : t('class.duplicate.label')}

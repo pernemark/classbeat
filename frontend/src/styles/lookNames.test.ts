@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { withoutComments } from '../test/withoutComments'
 
 // Issue #1658 (ADR 0043 section 2): a component or stylesheet names the job a colour does, never the
 // raw heat line, glow, brand colour or stage, so that the look is changed in tokens.css alone.
@@ -17,7 +18,7 @@ function walk(dir: string): string[] {
 const sources = walk(srcDir)
   .map((path) => [relative(srcDir, path).split(sep).join('/'), path] as const)
   .filter(([name]) => /\.(css|ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name))
-  .filter(([name]) => name !== 'styles/tokens.css' && name !== 'styles/tailwind.css' && !name.startsWith('i18n/'))
+  .filter(([name]) => name !== 'styles/tokens.css' && !name.startsWith('i18n/'))
   .map(([name, path]) => [name, readFileSync(path, 'utf8')] as const)
 
 const RAW = 'heat|glow|brand|on-brand|on-heat|stage'
@@ -26,7 +27,13 @@ const RAW_NAME = new RegExp(
   String.raw`--(?:cb|color|shadow)-(?:${RAW})(?![a-z])|(?<![\w-])(?:bg|text|border|outline|ring|fill|stroke|from|via|to|shadow|decoration|accent|caret|divide|placeholder)(?:-(?:[trblxyse]{1,2}|offset))?-(?:${RAW})(?![a-z])`,
 )
 
-const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
+// A token's name put together at run time is one the patterns above cannot read, so only these files
+// may do it, each for a reason that bounds what the name can be.
+const BUILT_NAME = /--(?:cb|color|shadow)-[a-z0-9-]*(?:\$\{|['"]\s*\+)/
+const BUILDS_NAMES: Record<string, string> = {
+  'components/auth/ProviderButton.tsx': "the providers' own logo colours: its callers pass the Google and Microsoft tokens only",
+  'components/classes/RevisionView.tsx': "a zone's colour, from a number held to 1 to 7",
+}
 
 describe('the raw look tokens', () => {
   it('the checker finds them, and only them', () => {
@@ -47,7 +54,7 @@ describe('the raw look tokens', () => {
     ]) {
       expect(RAW_NAME.test(planted), planted).toBe(true)
     }
-    for (const fine of ['className="glow-card brand-link brand-icon"', '.flywheel__glow', 'var(--cb-tab-mark)', "stage: 'design'", 'job-stage']) {
+    for (const fine of ['className="glow-card brand-link brand-icon"', '.hero__glow', 'var(--cb-tab-text)', "stage: 'design'", 'job-stage']) {
       expect(RAW_NAME.test(fine), fine).toBe(false)
     }
   })
@@ -57,26 +64,40 @@ describe('the raw look tokens', () => {
     expect(sources.map(([name]) => name)).toEqual(expect.arrayContaining(['styles/motion.css', 'components/ui/button.tsx']))
   })
 
-  it.each(sources)('%s names jobs only', (_name, source) => {
-    expect(RAW_NAME.exec(withoutComments(source))?.[0]).toBeUndefined()
+  it.each(sources)('%s names jobs only', (name, source) => {
+    expect(RAW_NAME.exec(withoutComments(name, source))?.[0]).toBeUndefined()
+  })
+
+  it('finds a raw name where a comment stripper is easily fooled', () => {
+    const planted = "const route = '/admin/*'\nconst x = 'bg-heat'\n/* end */\n"
+    expect(RAW_NAME.test(withoutComments('a.ts', planted))).toBe(true)
+    // The same in the two files that once hid lines from this guard.
+    for (const name of ['App.tsx', 'api/auth.ts']) {
+      const source = sources.find(([found]) => found === name)?.[1] ?? ''
+      expect(RAW_NAME.test(withoutComments(name, `${source}\nexport const planted = 'bg-heat'\n/* end */\n`)), name).toBe(true)
+    }
+  })
+
+  it('lets only the named files put a token name together at run time', () => {
+    expect(BUILT_NAME.test('`var(--cb-${token})`')).toBe(true)
+    expect(BUILT_NAME.test("'var(--cb-' + token + ')'")).toBe(true)
+    expect(BUILT_NAME.test("'var(--cb-text)'")).toBe(false)
+    const built = sources.filter(([name, source]) => BUILT_NAME.test(withoutComments(name, source))).map(([name]) => name)
+    expect(built.sort()).toEqual(Object.keys(BUILDS_NAMES).sort())
   })
 })
 
-// The look of each job until ADR 0043 changes it: the change of names kept every value.
+// Each job is ink or ground (ADR 0043 section 2): only the zones have colour.
 describe('the job tokens', () => {
   const jobs: Record<string, string[]> = {
-    heat: ['action', 'action-frame', 'plan', 'meter', 'edge', 'mark', 'logo'],
-    'heat-from': ['meter-from'],
-    'heat-mid': ['meter-mid'],
-    'heat-to': ['meter-to'],
-    'on-heat': ['on-action', 'on-plan', 'on-mark'],
-    glow: ['action-lift', 'plan-lift', 'progress-lift', 'focus-lift', 'mark-lift', 'highlight-lift'],
-    brand: ['action-solid', 'action-outline', 'selected', 'progress', 'focus', 'link', 'edge-hover', 'tab-text', 'own', 'highlight', 'ride-ghost'],
-    'on-brand': ['on-action-solid', 'on-danger', 'on-selected', 'on-own', 'on-highlight'],
-    stage: ['ride-ground', 'panel'],
-    'stage-grid': ['ride-grid', 'panel-track'],
-    'stage-text': ['ride-ink', 'panel-ink'],
-    'stage-muted': ['ride-label', 'ride-bar', 'panel-label'],
+    brand: ['action', 'action-solid', 'action-outline', 'selected', 'plan', 'progress', 'meter', 'focus', 'link', 'edge', 'edge-hover', 'tab-text', 'own', 'mark', 'highlight'],
+    'on-brand': ['on-action', 'on-action-solid', 'on-selected', 'on-plan', 'on-own', 'on-mark', 'on-highlight'],
+    raised: ['panel'],
+    line: ['panel-track', 'ride-grid', 'ride-bar'],
+    text: ['panel-ink', 'ride-ink'],
+    muted: ['panel-label', 'ride-label'],
+    // The ride stands on the page's own colours (ADR 0043 section 2).
+    surface: ['ride-ground'],
   }
 
   it.each(Object.entries(jobs).flatMap(([raw, names]) => names.map((name) => [name, raw] as const)))(

@@ -14,46 +14,48 @@ export function LandingPage() {
   const t = useT()
   const stats = (song: ExampleSong) => t('landing.example.songStats', { bpm: song.bpm, length: song.length })
   return (
-    <div className="flex flex-col gap-12">
+    <div className="landing-page flex flex-col gap-12">
       <LandingHero />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-12 px-4">
 
-      <section aria-labelledby="example-title" className="reveal flex flex-col gap-4">
-        <h2 id="example-title" className="m-0 font-display text-2xl font-bold">
-          {t('landing.example.title')}
-        </h2>
-        <p className="m-0 text-muted">{t('landing.example.note')}</p>
-        <div className="glow-card flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
-          <MiniProfile profile={EXAMPLE_PROFILE} tall motion="play" />
-          <ol
-            className="m-0 flex list-none flex-col divide-y divide-line p-0"
-            aria-label={t('landing.example.songs')}
-            data-testid="landing-example-songs"
-            data-fixture-text={FIXTURE_TEXT}
-          >
-            {EXAMPLE_SONGS.map((song, i) => (
-              <ListRow
-                key={song.title}
-                className="px-0 py-2"
-                leading={<span className="w-6 shrink-0 text-muted tabular-nums">{String(i + 1)}</span>}
-                title={song.title}
-                description={
-                  <>
-                    {t('landing.example.songMeta', { artist: song.artist, part: t(song.part) })}
-                    <span className="block tabular-nums sm:hidden">{stats(song)}</span>
-                  </>
-                }
-                action={
-                  <span className="hidden text-right text-[0.8125rem] text-muted tabular-nums sm:block">
-                    {stats(song)}
-                  </span>
-                }
-              />
-            ))}
-          </ol>
-        </div>
-      </section>
+        <section aria-labelledby="example-title" className="reveal flex flex-col gap-4">
+          <h2 id="example-title" className="m-0 font-display text-2xl font-bold">
+            {t('landing.example.title')}
+          </h2>
+          <p className="m-0 text-muted">{t('landing.example.note')}</p>
+          <div className="glow-card flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
+            <MiniProfile profile={EXAMPLE_PROFILE} tall motion="play" />
+            <ol
+              className="m-0 flex list-none flex-col divide-y divide-line p-0"
+              aria-label={t('landing.example.songs')}
+              data-testid="landing-example-songs"
+              data-fixture-text={FIXTURE_TEXT}
+            >
+              {EXAMPLE_SONGS.map((song, i) => (
+                <ListRow
+                  key={song.title}
+                  className="px-0 py-2"
+                  leading={<span className="w-6 shrink-0 text-muted tabular-nums">{String(i + 1)}</span>}
+                  title={song.title}
+                  description={
+                    <>
+                      {t('landing.example.songMeta', { artist: song.artist, part: t(song.part) })}
+                      <span className="block tabular-nums sm:hidden">{stats(song)}</span>
+                    </>
+                  }
+                  action={
+                    <span className="hidden text-right text-[0.8125rem] text-muted tabular-nums sm:block">
+                      {stats(song)}
+                    </span>
+                  }
+                />
+              ))}
+            </ol>
+          </div>
+        </section>
 
-      <HowItWorks />
+        <HowItWorks />
+      </div>
     </div>
   )
 }

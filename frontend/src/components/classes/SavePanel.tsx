@@ -6,6 +6,7 @@ import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { ConfirmButtons, Outcome, WriteRun } from './SaveProgress'
 import type { SaveFlow } from './useSaveFlow'
+import { NoticeIcon } from '../NoticeIcon'
 
 /**
  * Save to MOWL and Update saved, drawn in the class header (ADR 0028 section 2: the primary action
@@ -110,7 +111,8 @@ export function SaveNotices({
       {flow.busy && !flow.writing && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
       {/* A job that shows after a press with no answer is most likely its own: nothing to confirm meanwhile. */}
       {mode !== null && !(action.unknown && flow.run !== null) ? (
-        <div className="notice" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+        <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
+          <NoticeIcon kind="warning" />
           {before}
           {mode === 'save' ? (
             <>

@@ -14,7 +14,7 @@ export function LegalDraftDoc({ doc }: { doc: DraftDoc }) {
         <p className="mt-1 mb-0 text-muted">{t('draft.banner.body')}</p>
       </aside>
       <header className="flex flex-col gap-3">
-        <h1 id="draft-title" className="m-0 font-display text-4xl font-extrabold leading-tight tracking-tight">
+        <h1 id="draft-title" className="m-0 font-display text-4xl font-extrabold leading-tight">
           {t(`draft.${doc}.title`)}
         </h1>
         <p className="m-0 text-lg">{t(`draft.${doc}.lead`)}</p>

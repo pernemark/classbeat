@@ -20,6 +20,7 @@ export const workspaceSv: Catalogue = {
   'cw.chat.form': 'Meddelande till classbeat',
   'cw.chat.label': 'Berätta för classbeat vad som ska ändras',
   'cw.chat.placeholder': 'Berätta för classbeat vad som ska ändras, eller lägg till en låt…',
+  'cw.chat.placeholder.short': 'Ändra eller lägg till en låt…',
   'cw.chat.send': 'Skicka',
   'cw.chat.addMusic': 'Lägg till musik',
   'cw.chat.addMusic.phrase': 'Lägg till den här låten: ',

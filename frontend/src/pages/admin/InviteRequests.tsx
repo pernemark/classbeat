@@ -19,6 +19,7 @@ import { RequestTable } from './RequestTable'
 import { APPROVAL_TEXTS, useApproval } from './useApproval'
 import { useDecline, type DeclineNote } from './useDecline'
 import { useRequests, useSettingsFacts } from './useInviteRequests'
+import { NoticeIcon } from '../../components/NoticeIcon'
 
 // Several requests are declined one by one, so "nothing happened" may be untrue of some of them.
 const DECLINE_TEXTS = {
@@ -165,7 +166,8 @@ export function InviteRequests() {
         </WriteUnknown>
         {list.error !== null ? <Notice kind="error">{list.error}</Notice> : null}
         {confirming !== null ? (
-          <div className="notice mb-3" role="group" aria-label="Confirm the decline">
+          <div className="notice mb-3" data-kind="warning" role="group" aria-label="Confirm the decline">
+            <NoticeIcon kind="warning" />
             <p className="m-0 mb-2">
               {confirming.length === 1
                 ? `Decline the request from ${confirming[0]?.email ?? ''}?`

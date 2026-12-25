@@ -1,13 +1,16 @@
-"""Colours and sizes of the mail layout (inline styles only; no remote fonts)."""
+"""Colours and sizes of the mail layout (inline styles only; no remote fonts).
 
-BRAND = "#5b4bdb"
+Black and white (ADR 0043 section 2). ``BRAND`` is the ink of buttons and links.
+"""
+
+BRAND = "#141414"
 BRAND_TEXT = "#ffffff"
-PAGE_BG = "#f3f2fa"
+PAGE_BG = "#efefec"
 CARD_BG = "#ffffff"
-TEXT = "#1f2230"
-MUTED = "#6a6f85"
-NOTE_BG = "#f3f2fa"
-BORDER = "#e1e0ee"
+TEXT = "#141414"
+MUTED = "#585855"
+NOTE_BG = "#efefec"
+BORDER = "#c9c9c4"
 CARD_WIDTH = 600
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 LOGO_PATH = "/email/logo.png"

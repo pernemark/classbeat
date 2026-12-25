@@ -20,7 +20,7 @@ describe('SlotPicture in the prerender', () => {
       saved.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
       Reflect.deleteProperty(globalThis, name)
     }
-    html = renderToString(wrap(<SlotPicture slot="hero" priority sizes="100vw" />))
+    html = renderToString(wrap(<SlotPicture slot="authPanel" sizes="100vw" />))
   })
   afterAll(() => {
     for (const [name, descriptor] of saved) if (descriptor) Object.defineProperty(globalThis, name, descriptor)
@@ -29,8 +29,8 @@ describe('SlotPicture in the prerender', () => {
   it('writes both themes, each marked, and no style attribute', () => {
     expect(html).toContain('data-for="dark"')
     expect(html).toContain('data-for="light"')
-    expect(html).toContain('hero-dark-1600')
-    expect(html).toContain('hero-light-1600')
+    expect(html).toContain('auth-panel-dark-960')
+    expect(html).toContain('auth-panel-light-960')
     expect(html).not.toMatch(/\sstyle=/)
   })
 
@@ -42,14 +42,14 @@ describe('SlotPicture in the prerender', () => {
 })
 
 describe('SlotPicture in the browser', () => {
-  it('shows one picture, the theme\'s, loaded as asked', () => {
+  it('shows one picture, the theme\'s, loaded lazily', () => {
     document.documentElement.setAttribute('data-theme', 'light')
-    const { container } = render(wrap(<SlotPicture slot="hero" priority sizes="100vw" />))
+    const { container } = render(wrap(<SlotPicture slot="authPanel" sizes="100vw" />))
     document.documentElement.removeAttribute('data-theme')
     expect(container.querySelectorAll('.slot')).toHaveLength(1)
     expect(container.querySelector('.slot')?.hasAttribute('data-for')).toBe(false)
-    expect(container.querySelector('img')?.getAttribute('src')).toContain('hero-light')
-    expect(container.querySelector('img')?.getAttribute('loading')).toBe('eager')
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('auth-panel-light')
+    expect(container.querySelector('img')?.getAttribute('loading')).toBe('lazy')
   })
 })
 

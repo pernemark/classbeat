@@ -25,38 +25,27 @@ afterEach(() => {
 })
 
 describe('SlotPicture', () => {
-  it('draws AVIF, WebP and JPEG, the phone crop first, with the size set and the hero loaded first', () => {
+  it('draws AVIF, WebP and JPEG with the size set, lazily, and a decorative one with an empty alt', () => {
     setTheme('dark')
-    const { container } = wrap(<SlotPicture slot="hero" priority sizes="100vw" />)
+    const { container } = wrap(<SlotPicture slot="authPanel" sizes="100vw" />)
     const sources = [...container.querySelectorAll('source')]
-    expect(sources.map((s) => [s.getAttribute('media'), s.getAttribute('type')])).toEqual([
-      ['(max-width: 40rem)', 'image/avif'],
-      ['(max-width: 40rem)', 'image/webp'],
-      ['(max-width: 40rem)', 'image/jpeg'],
-      [null, 'image/avif'],
-      [null, 'image/webp'],
-      [null, 'image/jpeg'],
-    ])
-    expect(sources[0]?.getAttribute('srcset')).toBe(
-      '/img/hero-dark-phone-480.avif 480w, /img/hero-dark-phone-752.avif 752w',
-    )
+    expect(sources.map((s) => s.getAttribute('type'))).toEqual(['image/avif', 'image/webp', 'image/jpeg'])
+    expect(sources[0]?.getAttribute('srcset')).toBe('/img/auth-panel-dark-480.avif 480w, /img/auth-panel-dark-960.avif 960w')
     const img = container.querySelector('img')
-    expect(img).toHaveAttribute('src', '/img/hero-dark-1600.jpg')
-    expect(img).toHaveAttribute('width', '1600')
-    expect(img).toHaveAttribute('height', '900')
-    expect(img).toHaveAttribute('loading', 'eager')
-    expect(img).toHaveAttribute('fetchpriority', 'high')
+    expect(img).toHaveAttribute('src', '/img/auth-panel-dark-960.jpg')
+    expect(img).toHaveAttribute('width', '960')
+    expect(img).toHaveAttribute('height', '1200')
+    expect(img).toHaveAttribute('loading', 'lazy')
     // decorative: empty alt and hidden from assistive technology
     expect(img).toHaveAttribute('alt', '')
     expect(img).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('follows the theme: the light hero on light, so only one hero is in the page', () => {
+  it('follows the theme: the light picture on light, so only one is in the page', () => {
     setTheme('light')
-    const { container } = wrap(<SlotPicture slot="hero" sizes="100vw" />)
-    expect(container.querySelector('img')).toHaveAttribute('src', '/img/hero-light-1600.jpg')
+    const { container } = wrap(<SlotPicture slot="authPanel" sizes="100vw" />)
+    expect(container.querySelector('img')).toHaveAttribute('src', '/img/auth-panel-light-960.jpg')
     expect(container.querySelectorAll('img')).toHaveLength(1)
-    expect(container.querySelector('img')).toHaveAttribute('loading', 'lazy')
   })
 
   it('gives a described picture its alt text and the theme\'s own picture, undimmed', () => {
@@ -187,13 +176,13 @@ describe('EmptyPicture', () => {
 })
 
 describe('LandingHero', () => {
-  it('keeps the title, the lead and the one button on top of a decorative picture', () => {
+  it('keeps the title, the lead and the one button over the example ride, with no photo (ADR 0043)', () => {
     setTheme('dark')
     const { container } = wrap(<LandingHero />)
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Join the beta' })).toHaveAttribute('href', '/en/signup')
-    expect(container.querySelectorAll('img')).toHaveLength(1)
-    expect(container.querySelector('img')).toHaveAttribute('alt', '')
+    expect(container.querySelectorAll('img')).toHaveLength(0)
+    expect(container.querySelector('.hero__ride svg')).toHaveClass('h-full')
   })
 })
 

@@ -21,7 +21,7 @@
     max-height: 50vh;
     overflow-y: auto;
     padding: var(--cb-space-2) var(--cb-space-4) max(var(--cb-space-2), var(--cb-safe-bottom));
-    border-top: 1px solid var(--cb-line);
+    border-top: 2px solid var(--cb-text);
   }
   :root:has([data-class-bar]) {
     --cb-foot-h: calc(var(--cb-classbar-h, 0px) + var(--cb-notice-h));

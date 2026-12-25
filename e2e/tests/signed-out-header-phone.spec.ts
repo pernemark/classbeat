@@ -108,3 +108,13 @@ test('where the controls fit, the header is one row', async ({ page }) => {
   await open(page, 'sv', 1280)
   expect((await readHeader(page)).rows).toBe(1)
 })
+
+for (const code of CODES) {
+  test(`at 390 px the brand, Sign in and Sign up share a row in ${code}`, async ({ page }) => {
+    await open(page, code, 390)
+    const header = await readHeader(page)
+    const tops = header.boxes.filter((b) => b.name !== WORDS[code].language).map((b) => Math.round(b.top))
+    expect(tops).toHaveLength(3)
+    expect(new Set(tops).size).toBe(1)
+  })
+}

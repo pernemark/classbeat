@@ -7,7 +7,7 @@ import { CoverArt } from './CoverArt'
 import { ExplicitTag } from './ExplicitTag'
 import { TimingMark } from './TimingMark'
 
-const LIST = 'song-list m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface p-0 shadow-card'
+const LIST = 'song-list m-0 flex list-none flex-col divide-y divide-line overflow-hidden rounded-3xl border border-line bg-surface p-0'
 // On a phone the action drops under the text, so a long title keeps the whole width of the row.
 const ROW = 'gap-3 px-4 max-sm:flex-wrap sm:gap-4 sm:px-5'
 

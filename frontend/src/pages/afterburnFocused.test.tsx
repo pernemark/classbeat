@@ -60,12 +60,14 @@ describe("the Designing page", () => {
     ).toBeInTheDocument();
     const card = screen.getByRole("region", { name: "Designing your class…" });
     expect(card.className).toContain("rounded-3xl");
-    expect(card.className).toContain("shadow-card");
+    // ADR 0043: no soft card shadows.
+    expect(card.className).not.toContain("shadow");
     const ghost = card.querySelector("svg.ghost-bars")!;
     expect(ghost.getAttribute("class")).toContain("motion-safe:animate-pulse");
     expect(ghost.getAttribute("class")).not.toMatch(/(^|\s)animate-/);
-    for (const rect of ghost.querySelectorAll("rect"))
-      expect(rect.getAttribute("class")).toMatch(/fill-ride-ghost/);
+    expect(ghost.querySelector(".ride-outline")).toHaveAttribute("stroke-dasharray");
+    for (const bar of ghost.querySelectorAll(".ride-bar"))
+      expect(bar.getAttribute("class")).toMatch(/fill-ride-bar/);
     // The current step carries the heat dot, pulsing only under motion-safe (never the text).
     await waitFor(() => {
       expect(card.querySelector('[aria-current="step"]')).not.toBeNull();

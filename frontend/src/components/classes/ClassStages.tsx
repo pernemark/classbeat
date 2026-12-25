@@ -28,8 +28,8 @@ export function ClassStages({ current }: { current: ClassStage }) {
             <li
               key={stage.id}
               aria-current={now ? 'step' : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[0.875rem] ${
-                now ? 'bg-text font-semibold text-surface' : done ? 'font-semibold text-ok' : 'text-muted'
+              className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-[0.875rem] ${
+                now ? 'bg-text font-semibold text-surface' : done ? 'font-semibold text-text' : 'text-muted'
               }`}
             >
               {done ? <Check aria-hidden="true" size={16} /> : <span aria-hidden="true">{String(i + 1)} ·</span>}

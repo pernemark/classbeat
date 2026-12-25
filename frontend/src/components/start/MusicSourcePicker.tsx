@@ -49,7 +49,7 @@ export function MusicSourcePicker({
           onChange={(e) => {
             setQuery(e.target.value)
           }}
-          className="min-h-11 w-full rounded-md border border-line bg-raised px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="min-h-11 w-full edge-control rounded-md bg-bg px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
         <div role="radiogroup" aria-label={t('start.music.listLabel')} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
           <MusicOption checked={value === null} title={t('start.music.auto')} source={t('start.music.autoHint')} onSelect={() => { onChange(null) }} />
@@ -79,12 +79,12 @@ function MusicOption({ checked, title, source, onSelect }: { checked: boolean; t
       aria-checked={checked}
       onClick={onSelect}
       className={cn(
-        'flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md border px-3 py-2 text-left',
-        checked ? 'border-selected bg-raised' : 'border-line bg-transparent hover:bg-raised',
+        'edge-control flex min-h-11 w-full cursor-pointer flex-col items-start rounded-md px-3 py-2 text-left',
+        checked ? 'bg-selected font-semibold text-on-selected' : 'bg-bg text-text hover:bg-raised',
       )}
     >
-      <span className="font-medium text-text">{title}</span>
-      <span className="text-[0.8125rem] text-muted">{source}</span>
+      <span className="font-medium">{title}</span>
+      <span className={cn('text-[0.8125rem]', !checked && 'text-muted')}>{source}</span>
     </button>
   )
 }
