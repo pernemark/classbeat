@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/archivo/wdth.css'
 import { App } from './App'
+import { FRONT_BOX } from './components/landing/useFrontBox'
 import { I18nProvider } from './i18n/I18n'
 import { installChunkReload } from './lib/chunkReload'
 import { sweepWords } from './lib/waitingWords'
@@ -35,6 +36,8 @@ installChunkReload({
     window.location.reload()
   },
   now: () => Date.now(),
+  // The front page's box is on the page: its own chunk, the reader, is the only one it loads (useReader.ts).
+  hold: () => document.querySelector(`[${FRONT_BOX}]`) !== null,
 })
 
 const root = document.getElementById('root')

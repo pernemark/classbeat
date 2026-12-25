@@ -34,9 +34,11 @@ export function installChunkReload(deps: {
   storage: () => Store | null
   reload: () => void
   now: () => number
+  /** True while a reload would lose what the visitor is writing: the failure is then its importer's to handle. */
+  hold?: () => boolean
 }): void {
   deps.target.addEventListener('vite:preloadError', (event) => {
-    if (!shouldReload(deps.storage, deps.now())) return
+    if (deps.hold?.() === true || !shouldReload(deps.storage, deps.now())) return
     event.preventDefault()
     deps.reload()
   })

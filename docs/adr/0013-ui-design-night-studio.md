@@ -901,7 +901,7 @@ Nothing is open.
 - `tokens.css` is rewritten in UI1. Every component moves to the new tokens. The old teal zone
   ramp goes.
 - The bundle grows by Tailwind's output, Radix primitives, two font families and icons. The
-  target is under 250 kB gzip of JavaScript for the first load.
+  target is under 250 kB gzip of JavaScript for the first load. (Lowered to 237.5 kB with #1663; ADR 0043, notes on the front page.)
 - The threat model gains an entry for the cover-art host in UI7: a malicious image URL, the CDN
   seeing the viewer's IP address, and the mitigations from §9.
 

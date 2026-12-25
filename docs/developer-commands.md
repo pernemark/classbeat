@@ -544,7 +544,8 @@ npm run build        # typecheck, Vite writes frontend/dist, then the prerender 
   as `ConnectionRow`s) and the recent classes; Home and My classes draw a class the same way, as a `ClassRow` in a
   `ClassList` (`src/components/classes/ClassRow.tsx`). The Landing page (`LandingPage.tsx`) has the title, one line,
   the start page's box with the ride it draws (`LandingHero.tsx`; no request, #1663), one "Join by invite" button (Sign in
-  stays in the header), the example class and three steps. What is written waits for sign-in in this browser only
+  stays in the header), the example class and three steps. The reader of the words
+  loads after the first paint (`landing/useReader.ts`; `check:bundle` keeps it out of the first load). What is written waits for sign-in in this browser only
   (`src/lib/waitingWords.ts`, `landing/useFrontBox.ts`; the rules are in ADR 0043's notes on #1663).
   `src/i18n/homeLandingCopy.test.ts` pins the ADR 0028 length limits of those strings in en, sv and da.
   `src/i18n/classSongsCopy.test.ts` does the same for the class and song screens (`class.*` but the mirrored
@@ -605,7 +606,7 @@ npm run build        # typecheck, Vite writes frontend/dist, then the prerender 
   BSD-3-Clause), pinned exactly, used unmodified. Any other licence needs an owner exception.
 - Bundle budget (ADR 0013 section 11): `npm run check:bundle` (`scripts/bundle-size.ts`, after `npm run build`)
   gzips the scripts `dist/index.html` loads first (entry and static preloads, not lazy chunks like the admin
-  area) and fails above 250 kB (1000 bytes per kB, as Vite reports); `src/bundleSize.test.ts` tests the rules.
+  area) and fails above 237.5 kB (1000 bytes per kB, as Vite reports); `src/bundleSize.test.ts` tests the rules.
 - Public-page prerender (ADR 0030, PP2): `npm run build` ends with `npm run prerender` (a Vite SSR bundle of
   `src/prerender/prerenderAll.ts` in `frontend/build/ssr`, then `scripts/prerender.ts`), which writes
   `frontend/build/prerender.json` (`{lang: {path: {title, description, body, keys}}}`, outside `dist`). The paths come

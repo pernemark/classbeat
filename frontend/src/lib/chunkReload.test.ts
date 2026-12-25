@@ -14,7 +14,7 @@ function memoryStore() {
   }
 }
 
-function setup(storage: () => ReturnType<typeof memoryStore> | null) {
+function setup(storage: () => ReturnType<typeof memoryStore> | null, hold?: () => boolean) {
   const target = new EventTarget()
   const reload = vi.fn()
   let clock = 1_000_000
@@ -23,6 +23,7 @@ function setup(storage: () => ReturnType<typeof memoryStore> | null) {
     storage,
     reload,
     now: () => clock,
+    hold,
   })
   const fail = () => {
     const event = new Event('vite:preloadError', { cancelable: true })
@@ -57,6 +58,17 @@ describe('installChunkReload', () => {
     page.advance(1)
     expect(page.fail()).toBe(true)
     expect(page.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the page alone while a reload would lose what is being written, and does not count it (#1663)', () => {
+    const store = memoryStore()
+    let writing = true
+    const page = setup(() => store, () => writing)
+    expect(page.fail()).toBe(false)
+    expect(page.reload).not.toHaveBeenCalled()
+    expect(store.getItem(RELOAD_KEY)).toBeNull()
+    writing = false
+    expect(page.fail()).toBe(true)
   })
 
   it('never reloads without session storage', () => {

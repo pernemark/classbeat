@@ -2,7 +2,7 @@ import type { CatalogueKey } from '../../i18n/en'
 import type { TFunction } from '../../i18n/t'
 import type { Value } from '../../lib/rideCorrect'
 import type { Field, Listed } from '../../lib/rideListed'
-import { MAX_COUNT } from '../../lib/rideParts'
+import { MAX_COUNT } from '../../lib/rideLimits'
 import type { PartKind } from '../../lib/rideWords'
 
 // The words for what was read, and what each value can be changed to (#1662). Pure.

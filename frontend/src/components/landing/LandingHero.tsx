@@ -1,16 +1,16 @@
 import { useRef } from 'react'
 import { useT } from '../../i18n/I18n'
-import { sportHint } from '../../lib/sportHint'
 import { MAX_REQUEST } from '../../lib/startRequest'
 import { Link } from '../../router/Router'
 import { TextArea } from '../newclass/inputs'
 import { BriefFrame, BRIEF_AREA } from '../start/BriefFrame'
 import { ReadWords } from '../start/ReadWords'
 import { StartRide } from '../start/StartRide'
-import { useSketch } from '../start/useSketch'
-import { useWordsEdit } from '../start/useWordsEdit'
+import { useSketchWith } from '../start/useSketchWith'
+import { useWordsEditWith } from '../start/useWordsEditWith'
 import { Button } from '../ui/button'
 import { FRONT_BOX, useFrontBox } from './useFrontBox'
+import { useReader } from './useReader'
 
 /**
  * The Landing's first screen (ADR 0043 sections 2 and 6, #1663): the start page's box, and under it the
@@ -22,8 +22,9 @@ export function LandingHero() {
   const box = useRef<HTMLTextAreaElement>(null)
   const { words, setWords, waiting, forget } = useFrontBox(box)
   // No plan and no sport select here: the words alone decide, as they first do on the start page.
-  const sketch = useSketch(words, sportHint(words), null)
-  const edit = useWordsEdit(words, box, setWords)
+  const { reader, focused, keyed } = useReader()
+  const sketch = useSketchWith(reader, words, reader?.sportHint(words) ?? 'cycling', null)
+  const edit = useWordsEditWith(reader, words, box, setWords)
   return (
     <section className="hero" aria-labelledby="landing-title">
       <div className="hero__text mx-auto flex w-full max-w-5xl flex-col gap-3 px-4">
@@ -44,7 +45,9 @@ export function LandingHero() {
             value={words}
             className={BRIEF_AREA}
             {...{ [FRONT_BOX]: '' }}
+            onFocus={focused}
             onChange={(e) => {
+              keyed()
               setWords(e.target.value)
             }}
           />

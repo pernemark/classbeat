@@ -3,13 +3,14 @@ import { join, normalize, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 // ADR 0013 section 11 (UI10): the first-load JavaScript, from the Vite build's own output, stays
-// under 250 kB gzip. First load is every script the built index.html asks for at once: the entry
+// under 237.5 kB gzip: what it was when the front page's reader became a chunk of its own (#1663), and 8 kB.
+// First load is every script the built index.html asks for at once: the entry
 // module and its static preloads (`<script src>`, `<link rel="modulepreload">`). Lazy chunks (the
 // admin area) are not part of it. kB is 1000 bytes, as Vite reports it.
 //
 //   node scripts/bundle-size.ts [dist-dir]     exits 1 above the budget (CI: `npm run check:bundle`)
 
-export const BUDGET_BYTES = 250 * 1000
+export const BUDGET_BYTES = 237_500
 
 /** The script files (paths inside dist) the page loads before it can run. */
 export function firstLoadScripts(indexHtml: string): string[] {
@@ -30,14 +31,26 @@ export function firstLoadScripts(indexHtml: string): string[] {
 // survive minification, so any of them in a shipped script means it leaked into the client bundle.
 const SERVER_RENDERER = /renderToString|renderToStaticMarkup|renderToPipeableStream|renderToReadableStream|react-dom\/server/
 
+// A word of the reader's own lists (lib/sportWords.ts) that no catalogue and no page holds.
+const READER = /l(?:ö|\\xf6|\\u00f6)pband/i
+
 /** The shipped scripts (paths inside dist) that contain the server renderer. */
 export function serverRendererIn(distDir: string): string[] {
+  return scriptsWith(distDir, SERVER_RENDERER)
+}
+
+/** The shipped scripts that contain the reader of the words: one, and never in the first load (#1663). */
+export function readerIn(distDir: string): string[] {
+  return scriptsWith(distDir, READER)
+}
+
+function scriptsWith(distDir: string, mark: RegExp): string[] {
   const found: string[] = []
   const walk = (dir: string) => {
     for (const entry of readdirSync(join(distDir, dir), { withFileTypes: true })) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) walk(path)
-      else if (entry.name.endsWith('.js') && SERVER_RENDERER.test(readFileSync(join(distDir, path), 'utf8'))) {
+      else if (entry.name.endsWith('.js') && mark.test(readFileSync(join(distDir, path), 'utf8'))) {
         found.push(path.split(sep).join('/'))
       }
     }
@@ -52,6 +65,8 @@ export interface BundleReport {
   budgetBytes: number
   /** Scripts that contain react-dom/server: there must be none. */
   serverRenderer: string[]
+  /** Scripts that contain the reader: one of its own. */
+  reader: string[]
   ok: boolean
 }
 
@@ -68,7 +83,9 @@ export function checkBundle(distDir: string, budgetBytes = BUDGET_BYTES): Bundle
   })
   const totalBytes = files.reduce((sum, file) => sum + file.gzipBytes, 0)
   const serverRenderer = serverRendererIn(distDir)
-  return { files, totalBytes, budgetBytes, serverRenderer, ok: totalBytes <= budgetBytes && serverRenderer.length === 0 }
+  const reader = readerIn(distDir)
+  const readerApart = reader.length <= 1 && !reader.some((path) => paths.includes(path))
+  return { files, totalBytes, budgetBytes, serverRenderer, reader, ok: totalBytes <= budgetBytes && serverRenderer.length === 0 && readerApart }
 }
 
 const kB = (bytes: number) => `${(bytes / 1000).toFixed(1)} kB`
@@ -79,6 +96,10 @@ if (process.argv[1] !== undefined && import.meta.filename === process.argv[1]) {
   console.log(`${kB(report.totalBytes).padStart(10)}  first-load JavaScript, gzip (budget ${kB(report.budgetBytes)})`)
   if (report.serverRenderer.length > 0) {
     console.error(`react-dom/server is in the client bundle: ${report.serverRenderer.join(', ')}`)
+    process.exit(1)
+  }
+  if (report.reader.length !== 1 || report.files.some((file) => report.reader.includes(file.path))) {
+    console.error(`the reader of the words must be in one script that is not in the first load, found: ${report.reader.join(', ') || 'none'}`)
     process.exit(1)
   }
   if (!report.ok) {

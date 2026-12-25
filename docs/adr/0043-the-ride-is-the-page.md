@@ -205,6 +205,11 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   press on the button before then goes to sign-up without the words.
 - **The first screen** is the title, one line, the box, what was read, the button and the ride. "Private beta" is no longer a badge: the
   button and the line under it say that sign-up is by invite.
-- **Loading.** The reader is part of the first script (22 kB gzip more, 246 of the 250 kB allowed). The prerendered page is painted before it.
+- **Loading.** The box, its state, the button and the drawing are in the first script. The reader with its word lists is a chunk of its own,
+  asked for after the first paint, or at the first focus or key when that comes first; the start page uses the same chunk. Until it is there
+  the box works and the example stands; when it arrives it reads what is in the box, and nothing is mounted anew. If it fails nothing is said,
+  it is tried once more at the next key, and the words are kept on the press all the same. A page with this box is not reloaded for a missing
+  chunk (`lib/chunkReload`), since that would lose what is being written. First load is 229.5 kB gzip, and the budget is now 237.5 kB
+  (ADR 0013 section 11 allowed 250). The build fails when the reader is in the first load or in two chunks.
 - **No API client**, checked for the Landing on everything it imports, directly or not. The walk stops at the session that the router shares
   with the shell.
