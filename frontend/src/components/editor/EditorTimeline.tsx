@@ -46,6 +46,8 @@ export interface EditorTimelineProps {
 interface Drag {
   index: number
   deltaSec: number
+  /** The pointer that began it, and the only one that moves or ends it; null: the keyboard. */
+  pointer: number | null
 }
 
 export function EditorTimeline(props: EditorTimelineProps) {
@@ -54,6 +56,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
   const svg = useRef<SVGSVGElement>(null)
   const start = useRef(0)
   const [drag, setDrag] = useState<Drag | null>(null)
+  if (disabled && drag !== null) setDrag(null) // the grips are gone, so nothing would end it
   const box = useRef<HTMLDivElement>(null)
   const boxPx = useBoxWidth(box, true)
   // Drawing units to a screen px, so that a grip's target is 44 px at any width.
@@ -72,29 +75,29 @@ export function EditorTimeline(props: EditorTimelineProps) {
     setDrag(null)
   }
   const keys = (index: number, event: KeyboardEvent) => {
+    if (drag !== null && drag.pointer !== null && event.key !== 'Escape') return
     const step = event.shiftKey ? 5 : 1
     const now = drag?.index === index ? drag.deltaSec : 0
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') setDrag({ index, deltaSec: clamp(index, now - step) })
-    else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') setDrag({ index, deltaSec: clamp(index, now + step) })
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') setDrag({ index, deltaSec: clamp(index, now - step), pointer: null })
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') setDrag({ index, deltaSec: clamp(index, now + step), pointer: null })
     else if (event.key === 'Enter' || event.key === ' ') finish(true)
     else if (event.key === 'Escape') finish(false)
     else return
     event.preventDefault()
   }
-  // The first finger only: a second one on another grip neither takes over the drag nor ends it.
   const pointerDown = (index: number, event: PointerEvent<SVGGElement>) => {
-    if (event.isPrimary === false) return
+    if (drag !== null && drag.pointer !== null) return
     event.currentTarget.setPointerCapture(event.pointerId)
     start.current = event.clientX
-    setDrag({ index, deltaSec: 0 })
+    setDrag({ index, deltaSec: 0, pointer: event.pointerId })
   }
   const pointerMove = (index: number, event: PointerEvent<SVGGElement>) => {
-    if (drag?.index !== index || event.isPrimary === false) return
+    if (drag?.index !== index || drag.pointer !== event.pointerId) return
     const width = svg.current?.getBoundingClientRect().width ?? 0
-    setDrag({ index, deltaSec: clamp(index, pxToDeltaSec(event.clientX - start.current, width, totalSec)) })
+    setDrag({ ...drag, deltaSec: clamp(index, pxToDeltaSec(event.clientX - start.current, width, totalSec)) })
   }
-  const pointerEnd = (index: number, event: PointerEvent<SVGGElement>, commit: boolean) => {
-    if (drag?.index === index && event.isPrimary !== false) finish(commit)
+  const pointerEnd = (event: PointerEvent<SVGGElement>, commit: boolean) => {
+    if (drag?.pointer === event.pointerId) finish(commit)
   }
   const shownDelta = (index: number) => (drag?.index === index ? drag.deltaSec : 0)
   const targets = gripTargets(
@@ -110,7 +113,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
   // A block ends where the next begins, so the ride is the blocks' lengths on the time axis.
   const shape = rideShape(
     blocks.map((block) => ({ length: block.endMs - block.startMs, level: heightShare(block.zone), zone: block.zone })),
-    { x: LEFT, width: PLOT_W, total: totalMs, base: AXIS_Y, rise: PLOT_H, slant: 2, narrowest: NARROWEST_PX.editor },
+    { x: LEFT, width: PLOT_W, view: VIEW_W, total: totalMs, base: AXIS_Y, rise: PLOT_H, slant: 2, narrowest: NARROWEST_PX.editor, chosen: blocks.findIndex((block) => block.index === selected) },
   )
   return (
     <div ref={box} className="@container">
@@ -126,14 +129,11 @@ export function EditorTimeline(props: EditorTimelineProps) {
       >
         <RideDrawing
           shape={shape}
-          seams
           faint={(i) => isFaintZone(blocks[i]?.zone ?? 1)}
-          fill={(i) => `${zoneFill(blocks[i]?.zone ?? 1)} ${selected === blocks[i]?.index ? 'stroke-ride-ink' : ''} cursor-pointer`}
+          fill={(i) => `${zoneFill(blocks[i]?.zone ?? 1)} cursor-pointer`}
           barProps={(i) => ({
             'data-block': blocks[i]?.index,
             'data-zone': blocks[i]?.zone,
-            strokeWidth: 3,
-            vectorEffect: 'non-scaling-stroke',
             onClick: () => {
               onSelect(blocks[i]?.index ?? null)
             },
@@ -179,7 +179,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
                   keys(block.index, event)
                 }}
                 onBlur={() => {
-                  if (drag?.index === block.index) finish(false)
+                  if (drag?.index === block.index && drag.pointer === null) finish(false)
                 }}
                 onPointerDown={(event) => {
                   pointerDown(block.index, event)
@@ -188,10 +188,13 @@ export function EditorTimeline(props: EditorTimelineProps) {
                   pointerMove(block.index, event)
                 }}
                 onPointerUp={(event) => {
-                  pointerEnd(block.index, event, true)
+                  pointerEnd(event, true)
                 }}
                 onPointerCancel={(event) => {
-                  pointerEnd(block.index, event, false)
+                  pointerEnd(event, false)
+                }}
+                onLostPointerCapture={(event) => {
+                  pointerEnd(event, false)
                 }}
               />
             </g>
