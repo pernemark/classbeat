@@ -1,4 +1,5 @@
 import type { CatalogueKey } from '../i18n/en'
+import type { AdminTextKey } from '../pages/admin/noAnswerTexts'
 
 /**
  * Every place in the page that changes something on the server, and what the user gets when no answer
@@ -14,7 +15,7 @@ import type { CatalogueKey } from '../i18n/en'
  *
  * What is still to do is in `PENDING`, by the issue that empties it.
  */
-export type WriteHandling = `unknown: ${CatalogueKey}` | `again: ${string}` | 'caller'
+export type WriteHandling = `unknown: ${CatalogueKey | AdminTextKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',
@@ -98,7 +99,31 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'pages/SignUpConfirmPage.tsx SignUpConfirmPage: confirmSignUp': 'unknown: unknown.confirm',
   'pages/SignUpPage.tsx SignUpPage: signUp': 'unknown: unknown.signUp',
   'pages/UnsubscribePage.tsx UnsubscribePage: confirmUnsubscribe': 'unknown: unknown.unsubscribe',
+  'pages/admin/Abuse.tsx Abuse: disableUser': 'unknown: unknown.write.lost',
+  'pages/admin/Credits.tsx Credits: refundCredit': 'unknown: unknown.write.lost',
+  'pages/admin/DeleteUser.tsx DeleteUser: deleteUser': 'unknown: unknown.admin.deleteUser.lost',
+  'pages/admin/Grant.tsx Grant: grantEntitlement': 'unknown: unknown.admin.grant.lost',
+  'pages/admin/InviteCodes.tsx InviteCodes: createInvite': 'unknown: unknown.admin.invite.not.lost',
+  'pages/admin/InviteCodes.tsx InviteCodes: disableInvite': 'unknown: unknown.write.lost',
+  'pages/admin/InviteRequests.tsx InviteRequests: useApproval': 'unknown: unknown.admin.approve.not.lost',
+  'pages/admin/InviteRequests.tsx InviteRequests: useDecline': 'unknown: unknown.admin.declined.lost',
+  'pages/admin/Mail.tsx BrandingCard: clearMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/Mail.tsx BrandingCard: setMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/Mail.tsx Preview: sendTest': 'unknown: unknown.admin.testMail.lost',
+  'pages/admin/Mail.tsx Switches: setMailSetting': 'unknown: unknown.write.lost',
+  'pages/admin/ModelRouteCard.tsx ModelRouteCard: setModelRoute': 'unknown: unknown.write.lost',
+  'pages/admin/PlanLimits.tsx PlanForm: updatePlan': 'unknown: unknown.write.lost',
+  'pages/admin/RedeemCodes.tsx RedeemCodes: createCode': 'unknown: unknown.admin.code.not.lost',
+  'pages/admin/RedeemCodes.tsx RedeemCodes: disableCode': 'unknown: unknown.write.lost',
+  'pages/admin/Settings.tsx FlagCard: clearFlag': 'unknown: unknown.write.lost',
+  'pages/admin/Settings.tsx FlagCard: setFlag': 'unknown: unknown.write.lost',
   'pages/admin/StepUp.tsx StepUpDialog: stepUp': 'unknown: mfa.unknown.check',
+  'pages/admin/UserDetail.tsx UserDetail: disableUser': 'unknown: unknown.write.lost',
+  'pages/admin/UserDetail.tsx UserDetail: enableUser': 'unknown: unknown.write.lost',
+  'pages/admin/UserDetail.tsx UserDetail: revokeEntitlement': 'unknown: unknown.write.lost',
+  'pages/admin/useApproval.ts useApproval: approveInviteRequest': 'unknown: unknown.admin.approve.not.lost',
+  'pages/admin/useDecline.ts useDecline: declineInviteRequest': 'unknown: unknown.admin.declined.lost',
+  'pages/admin/useDecline.ts useDecline: declineInviteRequests': 'unknown: unknown.admin.declined.lost',
 }
 
 /**
@@ -224,34 +249,6 @@ export const PENDING: Record<`issue ${number}`, readonly string[]> = {
     'hooks/useSubmitPending.ts useSubmitPending: submitPending',
     'hooks/useUseRevision.ts useUseRevision: pickCurrent',
     'pages/ClassEditorPage.tsx EditorView: useClassEditor',
-    'pages/admin/Abuse.tsx Abuse: disableUser',
-    'pages/admin/ApproveRequest.tsx ApproveRequest: approveInviteRequest',
-    'pages/admin/Codes.tsx Invites: createInvite',
-    'pages/admin/Codes.tsx Invites: disableInvite',
-    'pages/admin/Codes.tsx RedeemCodes: createCode',
-    'pages/admin/Codes.tsx RedeemCodes: disableCode',
-    'pages/admin/Credits.tsx Credits: refundCredit',
-    'pages/admin/InviteRequests.tsx InviteRequests: declineInviteRequest',
-    'pages/admin/InviteRequests.tsx InviteRequests: declineInviteRequests',
-    'pages/admin/Mail.tsx BrandingCard: clearMailSetting',
-    'pages/admin/Mail.tsx BrandingCard: setMailSetting',
-    'pages/admin/Mail.tsx Preview: sendTest',
-    'pages/admin/Mail.tsx Switches: setMailSetting',
-    'pages/admin/ModelRouteCard.tsx ModelRouteCard: setModelRoute',
-    'pages/admin/PlanLimits.tsx PlanForm: updatePlan',
-    'pages/admin/Settings.tsx FlagCard: clearFlag',
-    'pages/admin/Settings.tsx FlagCard: clearFlag (2)',
-    'pages/admin/Settings.tsx FlagCard: setFlag',
-    'pages/admin/Settings.tsx FlagCard: setFlag (2)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (3)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (4)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (5)',
-    'pages/admin/Settings.tsx FlagCard: setFlag (6)',
-    'pages/admin/UserDetail.tsx DeleteUser: deleteUser',
-    'pages/admin/UserDetail.tsx Grant: grantEntitlement',
-    'pages/admin/UserDetail.tsx UserDetail: disableUser',
-    'pages/admin/UserDetail.tsx UserDetail: enableUser',
-    'pages/admin/UserDetail.tsx UserDetail: revokeEntitlement',
     'preview/clipService.ts httpClipService: createPreviewSession',
   ],
 }

@@ -12,11 +12,18 @@ import {
 } from '../../api/adminMail'
 import { asText, type Flag } from '../../api/adminSettings'
 import { SelectField } from '../../components/classes/fields'
-import { Field, Notice, Section, useAction } from '../../components/forms'
+import { Field, Notice, Section } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
 import { Switch } from '../../components/ui/switch'
-import { isReason, useAdminWrite, useMfaRequired } from './StepUp'
+import { UnknownNotice } from '../../components/UnknownNotice'
+import { WriteUnknown } from '../../components/WriteUnknown'
+import { useWrite } from '../../hooks/useWrite'
+import { adminText } from './noAnswerTexts'
+import { isReason, useMfaRequired } from './StepUp'
+import { sameStored, sameSet } from './storedMatch'
+import { useAdminChange } from './useAdminChange'
+import { useAdminSend } from './useAdminSend'
 import { SectionTitle } from './Table'
 
 const BRANDING: { key: MailKey; title: string; label: string; hint: string; max: number; type?: string }[] = [
@@ -83,17 +90,29 @@ export function Mail() {
 }
 
 function BrandingCard({ spec, item, onChanged }: { spec: (typeof BRANDING)[number]; item: Flag; onChanged: () => void }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const action = useAdminChange({ read: getMail, show: onChanged })
   const [value, setValue] = useState(asText(item.stored) ?? '')
-  const save = (task: () => Promise<Flag>) => {
-    void action.run(() => write(task), adminError).then((saved) => {
-      if (saved !== undefined) onChanged()
-    })
-  }
+  const went = (wanted: string | null) => (seen: MailView) =>
+    sameStored(seen.settings.find((s) => s.key === spec.key)?.stored, wanted)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save(() => setMailSetting(spec.key, value))
+    void action.send((listener) => setMailSetting(spec.key, value, listener), {
+      about: value,
+      went: went(value),
+      done: onChanged,
+    })
+  }
+  const useDefault = () => {
+    void action.send((listener) => clearMailSetting(spec.key, listener), {
+      about: 'clear',
+      went: went(null),
+      // Nothing stored any more: cleared by the earlier send of this, for all the page knows.
+      already: (error, doubt) => doubt && isReason(error, 404, 'not_found'),
+      done: () => {
+        setValue('')
+        onChanged()
+      },
+    })
   }
   const effective = asText(item.effective)
   return (
@@ -105,6 +124,7 @@ function BrandingCard({ spec, item, onChanged }: { spec: (typeof BRANDING)[numbe
         </Chip>
       </p>
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} />
       <form onSubmit={submit} aria-label={`Change the ${spec.title.toLowerCase()}`} className="flex flex-wrap items-end gap-2">
         <Field
           label={spec.label}
@@ -124,10 +144,7 @@ function BrandingCard({ spec, item, onChanged }: { spec: (typeof BRANDING)[numbe
           <Button
             variant="ghost"
             disabled={action.busy}
-            onClick={() => {
-              setValue('')
-              save(() => clearMailSetting(spec.key))
-            }}
+            onClick={useDefault}
           >
             Use the default
           </Button>
@@ -138,13 +155,14 @@ function BrandingCard({ spec, item, onChanged }: { spec: (typeof BRANDING)[numbe
 }
 
 function Switches({ kinds, onChanged }: { kinds: MailKind[]; onChanged: () => void }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const action = useAdminChange({ read: getMail, show: onChanged })
   const toggle = (kind: MailKind, enabled: boolean) => {
     const off = kinds.filter((k) => !k.enabled && k.id !== kind.id).map((k) => k.id)
     if (!enabled) off.push(kind.id)
-    void action.run(() => write(() => setMailSetting('mail_kinds_disabled', off)), adminError).then((saved) => {
-      if (saved !== undefined) onChanged()
+    void action.send((listener) => setMailSetting('mail_kinds_disabled', off, listener), {
+      about: off.join(),
+      went: (seen) => sameSet(seen.kinds.filter((k) => !k.enabled).map((k) => k.id), off),
+      done: onChanged,
     })
   }
   return (
@@ -153,6 +171,7 @@ function Switches({ kinds, onChanged }: { kinds: MailKind[]; onChanged: () => vo
         A kind that is switched off is not sent. You can still preview it and send yourself a test.
       </p>
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} />
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {kinds.map((kind) => (
           <li key={kind.id} className="flex flex-wrap items-center gap-2">
@@ -182,8 +201,9 @@ function Switches({ kinds, onChanged }: { kinds: MailKind[]; onChanged: () => vo
 }
 
 function Preview({ kinds }: { kinds: MailKind[] }) {
-  const write = useAdminWrite()
-  const action = useAction()
+  const { guarded } = useAdminSend()
+  // A second test mail goes to the admin only: it may be sent again once no answer can come any more.
+  const action = useWrite({ repeat: 'lost' })
   const [kind, setKind] = useState(kinds[0]?.id ?? '')
   const [part, setPart] = useState<'html' | 'text'>('html')
   const [sent, setSent] = useState(false)
@@ -216,8 +236,11 @@ function Preview({ kinds }: { kinds: MailKind[] }) {
           disabled={action.busy || kind === ''}
           onClick={() => {
             setSent(false)
-            void action.run(() => write(() => sendTest(kind)), adminError).then(() => {
-              setSent(true)
+            void action.send(guarded((listener) => sendTest(kind, listener)), {
+              done: () => {
+                setSent(true)
+              },
+              describe: adminError,
             })
           }}
         >
@@ -225,6 +248,9 @@ function Preview({ kinds }: { kinds: MailKind[] }) {
         </Button>
       </div>
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
+      {action.unknown ? (
+        <UnknownNotice>{[adminText(action.lost ? 'unknown.admin.testMail.lost' : 'unknown.admin.testMail.late')]}</UnknownNotice>
+      ) : null}
       {sent && action.error === null ? <Notice kind="success">Sent to your own address.</Notice> : null}
       {kind !== '' ? (
         <iframe

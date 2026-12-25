@@ -189,6 +189,7 @@ async function send(
       headers[CSRF_HEADER] = await (options.listener
         ? withDeadline(currentCsrfToken)
         : currentCsrfToken(options.signal))
+      options.listener?.still?.()
     }
     const exchange = async () => {
       const answer = await fetch(path, {
