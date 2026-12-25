@@ -74,7 +74,7 @@ function Panel({
       ) : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {!confirming ? (
-        <p>
+        <p className="flex flex-wrap gap-2">
           <Button
             disabled={action.busy}
             onClick={() => {
@@ -97,23 +97,25 @@ function Panel({
         <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
           <NoticeIcon kind="warning" />
           <p>{t(`player.write.confirm.${which}`)}</p>
-          <Button
-            disabled={action.busy}
-            onClick={() => {
-              decide('anyway')
-            }}
-          >
-            {t(`player.write.yes.${which}`)}
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={action.busy}
-            onClick={() => {
-              setConfirming(false)
-            }}
-          >
-            {t('class.cancel')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={action.busy}
+              onClick={() => {
+                decide('anyway')
+              }}
+            >
+              {t(`player.write.yes.${which}`)}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={action.busy}
+              onClick={() => {
+                setConfirming(false)
+              }}
+            >
+              {t('class.cancel')}
+            </Button>
+          </div>
         </div>
       )}
     </div>

@@ -24,6 +24,7 @@ import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { useRead } from '../../hooks/useRead'
 import { NoticeIcon } from '../NoticeIcon'
+import { Button } from '../ui/button'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
 // sentences) and 9 (the consent). Nothing here prints a token, a Spotify id or a secret, and no
@@ -118,7 +119,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
       {result === 'connected' ? (
         <Notice kind="success">{t('spot.connected')}</Notice>
       ) : result ? (
-        <Notice kind="error">{spotifySentence(result, retryAfter)}</Notice>
+        <Notice kind={confirmSwitch ? 'warning' : 'error'}>{spotifySentence(result, retryAfter)}</Notice>
       ) : null}
       {note ? <Notice kind="success">{note}</Notice> : null}
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
@@ -158,8 +159,8 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
             <p className="m-0">{t('spot.changeDeleted')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
-            <button
-              className="button"
+            <Button
+              variant="danger"
               type="button"
               onClick={() => {
                 setDialog(null)
@@ -167,16 +168,16 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
               }}
             >
               {t('spot.continue')}
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => {
                 setDialog(null)
               }}
             >
               {t('spot.keepId')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -190,8 +191,8 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
             <p className="m-0">{t('spot.disconnectRevoke')}</p>
           </Details>
           <div className="flex flex-wrap gap-2">
-            <button
-              className="button"
+            <Button
+              variant="danger"
               type="button"
               disabled={action.busy}
               onClick={() => {
@@ -199,16 +200,16 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
               }}
             >
               {t('spot.disconnectYes')}
-            </button>
-            <button
-              className={secondary}
+            </Button>
+            <Button
+              variant="secondary"
               type="button"
               onClick={() => {
                 setDialog(null)
               }}
             >
               {t('mowl.keep')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

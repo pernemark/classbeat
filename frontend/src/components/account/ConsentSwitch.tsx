@@ -66,6 +66,7 @@ export function ConsentSwitch({ status, onChanged }: { status: SpotifyStatus; on
           </Details>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={action.busy}
               onClick={() => {
                 run(revokeSpotifyConsent, t('consent.withdrawn'))

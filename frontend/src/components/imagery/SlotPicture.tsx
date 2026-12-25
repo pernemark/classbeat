@@ -48,7 +48,7 @@ function Picture({ slot, theme, sizes, className, forTheme }: Props & { theme: '
   if (!found) return null
   const { set, dimmed, alt } = found
   const [width, height] = largest(set)
-    return (
+  return (
     <div className={cn('slot', dimmed && 'slot--dim', className)} data-slot={slot} data-for={forTheme}>
       <picture>
         {FORMATS.map(({ ext, type }) => (

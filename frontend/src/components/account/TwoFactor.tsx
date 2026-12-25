@@ -11,6 +11,7 @@ import { RecoveryCodes, TotpEnroll } from './TotpEnroll'
 import { UnknownOutcome } from './UnknownOutcome'
 import { useAccountChange } from './useAccountChange'
 import { NoticeIcon } from '../NoticeIcon'
+import { Button } from '../ui/button'
 
 /** The admin second step after sign-in: a TOTP or recovery code. */
 export function MfaPrompt({ onVerified }: { onVerified: () => void }) {
@@ -145,18 +146,19 @@ export function TwoFactor() {
             <div className="notice" data-kind="warning" role="group" aria-label={t('mfa.confirmRemove')}>
               <NoticeIcon kind="warning" />
               <p>{t('mfa.removeWarning')}</p>
-              <button className="button" type="button" disabled={change.busy} onClick={remove}>
-                {t('mfa.yesRemove')}
-              </button>
-              <button
-                className="button button--secondary"
-                type="button"
-                onClick={() => {
-                  setConfirmingRemove(false)
-                }}
-              >
-                {t('mfa.keep')}
-              </button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="danger" disabled={change.busy} onClick={remove}>
+                  {t('mfa.yesRemove')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setConfirmingRemove(false)
+                  }}
+                >
+                  {t('mfa.keep')}
+                </Button>
+              </div>
             </div>
           ) : (
             <button
