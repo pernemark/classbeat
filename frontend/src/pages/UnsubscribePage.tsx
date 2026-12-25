@@ -33,7 +33,7 @@ export function UnsubscribePage() {
     return read
   })
   const [done, setDone] = useState<'category' | 'all' | null>(null)
-  // The link stays valid and only ever turns mail off (`mailprefs.py`), so either button may follow either.
+  // The link stays valid and only ever turns mail off (`auth/mailprefs.py`), so either button may follow either.
   const write = useWrite({ repeat: true })
 
   if (tokens.category === null && tokens.all === null) {

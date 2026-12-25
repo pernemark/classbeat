@@ -1,9 +1,11 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { en } from '../i18n/en'
 import { SIGNED_IN, reason, type Handler } from '../test/fakeApi'
-import { later, lost, never, open, pass, press, settle } from '../test/openApp'
+import { later, lost, mount, never, open, pass, press, settle } from '../test/openApp'
+import { SessionProvider, useSession } from './SessionContext'
+import { useSignOutFlow } from './useSignOut'
 
 // #1650, AC4: signing out with no answer never says, or looks like, "signed out" until the session says so.
 
@@ -147,5 +149,32 @@ describe('a sign-out whose answer is late', () => {
     await answer.give({})
     expect(here()).toBe('/en/account')
     expect(screen.getByRole('button', { name: 'bo@example.test' })).toBeInTheDocument()
+  })
+
+  it('says nothing about the other devices once somebody has signed in, not even when that session ends', async () => {
+    let flow!: ReturnType<typeof useSignOutFlow>
+    let known!: ReturnType<typeof useSession>
+    function Probe() {
+      flow = useSignOutFlow()
+      known = useSession()
+      return null
+    }
+    const read = async (next: object) => {
+      session = next
+      await act(async () => {
+        await known.refresh()
+      })
+    }
+    await mount(<SessionProvider><Probe /></SessionProvider>, { 'GET /api/auth/session': () => session, 'POST /api/auth/logout-all': lost })
+    session = ANON
+    act(() => {
+      flow.signOut(true)
+    })
+    await settle()
+    expect(flow.verdict).toBe('elsewhere')
+    await read({ ...SIGNED_IN, session: { ...SIGNED_IN.session, id: 's2' } })
+    expect(flow.verdict).toBeNull()
+    await read(ANON)
+    expect(flow.verdict).toBeNull()
   })
 })
