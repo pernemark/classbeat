@@ -8,7 +8,7 @@ takes the settings and nothing else. Re-exported from ``classbeat.config``.
 import ipaddress
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, LiteralString
 from urllib.parse import urlsplit
 
 from classbeat.operator_words import SettingRefused
@@ -37,7 +37,7 @@ class RelyingParty:
     origin: str
 
 
-def rp_id_problem(rp_id: str, public_base_url: str) -> str | None:
+def rp_id_problem(rp_id: str, public_base_url: str) -> LiteralString | None:
     """Why ``rp_id`` cannot be the RP ID for ``public_base_url``, or ``None`` when it can.
 
     The RP ID is a lowercase DNS name of at most 253 characters (no scheme, port, path or trailing

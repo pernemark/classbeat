@@ -55,7 +55,7 @@ class Unclean:
         fail(self.text)
 
 
-class Unwritable:
+class Unwritable(str):
     def __init__(self, text):
         self.text = text
 
@@ -94,6 +94,7 @@ async def report(kind, text):
             fail(text)
         except RuntimeError as error:
             own.warning("own line: %s", error, extra={"cause": error, "raw": text.encode()})
+            own.warning("several: %s", [error, {"of": error}], extra={"causes": [error]})
         own.warning("ends: %s", "a".join(chr(c) for c in (10, 11, 12, 13, 28, 133, 8232, 8233)))
     elif kind == "unwritable":
         own.warning("number %d", text)
@@ -180,12 +181,17 @@ def worker():
     module.run_worker = run_worker
 
 
-{"web": web, "worker": worker}[os.environ["FAULT_IN"]]()
+{"web": web, "worker": worker, "migrate": lambda: None}[os.environ["FAULT_IN"]]()
 '''
 
 
 def image_command(process: str) -> list[str]:
-    """What the image runs for ``web`` (the Dockerfile's ``CMD``) or ``worker`` (compose)."""
+    """What the image runs for ``web`` (the Dockerfile's ``CMD``), ``worker`` or ``migrate``
+    (compose)."""
+    if process == "migrate":
+        compose = (ROOT / "compose.prod.yaml").read_text("utf-8")
+        assert '    command: ["alembic", "upgrade", "head"]' in compose
+        return [sys.executable, "-m", "alembic", "upgrade", "head"]
     if process == "web":
         found = re.search(r"^CMD (\[.*\])$", (ROOT / "Dockerfile").read_text("utf-8"), re.M)
     else:
@@ -291,7 +297,12 @@ def started(
     output = folder / "output"
     with output.open("wb") as sink:
         child = subprocess.Popen(  # noqa: S603 - our own interpreter and module
-            command, env=settings, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT
+            command,
+            cwd=ROOT / "backend",
+            env=settings,
+            stdin=subprocess.DEVNULL,
+            stdout=sink,
+            stderr=subprocess.STDOUT,
         )
     try:
         yield Running(child, output, mark)

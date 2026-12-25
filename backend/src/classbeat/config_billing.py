@@ -10,7 +10,7 @@ Pure (no I/O). ``Settings`` calls these from its validators; ``billing_provider`
 - ``billing_enabled = true`` stays refused (``config_features``) until ``paddle`` is accepted.
 """
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, LiteralString
 
 from pydantic import SecretStr
 
@@ -53,7 +53,7 @@ def webhook_secrets(settings: "Settings") -> list[str]:
 
 
 def check_settings(settings: "Settings") -> None:
-    provider = settings.billing_provider
+    provider: LiteralString = settings.billing_provider
     if provider == "fake_paddle" and settings.environment == "prod":
         raise SettingRefused("billing_provider fake_paddle is not allowed when environment is prod")
     if provider != "dummy" and settings.paddle_webhook_secret is None:

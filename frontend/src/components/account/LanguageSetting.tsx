@@ -1,9 +1,12 @@
 import { useId, useState } from 'react'
 import { setAccountLocale } from '../../api/locale'
+import { NoAnswerError } from '../../api/deadline'
 import { useSession } from '../../auth/SessionContext'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useT } from '../../i18n/I18n'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
 import { languageName, offeredLanguages, useChooseLanguage } from '../LanguagePicker'
+import { WriteUnknown } from '../WriteUnknown'
 
 const FOLLOW = ''
 
@@ -13,7 +16,13 @@ export function LanguageSetting() {
   const offered = session?.locales ?? []
   const chooseLanguage = useChooseLanguage(offered)
   const t = useT()
-  const action = useAction()
+  const action = useCheckedWrite({
+    read: async () => {
+      const seen = await refresh()
+      if (seen === null) throw new NoAnswerError()
+      return seen
+    },
+  })
   const id = useId()
   const codes = offeredLanguages(offered)
   const [chosen, setChosen] = useState<string | null>()
@@ -22,12 +31,14 @@ export function LanguageSetting() {
 
   const choose = (value: string) => {
     const next = value === FOLLOW ? null : value
-    void action.run(async () => {
-      await setAccountLocale(next)
-      chooseLanguage(next)
-      setChosen(next)
-      // With no answer the session still says the old language: the saved choice is shown meanwhile.
-      if ((await refresh()) !== null) setChosen(undefined)
+    void action.send((listener) => setAccountLocale(next, listener), {
+      went: (seen) => (seen.user?.locale ?? null) === next && seen.user !== null,
+      done: async () => {
+        chooseLanguage(next)
+        setChosen(next)
+        // With no answer the session still says the old language: the saved choice is shown meanwhile.
+        if ((await refresh()) !== null) setChosen(undefined)
+      },
     })
   }
 
@@ -35,6 +46,7 @@ export function LanguageSetting() {
     <div className="flex flex-col gap-3">
       <p className="m-0 text-muted">{t('language.help')}</p>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <WriteUnknown write={action} />
       <label htmlFor={id} className="font-medium">
         {t('language.label')}
       </label>

@@ -6,7 +6,7 @@ privileged connection through later.
 """
 
 import logging
-from typing import Any
+from typing import Any, Final, LiteralString
 
 from sqlalchemy import event, text
 from sqlalchemy.exc import DisconnectionError, OperationalError
@@ -16,9 +16,9 @@ from classbeat.db.queue_check import (
     QUEUE_QUERY,
     mark_queue_verified,
     queue_check_enabled,
-    queue_problems,
     track_queue_check,
 )
+from classbeat.db.queue_problems import queue_problems
 from classbeat.operator_words import OperatorWords
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ EXPECTED_ROLE_SETTINGS = {
     "lock_timeout": "5s",
     "idle_in_transaction_session_timeout": "60s",
 }
-SETTINGS_PROBLEM = "has role settings other than the expected three timeouts"
+SETTINGS_PROBLEM: Final = "has role settings other than the expected three timeouts"
 FLAG_COUNT = 7
 CHECKOUT_QUERY = "SELECT current_setting('app.user_id', true)"
 SETTINGS_MS_QUERY = (
@@ -68,7 +68,7 @@ EXPECTED_TIMEOUTS_MS = {
     "lock_timeout": "5000",
     "idle_in_transaction_session_timeout": "60000",
 }
-PROBLEMS = (
+PROBLEMS: Final[tuple[LiteralString, ...]] = (
     "is a superuser",
     "has BYPASSRLS",
     "is a member of a superuser or BYPASSRLS role",
@@ -83,11 +83,12 @@ class DatabaseRoleError(OperatorWords, RuntimeError):
     """The configured database role could bypass row-level security. Never contains credentials."""
 
 
-def problems_for(row: Any) -> list[str]:
+def problems_for(row: Any) -> list[LiteralString]:
     """Problems for one ``ROLE_QUERY`` row: the seven flags, then the role's settings."""
     if row is None or len(row) != FLAG_COUNT + 1:
         raise ValueError("the role query must return the seven flags and the settings")
-    found = [problem for problem, flag in zip(PROBLEMS, row[:FLAG_COUNT], strict=True) if flag]
+    flags = zip(PROBLEMS, row[:FLAG_COUNT], strict=True)
+    found: list[LiteralString] = [problem for problem, flag in flags if flag]
     expected = {f"0:{key}={value}" for key, value in EXPECTED_ROLE_SETTINGS.items()}
     if set(row[FLAG_COUNT]) != expected:
         found.append(SETTINGS_PROBLEM)

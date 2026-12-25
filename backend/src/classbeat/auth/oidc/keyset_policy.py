@@ -19,7 +19,9 @@ import json
 import re
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, LiteralString
+
+from classbeat.operator_words import OperatorWords
 
 State = Literal["next", "current", "retired"]
 PUBLISH_BEFORE_SIGNING = timedelta(hours=24, minutes=5)
@@ -28,7 +30,7 @@ _KID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _STATES = ("next", "current", "retired")
 
 
-class KeysetRefused(ValueError):
+class KeysetRefused(OperatorWords, ValueError):
     """The key set or a rotation step is not allowed."""
 
 
@@ -44,7 +46,7 @@ class KeyEntry:
         return f"KeyEntry(kid={self.kid!r}, state={self.state!r})"
 
 
-def _time(value: Any, name: str) -> datetime:
+def _time(value: Any, name: LiteralString) -> datetime:
     try:
         moment = datetime.fromisoformat(value) if isinstance(value, str) else None
     except ValueError:
