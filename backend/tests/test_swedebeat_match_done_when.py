@@ -14,7 +14,7 @@ from uuid import UUID
 import pytest
 
 from classbeat import auth
-from classbeat.connections.repository import disconnect
+from classbeat.connections.removal import disconnect
 from classbeat.db.retention import RETENTION
 from ctx import make_context
 from jobapi import Browser, new_key

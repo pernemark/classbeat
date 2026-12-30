@@ -25,7 +25,8 @@ from classbeat import auth
 from classbeat.connections.errors import ConnectionFailure
 from classbeat.connections.mowl_account import PROVIDER, connect_mowl
 from classbeat.connections.preferences import uses_swedebeat
-from classbeat.connections.repository import ConnectionInfo, disconnect, list_connections
+from classbeat.connections.removal import disconnect
+from classbeat.connections.repository import ConnectionInfo, list_connections
 from classbeat.connections.swedebeat_account import live, swedebeat_access, swedebeat_email
 from classbeat.context import UserContext
 from classbeat.db import system_session, user_session

@@ -9,6 +9,9 @@ there is no sketch). Otherwise a job that names no connection is refused ``not_c
 
 It changes no other control: the plan's gates, the cost cap, the credit, the job, revise and chat
 limits are checked by the same code for everyone. Without a configured gate the answer is no.
+
+It only reads. In ``user.create`` that is under the owner's lock (ADR 0005 section 2), so it takes no
+lock of its own that the end of a connection or a class delete could wait for.
 """
 
 from dataclasses import dataclass

@@ -1,8 +1,8 @@
 """What classbeat keeps about a provider account, forgotten with its connection (ADR 0006 section 3,
 ADR 0007 section 9, ADR 0009 section 7, ADR 0034 section 3, ADR 0036 section 4.1). Each runs in
-the caller's transaction, after the connection row lock (``repository.disconnect``, ``save``,
-``delete_all_in``), and every statement filters on ``owner_id`` itself as well as through row
-security.
+the caller's transaction, after the owner's lock and the connection row lock
+(``removal.disconnect``, ``repository.save``, ``removal.delete_all_in``), and every statement
+filters on ``owner_id`` itself as well as through row security.
 
 - **MOWL** (``forget_mowl_account``, Disconnect and a reconnect in place): every MOWL operation
   (attach, save and update, a studio mix's attach, in any state) is deleted with the studio
@@ -66,10 +66,12 @@ FORGET_PUBLISH_ACCOUNT: Final = text(
 
 # ADR 0042 section 6.5 (#1394): the audition's cached catalogue tracks and the clips rendered from
 # them are that account's audio too. The rows go here; their files are no row's, and the hourly
-# sweep removes them (``preview.purge``).
+# sweep removes them (``preview.purge``). Sources before clips, as every
+# transaction that deletes both (``preview.storage.KINDS``, the class's cascade): a render's size
+# cap does so without the owner's lock (ADR 0005 section 2, #1718).
 FORGET_PREVIEW: Final = (
-    text("DELETE FROM preview_clips WHERE owner_id = :owner_id"),
     text("DELETE FROM preview_sources WHERE owner_id = :owner_id"),
+    text("DELETE FROM preview_clips WHERE owner_id = :owner_id"),
 )
 
 

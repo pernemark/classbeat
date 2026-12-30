@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
-from classbeat.connections.repository import disconnect
+from classbeat.connections.removal import disconnect
 from classbeat.connections.swedebeat_account import connect_swedebeat
 from ctx import make_context
 from gatewaycore import FakeGateway, Reply, Session

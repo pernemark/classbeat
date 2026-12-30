@@ -25,6 +25,7 @@ from classbeat.auth.tables import (
 from classbeat.config import Settings
 from classbeat.context import UserContext
 from classbeat.db import system_session, user_session
+from classbeat.db.owner_lock import lock_owner
 from classbeat.preview import purge as preview_purge
 from classbeat.preview import storage as preview_storage
 from classbeat.swedebeat_handoff.purge import purge_owner
@@ -162,17 +163,20 @@ async def _purge_security_log(
 async def _purge_preview(
     factory: async_sessionmaker[AsyncSession], contexts: list[UserContext]
 ) -> dict[str, int]:
-    """Each user's audition rows in their own session, their files after its commit; then the
-    preview volume's directories that are no user's."""
+    """Each user's audition rows in their own session, a transaction per pass under the owner's
+    lock (ADR 0005 section 2, #1718), its files after its commit; then the preview volume's
+    directories that are no user's."""
     root = preview_storage.current()
     counts: dict[str, int] = {}
     for ctx in contexts:
-        async with user_session(factory, ctx) as db:
-            done = await preview_purge.purge_owner(db, root, ctx.user_id)
-        for path in done.files:
-            preview_storage.remove(path)
-        for name, count in done.counts.items():
-            counts[name] = counts.get(name, 0) + count
+        for run_pass in preview_purge.PASSES:
+            async with user_session(factory, ctx) as db:
+                await lock_owner(db, ctx)
+                done = await run_pass(db, root, ctx.user_id)
+            for path in done.files:
+                preview_storage.remove(path)
+            for name, count in done.counts.items():
+                counts[name] = counts.get(name, 0) + count
     stray = preview_purge.stray_owner_dirs(root, (ctx.user_id for ctx in contexts))
     for directory in stray:
         preview_storage.remove_dir(directory)

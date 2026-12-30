@@ -5,12 +5,12 @@ Every function takes a ``UserContext`` and works in ``user_session`` (RLS as ``c
 and filters on ``owner_id = ctx.user_id`` itself as well. An id of another user's row is not
 found, the same as an unknown one. Writes:
 
-- **connect and reconnect** (``save``): one transaction. ``SELECT ... FOR UPDATE`` on
-  ``(owner_id, provider)``; keep the row's ``id`` or make a new one in the application; encrypt
-  under a new DEK with that ``id`` in the AAD; ``UPDATE`` or ``INSERT``. An ``INSERT`` that hits
-  ``UNIQUE (owner_id, provider)`` (a parallel connect) rolls back and is retried once from the
-  start in a new transaction. Never ``INSERT ... ON CONFLICT DO UPDATE`` (it would keep the old
-  ``id`` with a payload encrypted for a new one).
+- **connect and reconnect** (``save``): one transaction. The owner's lock, then
+  ``SELECT ... FOR UPDATE`` on ``(owner_id, provider)``; keep the row's ``id`` or make a new
+  one in the application; encrypt under a new DEK with that ``id`` in the AAD; ``UPDATE`` or
+  ``INSERT``. An ``INSERT`` that hits ``UNIQUE (owner_id, provider)`` (a parallel connect) rolls
+  back and is retried once from the start in a new transaction. Never ``INSERT ... ON CONFLICT
+  DO UPDATE`` (it would keep the old ``id`` with a payload encrypted for a new one).
   A MOWL reconnect also forgets the user's MOWL playlist links and MOWL operations and detaches
   their saved workouts in the same transaction, as a disconnect does (the token may belong to
   another MOWL account). A Spotify reconnect compares the account and the Client ID it replaces
@@ -41,7 +41,7 @@ from typing import Any
 from uuid import UUID
 
 from mowl.errors import MowlError
-from sqlalchemy import delete, func, insert, select, text, update
+from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
@@ -52,7 +52,7 @@ from classbeat.connections.credentials import (
     build_credentials,
 )
 from classbeat.connections.errors import ConnectionFailure, run_library_call
-from classbeat.connections.forget import forget_account, forget_every_account, forget_mowl_account
+from classbeat.connections.forget import forget_mowl_account
 from classbeat.connections.player_data import forget_player_operations
 from classbeat.connections.row_crypto import open_row, seal_row
 from classbeat.connections.spotify_data import forget_replaced_spotify
@@ -61,6 +61,7 @@ from classbeat.context import UserContext
 from classbeat.crypto.envelope import canonical_json
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
+from classbeat.db.owner_lock import lock_owner
 
 logger = logging.getLogger(__name__)
 
@@ -202,6 +203,7 @@ async def _write(
     confirm_account_change: bool,
     columns: Mapping[str, str | None],
 ) -> UUID:
+    await lock_owner(db, ctx)  # a reconnect forgets rows of classes (ADR 0005 section 2, #1718)
     found = (
         await db.execute(
             select(_C.id, _C.public)
@@ -444,30 +446,6 @@ async def connect(
     return await save(factory, ring, ctx, provider, secret, public=public, expires_at=expires_at)
 
 
-async def disconnect(factory: Factory, ctx: UserContext, provider: str) -> bool:
-    """Delete the row (local only: MOWL has no known revoke endpoint, Spotify no app-side one). For
-    MOWL, the user's playlist links and MOWL operations go and the saved workouts are detached in
-    the same transaction (ADR 0006 section 3, ADR 0007 section 9); for Spotify the pool consent and
-    every Spotify operation go and the class playlists are detached (ADR 0009 section 7)."""
-    _check_provider(provider)
-    async with user_session(factory, ctx) as db:
-        # The row lock first: a job's external operation holds it (``hold``) while it writes
-        # its ``pending`` row, so a disconnect either waits for that write (and then deletes
-        # the row) or commits first (and the job sees the connection gone before any call).
-        await db.execute(
-            select(_C.id)
-            .where(_C.owner_id == ctx.user_id, _C.provider == provider)
-            .with_for_update()
-        )
-        await forget_account(db, ctx, provider)
-        result = await db.execute(
-            delete(connections)
-            .where(_C.owner_id == ctx.user_id, _C.provider == provider)
-            .returning(_C.id)
-        )
-        return result.first() is not None
-
-
 async def hold(db: AsyncSession, ctx: UserContext, opened: OpenConnection) -> bool:
     """In the caller's transaction (a job's fenced step 1 of an external operation, ADR 0005
     section 7): share-lock the connection row the job opened, if it is still that generation and
@@ -475,7 +453,7 @@ async def hold(db: AsyncSession, ctx: UserContext, opened: OpenConnection) -> bo
     another account) or flipped meanwhile, so no call goes out with credentials that are no
     longer the user's connection. A refresh or a rewrap keeps the generation (ADR 0009 section
     5.4), so neither invalidates a running job's hold. The lock lasts until the caller commits;
-    ``disconnect`` takes the row lock first, so the two never deadlock.
+    ``removal.disconnect`` takes the row lock before the rows it forgets, so the two never deadlock.
 
     A Spotify row must also still name the account that was opened (ADR 0008 section 2: the
     decide step compares the generation **and** the Spotify user id the call will use); an
@@ -493,19 +471,6 @@ async def hold(db: AsyncSession, ctx: UserContext, opened: OpenConnection) -> bo
         conditions.append(_C.public["spotify_user_id"].astext == opened.account)
     row = (await db.execute(select(_C.id).where(*conditions).with_for_update(read=True))).first()
     return row is not None
-
-
-async def delete_all_in(db: AsyncSession, ctx: UserContext) -> list[str]:
-    """For ``keys wipe``: delete every row of the user in the caller's transaction. Returns the
-    affected providers (sorted). The MOWL links and operations go and the saved workouts are
-    detached too, as on a disconnect, and so does what is kept about the Spotify account (the
-    connection rows locked first, as ``disconnect`` does)."""
-    await db.execute(select(_C.id).where(_C.owner_id == ctx.user_id).with_for_update())
-    await forget_every_account(db, ctx)
-    result = await db.execute(
-        delete(connections).where(_C.owner_id == ctx.user_id).returning(_C.provider)
-    )
-    return sorted(result.scalars().all())
 
 
 async def vacuum_tables(connection: AsyncConnection) -> None:
