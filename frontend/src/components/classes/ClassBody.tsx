@@ -104,8 +104,8 @@ export function ClassBody({
   const items = readingOf(shown.status === 'ready' ? shown.revision : null, handoff.items)
   const job = summary.openJob
   return (
-    <div className={`mx-auto flex w-full flex-col gap-5 ${early === null ? 'max-w-6xl' : 'max-w-[88rem]'}`}>
-      <p className="m-0">
+    <div className={`mx-auto flex w-full flex-col gap-2 lg:gap-5 ${early === null ? 'max-w-6xl' : 'max-w-[88rem]'}`}>
+      <p className="m-0 max-lg:-mt-3">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
       <ClassHeader

@@ -105,6 +105,7 @@ export function PatternNotes({
                   <button
                     ref={remember(hit.rule)}
                     type="button"
+                    data-screen-only=""
                     className={ACTION}
                     aria-label={t('class.notes.showAgainAria', { note: copy ?? '' })}
                     onClick={() => {
@@ -144,6 +145,7 @@ export function PatternNotes({
                 <button
                   ref={remember(hit.rule)}
                   type="button"
+                  data-screen-only=""
                   className={ACTION}
                   aria-label={t('class.notes.dismissAria', { note: copy ?? '' })}
                   onClick={() => {

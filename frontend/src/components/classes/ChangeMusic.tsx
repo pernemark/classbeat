@@ -55,7 +55,7 @@ export function ChangeMusic({
           )}
         </SourceGate>
       ) : (
-        <div>
+        <div data-screen-only="">
           <Button
             variant="secondary"
             disabled={summary.openJob !== null}

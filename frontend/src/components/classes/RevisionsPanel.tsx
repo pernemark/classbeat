@@ -54,7 +54,7 @@ export function RevisionsPanel({
               </>
             }
             action={
-              <span className="flex flex-wrap gap-2">
+              <span data-screen-only="" className="flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
                   aria-label={t(r.id === viewingId ? 'class.viewingVersionAria' : 'class.viewVersionAria', {

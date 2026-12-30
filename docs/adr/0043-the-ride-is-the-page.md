@@ -59,6 +59,8 @@ illustration beside the controls.
   timeline, editor): 3 px covers too much of a low drawing. One rule holds for every line on a part's sides (the chosen part's edge, the ink
   with its casing, the seam between neighbours of one zone): after them at least half of the part's width, and no less than 3 px, shows its
   colour. What does not fit is left out in that order; the cap on the part's top always stays. It is decided for each container width.
+  *2026-12-25 (#1660), an accepted exception:* the 3 px line of the ride's place (§4) may cover a very short part on a 320 px screen while the
+  place is on it, since it marks where the viewer is, moves away, and the light above the ride says the part's colour, zone, name and times.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
 - **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
