@@ -15,6 +15,8 @@ interface Props {
   has: boolean
   /** The action that goes on with it, in words. */
   wanted: string
+  /** `Asked.destructive`. */
+  destructive: boolean
 }
 
 /**
@@ -37,12 +39,12 @@ export function usePasskeyWay() {
  * where the flag is on, the browser has WebAuthn and the user has a passkey to use: a passkey
  * confirms identity but is never a step-up, so the step-up prompt has no such button.
  */
-export function PasskeyReauth({ action, onDone, has, wanted }: Props): ReactNode {
+export function PasskeyReauth({ action, onDone, has, wanted, destructive }: Props): ReactNode {
   const t = useT()
   if (!has) return null
   return (
     <Button
-      variant="secondary"
+      variant={destructive ? 'danger' : 'secondary'}
       className="wrap-anywhere"
       disabled={action.busy}
       onClick={() => {

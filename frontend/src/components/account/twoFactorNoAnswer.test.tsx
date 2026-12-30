@@ -204,13 +204,13 @@ describe('turning two-factor on when the answer is late or lost', () => {
     expect(api.to('POST', CONFIRM)).toHaveLength(1)
   })
 
-  it('a page that still holds the replaced session: refused token, anonymous session, 401', async () => {
+  it('a page that still holds the replaced session: refused token, anonymous session', async () => {
     const api = await turnOn(inTurn(() => reason(403, 'csrf_token_invalid'), anonymous), {
       'GET /api/auth/session': inTurn(SIGNED_IN, SIGNED_IN, { authenticated: false, csrf_token: 'csrf-anon' }),
     })
     await expectUnknown(MAYBE_ON)
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
-    expect(api.to('POST', CONFIRM)).toHaveLength(2)
+    expect(api.to('POST', CONFIRM)).toHaveLength(1) // nobody is signed in: not sent again
   })
 
   it('keeps the codes until they are saved, whatever the session read would say', async () => {

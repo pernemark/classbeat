@@ -90,7 +90,7 @@ export function PlayerConnection({
     setConfirming(false)
     setNote(null)
     action.clear()
-    void off.send((listener) => guard({ text: 'player.disconnect' }, disconnectPlayer, listener), {
+    void off.send((listener) => guard({ text: 'player.disconnect', destructive: true }, disconnectPlayer, listener), {
       went: (seen) => seen?.status === 'not_connected',
       done: async (answer, seen) => {
         if (seen === null) await reread()

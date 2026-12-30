@@ -18,8 +18,6 @@ interface Prompt {
   asked: Asked
   /** Throws when what asked is gone, and says that the action was not done. */
   still: () => void
-  /** The user it was asked of. */
-  user: string | null
   resolve: () => void
   reject: (reason: unknown) => void
   /** Gives the focus back: to `before`, which had it as the prompt opened, or else to what was pressed. */
@@ -127,7 +125,7 @@ export function GuardProvider({ children }: { children: ReactNode }) {
           const onLeave = (before: HTMLElement | null) => {
             returnFocus(before ?? pressed, !prompt.confirmed)
           }
-          const prompt: Prompt = { id: ++ids.current, kind, asked, still, user: who, resolve, reject, onLeave, confirmed: false, settled }
+          const prompt: Prompt = { id: ++ids.current, kind, asked, still, resolve, reject, onLeave, confirmed: false, settled }
           open.current = prompt
           setPending(prompt)
         })
@@ -171,10 +169,9 @@ export function GuardProvider({ children }: { children: ReactNode }) {
     setPending(null)
     // Bounded by the session read's deadline: with no answer the page stays as it is and the waiting
     // action still runs (the server decides), instead of never.
-    const seen = await refresh()
+    await refresh()
     if (open.current !== prompt) return // gone meanwhile
-    const other = prompt.user !== null && seen?.user != null && seen.user.id !== prompt.user
-    end(prompt, other ? new PromptCancelled() : undefined)
+    end(prompt) // when the read found another account, nothing is sent any more (`pageOwner.ts`)
   }
 
   const value = useMemo(() => ({ run, sweep }), [run, sweep])

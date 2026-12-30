@@ -19,6 +19,8 @@ export class PromptCancelled extends Error {
 export interface Asked {
   text: CatalogueKey
   params?: Params
+  /** It takes something away that the user has: the prompt's button is then the `danger` one (ADR 0043 section 2). */
+  destructive?: boolean
 }
 
 /**
