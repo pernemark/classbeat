@@ -66,8 +66,9 @@ FORGET_PUBLISH_ACCOUNT: Final = text(
 
 # ADR 0042 section 6.5 (#1394): the audition's cached catalogue tracks and the clips rendered from
 # them are that account's audio too. The rows go here; their files are no row's, and the hourly
-# sweep removes them (``preview.purge``). Sources before clips, as a render's size cap and the
-# hourly purge delete them (``preview.storage.KINDS``): neither takes the owner's lock (#1718).
+# sweep removes them (``preview.purge``). Sources before clips, as every
+# transaction that deletes both (``preview.storage.KINDS``, the class's cascade): a render's size
+# cap does so without the owner's lock (ADR 0005 section 2, #1718).
 FORGET_PREVIEW: Final = (
     text("DELETE FROM preview_sources WHERE owner_id = :owner_id"),
     text("DELETE FROM preview_clips WHERE owner_id = :owner_id"),

@@ -170,8 +170,11 @@ lock.
   workouts) deadlocked with it. The provider is asked before the transaction, never inside it. The connection
   row may still be held by a Spotify token refresh during its request, so the advisory lock can be held
   while waiting for that row, for the role's 5 s `lock_timeout` at most, as job creation already can.
-- *The audition's rows* go sources before clips in every path: a render's size cap and the hourly purge
-  delete them without the advisory lock.
+- *The audition's sources and clips:* a transaction that deletes both deletes all its sources before any
+  clip: the class's and the account's cascade, a SwedeBeat Disconnect and `keys wipe`, the hourly purge and
+  a render's size cap. The purge has three passes over both tables (idle, over the cap, file missing), so
+  each is its own transaction; it takes the advisory lock first in each. The render cannot (it holds its
+  job), so there only this order keeps it apart from the others.
 - *Without the advisory lock*, job then class: the worker's fence (§3), which already holds the job when
   it writes the class or a row of it (the open job itself makes the class delete refuse, `class_busy`; a
   clip render is not seen by that check, so there the job lock keeps the two in order), and the cancel
@@ -181,11 +184,14 @@ lock.
   the first design when its cascade takes the older reading. The account's `end_jobs` cancels oldest
   first; the advisory lock keeps the two apart.
 
-Open: the account's row delete is not kept apart from the paths without the advisory lock, so it can still
-deadlock with a repeated cancel or with a clip render that is still running (#1717); the operator's row
-delete takes no advisory lock, so it is not kept apart from the end of a connection either. A worker that
-finds the Spotify pool playlist gone deletes several pool operations under its fence, without the advisory
-lock; the delete of another class clears its jobs from such operations. That pair has not been run.
+Open, all in #1717: the account's row delete is not kept apart from the paths without the advisory lock,
+so it can still deadlock with a repeated cancel or with a clip render that is still running. The operator's
+row delete takes no advisory lock, so it is not kept apart from the end of a connection either. A worker
+that finds the Spotify pool playlist gone deletes several pool operations under its fence, without the
+advisory lock, and the delete of another class clears its jobs from such operations. A render's size cap
+can delete several sources, or several clips, of another class in another row order than a Disconnect, the
+purge or that class's delete does; and a cascade takes the two tables in the order their foreign keys were
+created, which a restored dump may change. All but the first were found by reading, not run.
 
 **Creating a job.** `POST /api/jobs` (signed in, CSRF) needs an `Idempotency-Key` header (16 to
 64 URL-safe characters, made by the browser per user action). In one transaction under
