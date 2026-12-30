@@ -86,6 +86,8 @@ export class SpotifyConnectTransport implements PreviewTransport {
   private failed: PreviewFailure | null = null
   private noted: { note: Note; at: number } | null = null
   private pending = 0
+  /** Which play is the last: an older one's answer says nothing about it. */
+  private plays = 0
   private rateLimitedUntil: number | null = null
   private rateLimitStreak = 0
 
@@ -110,8 +112,12 @@ export class SpotifyConnectTransport implements PreviewTransport {
     this.failed = null
     this.rateLimitedUntil = null
     this.rateLimitStreak = 0
+    const mine = ++this.plays
     const answer = await guard(() => this.api.audition(request.piece, positionMs))
+    if (mine !== this.plays) return { ok: false, reason: 'superseded' }
     if (!answer.ok) {
+      // It may play after all: the player is read (`wantsPolling`), and what it does is shown.
+      if (answer.failure.reason === 'no_answer') this.intent = { piece: request.piece, acceptedAt: this.now(), confirmed: false }
       this.fail(answer.failure)
       return { ok: false, reason: answer.failure.reason }
     }
@@ -126,6 +132,7 @@ export class SpotifyConnectTransport implements PreviewTransport {
     const epoch = this.epoch
     const seq = ++this.seq
     const answer = await guard(() => this.api.pause())
+    if (epoch !== this.epoch) return // a newer play or pause
     if (!answer.ok) return this.fail(answer.failure)
     this.take(observationOf(seq, epoch, sentAt, this.now(), answer.value))
   }

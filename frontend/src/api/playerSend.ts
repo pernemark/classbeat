@@ -1,5 +1,5 @@
-import { post } from './client'
-import { decodeJob, type Job } from './jobs'
+import type { Listener } from './deadline'
+import { startJob, type Job } from './jobs'
 
 // Send to player (ADR 0034 section 5). The press is the approval of one revision: the browser
 // sends ids and the revision's content hash, never a document or a publication number.
@@ -16,10 +16,6 @@ export const PLAYER_SEND_KIND = 'send_to_player'
 export const PLAYER_SEND_OPERATION = 'player_send'
 export const PLAYER_REMOVE_OPERATION = 'player_remove'
 
-export async function createSendToPlayerJob(
-  input: SendToPlayerInput,
-  idempotencyKey: string,
-): Promise<Job> {
-  const body = { kind: PLAYER_SEND_KIND, input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createSendToPlayerJob(input: SendToPlayerInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob(PLAYER_SEND_KIND, input, idempotencyKey, listener)
 }

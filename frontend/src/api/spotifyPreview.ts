@@ -1,5 +1,5 @@
-import { ApiError, del, get, post, request } from './client'
-import { NoAnswerError, PROVIDER_READ_TIMEOUT_MS } from './deadline'
+import { ApiError, get, listening } from './client'
+import { NoAnswerError, OutcomeUnknownError, PROVIDER_READ_TIMEOUT_MS, readAnswer, untilLate, type Listener } from './deadline'
 import { DecodeError, isObject, list, object, optionalCount, optionalText, text, count, type JsonObject } from './decode'
 
 // The Spotify listening preview of a class (ADR 0042 sections 7.2 to 7.4): the owner-scoped player
@@ -9,7 +9,7 @@ import { DecodeError, isObject, list, object, optionalCount, optionalText, text,
 // a failure is never thrown at the page and a raw provider message never reaches it.
 
 export interface PreviewFailure {
-  /** The backend's reason code, or `network`, `unauthorized` or `invalid_response` made here. */
+  /** The backend's reason code, or `network`, `no_answer`, `unauthorized` or `invalid_response` made here. */
   reason: string
   status: number
   /** Seconds until a 429 may be tried again; null: not said. */
@@ -81,6 +81,7 @@ export function failureOf(error: unknown): PreviewFailure {
     const retry = error.retryAfter ?? (typeof detail.retry_after === 'number' ? detail.retry_after : null)
     return FAILURE(reason, error.status, retry)
   }
+  if (error instanceof OutcomeUnknownError) return FAILURE('no_answer', 0)
   if (error instanceof DecodeError) return FAILURE('invalid_response', 502)
   // A fetch that could not reach the server throws a TypeError; anything else is not a network fault.
   return error instanceof TypeError || error instanceof NoAnswerError ? FAILURE('network', 0) : FAILURE('unknown', 0)
@@ -121,10 +122,20 @@ function decodeState(body: unknown): PlayerState {
 
 const base = (classId: string): string => `/api/classes/${encodeURIComponent(classId)}/preview/spotify`
 
+/** The 5xx of the player calls that say what Spotify did not do (`classes/preview_spotify.py`). */
+const REFUSALS = ['upstream_unavailable', 'outbound_blocked', 'invalid_response']
+
+/**
+ * Tells the user's player something. Nothing is stored, and the player's own state says what came of it, so
+ * a late answer is not waited for: `no_answer`, and the page looks at the player.
+ */
+const tell = (path: string, body: unknown): Promise<unknown> =>
+  untilLate((listener) => listening('POST', path, listener, { body, refusals: REFUSALS }))
+
 /** Plays the draft's song `piece` from `positionMs` of Spotify's recording, on the user's device. */
 export function auditionPiece(classId: string, piece: number, positionMs: number): Promise<Result<AuditionAck>> {
   return run(
-    () => post(`${base(classId)}/audition`, { piece_index: piece, position_ms: positionMs }),
+    () => tell(`${base(classId)}/audition`, { piece_index: piece, position_ms: positionMs }),
     (body) => {
       const item = object(body, 'audition')
       return { pieceIndex: count(item, 'piece_index'), device: device(item.device) }
@@ -134,7 +145,7 @@ export function auditionPiece(classId: string, piece: number, positionMs: number
 
 /** Pauses, only while a song of this class plays; answers the state the backend observed. */
 export function pausePlayer(classId: string): Promise<Result<PlayerState>> {
-  return run(() => post(`${base(classId)}/pause`), decodeState)
+  return run(() => tell(`${base(classId)}/pause`, {}), decodeState)
 }
 
 export function readPlayerState(classId: string, signal?: AbortSignal): Promise<Result<PlayerState>> {
@@ -192,14 +203,14 @@ export function readAlignment(classId: string, signal?: AbortSignal): Promise<Re
   return run(() => get(`${base(classId)}/alignment`, signal), decodeAlignment)
 }
 
-/** Sets (or confirms again) song `song`'s correction (1-based); answers the alignment as it now stands. */
-export function setCorrection(classId: string, song: number, revisionId: string, offsetMs: number): Promise<Result<Alignment>> {
-  return run(
-    () => request('PUT', `${base(classId)}/corrections/${String(song)}`, { body: { revision_id: revisionId, offset_ms: offsetMs } }),
-    decodeAlignment,
-  )
+/** Sets (or confirms again) song `song`'s correction (1-based); answers the alignment as it now stands. Setting it twice is setting it once. */
+export async function setCorrection(classId: string, song: number, revisionId: string, offsetMs: number, listener: Listener): Promise<Alignment> {
+  const body = { revision_id: revisionId, offset_ms: offsetMs }
+  return readAnswer(await listening('PUT', `${base(classId)}/corrections/${String(song)}`, listener, { body }), decodeAlignment)
 }
 
-export function clearCorrection(classId: string, song: number, revisionId: string): Promise<Result<Alignment>> {
-  return run(() => del(`${base(classId)}/corrections/${String(song)}?revision_id=${encodeURIComponent(revisionId)}`), decodeAlignment)
+/** Clears it; clearing one that is not there changes nothing. */
+export async function clearCorrection(classId: string, song: number, revisionId: string, listener: Listener): Promise<Alignment> {
+  const path = `${base(classId)}/corrections/${String(song)}?revision_id=${encodeURIComponent(revisionId)}`
+  return readAnswer(await listening('DELETE', path, listener), decodeAlignment)
 }

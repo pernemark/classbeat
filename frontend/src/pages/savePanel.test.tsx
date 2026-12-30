@@ -797,6 +797,32 @@ describe('verified or not', () => {
     expect(await screen.findByText('Updated. MOWL now matches this version.')).toBeInTheDocument()
   })
 
+  it('says politely that it is checking until the class is read, and claims no match meanwhile', async () => {
+    let read = false
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    startUpdate(
+      { saved: saved() },
+      {
+        [`GET ${CLASS_PATH}`]: () => {
+          const body = classBody({ saved: saved({ latest_verified: true }) })
+          if (read) return held.then(() => body)
+          read = true
+          return body
+        },
+      },
+    )
+    await runUpdate()
+    const checking = await screen.findByText('Updated. Checking what MOWL kept…')
+    expect(screen.getAllByRole('status')).toContain(checking)
+    expect(checking.closest('.notice')).toBeNull()
+    expect(screen.queryByText(/now matches this version/)).toBeNull()
+    answer()
+    expect(await screen.findByText('Updated. MOWL now matches this version.')).toBeInTheDocument()
+  })
+
   it('a failed read of the class counts as not confirmed', async () => {
     let reads = 0
     startUpdate(

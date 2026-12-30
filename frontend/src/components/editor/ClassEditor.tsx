@@ -75,7 +75,7 @@ export function ClassEditor({ data, editor }: { data: EditorData; editor: Editor
         onRedo={editor.redo}
         onEdit={editor.apply}
       />
-      <EditOutcome classId={data.summary.id} outcome={editor.outcome} busy={busy} onReapply={editor.reapply} onDismiss={editor.dismiss} />
+      <EditOutcome classId={data.summary.id} outcome={editor.outcome} busy={busy} onReapply={editor.reapply} onDismiss={editor.dismiss} onCheck={editor.lookAgain} />
       <EditorTimeline
         blocks={blocks}
         totalMs={totalMs}

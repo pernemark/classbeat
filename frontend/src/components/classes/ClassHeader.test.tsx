@@ -35,7 +35,7 @@ const summary = {
 } as unknown as ClassSummary
 const flow = {
   mode: null, canWrite: true, again: null, hasSaved: false, showUpdate: false, stateLine: 'Not saved to MOWL yet.', detached: false, upToDate: false,
-  current: 'r1', decision: null, finished: null, action: { error: null, upgrade: false, busy: false }, lost: false, run: null, busy: false,
+  current: 'r1', decision: null, finished: null, action: { error: null, upgrade: false, busy: false, asked: { button: '', unknown: 'unknown.start' }, unknown: false, earlier: null }, lost: false, run: null, busy: false,
   writing: false, savedId: null, summary, number: 1,
 } as unknown as SaveFlow
 const player = { offered: false, showsState: false, active: false, confirming: false } as unknown as PlayerFlow

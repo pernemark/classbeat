@@ -203,6 +203,29 @@ describe('a job of an earlier press that is over by now', () => {
     expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', '/en/classes/c2')
   })
 
+  it('has no link on the page of that class, and one to it that stays in the app elsewhere', async () => {
+    window.history.replaceState(null, '', '/en/classes/c2')
+    try {
+      const { unmount } = show()
+      await go()
+      await ended(0, 'c2')
+      expect(notice()).toHaveTextContent('An earlier try did start after all')
+      expect(screen.queryByRole('link')).toBeNull()
+      unmount()
+
+      show()
+      await go()
+      await ended(1) // the notice's own class, c1
+      const link = screen.getByRole('link', { name: 'Open the class' })
+      // Not prevented, the click would load another document.
+      expect(fireEvent.click(link)).toBe(false)
+      expect(window.location.pathname).toBe('/en/classes/c1')
+      expect(screen.queryByRole('link')).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('is said in the words of what was started', async () => {
     options = { ended: 'songs.approval.stopped' }
     show()
