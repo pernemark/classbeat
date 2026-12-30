@@ -11,6 +11,9 @@ const words = (text: string) => text.split(/\s+/).filter((w) => w !== '').length
 
 const LIMITS: readonly [CatalogueKey, number][] = [
   ['landing.signUp', 3],
+  ['landing.box.join', 3],
+  ['landing.box.forget', 3],
+  ['landing.box.waiting', 12],
   ['home.design.button', 3],
   ['home.seeAll', 3],
   ['home.recent', 4],
@@ -50,6 +53,15 @@ describe('Home and Landing copy', () => {
     for (const [lang, catalogue] of catalogues()) {
       expect(words(text(catalogue, 'landing.title')), lang).toBeLessThanOrEqual(8)
       expect(text(catalogue, 'landing.lead'), lang).not.toContain(text(catalogue, 'landing.title'))
+    }
+  })
+
+  it('says by the button that a new account needs an invite, and how long the words wait (#1663)', () => {
+    const invite: Record<string, RegExp> = { en: /invite/i, sv: /inbjudan/i, da: /invitation/i }
+    for (const [lang, catalogue] of catalogues()) {
+      expect(text(catalogue, 'landing.box.join'), lang).toMatch(invite[lang] ?? /^$/)
+      expect(text(catalogue, 'landing.box.note'), lang).toMatch(invite[lang] ?? /^$/)
+      expect(text(catalogue, 'landing.box.note'), lang).toContain('24')
     }
   })
 

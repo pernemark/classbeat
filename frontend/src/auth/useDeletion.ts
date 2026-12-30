@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import type { Listener } from '../api/deadline'
 import { errorMessage } from '../api/messages'
 import { useWrite } from '../hooks/useWrite'
+import { forgetWords } from '../lib/waitingWords'
 import { useRouter } from '../router/Router'
 import { useSession } from './SessionContext'
 import { useSessionLook, type Look } from './useSessionLook'
@@ -43,6 +44,11 @@ export function useDeletionFlow() {
     if (over && user !== null) forget() // signed in since
   }, [over, user, forget])
 
+  // In doubt, and signed out as found by any other read: the account may be gone, so its browser's words go too.
+  useEffect(() => {
+    if (waited && user === null) forgetWords()
+  }, [waited, user])
+
   const remove = useCallback(
     (task: (listener: Listener) => Promise<void>) => {
       const mine = current.current
@@ -50,6 +56,7 @@ export function useDeletionFlow() {
       let left = false
       const gone = () => {
         left = true
+        forgetWords()
         say('gone')
       }
       find.current = () => {
@@ -57,6 +64,7 @@ export function useDeletionFlow() {
         void look((seen) => {
           if (seen.user === null) {
             left = true
+            forgetWords()
             return 'gone'
           }
           return seen.user.id === mine ? 'here' : null
@@ -64,6 +72,7 @@ export function useDeletionFlow() {
       }
       void send((listener) => task(listener).catch(lost), {
         done: () => {
+          forgetWords() // the front page's words belong to the browser: gone with the account (#1663)
           if (current.current === null) {
             say('done')
             return

@@ -8,6 +8,7 @@ import { useT } from '../i18n/I18n'
 import { bestLocale, isLocale } from '../i18n/locales'
 import { AuthScreen } from '../components/auth/AuthScreen'
 import { SignInUnknown } from '../components/auth/SignInUnknown'
+import { returnToWords } from '../lib/waitingWords'
 import { safeReturnTo, useQuery, useRouter } from '../router/Router'
 
 export function SignInPage() {
@@ -16,7 +17,7 @@ export function SignInPage() {
   const { session } = useSession()
   const query = useQuery()
   const outcome = query.get('oauth')
-  const returnTo = safeReturnTo(query.get('return_to'))
+  const returnTo = returnToWords(safeReturnTo(query.get('return_to')))
 
   useEffect(() => {
     // A provider sign-in without a verified address: the address page finishes it.

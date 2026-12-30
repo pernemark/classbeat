@@ -11,7 +11,7 @@ export const legalEn = {
   'cookies.more': 'More in the {privacy}.',
   'legal.inline.privacy': 'privacy notice',
   'legal.inline.terms': 'terms of use',
-  'legal.updated': 'Last updated 7 November 2026.',
+  'legal.updated': 'Last updated 25 December 2026.',
   'legal.contactEmail': 'support@classbeat.eu',
   'legal.controller.title': 'Who is responsible',
   'legal.controller.note':
@@ -96,6 +96,8 @@ export const legalEn = {
     'The security check runs in a frame from challenges.cloudflare.com and may use cookies or local storage there for the check only; classbeat sets none for it.',
   'privacy.cookies.p5':
     'When you open the link of an example class (Create a class like this), we keep the short name of that example (classbeat.example) in your browser for up to 24 hours. That way the request can still be filled in after you sign in, join or connect MOWL. It is removed as soon as the class screen has used it.',
+  'privacy.cookies.p6':
+    'When you write a class on the front page and then open sign-in or sign-up, or change the language there, or turn out to be signed in already, we keep your words (classbeat.words) in your browser, so that they are in the box when you start your class. We also do that when the page has to load again because a part of it did not arrive. They can be used for 24 hours. After that they are never used, and are removed the next time this site is opened in that browser; until then they stay there. They are not sent to us before you start a class yourself. They are removed when the class screen has used them, when you sign out, when you delete your account and when you delete them on the front page. After a change of language, or such a reload, they go back into the box, or give way to what you have already written in the new page, and are no longer kept. If the new page does not open within a minute, they wait like other kept words: for 24 hours, and the front page says so and lets you delete them, and they take the place of words you had kept earlier. Otherwise those stay as they were. A mark without your words (classbeat.words-language) shows in that tab that the change is under way. On a shared computer, delete them before you leave.',
 
   'privacy.retention.title': 'How long we keep it',
   'privacy.retention.li1':

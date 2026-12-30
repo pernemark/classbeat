@@ -27,7 +27,7 @@ const LONG = { timeout: 60_000 }
 
 const da: Words = {
   code: 'da',
-  landingSignUp: 'Deltag i betaen',
+  landingSignUp: 'Start med invitation',
   signIn: 'Log ind',
   createAccount: 'Opret konto',
   inviteCode: 'Invitationskode',

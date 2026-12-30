@@ -10,8 +10,10 @@ import {
 } from 'react'
 import { getSession, type SessionState } from '../api/auth'
 import { isPageTaken, pageBelongsTo } from '../api/pageOwner'
+import { frontBoxWords } from '../lib/frontBox'
 import { failureOf, type ReadFailure } from '../lib/readState'
 import { clearSubmittedInputs } from '../lib/submittedInput'
+import { keepForSignedIn } from '../lib/waitingWords'
 import { setPhoneSignIn } from './phoneSignIn'
 
 type Status = 'loading' | 'ready' | 'error'
@@ -38,6 +40,12 @@ function signedOut(): void {
   setPhoneSignIn(false)
 }
 
+/** Before the page changes over: the front page gives way to Home, and what was written in its box waits (#1663). */
+function arrived(session: SessionState): void {
+  if (session.authenticated) keepForSignedIn(frontBoxWords())
+  else signedOut()
+}
+
 const SessionContext = createContext<SessionValue | null>(null)
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -52,7 +60,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const started = useRef(0)
 
   const show = useCallback((next: SessionState) => {
-    if (!next.authenticated) signedOut()
+    arrived(next)
     pageBelongsTo(next.user?.id ?? null)
     setSession(next)
     setStatus('ready')

@@ -11,6 +11,7 @@ import { InviteRequestForm } from '../components/auth/InviteRequestForm'
 import { ReadFailed } from '../components/ReadFailed'
 import { useRead } from '../hooks/useRead'
 import { useWrite } from '../hooks/useWrite'
+import { returnToWords } from '../lib/waitingWords'
 import { Link, safeReturnTo, useQuery } from '../router/Router'
 
 export function SignUpPage() {
@@ -59,7 +60,7 @@ export function SignUpPage() {
       mode="signup"
       inviteRequestTo={invitesOnly ? '/signup?request=invite' : null}
       inviteUnread={unread}
-      returnTo={safeReturnTo(query.get('return_to'))}
+      returnTo={returnToWords(safeReturnTo(query.get('return_to')))}
       notice={outcome ? oauthOutcomeMessage(outcome) : null}
       form={write}
       unknown={write.unknown ? <UnknownNotice>{[t('unknown.signUp')]}</UnknownNotice> : null}

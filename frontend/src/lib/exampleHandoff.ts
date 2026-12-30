@@ -1,4 +1,5 @@
 import { EXAMPLE_SLUGS, type ExampleSlug } from '../publicSite/examples'
+import { DAY_MS, dropKept, keepForADay, keptToday } from './dayStore'
 
 // The hand-off from an example page to the designer (PP6, ADR 0030). The link carries a SLUG from
 // the fixed list of examples, never prompt text: the words come from the catalogue in the page's own
@@ -8,7 +9,7 @@ import { EXAMPLE_SLUGS, type ExampleSlug } from '../publicSite/examples'
 // connecting MOWL on the account page. It is removed as soon as the start screen uses it.
 
 const KEY = 'classbeat.example'
-export const EXAMPLE_TTL_MS = 24 * 60 * 60 * 1000
+export const EXAMPLE_TTL_MS = DAY_MS
 
 /** The slug if it names an example, else null: the only check between a URL and the prompt. */
 export function validExample(value: string | null): ExampleSlug | null {
@@ -22,32 +23,15 @@ export function returnToWithExample(path: string, search: string): string {
 }
 
 export function rememberExample(slug: ExampleSlug, now = Date.now()): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify({ slug, at: now }))
-  } catch {
-    // Without storage only the link itself carries the example.
-  }
+  keepForADay(KEY, { slug }, now) // without storage only the link itself carries the example
 }
 
 export function forgetExample(): void {
-  try {
-    window.localStorage.removeItem(KEY)
-  } catch {
-    // Nothing to remove.
-  }
+  dropKept(KEY)
 }
 
 /** The kept slug, or null when there is none, it is older than 24 hours or it is not an example (it only reads: the caller removes an expired entry with `forgetExample`). */
 export function recallExample(now = Date.now()): ExampleSlug | null {
-  try {
-    const raw = window.localStorage.getItem(KEY)
-    if (raw === null) return null
-    const kept = JSON.parse(raw) as { slug?: unknown; at?: unknown } | null
-    const slug = typeof kept?.slug === 'string' ? validExample(kept.slug) : null
-    const at = typeof kept?.at === 'number' ? kept.at : Number.NaN
-    if (slug !== null && now - at >= 0 && now - at < EXAMPLE_TTL_MS) return slug
-    return null
-  } catch {
-    return null
-  }
+  const slug = keptToday(KEY, now)?.slug
+  return typeof slug === 'string' ? validExample(slug) : null
 }

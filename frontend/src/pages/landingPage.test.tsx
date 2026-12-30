@@ -1,17 +1,17 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { EXAMPLE_PROFILE, EXAMPLE_SONGS } from '../components/landing/exampleClass'
+import { EXAMPLE_SONGS } from '../components/landing/exampleClass'
 import { setWidth } from '../test/layout'
 import { fakeApi } from '../test/fakeApi'
 import { renderAt } from '../test/render'
 
 describe('Landing', () => {
-  it('has the headline, one call to action and the sign-in link only in the header', async () => {
+  it('has the headline, the box, one call to action and the sign-in link only in the header', async () => {
     setWidth(390)
     fakeApi({})
     renderAt('/')
     expect(await screen.findByRole('heading', { level: 1, name: 'Your class, timed to the music.' })).toBeInTheDocument()
-    const cta = screen.getByRole('link', { name: 'Join the beta' })
+    const cta = screen.getByRole('link', { name: 'Join by invite' })
     expect(cta).toHaveAttribute('href', '/en/signup')
     // The page body has the one action; Sign in and Sign up are the header's.
     const body = screen.getByRole('main')
@@ -19,10 +19,10 @@ describe('Landing', () => {
     expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(1)
   })
 
-  it('shows an example class on the stage with its numbered song list', async () => {
+  it('shows an example ride until there are words, and an example class with its numbered song list', async () => {
     fakeApi({})
     renderAt('/')
-    expect(await screen.findByRole('img', { name: /Class profile, 30 min, 20 intervals/ })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: /^Example class shape: a warm-up/ })).toBeInTheDocument()
     const songs = within(screen.getByRole('list', { name: 'Songs of the example class' })).getAllByRole('listitem')
     expect(songs).toHaveLength(EXAMPLE_SONGS.length)
     expect(songs[0]).toHaveTextContent('Sample Song One')
@@ -55,7 +55,6 @@ describe('Landing', () => {
       expect(song.title).toMatch(/^Sample Song /)
       expect(song.artist).toMatch(/^Example Artist /)
     }
-    expect(EXAMPLE_PROFILE.reduce((sum, [, sec]) => sum + sec, 0)).toBe(1800)
   })
 })
 

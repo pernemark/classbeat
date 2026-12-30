@@ -81,16 +81,18 @@ for (const code of CODES) {
 
       // None of the hero's text or its button is under the bar: boxes apart, and the topmost element
       // at each one's centre is the element itself.
-      for (const selector of ['.hero h1', '.hero__lead', '.hero a']) {
+      for (const selector of ['.hero h1', '.hero__lead', '.hero textarea', '.hero a']) {
         const part = await box(page, selector)
         expect(overlap(part, bar), `${selector} is clear of the notice`).toBe(false)
         expect(part.y + part.height, `${selector} ends above the notice`).toBeLessThanOrEqual(bar.y)
         expect(await topmostAtCentre(page, selector), `${selector} is topmost at its centre`).toBe(true)
       }
 
-      // The first screen of #1270 still holds above the bar: the button, and the hero, end in view.
-      const hero = await box(page, '.hero')
-      expect(hero.y + hero.height).toBeLessThanOrEqual(bar.y)
+      // The first screen of #1663 still holds above the bar: where a phone is tall enough, the whole ride too.
+      if (height > 800) {
+        const hero = await box(page, '.hero')
+        expect(hero.y + hero.height).toBeLessThanOrEqual(bar.y)
+      }
 
       // The button works with the notice still open, and the notice is neither dismissed nor moved by it.
       await link.click()

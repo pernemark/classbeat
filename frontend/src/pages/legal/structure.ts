@@ -14,7 +14,7 @@ export const PRIVACY: readonly LegalSection[] = [
   { id: 'basis', parts: ['p1', 'li1', 'li2', 'li3'] },
   { id: 'model', parts: ['p1', 'p2'] },
   { id: 'processors', parts: ['p1', 'li1', 'li2', 'li3', 'li4', 'li5', 'li6', 'li7', 'p2'] },
-  { id: 'cookies', parts: ['p1', 'li1', 'li2', 'li3', 'li4', 'li5', 'p2', 'p3', 'p4', 'p5'] },
+  { id: 'cookies', parts: ['p1', 'li1', 'li2', 'li3', 'li4', 'li5', 'p2', 'p3', 'p4', 'p5', 'p6'] },
   { id: 'retention', parts: ['li1', 'li2', 'li3', 'li4', 'li5', 'li6', 'li7', 'p1', 'p2'] },
   { id: 'rights', parts: ['p1', 'p2', 'p3'] },
   { id: 'changes', parts: ['p1'] },

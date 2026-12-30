@@ -11,7 +11,7 @@ test.setTimeout(240_000)
 
 const w: Words = {
   code: 'sv',
-  landingSignUp: 'Prova betan',
+  landingSignUp: 'Börja med inbjudan',
   signIn: 'Logga in',
   createAccount: 'Skapa konto',
   inviteCode: 'Inbjudningskod',

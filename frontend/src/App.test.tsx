@@ -20,7 +20,7 @@ describe('App shell', () => {
     renderAt('/')
 
     const landing = await screen.findByRole('region', { name: /timed to the music/i })
-    expect(within(landing).getByText('Private beta')).toBeInTheDocument()
+    expect(within(landing).getByLabelText('Describe your class')).toBeInTheDocument()
     expect(screen.queryByText(/^API:/)).not.toBeInTheDocument()
   })
 
