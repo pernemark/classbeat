@@ -115,7 +115,11 @@ for (const composer of [true, false]) {
           const places = document.querySelectorAll('form button, form select, [data-testid="over-plan"], [data-testid="start-ride"] svg, [data-testid="music-ask"], [data-testid="words-said"]')
           const outside = [...places].flatMap((at) => {
             const { left, right, width: wide } = at.getBoundingClientRect()
-            const cut = at.matches('button') && at.scrollWidth > at.clientWidth + 1
+            // what is written in a button, not the touch area around it
+            const inside = document.createRange()
+            inside.selectNodeContents(at)
+            const words = inside.getBoundingClientRect()
+            const cut = at.matches('button') && (words.left < left - 0.5 || words.right > right + 0.5)
             return wide > 1 && (left < -0.5 || right > width + 0.5 || cut) ? [`${at.tagName} ${at.textContent.slice(0, 40)}`] : []
           })
           return { over, outside }

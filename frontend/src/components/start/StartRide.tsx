@@ -6,6 +6,7 @@ import { rideShape } from '../../lib/rideShape'
 import { isFaintZone, zoneFill } from '../classes/zoneClasses'
 import { RideDrawing } from '../ride/RideDrawing'
 import { readLabel } from './readLabels'
+import { TOUCH } from './touch'
 import { useMorph } from './useMorph'
 import type { Sketched } from './useSketch'
 import type { WordsEdit } from './useWordsEdit'
@@ -72,7 +73,7 @@ export function StartRide({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
                 onClick={() => {
                   edit.correct('length', maxMinutes)
                 }}
-                className="inline-flex min-h-9 cursor-pointer items-center edge-control rounded-md bg-bg px-3 font-semibold text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className={`${TOUCH} inline-flex min-h-9 cursor-pointer items-center edge-control rounded-md bg-bg px-3 font-semibold text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus`}
               >
                 {t('start.ride.shorten', { minutes: over })}
               </button>

@@ -5,10 +5,11 @@ import type { Field, Listed } from '../../lib/rideListed'
 import { choices, readLabel } from './readLabels'
 import type { Sketched } from './useSketch'
 import type { WordsEdit } from './useWordsEdit'
+import { TOUCH, TOUCH_WIDE } from './touch'
 import { WARNING } from './warning'
 
 const CHIP =
-  'inline-flex min-h-9 cursor-pointer items-center edge-control rounded-md px-3 text-[0.9375rem] text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus'
+  `${TOUCH} inline-flex min-h-9 cursor-pointer items-center edge-control rounded-md px-3 text-[0.9375rem] text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus`
 const READ = `${CHIP} bg-raised font-semibold`
 const CHOSEN = `${CHIP} bg-transparent font-medium`
 
@@ -75,7 +76,7 @@ export function ReadWords({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
           role="group"
           data-screen-only=""
           aria-label={t('start.read.to', { value: readLabel(t, item) })}
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-x-1.5 gap-y-2"
           onKeyDown={(e) => {
             if (e.key === 'Escape') close()
           }}
@@ -95,12 +96,12 @@ export function ReadWords({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
               {choice.label}
             </button>
           ))}
-          <button type="button" aria-label={t('common.cancel')} className={`${CHOSEN} min-w-9 justify-center`} onClick={close}>
+          <button type="button" aria-label={t('common.cancel')} className={`${CHOSEN} ${TOUCH_WIDE} min-w-9 justify-center`} onClick={close}>
             <X aria-hidden="true" size={14} />
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
           {sketch.read.length > 0 ? (
             <ul className="contents list-none" aria-label={t('start.read.label')}>
               <li aria-hidden="true" className="text-[0.875rem] text-muted">
