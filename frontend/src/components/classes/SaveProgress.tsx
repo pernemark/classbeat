@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { stageLabel, retryLabel } from '../../api/jobMessages'
-import { cancelJob, isTerminal, type Job } from '../../api/jobs'
+import { isTerminal, type Job } from '../../api/jobs'
 import { needsAccount, saveFailureText, savedText, updatedText, type WriteKind } from '../../api/saveMessages'
 import { useT } from '../../i18n/I18n'
 import { useJobProgress } from '../../hooks/useJobProgress'
+import { useStopJob } from '../../hooks/useStopJob'
 import { Link } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StopButton } from '../jobs/StopButton'
 import { BeatBars } from '../ui/beat-bars'
 import { Button } from '../ui/button'
 import { Cheer } from '../ui/cheer'
@@ -26,7 +28,7 @@ export function WriteRun({
 }) {
   const t = useT()
   const { job, progress, problem, setJob } = useJobProgress(jobId)
-  const action = useAction()
+  const stop = useStopJob({ job, progress, onJob: setJob })
   const over = job !== null && isTerminal(job.state)
   const finished = useRef(false)
   useEffect(() => {
@@ -63,18 +65,7 @@ export function WriteRun({
           {stageLabel(progress.stage ?? job.stage)}…
         </p>
       )}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      <Button
-        variant="secondary"
-        disabled={action.busy || stopping || over}
-        onClick={() => {
-          void action.run(async () => {
-            setJob(await cancelJob(jobId))
-          })
-        }}
-      >
-        {t('class.save.stop')}
-      </Button>
+      <StopButton stop={stop}>{t('class.save.stop')}</StopButton>
     </div>
   )
 }
@@ -98,7 +89,7 @@ export function Outcome({
         </Cheer>
       )
     }
-    if (done.verified === 'checking') return <Notice>{t('class.save.checking')}</Notice>
+    if (done.verified === 'checking') return <p className="m-0 text-muted" role="status">{t('class.save.checking')}</p>
     return <Notice kind={done.verified ? 'success' : 'info'}>{updatedText(done.verified)}</Notice>
   }
   if (job.state === 'failed' && job.errorCategory === 'uncertain_write') {
@@ -128,11 +119,14 @@ export function Outcome({
 
 export function ConfirmButtons({
   label,
+  danger = false,
   busy,
   onConfirm,
   onCancel,
 }: {
   label: string
+  /** It writes over something that cannot be brought back. */
+  danger?: boolean
   busy: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -140,7 +134,7 @@ export function ConfirmButtons({
   const t = useT()
   return (
     <div className="flex flex-wrap gap-2">
-      <Button disabled={busy} onClick={onConfirm}>
+      <Button variant={danger ? 'danger' : 'primary'} disabled={busy} onClick={onConfirm}>
         {label}
       </Button>
       <Button variant="secondary" disabled={busy} onClick={onCancel}>

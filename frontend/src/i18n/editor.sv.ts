@@ -176,6 +176,9 @@ export const editorSv: Catalogue = {
   'editor.prov.missing': 'inte registrerat',
 
   'editor.outcome.failed': 'Ändringen gick inte att göra. Inget ändrades. Försök igen om en stund.',
+  'editor.unknown.not': 'Vi fick inget svar. När vi tittade nyss fanns din ändring inte i passet. Du kan göra den igen.',
+  'editor.unknown.moved': 'Vi fick inget svar, men passet har ändrats sedan dess. Se efter om din ändring finns med innan du gör den igen.',
+  'editor.unknown.unread': 'Vi fick inget svar, och vi kunde inte titta heller, så din ändring kan ha gjorts. Det du har skrivit finns kvar. Kontrollera din internetanslutning och tryck sedan på {check}.',
   'editor.stale.reloaded': 'Passet ändrades någon annanstans, till exempel i en annan flik. Det har laddats om.',
   'editor.stale.kept': 'Din senaste ändring gjordes inte. Den passar fortfarande, så du kan göra den nu.',
   'editor.stale.moved': 'Din senaste ändring gjordes inte, och blocket den gällde har ändrats. Gör om den om du fortfarande vill ha den.',
@@ -203,6 +206,7 @@ export const editorSv: Catalogue = {
   'editor.reason.split_out_of_range': 'Blocket är för kort för att delas där.',
   'editor.reason.duration_out_of_range': 'Den passlängden ligger utanför gränserna.',
   'editor.reason.block_too_long': 'Ett block kan inte vara så långt.',
+  'editor.reason.block_too_short': 'Ett block här är för kort för att ge så mycket tid.',
   'editor.reason.overlay_too_large': 'Du har nått det högsta antal ändringar ett pass kan spara. Rensa några först.',
   'editor.reason.cut_out_of_range': 'Klippet ligger utanför låten.',
   'editor.reason.cut_on_inexact_track': 'Den här låten kan inte klippas på ett exakt ställe.',

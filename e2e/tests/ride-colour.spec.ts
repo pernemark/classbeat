@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CLASS_ID, cannedClass, interval } from './class-page-bar-helpers'
+import { editableClass } from './class-parts-helpers'
 import { openEditor } from './editor-canned'
 
 // #1658: a short part keeps its zone colour on the smallest phone. jsdom has no layout, so only a
@@ -46,12 +47,14 @@ for (const theme of ['dark', 'light']) {
       }, theme)
     })
 
-    test('a 1 min sprint shows at least 3 px of red at 320 px, also when it is chosen', async ({ page }) => {
+    test("a 1 min sprint shows at least 3 px of red at 320 px: on the class page, and in the editor's read-only chart also when it is chosen", async ({ page }) => {
       await cannedClass(page, { segments: SPRINTS })
-      await page.goto(`/en/classes/${CLASS_ID}`)
       const peak = page.locator('svg.profile-plot path.ride-bar[data-zone="6"]').nth(4)
-      await peak.scrollIntoViewIfNeeded()
+      // A class page's chart moves the ride's place and chooses no part (#1660). The chart that still
+      // chooses one is the editor's read-only picture, which a class with an open job gets.
       for (const chosen of [false, true]) {
+        await page.goto(`/en/classes/${CLASS_ID}${chosen ? '/edit' : ''}`)
+        await peak.scrollIntoViewIfNeeded()
         if (chosen) {
           await peak.click()
           await expect(page.getByTestId('profile-chosen')).toBeVisible()
@@ -64,6 +67,37 @@ for (const theme of ['dark', 'light']) {
           const red = pixels.filter(([r, g, b]) => r > 190 && g < 150 && b < 150).length
           expect(red, `red px in a peak ${box.width.toFixed(1)} px wide, chosen: ${String(chosen)}`).toBeGreaterThanOrEqual(3)
         }
+        if (!chosen) {
+          // The place's line may cover so short a part (ADR 0043 section 2): the light says its zone.
+          await page.getByRole('slider').focus()
+          for (let i = 0; i < 8; i += 1) await page.keyboard.press('ArrowRight')
+          await expect(page.getByTestId('ride-light')).toHaveAttribute('data-zone', '6')
+          await expect(page.getByTestId('ride-light')).toContainText('Zone 6')
+        }
+      }
+    })
+
+    test('the dotted ride from before a change leaves a short part its red', async ({ page }) => {
+      // One long part before the sprints of the same name: 30 s more of it moves each of them by half its length.
+      await editableClass(page, {
+        segments: [
+          { name: 'Set', kind: 'main', intervals: [interval(900, 3), ...SPRINTS[0]!.intervals] },
+          { name: 'Steady', kind: 'cooldown', intervals: [interval(1500, 2)] },
+        ],
+      })
+      await page.goto(`/en/classes/${CLASS_ID}`)
+      await page.getByRole('button', { name: 'Set: 30 seconds longer' }).click()
+      await expect(page.getByTestId('ride-ghost').first()).toBeAttached()
+      const peak = page.locator('svg.profile-plot path.ride-bar[data-zone="6"]').nth(4)
+      await peak.evaluate((bar) => {
+        bar.scrollIntoView({ block: 'center', behavior: 'instant' })
+      })
+      const box = (await peak.boundingBox())!
+      for (const share of [0.2, 0.9]) {
+        const pixels = await row(page, { x: box.x - 2, y: box.y + box.height * share, width: box.width + 4 })
+        await expect(page.getByTestId('ride-ghost').first()).toBeAttached() // still there when it was read
+        const red = pixels.filter(([r, g, b]) => r > 190 && g < 150 && b < 150).length
+        expect(red, `red px in a peak ${box.width.toFixed(1)} px wide`).toBeGreaterThanOrEqual(3)
       }
     })
 

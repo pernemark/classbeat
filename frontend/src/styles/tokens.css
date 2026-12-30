@@ -33,6 +33,8 @@
   --cb-zone-5: #f0483c;
   --cb-zone-6: #f0483c;
   --cb-zone-7: #f0483c;
+  /* Text on a zone colour: always ink (ADR 0043 section 2). */
+  --cb-on-zone: #141414;
 
   /* Sign-in providers (ADR 0028 section 4): each provider's own button look and logo colours, the
      same in both themes (Google's dark button, Microsoft's dark button). */

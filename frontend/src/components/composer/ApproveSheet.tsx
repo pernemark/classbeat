@@ -8,6 +8,7 @@ import { NotAskedOfVersion } from '../classes/NotAskedBefore'
 import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
+import { UnsentWish } from './StepAction'
 import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 
 /**
@@ -23,6 +24,7 @@ export function ApproveSheet({
   notAsked,
   version,
   error,
+  unsent = false,
   opener,
 }: {
   sheet: ApproveSheetFlow
@@ -33,6 +35,8 @@ export function ApproveSheet({
   /** The class's current version, whose reading those items come from. */
   version: RevisionState
   error: string | null
+  /** A wish stands in the message box: the approval would leave it out. */
+  unsent?: boolean
   /** The button that opened the sheet: focus goes back to it. */
   opener: RefObject<HTMLButtonElement | null>
 }) {
@@ -71,6 +75,7 @@ export function ApproveSheet({
         ) : (
           <NotAskedOfVersion version={version} items={notAsked} before="approve" />
         )}
+        {unsent && !changed ? <UnsentWish /> : null}
         {changed ? null : <StepWaitNotice live step={step} ways={ways} />}
         {error !== null ? <Notice kind="error">{error}</Notice> : null}
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">

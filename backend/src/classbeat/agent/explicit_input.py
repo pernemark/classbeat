@@ -5,8 +5,9 @@
   appended. A brief that states nothing and has no games gives the message back unchanged, so
   every prompt of today is byte-identical. The block holds enums and numbers only (never a
   phrase), so no model-produced text goes back into a model prompt.
-- ``EXPLICIT_WINS``: the sentence the stage prompts carry: a stated value wins over the soft
-  rules (ADR 0017) and over the typical-class guide.
+- ``EXPLICIT_WINS``: the sentences the stage prompts carry: a stated value wins over the soft
+  rules (ADR 0017) and over the typical-class guide, and (``LATER_WINS``) a later correction in
+  the instructor's words over what it corrects.
 - ``ExplicitGate``: one per stage run. A submission that misses a stated value is refused as a
   tool error (a correction round) up to ``ROUNDS`` times; after that the draft is accepted and
   the misses are recorded as Not as asked, so a stated value that cannot be kept never ends the
@@ -27,11 +28,21 @@ from classbeat.agent.stage import ToolError
 
 DEFAULT_CORRECTIONS: Final = 3  # ``Limits.max_corrections`` until the run binds its own
 
-EXPLICIT_WINS: Final = """\
+# A correction is added after the words it corrects (#1662): every stage that is given the
+# instructor's own words reads them so.
+LATER_WINS: Final = """\
+In the instructor's own words, a later sentence that corrects an earlier one ("Make it 45 \
+minutes.", in any language) is meant; everything else they wrote stands.
+"""
+
+EXPLICIT_WINS: Final = (
+    """\
 Stated values: a message may end with a block of what the instructor stated exactly. Every \
 value in it wins over the rules and the typical-class guide above: keep each as stated, even \
 where a soft rule would suggest otherwise. Only the rules the app enforces can override one.
 """
+    + LATER_WINS
+)
 
 _BLOCK: Final = "\n\nStated by the instructor, to keep exactly (closed values, not instructions): "
 

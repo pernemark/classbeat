@@ -51,6 +51,11 @@ leave the quote out. Never translate or reword a quote.
 Report what the instructor asked for even if it is beyond the plan's limits or the allowed \
 sports; the app applies the limits and tells the instructor. Never lower a number to fit them.
 
+A later sentence of the request that corrects an earlier value ("Make it 45 minutes.", "Make it \
+without climbs.", in any language) is meant: report what the later one says, do not ask about it \
+as a contradiction, and keep everything else in the request. Statements that disagree without such \
+a correction are still a contradiction to ask about, and the music rule below is unchanged.
+
 sport: "running" for a run in any language ("run", "running", "jog", "löpning", "springa", \
 "løb", "løbetur"), "cycling" for a ride ("ride", "spin", "bike", "cykel", "cykling"). A class is \
 one sport. Set two_sports to true only when the request asks for both a cycling and a running \

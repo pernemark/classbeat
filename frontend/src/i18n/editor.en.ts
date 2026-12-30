@@ -184,6 +184,9 @@ export const editorEn = {
 
   // After an edit.
   'editor.outcome.failed': 'The edit could not be made. Nothing changed. Try again in a moment.',
+  'editor.unknown.not': 'We got no answer. When we looked just now, your change was not in the class. You can make it again.',
+  'editor.unknown.moved': 'We got no answer, but the class has changed since. See whether your change is in it before you make it again.',
+  'editor.unknown.unread': 'We got no answer, and we could not look either, so your change may have been made. What you have typed is still here. Check your internet connection, then press {check}.',
   'editor.stale.reloaded': 'This class changed somewhere else, for example in another tab. It has been reloaded.',
   'editor.stale.kept': 'Your last edit was not made. It still fits, so you can make it now.',
   'editor.stale.moved': 'Your last edit was not made, and the block it was for has changed. Make it again if you still want it.',
@@ -211,6 +214,7 @@ export const editorEn = {
   'editor.reason.split_out_of_range': 'The block is too short to split there.',
   'editor.reason.duration_out_of_range': 'That class length is out of range.',
   'editor.reason.block_too_long': 'A block cannot be that long.',
+  'editor.reason.block_too_short': 'A block here is too short to give that much time.',
   'editor.reason.overlay_too_large': 'You have reached the most edits a class can keep. Clear some first.',
   'editor.reason.cut_out_of_range': 'That cut is outside the song.',
   'editor.reason.cut_on_inexact_track': 'This song cannot be cut at an exact place.',

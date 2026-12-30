@@ -74,7 +74,7 @@ export function SpotifyAudition({ classId }: { classId: string }) {
       {overlap === undefined || overlapAt === null ? null : (
         <LanePicker incomingTitle={title(overlap.incoming)} outgoingTitle={title(overlap.outgoing)} onPick={(pick) => playAt(overlapAt, pick)} onCancel={() => setOverlapAt(null)} />
       )}
-      <CorrectionPanel alignment={alignment} initialPiece={view.state.piece ?? null} saving={preview.saving} failure={preview.correctionFailure} onCorrect={preview.correct} />
+      <CorrectionPanel alignment={alignment} initialPiece={view.state.piece ?? null} write={preview.correction} failure={preview.correctionFailure} onCorrect={preview.correct} />
     </section>
   )
 }

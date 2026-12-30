@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useT } from '../../i18n/I18n'
 import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { UpgradeLink } from '../plans/UpgradeLink'
 import { Button } from '../ui/button'
 import { ConfirmButtons, Outcome, WriteRun } from './SaveProgress'
@@ -22,6 +23,7 @@ export function SaveActions({ flow }: { flow: SaveFlow }) {
       role="group"
       aria-label={t('ws.saveBar')}
       // On a phone the same buttons are a bar at the foot of the screen, so Save is in reach on both tabs.
+      data-bottom-bar=""
       className="flex flex-wrap items-center gap-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[calc(6rem+var(--cb-notice-h))] max-lg:z-30 max-lg:justify-center max-lg:border-t max-lg:border-line max-lg:bg-surface max-lg:p-3 lg:order-last"
     >
       <Button
@@ -84,7 +86,8 @@ export function SaveNotices({
   return (
     <>
       {flow.hasSaved && flow.detached ? <p className="muted m-0">{t('class.save.detachedOther')}</p> : null}
-      {flow.current === null ? <p className="muted m-0">{t('class.save.noVersion')}</p> : null}
+      {/* While the first version is being made the job's own panel says so (#1665): no lines here. */}
+      {flow.current === null && !flow.busy ? <p className="muted m-0">{t('class.save.noVersion')}</p> : null}
       {flow.decision ? <Notice kind="info">{flow.decision}</Notice> : null}
       {flow.finished ? (
         <Outcome
@@ -95,7 +98,8 @@ export function SaveNotices({
           }}
         />
       ) : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      {/* Once a run or its end shows, that says what became of the press. */}
+      {flow.run === null && flow.finished === null ? <StartNotice start={action} classId={summary.id} /> : null}
       {action.upgrade ? <UpgradeLink /> : null}
       {flow.lost ? <Notice>{t('class.save.lost')}</Notice> : null}
       {flow.run ? (
@@ -107,8 +111,9 @@ export function SaveNotices({
           onFinished={flow.onRunFinished}
         />
       ) : null}
-      {flow.busy && !flow.writing && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
-      {mode !== null ? (
+      {flow.busy && !flow.writing && flow.current !== null && said !== 'running' ? <p className="muted m-0">{t('class.waitRunning')}</p> : null}
+      {/* A job that shows after a press with no answer is most likely its own: nothing to confirm meanwhile. */}
+      {mode !== null && !(action.unknown && flow.run !== null) ? (
         <div className="notice" data-kind="warning" role="group" aria-label={t('class.confirm')} tabIndex={-1} ref={confirmRef}>
           <NoticeIcon kind="warning" />
           {before}
@@ -154,6 +159,7 @@ export function SaveNotices({
                 {t('class.save.overwriteText', { number: String(number ?? '?') })}
               </p>
               <ConfirmButtons
+                danger
                 label={t('class.save.replace')}
                 busy={action.busy}
                 onConfirm={() => {

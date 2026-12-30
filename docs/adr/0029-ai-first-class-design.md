@@ -533,3 +533,34 @@ resistance; "tough" was about one section).
 - The reading card shows the ride in the instructor's words; nothing says "0 climbs".
 - A design model that ignores the shape costs correction rounds before its result is kept with a Not as
   asked item.
+
+## Amendment of 2026-12-25: a later correction wins (#1662)
+
+Status: Accepted (Architect, 2026-12-25).
+Implementation: #1700.
+
+### Context
+
+The start page corrects what it read by changing the instructor's words (ADR 0043 section 5). Where it cannot
+change the words that said a value, it adds a sentence after them ("Make it 45 minutes.", "Gör det till 45
+minuter.", "Gør det til 45 minutter.") and leaves the rest as typed. The request then says two things, and no
+prompt said which one is meant. The page reads the text in the order it is written: such a sentence voids only
+what stands above it for its own field, and what stands below it counts as in any other text.
+
+### Decision
+
+A later sentence of the request that corrects an earlier value is meant, in any language. It is not a
+contradiction to ask about, and everything else in the request stands. Disagreements with no such correction
+are still asked about, and music is still never guessed. The interpreter is told this (`agent/interpret.py`),
+and so is every stage that is given the instructor's own words (`LATER_WINS` in `agent/explicit_input.py`: the
+design, revise, soundless, running and studio stages through `EXPLICIT_WINS`, and the two song stages).
+
+### Consequences
+
+- The suite is version 38, with `interpret_correction`, `interpret_correction_swedish`,
+  `interpret_correction_danish`, `interpret_correction_sport` and `interpret_contradiction` (two lengths with no
+  correction, still asked about). Recorded routes are stale until the owner's next live run (ADR 0012 section
+  5): most jobs are served with a warning, but the composer's sketch needs a route that covers it, so meanwhile
+  new requests take the older route and a sketch cannot be changed (ADR 0038, amendment of 2026-11-24).
+- The effect on a real model has not been measured. The reading is confirmed before a design either way
+  (roadmap Amendment 37).

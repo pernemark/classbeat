@@ -23,7 +23,7 @@ describe('the forced colours and print sheets', () => {
   it('prints without the site around the class', () => {
     const sheet = read('styles/print.css')
     expect(sheet).toContain('@media print')
-    for (const rule of ['header:has(+ #main-content)', '#main-content footer', '[data-tab-bar]', '[data-action-bar]', '.class-bar', '.cookie-notice']) {
+    for (const rule of ['header:has(+ #main-content)', '#main-content footer', '[data-tab-bar]', '[data-action-bar]', '.class-bar', '.cookie-notice', '[data-screen-only]']) {
       expect(sheet).toContain(rule)
     }
     expect(sheet).toContain('display: none !important')

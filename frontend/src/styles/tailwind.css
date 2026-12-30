@@ -58,6 +58,7 @@
   --color-zone-5: var(--cb-zone-5);
   --color-zone-6: var(--cb-zone-6);
   --color-zone-7: var(--cb-zone-7);
+  --color-on-zone: var(--cb-on-zone);
   --color-google-bg: var(--cb-google-bg);
   --color-google-line: var(--cb-google-line);
   --color-google-text: var(--cb-google-text);
@@ -118,14 +119,18 @@
   }
 }
 
-/* Reduced motion turns every animation and transition off (ADR 0013 section 2). */
+/*
+ * Reduced motion turns every animation and transition off (ADR 0013 section 2). No transition at all,
+ * not a very short one: that still holds the old value until the next frame, so what reads the layout
+ * right after a change (useClearOfBar) measures the page as it was.
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

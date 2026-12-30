@@ -6,14 +6,19 @@
 
 import { DOUBT_SIGNS } from './rideDoubt'
 import { BUILD, kindOf, known } from './rideKnown'
+import type { Field } from './rideListed'
+import type { Unnamed } from './rideRetract'
+import type { Said } from './rideSaid'
 import { spanAt } from './rideSpan'
-import { COLON, DOUBT, numberAt } from './rideTokens'
+import { COLON, DOUBT, numberAt, type Place } from './rideTokens'
 import * as w from './rideWords'
 
 export type Topic = w.PartKind | 'finish' | 'music'
 
 export interface Clause {
   words: string[]
+  /** Where each word stands in the instructor's text. */
+  at: Place[]
   /** No known sign of doubt. */
   sound: boolean
   /** Sound, and every word is known. */
@@ -22,15 +27,29 @@ export interface Clause {
   refused: Set<number>
   /** Where a part word follows "and" after a refusal: neither refused nor asked for. */
   unsure: Set<number>
+  /** The correction this clause is (`rideSaid`), and where it stands with its full stop. */
+  sentence: Sentence | null
+  /** The fields it takes back of what stands before it ("skip them", `rideRetract`). */
+  voids: ReadonlySet<Field>
+  /** Another number with no name: "actually 2" (`rideRetract`). */
+  unnamed: Unnamed | null
 }
 
+export type Sentence = Said & { at: Place }
+
 /** "each one harder than the last", "harder and harder": the understood ways to say it builds. */
-function markBuild(words: string[]): string[] {
+function markBuild(words: string[], places: Place[]): { out: string[]; at: Place[] } {
   const out: string[] = []
+  const at: Place[] = []
+  /** One word of the result, for the words from `from` to `to`. */
+  const put = (token: string, from: number, to = from) => {
+    out.push(token)
+    at.push([places[from]![0], places[to]![1]])
+  }
   for (let i = 0; i < words.length; i += 1) {
     const token = words[i] ?? ''
     if (w.HARDER.has(token) && w.AND.has(words[i + 1] ?? '') && words[i + 2] === token) {
-      out.push(BUILD)
+      put(BUILD, i, i + 2)
       i += 2
       continue
     }
@@ -43,15 +62,15 @@ function markBuild(words: string[]): string[] {
           const length = than.split(' ').length
           if (words.slice(end + 1, end + 1 + length).join(' ') === than) end = Math.max(end, i + gap + 1 + length)
         }
-        if (kindOf(between) !== null) out.push(between)
-        out.push(BUILD)
+        if (kindOf(between) !== null) put(between, i + 1)
+        put(BUILD, i, end)
         i = end
         continue
       }
     }
-    out.push(token)
+    put(token, i)
   }
-  return out
+  return { out, at }
 }
 
 /** The refusal that starts at the negator `i`: the places it covers, or null when it is not plain. */
@@ -92,14 +111,26 @@ function doubtful(words: string[], i: number, refused: Set<number>): boolean {
   if (upTo && (numberAt(words, i + 2) !== null || spanAt(words, i + 2) !== null)) return true
   // "my class is in 45 minutes", "in an hour"; "in 30 seconds" is no time of day
   if (token === 'in' && (spanAt(words, i + 1)?.minutes ?? 0) >= 1) return true
+  // "half the 6 sprints", "hälften av de 6 spurterna"; not "half the class easy"
+  if (w.SHARES.has(token) && w.SHARE_OF.has(after) && [2, 3, 4].some((n) => numberAt(words, i + n) !== null)) return true
   // "no climbs or sprints": the "or" of a refusal
   if (w.OR.has(token) && refused.has(i - 1)) return false
   return token === DOUBT || token.endsWith("n't") || DOUBT_SIGNS.has(token)
 }
 
-export function judge(clause: string[]): Clause {
-  const words = markBuild(clause)
-  const out: Clause = { words, sound: true, plain: true, refused: new Set(), unsure: new Set() }
+export function judge(clause: string[], places: Place[]): Clause {
+  const { out: words, at } = markBuild(clause, places)
+  const out: Clause = {
+    words,
+    at,
+    sound: true,
+    plain: true,
+    refused: new Set(),
+    unsure: new Set(),
+    sentence: null,
+    voids: new Set(),
+    unnamed: null,
+  }
   words.forEach((token, i) => {
     if (w.NEGATORS.has(token)) {
       const found = refusal(words, i)

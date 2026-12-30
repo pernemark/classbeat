@@ -2,6 +2,7 @@
 
 import asyncio
 import uuid
+from typing import Any
 
 import pytest
 
@@ -28,10 +29,12 @@ from jobcore import (
 pytestmark = pytest.mark.usefixtures("jenv")
 
 
-async def user_cancel(env: JobsEnv, owner: uuid.UUID, job_id: uuid.UUID) -> str | None:
+async def user_cancel(
+    env: JobsEnv, owner: uuid.UUID, job_id: uuid.UUID, *, only_while_working: bool = False
+) -> str | None:
     ctx = make_context(owner)
     async with user_session(env.factory, ctx) as db:
-        return await cancel(db, ctx, job_id)
+        return await cancel(db, ctx, job_id, only_while_working=only_while_working)
 
 
 async def user_approve(
@@ -64,6 +67,44 @@ async def test_queued_and_waiting_jobs_cancel_at_once_and_idempotently(jenv: Job
         assert await user_cancel(jenv, o, j) == "cancelled"
         assert jenv.kinds(j).count("cancelled") == 1  # no second event
     assert await user_cancel(jenv, owner, waiting) is None  # another user's job: not found
+
+
+async def test_a_stop_of_the_work_leaves_a_waiting_list_as_it_is(jenv: JobsEnv) -> None:
+    """#1665: ``only_while_working`` changes nothing of a job that waits, and is a cancel before."""
+    owner, waiting, revision = await waiting_job(jenv)
+    before, events = jenv.row(waiting), jenv.kinds(waiting)
+    answer = await user_cancel(jenv, owner, waiting, only_while_working=True)
+    assert answer == "waiting_for_approval"
+    assert jenv.row(waiting) == before
+    assert jenv.kinds(waiting) == events
+    # Approved, the job works again, and a stop is a cancel again.
+    accepted = await user_approve(jenv, owner, waiting, revision, content_hash(SONG_LIST))
+    assert accepted.accepted
+    assert await user_cancel(jenv, owner, waiting, only_while_working=True) == "cancelled"
+    owner2, queued = jenv.job()
+    assert await user_cancel(jenv, owner2, queued, only_while_working=True) == "cancelled"
+
+
+async def test_a_stop_on_its_way_when_the_list_is_stored_does_not_cancel_it(jenv: JobsEnv) -> None:
+    """The stop is sent while the list is being stored, so it waits for the job's row lock and
+    decides on what it then finds: a list that waits."""
+    owner, job_id = jenv.job()
+    stops: list[asyncio.Task[str | None]] = []
+
+    async def store(*args: Any) -> Any:
+        stops.append(asyncio.create_task(user_cancel(jenv, owner, job_id, only_while_working=True)))
+        await asyncio.sleep(0.3)
+        assert not stops[0].done()  # held by the row lock
+        return await store_list(*args)
+
+    async def run(job_run: JobRun) -> AwaitApproval:
+        return AwaitApproval(store)
+
+    await run_next(jenv, registry_for(run))
+    assert await stops[0] == "waiting_for_approval"
+    row = jenv.row(job_id)
+    assert (row.state, row.cancel_requested_at) == ("waiting_for_approval", None)
+    assert "cancel_requested" not in jenv.kinds(job_id)
 
 
 async def test_a_running_job_stops_at_its_next_checkpoint_without_another_call(

@@ -44,6 +44,7 @@ from classbeat.connections.tables import connections
 from classbeat.context import UserContext
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
+from classbeat.db.owner_lock import lock_owner
 
 PROVIDER = "player"
 Factory = async_sessionmaker[AsyncSession]
@@ -125,6 +126,7 @@ async def store_player_link(
 
 async def remove_player_link(factory: Factory, ctx: UserContext, link: PlayerLink) -> bool:
     async with user_session(factory, ctx) as db:
+        await lock_owner(db, ctx)  # it forgets rows of classes (ADR 0005 section 2, #1718)
         mine = (_C.id == link.id, _C.owner_id == ctx.user_id, _C.provider == PROVIDER)
         locked = (await db.execute(select(_C.generation).where(*mine).with_for_update())).first()
         if locked is None or int(locked.generation) != link.generation:

@@ -10,6 +10,7 @@ import { useStudioTimeline } from '../studio/useStudioTimeline'
 import { ChangeMusic } from './ChangeMusic'
 import { PlannedSongs } from './PlannedSongs'
 import { DesignInPlace } from './DesignInPlace'
+import { RideShown } from '../ride/rideShown'
 import { UpgradeLink } from '../plans/UpgradeLink'
 import { HandoffStatus } from './HandoffStatus'
 import { HistoryPanel } from './HistoryPanel'
@@ -20,13 +21,17 @@ import { useArriving } from '../../hooks/useArriving'
 import { ClassReads } from './ClassReads'
 import { readingOf, requestOf } from '../../lib/requestReading'
 import { notAskedOf } from '../../lib/notAsked'
-import { Workspace, type WorkspaceTab } from './Workspace'
-import { CHANGE_SONGS_ID, ChangeSongs } from '../songs/ChangeSongs'
-import { useGoToPanel } from '../../hooks/useGoToPanel'
+import { Workspace } from './Workspace'
+import { ChangeSongs } from '../songs/ChangeSongs'
+import { useClassPanels } from '../../hooks/useClassPanels'
+import { usePartEdits } from '../../hooks/ride/usePartEdits'
+import { ClassParts } from './ClassParts'
+import type { ReadFailure } from '../../lib/readState'
 import { useUseRevision } from '../../hooks/useUseRevision'
 import { useApprovedSongs } from '../../hooks/useApprovedSongs'
 import { useHandoff } from '../../hooks/useHandoff'
-import { NotCurrent, PlaylistLine } from './ClassNotes'
+import { PlaylistLine } from './ClassNotes'
+import { VersionNotices } from './VersionNotices'
 import { JobNotice } from './JobNotice'
 import { ClassHeader } from './ClassHeader'
 import { UncertainWrite } from './UncertainWrite'
@@ -37,11 +42,11 @@ import { BeatOnePanel } from './BeatOnePanel'
 import { RevisionView } from './RevisionView'
 import { SwedebeatSection } from '../swedebeat/SwedebeatSection'
 import { Notice } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { Link } from '../../router/Router'
 import { useT } from '../../i18n/I18n'
 import { versionLine as versionLineOf } from './versionLine'
-import { ReadFailed } from '../ReadFailed'
 
 // The undecided player sends load only for a user who has the player (`player.offered`).
 const UncertainPlayer = lazy(() =>
@@ -51,11 +56,14 @@ const UncertainPlayer = lazy(() =>
 export function ClassBody({
   classId,
   data,
+  read,
   reload,
   onDeleted,
 }: {
   classId: string
   data: ClassData
+  /** The newest read of the class: with a `failure`, `data` is from before it. */
+  read: { failure: ReadFailure | null; reading: boolean }
   reload: () => void
   onDeleted: (deleted: Deleted) => void
 }) {
@@ -65,9 +73,11 @@ export function ClassBody({
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
   // A chosen version that is gone after a reload falls back to the current one.
-  const viewingId =
-    chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
-  const shown = useRevision(classId, viewingId)
+  const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
+  const version = useRevision(classId, viewingId)
+  const current = viewingId === summary.currentRevisionId
+  const edits = usePartEdits({ summary, version, current, read, beforeApproval: false, saving: save.mode !== null || save.action.busy, reload })
+  const shown = edits.showing(version)
   const busy = summary.openJob !== null
   const [deleting, setDeleting] = useState(false)
   // Whether the class's history says Change it works (true until it says otherwise).
@@ -84,17 +94,14 @@ export function ClassBody({
   const legacySongs = kind === 'other'
   const songs = useApprovedSongs(classId, summary, legacySongs)
   // A soundless class has no songs to change (#530).
-  const canChangeSongs =
-    legacySongs &&
-    !summary.soundless && summary.songs.state === 'approved' && summary.songs.revisionId !== null
+  const canChangeSongs = legacySongs && !summary.soundless && summary.songs.state === 'approved' && summary.songs.revisionId !== null
   const handoff = useHandoff(summary, reload)
   const { design, planning, early } = classDesign(summary)
-  const [tab, setTab] = useState<WorkspaceTab>(summary.currentRevisionId === null && design === null ? 'chat' : 'class')
+  const { tab, setTab, goTo, toSongs, asked, ask } = useClassPanels(summary.currentRevisionId === null && design === null ? 'chat' : 'class')
   const [designed, setDesigned] = useState(false)
   // The first design finished in front of the instructor: its chart takes the placeholder's place, once.
   const arriving = useArriving(summary)
-  const goTo = useGoToPanel(tab, setTab)
-  const { use, error: useError, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
+  const { use, error: useError, doubt, upgrade: useUpgrade, busy: using } = useUseRevision(classId, reload, () => {
     setChosen(null)
   })
 
@@ -104,8 +111,8 @@ export function ClassBody({
   const items = readingOf(shown.status === 'ready' ? shown.revision : null, handoff.items)
   const job = summary.openJob
   return (
-    <div className={`mx-auto flex w-full flex-col gap-5 ${early === null ? 'max-w-6xl' : 'max-w-[88rem]'}`}>
-      <p className="m-0">
+    <div className={`mx-auto flex w-full flex-col gap-2 lg:gap-5 ${early === null ? 'max-w-6xl' : 'max-w-[88rem]'}`}>
+      <p className="m-0 max-lg:-mt-3">
         <Link to="/classes">{t('class.list.title')}</Link>
       </p>
       <ClassHeader
@@ -199,9 +206,8 @@ export function ClassBody({
                 requestJobId={request?.jobId ?? null}
                 onReload={reload}
                 onView={setChosen}
-                onChangeSongs={() => {
-                  goTo(CHANGE_SONGS_ID)
-                }}
+                onChangeSongs={toSongs}
+                asked={asked}
               />
             </>
           }
@@ -211,40 +217,36 @@ export function ClassBody({
                 {designed && summary.currentRevisionId !== null ? t('ws.ready') : ''}
               </p>
               {design !== null ? (
-                <DesignInPlace
-                  key={design.id}
-                  jobId={design.id}
-                  onChanged={reload}
-                  onCompleted={() => {
-                    setDesigned(true)
-                    reload()
-                  }}
-                />
+                // The version's own chart is below: this card draws no second ride (#1665).
+                <RideShown.Provider value={shown.status === 'ready'}>
+                  <DesignInPlace
+                    key={design.id}
+                    jobId={design.id}
+                    onChanged={reload}
+                    onCompleted={() => {
+                      setDesigned(true)
+                      reload()
+                    }}
+                  />
+                </RideShown.Provider>
               ) : null}
               <HandoffStatus classId={classId} handoff={handoff} />
               {job !== null && design === null && job.kind !== 'revise_draft' && job.kind !== 'interpret_request' ? (
                 <JobNotice job={job} />
               ) : null}
-              {useError ? <Notice kind="error">{useError}</Notice> : null}
+              {useError ? doubt !== null ? <UnknownNotice checking={doubt === 'checking'}>{[useError]}</UnknownNotice> : <Notice kind="error">{useError}</Notice> : null}
               {useUpgrade ? <UpgradeLink /> : null}
-              {viewing !== undefined && !viewing.isCurrent ? (
-                <NotCurrent
-                  viewing={viewing.number}
-                  current={summary.currentRevisionNumber}
-                  busy={busy}
-                  working={using}
-                  onUse={() => {
-                    use(viewing)
-                  }}
-                  onBack={() => {
-                    setChosen(null)
-                  }}
-                />
-              ) : null}
-              {shown.status === 'loading' ? <p className="m-0">{t('class.page.loadingVersion')}</p> : null}
-              {shown.status === 'failed' ? (
-                <ReadFailed failure={shown.failure} reading={shown.reading} onRetry={shown.retry} message={t('class.page.versionFailed')} />
-              ) : null}
+              <VersionNotices
+                viewing={viewing}
+                current={summary.currentRevisionNumber}
+                busy={busy}
+                working={using}
+                onUse={use}
+                onBack={() => {
+                  setChosen(null)
+                }}
+                shown={shown}
+              />
               {shown.status === 'ready' ? (
                 <RevisionView
                   revision={shown.revision}
@@ -254,6 +256,10 @@ export function ClassBody({
                   classId={classId}
                   arrive={viewingId !== null && arriving.revisionId === viewingId}
                   onArrived={arriving.taken}
+                  ghost={edits.ghost}
+                  tools={
+                    <ClassParts summary={summary} segments={shown.revision.segments} edits={edits} behind={save.showUpdate} toSongs={canChangeSongs ? toSongs : null} onAsk={canChange || studio ? ask : null} />
+                  }
                 />
               ) : null}
               <StudioPanel summary={summary} view={studioView} studioList={studio} />
@@ -273,9 +279,7 @@ export function ClassBody({
                 summary={summary}
                 request={request?.body ?? null}
                 canChangeSongs={canChangeSongs}
-                onChangeSongs={() => {
-                  goTo(CHANGE_SONGS_ID)
-                }}
+                onChangeSongs={toSongs}
               />
               {legacySongs ? <ChangeSongs summary={summary} /> : null}
               <div id="versions" className="scroll-mt-4">

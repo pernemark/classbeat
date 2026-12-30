@@ -1,6 +1,7 @@
 import { Redo2, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { EditOp } from '../../api/classEdits'
+import { useTyped } from '../../hooks/editor/useTyped'
 import { useT } from '../../i18n/I18n'
 import { TextInput } from '../newclass/inputs'
 import { Button } from '../ui/button'
@@ -21,7 +22,7 @@ interface Props {
 
 /**
  * The class length with undo and redo beside it (icons on a phone), then the new length and "Clear all
- * edits". The second part is made afresh for each new length; the first stays, so the length rolls.
+ * edits". What is typed in the new length stays while an answer is awaited (`useTyped`).
  */
 export function EditorToolbar({ canUndo, canRedo, busy, length, onUndo, onRedo, ...rest }: Props) {
   const t = useT()
@@ -40,14 +41,15 @@ export function EditorToolbar({ canUndo, canRedo, busy, length, onUndo, onRedo, 
           </Button>
         </div>
       </div>
-      <LengthAndClear key={rest.totalSec} busy={busy} {...rest} />
+      <LengthAndClear busy={busy} {...rest} />
     </div>
   )
 }
 
 function LengthAndClear({ hasOverlay, totalSec, busy, onEdit }: Pick<Props, 'hasOverlay' | 'totalSec' | 'busy' | 'onEdit'>) {
   const t = useT()
-  const [minutes, setMinutes] = useState(String(Math.round(totalSec / 60)))
+  const length = useTyped(String(Math.round(totalSec / 60)))
+  const minutes = length.text
   const wanted = Math.round(Number(minutes) * 60)
   const valid = minutes !== '' && Number.isFinite(wanted) && wanted >= 60 && wanted <= 4 * 3600 && wanted !== totalSec
   const [confirming, setConfirming] = useState(false)
@@ -62,12 +64,12 @@ function LengthAndClear({ hasOverlay, totalSec, busy, onEdit }: Pick<Props, 'has
         step={1}
         value={minutes}
         onChange={(event) => {
-          setMinutes(event.target.value)
+          length.type(event.target.value)
         }}
         className="w-28"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={!valid || busy} onClick={() => { onEdit({ op: 'duration', total_sec: wanted }) }}>
+        <Button variant="secondary" disabled={!valid || busy} onClick={() => { length.sent(); onEdit({ op: 'duration', total_sec: wanted }) }}>
           {t('editor.duration.set')}
         </Button>
         {confirming ? null : (

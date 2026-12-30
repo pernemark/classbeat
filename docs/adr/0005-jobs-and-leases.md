@@ -3,6 +3,7 @@
 Status: Proposed
 
 > **Amended by [ADR 0043](0043-the-ride-is-the-page.md) (2026-12-24):** one more event kind, `song_timed`; what a payload may hold is unchanged.
+> **Amendment (2026-12-25, #1665):** a cancel may say `only_while_working` (§2, Cancel).
 
 ## Context
 
@@ -147,6 +148,52 @@ and its stage pipeline (ADR 0006 §3). M3a registers `design_draft`, input `{cla
 brief, music: {source: "mowl_spotify_playlist", spotify_playlist_id}, mowl_connection_id}`. Tests
 register a test-only kind whose fake stage ends with a song list, to exercise approval before M4.
 
+**Lock order (#1687).** The owner's advisory lock, then the user's row (`users`), then a job, then the
+class. A transaction takes only what it needs, in that order. Another row of the class (an operation, an
+output, a listening session, a pending message) may be locked before the class only under the advisory
+lock.
+
+- *The class delete* takes all of them. The advisory lock is its first statement, so no job of the class
+  can be inserted (every insert of one takes that lock) and it never meets another path that takes the
+  lock. The user's row (`FOR NO KEY UPDATE`, which no foreign key waits for) keeps it apart from the
+  account's row delete, whose cascade takes the classes before their jobs: every account delete locks
+  that row first of all rows, the operator's too, which may not take the advisory lock (guard 11). Then
+  it locks the class's jobs, its own and its clip renders (`preview_class_id`), before the class row,
+  because the cascade takes them.
+- *A user action that locks a row of the class and may then need the class, a second row of it or a new
+  job* takes the advisory lock before that row: job creation with its holds (a pending submit, a studio
+  song action), the approval, a clip request, Check again, and the actions on a studio output.
+- *The end of a connection* (#1718) takes the advisory lock before the connection row: a Disconnect of any
+  provider, a connect or reconnect, `keys wipe` and the revoke of the Spotify pool consent. They delete or
+  change rows of several classes in one transaction (operations, outputs, saved workouts, playlists,
+  hand-offs, the audition's sources and clips), and the class delete's cascade takes the same rows in the
+  schema's order: a SwedeBeat Disconnect (clips, then sources) and a MOWL Disconnect (outputs, then saved
+  workouts) deadlocked with it. The provider is asked before the transaction, never inside it. The connection
+  row may still be held by a Spotify token refresh during its request, so the advisory lock can be held
+  while waiting for that row, for the role's 5 s `lock_timeout` at most, as job creation already can.
+- *The audition's sources and clips:* a transaction that deletes both deletes all its sources before any
+  clip: the class's and the account's cascade, a SwedeBeat Disconnect and `keys wipe`, the hourly purge and
+  a render's size cap. The purge has three passes over both tables (idle, over the cap, file missing), so
+  each is its own transaction; it takes the advisory lock first in each. The render cannot (it holds its
+  job), so there only this order keeps it apart from the others.
+- *Without the advisory lock*, job then class: the worker's fence (§3), which already holds the job when
+  it writes the class or a row of it (the open job itself makes the class delete refuse, `class_busy`; a
+  clip render is not seen by that check, so there the job lock keeps the two in order), and the cancel
+  with the discard of ADR 0039. Never lock an existing job of a class while holding the class row without
+  holding that job already.
+- *Several jobs in one transaction:* the class delete locks them newest first, because the discard holds
+  the first design when its cascade takes the older reading. The account's `end_jobs` cancels oldest
+  first; the advisory lock keeps the two apart.
+
+Open, all in #1717: the account's row delete is not kept apart from the paths without the advisory lock,
+so it can still deadlock with a repeated cancel or with a clip render that is still running. The operator's
+row delete takes no advisory lock, so it is not kept apart from the end of a connection either. A worker
+that finds the Spotify pool playlist gone deletes several pool operations under its fence, without the
+advisory lock, and the delete of another class clears its jobs from such operations. A render's size cap
+can delete several sources, or several clips, of another class in another row order than a Disconnect, the
+purge or that class's delete does; and a cascade takes the two tables in the order their foreign keys were
+created, which a restored dump may change. All but the first were found by reading, not run.
+
 **Creating a job.** `POST /api/jobs` (signed in, CSRF) needs an `Idempotency-Key` header (16 to
 64 URL-safe characters, made by the browser per user action). In one transaction under
 `pg_advisory_xact_lock` on the owner: look up `(owner_id, idempotency_key)`; the same key with the
@@ -160,6 +207,13 @@ class if none was named, reserve credit (§5), insert the job and its `queued` e
 `revision_id` and hash after the job left the wait (`approved_at` set for that revision) returns
 200 with the current state, and cancelling a job that is cancelled or has a cancel requested
 returns 200; neither writes a second event.
+
+**Amendment (2026-12-25, #1665): stop the work, or throw the result away.** A cancel of a job that waits for approval
+throws its list away, and a Stop button is pressed to end work. The body of `POST /api/jobs/{id}/cancel` is optional and may be
+`{"only_while_working": true}`: under the same row lock as the cancel, a job that is `waiting_for_approval` is then refused with 409
+`not_working` and nothing changes, no event is written. So a stop that was on its way when the list became ready never costs the list, and a
+repeated one is harmless. Without the condition (older pages, "Ask for changes", which does throw the list away) a cancel is as before. An
+older web process ignores the body.
 
 **Approve** (`POST /api/jobs/{id}/approve`, body `{revision_id, content_hash}`): recent auth is
 not required (it is the user's own work); CSRF is. In one transaction, `SELECT … FOR UPDATE` on

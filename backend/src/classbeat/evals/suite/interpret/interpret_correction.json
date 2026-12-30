@@ -1,0 +1,22 @@
+{
+ "kind": "interpret",
+ "name": "interpret_correction",
+ "about": "A sentence added after the words corrects an earlier value: the later one is read, not asked about (#1662).",
+ "request": "A hard 90 minute ride with three climbs to rock music. Make it 45 minutes.",
+ "expect": {
+  "values": {
+   "length_min": 45,
+   "intensity": "hard",
+   "climbs": 3
+  },
+  "origins": {
+   "length_min": "explicit",
+   "climbs": "explicit"
+  },
+  "not_asks": [
+   "music",
+   "length",
+   "intensity"
+  ]
+ }
+}

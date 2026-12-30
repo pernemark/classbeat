@@ -160,6 +160,10 @@ sketch use the confirmed reading, which the hand-off may name (`interpret_job_id
     refusal or failure increments `attempt`.
   - **A refusal or failure** is stored on the class (the ADR 0029 §5 pattern) and shown with **Find songs
     again**. No credit is used.
+  - **What ended (2026-12-25, #1665).** `fill_songs.failure` is `cancelled` both for a search the user stopped and for a fill that a swap or
+    change replaced, whatever became of that. The class answer therefore also has `fill_songs.ended` = `{work, how}`: the `fill`, `swap` or
+    `change` that ended last, and `stopped`, `failed`, `expired` or `discarded` (its own waiting list was cancelled). The page words these
+    apart; `failure` is unchanged for older pages.
 - **Credit.** `consumes_credit` is false in this mode, because the sketch took the class credit. The job
   counts toward the cost cap and the per-user job limit. It is **exempt from the class's revise limit**, so a
   user who used the limit on the sketch is never left with a spent credit and no way to get songs (§9).
@@ -392,6 +396,10 @@ class credit.
   plan's class length (no "Length" card) and the other notes. The page's intro is the only text explaining
   the box. With MOWL and Spotify connected, Start is on the first screen at 390×844. The **Add music** panel opens in
   the page's flow and pushes what is below it down, so it never lies over Start; this holds wherever the menu is used.*
+- *Amended 2026-12-25 (#1662, Architect): at 1280×800 the first screen must hold the words, what was read and
+  chosen (the chips), Start and the whole ride drawn under the form; the rest of the page may scroll. This
+  replaces "No scrolling at 1280×800". **Surprise me** is offered only while the text box is empty, so that it
+  never hides or replaces the instructor's own words.*
 
 **10.2 The workspace** (the class page of a composer class, flag on):
 - **The chat, left:** the request with its tags, the reading with its questions and quick answers, the

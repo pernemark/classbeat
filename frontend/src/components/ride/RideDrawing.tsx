@@ -1,5 +1,5 @@
 import type { SVGProps } from 'react'
-import { EDGE_PX, SEAM_PX, casingPx } from '../../lib/rideInk'
+import { BEFORE_PX, EDGE_PX, SEAM_PX, casingPx } from '../../lib/rideInk'
 import { WIDER_PX, type RideShape } from '../../lib/rideShape'
 
 // An outline for some container widths only: shown from a width on, hidden again from a wider one.
@@ -74,6 +74,13 @@ export function RideDrawing({
       })}
       {shape.outlines.map((outline) => (
         <g key={outline.from} className={shown(outline.from, outline.to)}>
+          {outline.before === '' ? null : (
+            // The ride before the last change, dotted.
+            <g data-testid="ride-ghost">
+              <path {...stroke} d={outline.before} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={casingPx(BEFORE_PX)} />
+              <path {...stroke} d={outline.before} className="ride-before stroke-ride-ink pointer-events-none" strokeWidth={BEFORE_PX} strokeDasharray="3 4" />
+            </g>
+          )}
           {outline.seams === '' ? null : <path {...stroke} d={outline.seams} className="ride-seam stroke-ride-ground pointer-events-none" strokeWidth={SEAM_PX} />}
           {outline.edge === '' ? null : <path {...stroke} d={outline.edge} className="ride-edge stroke-ride-ink pointer-events-none" strokeWidth={EDGE_PX} />}
           <path {...stroke} d={outline.d} className="ride-casing stroke-ride-casing pointer-events-none" strokeWidth={casingPx(line)} />
