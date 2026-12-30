@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { adminWhoami, getMfaStatus } from '../../api/mfa'
 import { ApiError } from '../../api/client'
 import { TotpEnroll } from '../../components/account/TotpEnroll'
@@ -7,12 +7,14 @@ import { Card, Notice } from '../../components/forms'
 import { PageHeading } from '../../components/ui/page-heading'
 import { cn } from '../../lib/cn'
 import { Link, useRouter } from '../../router/Router'
+import { NewCodesProvider, useNewCodes } from './newCodes'
 import { StepUpProvider } from './StepUp'
 
 type Gate =
   | { state: 'loading' }
   | { state: 'ok'; email: string }
   | { state: 'forbidden' }
+  | { state: 'nobody' }
   | { state: 'mfa'; enrolled: boolean }
   | { state: 'unavailable' }
   | { state: 'error' }
@@ -69,10 +71,15 @@ function AdminNav() {
  * first. A non-admin gets the plain 403 page; an admin without TOTP in the last 12 hours gets the
  * code prompt (or enrolment, the first time) and nothing else. The navigation and the pages
  * render only after the server said yes, inside the step-up provider every write goes through.
+ * New codes outlive the page behind the code prompt, for the same admin only (`newCodes.tsx`).
  */
 export function AdminLayout({ children }: { children: ReactNode }) {
   const [gate, setGate] = useState<Gate>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const newCodes = useNewCodes()
+  const { drop } = newCodes
+  /** Whom the server let in last: new codes are theirs. */
+  const admin = useRef<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -87,13 +94,20 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           }
           return { state: 'forbidden' }
         }
+        if (error instanceof ApiError && error.status === 401) return { state: 'nobody' }
         if (error instanceof ApiError && error.status === 503) return { state: 'unavailable' }
         return { state: 'error' }
       }
     }
     load().then(
       (next) => {
-        if (!controller.signal.aborted) setGate(next)
+        if (controller.signal.aborted) return
+        if (next.state === 'forbidden' || next.state === 'nobody') drop()
+        if (next.state === 'ok') {
+          if (next.email !== admin.current) drop()
+          admin.current = next.email
+        }
+        setGate(next)
       },
       () => {
         if (!controller.signal.aborted) setGate({ state: 'error' })
@@ -102,7 +116,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     return () => {
       controller.abort()
     }
-  }, [attempt])
+  }, [attempt, drop])
 
   const recheck = useCallback(() => {
     setAttempt((n) => n + 1)
@@ -137,6 +151,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           {tryAgain}
         </Card>
       )
+    case 'nobody':
     case 'error':
       return (
         <Card title="Admin">
@@ -148,6 +163,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       return gate.enrolled ? (
         <Card title="Two-factor check">
           <p>Admins confirm a code from their authenticator app every 12 hours.</p>
+          {newCodes.codes.length > 0 ? <p>Your new codes are shown again after this check, if you stay on this page.</p> : null}
           <MfaPrompt onVerified={recheck} />
         </Card>
       ) : (
@@ -167,7 +183,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               intro={`Signed in as admin: ${gate.email}`}
             />
             <AdminNav />
-            {children}
+            <NewCodesProvider value={newCodes}>{children}</NewCodesProvider>
           </div>
         </StepUpProvider>
       )

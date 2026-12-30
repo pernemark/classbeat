@@ -8,8 +8,8 @@ export interface Shown {
 
 /**
  * A new code, shown once (ADR 0011 section 6): the create response is the only place it exists.
- * It stays here with a copy button until the admin closes it or leaves the page, and is never kept
- * anywhere else (no storage, no URL). `children` is a note placed above the code.
+ * It stays with a copy button until the admin closes it or leaves the page (`newCodes.tsx`), and is never
+ * kept anywhere else (no storage, no URL). `children` is a note placed above the code.
  */
 export function OneTimeCode({ shown, onDone, children }: { shown: Shown; onDone: () => void; children?: ReactNode }) {
   const [copied, setCopied] = useState<boolean | null>(null)
