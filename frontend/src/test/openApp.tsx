@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
 import { App } from '../App'
+import { SessionProvider } from '../auth/SessionContext'
 import { I18nProvider } from '../i18n/I18n'
 import { RouterProvider } from '../router/Router'
 import { SIGNED_IN, fakeApi, type Handler } from './fakeApi'
@@ -26,10 +27,10 @@ export function later() {
 }
 
 /** The first answer, then the second for every later call. (Not called `then`: a module that exports one never finishes loading.) */
-export function firstThen(first: Handler | object, later: Handler | object): Handler {
+export function firstThen(...answers: [first: Handler | object, ...later: (Handler | object)[]]): Handler {
   let calls = 0
   return (body, headers) => {
-    const answer = calls++ === 0 ? first : later
+    const answer = answers[Math.min(calls++, answers.length - 1)]!
     return typeof answer === 'function' ? (answer as Handler)(body, headers) : answer
   }
 }
@@ -40,10 +41,22 @@ export async function pass(ms: number) {
   })
 }
 
+/** The hashes being made: the engine makes one on a thread of its own, which no fake timer waits for. */
+const hashes = new Set<Promise<unknown>>()
+const digest = crypto.subtle.digest.bind(crypto.subtle)
+crypto.subtle.digest = (...args) => {
+  const made = digest(...args)
+  const over = () => hashes.delete(made)
+  hashes.add(made)
+  made.then(over, over)
+  return made
+}
+
 export async function settle() {
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 2 || hashes.size > 0; i++) {
     await act(async () => {
       await vi.dynamicImportSettled()
+      await Promise.allSettled(hashes)
     })
     await pass(10)
   }
@@ -59,11 +72,13 @@ export async function open(url: string, routes: Record<string, Handler | object>
 
 /** One component in the providers it needs. */
 export async function mount(node: ReactNode, routes: Record<string, Handler | object>) {
-  const api = fakeApi(routes)
+  const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, ...routes })
   render(
-    <I18nProvider initial="en">
-      <RouterProvider initialLocation={{ pathname: '/en', search: '' }}>{node}</RouterProvider>
-    </I18nProvider>,
+    <SessionProvider>
+      <I18nProvider initial="en">
+        <RouterProvider initialLocation={{ pathname: '/en', search: '' }}>{node}</RouterProvider>
+      </I18nProvider>
+    </SessionProvider>,
   )
   await settle()
   return api

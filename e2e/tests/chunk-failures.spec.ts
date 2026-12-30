@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { canned } from './start-canned'
+import { canned } from './start-page'
 
 // #1663: a chunk that does not load, on the built files. The page reloads once by itself; when that does not help
 // it says so. It is never blank, and what stands in the front page's box is never lost. The one chunk that is no

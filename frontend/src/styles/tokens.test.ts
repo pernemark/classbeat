@@ -178,6 +178,11 @@ describe('contrast', () => {
     expect([light['action-hover'], dark['action-hover']]).toEqual(['#3a3a38', '#d9d9d5'])
   })
 
+  it('paper has the light values, whatever the theme (print)', () => {
+    const paper = { ...dark, ...tokens(block(tokensCss, '  :root[data-theme]')) }
+    for (const key of Object.keys(light)) expect(paper[key], key).toBe(light[key])
+  })
+
   it('the system theme (light device) has the same values as light, for every token key', () => {
     const keys = [...new Set([...Object.keys(light), ...Object.keys(system)])]
     expect(keys.length).toBeGreaterThan(20)
@@ -218,7 +223,8 @@ describe('reduced motion', () => {
     expect(start).toBeGreaterThanOrEqual(0)
     const rule = tailwindCss.slice(start)
     expect(rule).toMatch(/animation-duration:\s*0\.01ms\s*!important/)
-    expect(rule).toMatch(/transition-duration:\s*0\.01ms\s*!important/)
+    // `none`, not a short duration: a new style is in the layout at once.
+    expect(rule).toMatch(/\stransition:\s*none\s*!important/)
   })
 
   it('the old teal and amber tokens are gone', () => {

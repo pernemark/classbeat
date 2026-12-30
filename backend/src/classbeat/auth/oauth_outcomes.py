@@ -26,11 +26,11 @@ from classbeat.auth.oauth_client import ProviderIdentity
 from classbeat.auth.oauth_providers import GOOGLE
 from classbeat.auth.oauth_store import Flow, add_identity, identity_owner
 from classbeat.auth.provider_account import Refused, create_provider_account
+from classbeat.auth.session_rotation import rotate_session
 from classbeat.auth.sessions import (
     IssuedSession,
     SessionGone,
     SessionInfo,
-    rotate_session,
     start_session,
 )
 from classbeat.auth.tables import invites, pending_signups

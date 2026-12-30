@@ -1,5 +1,7 @@
+import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import type { Clip } from '../api/previewClips'
 import { STOP_EVENTS } from './listenTimer'
+import { StallGuard } from './stallGuard'
 
 // The two `<audio>` elements of the rendered-clip transport (ADR 0042 section 6.4): one plays, the
 // other holds the next window. No Web Audio and no Media Source Extensions: only the elements.
@@ -34,13 +36,22 @@ export class ClipSlots {
   active: Slot = 0
   private readonly wired: { slot: Slot; type: string; handler: () => void }[] = []
   private readonly els: readonly [ClipAudio, ClipAudio]
+  private readonly guard = new StallGuard(ANSWER_TIMEOUT_MS)
+  private readonly onStuck: () => void
 
-  /** `onMedia` hears the events of both elements; the caller ignores those of the one that is not active. */
+  /**
+   * `onMedia` hears the events of both elements; the caller ignores those of the one that is not active. It
+   * also hears `stuck`, which is ours: the active one was told to play and brings nothing (`StallGuard`).
+   */
   constructor(els: readonly [ClipAudio, ClipAudio], onMedia: (slot: Slot, type: string) => void) {
     this.els = els
+    this.onStuck = () => {
+      onMedia(this.active, 'stuck')
+    }
     for (const slot of [0, 1] as const) {
       for (const type of EVENTS) {
         const handler = () => {
+          if (slot === this.active) this.guard.hear(type, els[slot], this.onStuck)
           onMedia(slot, type)
         }
         els[slot].addEventListener(type, handler)
@@ -55,6 +66,13 @@ export class ClipSlots {
 
   el(win: Win): ClipAudio {
     return this.els[win.slot]
+  }
+
+  /** Plays the active element, for as long as it gets on. */
+  play(): Promise<void> {
+    const started = this.activeEl.play()
+    this.guard.arm(this.activeEl, this.onStuck)
+    return started
   }
 
   /** The clip is loaded in the element that is not playing. */
@@ -78,11 +96,13 @@ export class ClipSlots {
   }
 
   releaseAll(): void {
+    this.guard.clear()
     this.release(0)
     this.release(1)
   }
 
   dispose(): void {
+    this.guard.clear()
     for (const { slot, type, handler } of this.wired) this.els[slot].removeEventListener(type, handler)
   }
 }

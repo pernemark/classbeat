@@ -32,7 +32,7 @@ export function firstLoadScripts(indexHtml: string): string[] {
 const SERVER_RENDERER = /renderToString|renderToStaticMarkup|renderToPipeableStream|renderToReadableStream|react-dom\/server/
 
 // A word of the reader's own lists (lib/sportWords.ts) that no catalogue and no page holds.
-const READER = /l(?:ö|\\xf6|\\u00f6)pband/i
+const READER = /intervall(?:ö|\\xf6|\\u00f6)pning/i
 
 /** The shipped scripts (paths inside dist) that contain the server renderer. */
 export function serverRendererIn(distDir: string): string[] {

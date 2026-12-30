@@ -59,6 +59,8 @@ illustration beside the controls.
   timeline, editor): 3 px covers too much of a low drawing. One rule holds for every line on a part's sides (the chosen part's edge, the ink
   with its casing, the seam between neighbours of one zone): after them at least half of the part's width, and no less than 3 px, shows its
   colour. What does not fit is left out in that order; the cap on the part's top always stays. It is decided for each container width.
+  *2026-12-25 (#1660), an accepted exception:* the 3 px line of the ride's place (§4) may cover a very short part on a 320 px screen while the
+  place is on it, since it marks where the viewer is, moves away, and the light above the ride says the part's colour, zone, name and times.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
 - **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
@@ -134,6 +136,16 @@ and that is the longest wait. So a mark lands when a chosen song has been **time
   an older page ignores it.
 - The page shows a mark on the ride and "5 of 11". Titles appear with the stored list. With no such event the page behaves as today.
 
+**Note, 2026-12-25 (the page, #1665): slots under the ride, not marks on it.** A mark on the ride's outline says that a song plays at that
+minute, which the page does not know: an event carries only the song's number in the list. The page shows a row of `of` equal slots under
+the ride and as wide as it; a song that is ready fills its slot. When the stage ends the empty slots fade away, so none looks failed.
+Motion (ADR 0013's amendments hold): a note falls a short way from the ride into its slot, at most 300 ms, one at a time when several
+arrive together; a kept song is full from the start; under `prefers-reduced-motion` nothing moves. A page never shows two rides: where the
+class's ride is already drawn, the job's card adds only the slots. On the composer's page a search is drawn at the class's own ride: its place,
+light, Rehearse and the controls of its parts go on, and the place stays when the list arrives. The light keeps the line of the song free
+meanwhile, so that the ride does not move. On a short phone (320 x 568 to 375 x 667) the slots and
+the status can be below the first screen, so the count is seen in that line of the light instead of in the status, which still reads it out.
+
 ## Alternatives
 
 - **Polish the violet look.** Rejected: the order of the page is the larger problem, and the accent competes with the effort colours.
@@ -173,6 +185,25 @@ Section 2 named colours, type and theme. These were settled when it was built.
   card's delete is a quiet icon in its top right corner.
 - **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
   mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.
+- **The sweep (the same day).** Signed out on a phone the header is one row and the language picker is at the foot of the page, with a
+  globe. The Landing's example keeps its songs and not a second drawing; the hero's ride has a text alternative. Below 360 px the
+  account tabs are two columns. In forced colours the chosen, current and filled things take the system's highlight. Paper gets the
+  light colours and no site chrome.
+
+## Notes of 2026-12-25 (the controls under the ride, #1661)
+
+- **The message with Undo** stands under the controls, in the page, and stays until the next press. When the bar at
+  the bottom of a phone covers it, the page moves just enough to show it, and the focus stays on the pressed button. A toast would lie over the controls
+  on a phone and go away by itself.
+- **Length** keeps the class's length: the time moves between the part and the next one, so later parts stay on their music. The prototype
+  made the class longer instead (ADR 0042, notes of #1661).
+- **The ride before a change** is part of `rideShape`: its dotted top is always drawn, and a side of it inside a part of the new ride only
+  where that part keeps its colour with every line on it counted (section 2's rule).
+- **A wish** is one sentence for each part, replaced where it stands by the next press. Once the instructor changes it by hand it is
+  theirs, and the next press adds a new sentence after it. While a wish is unsent, the next step and the approval sheet say that it would
+  be left out.
+- **Another song** is offered where the page has a swap: the song at the place on a waiting list, or the way to Change songs.
+- **No controls** on a running class, a class with no music and a draft the server does not edit: one sentence says why.
 
 ## Notes of 2026-12-25 (the front page's box, #1663)
 
@@ -209,7 +240,7 @@ Section 6 said what the visitor's words may do. These were settled when it was b
 - **Loading.** The box, its state, the button and the drawing are in the first script. The reader with its word lists is a chunk of its own,
   asked for after the first paint, or at the first focus or key when that comes first; the start page uses the same chunk. Until it is there
   the box works and the example stands; when it arrives it reads what is in the box, and nothing is mounted anew. If it fails nothing is said,
-  it is tried once more at the next key, and the words are kept on the press all the same. First load is 230 kB gzip, and the budget is now 237.5 kB
+  it is tried once more at the next key, and the words are kept on the press all the same. First load is 236 kB gzip (230 without this page), and the budget is now 237.5 kB
   (ADR 0013 section 11 allowed 250). The build fails when the reader is in the first load or in two chunks.
 - **Chunks that do not load.** The page reloads once by itself, as before; only the reader's own failure is no reason to (`ownChunk`, told by
   the error itself). When a reload does not help, or is not allowed, `ChunkBoundary` says "This could not be loaded" with "Try again" in the

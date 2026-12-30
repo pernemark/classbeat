@@ -13,6 +13,8 @@ const FILL = [
   'fill-zone-7',
 ] as const
 
+const BG = ['bg-zone-1', 'bg-zone-2', 'bg-zone-3', 'bg-zone-4', 'bg-zone-5', 'bg-zone-6', 'bg-zone-7'] as const
+
 /** The zones under 3:1 against the light theme's ground (styles/rideContrast.test.ts). */
 export const isFaintZone = (zone: number) => zone <= 4
 
@@ -21,3 +23,4 @@ function pick(list: readonly string[], zone: number): string {
 }
 
 export const zoneFill = (zone: number) => pick(FILL, zone)
+export const zoneBg = (zone: number) => pick(BG, zone)

@@ -1,5 +1,5 @@
 import { isAbort, reasonOf, type Clip } from '../api/previewClips'
-import { Changes, ClipSlots, type ClipAudio, type Slot, type Win } from './clipSlots'
+import { Changes, ClipSlots, type Slot, type Win } from './clipSlots'
 import type { ClipService } from './clipService'
 import { ListenSession } from './listenSession'
 import type { RenderedClipOptions } from './renderedClipOptions'
@@ -186,7 +186,7 @@ export class RenderedClipTransport implements PreviewTransport {
       const offset = (classMs - here.clip.startMs) / 1000
       if (here === this.cur) {
         this.slots.el(here).currentTime = offset
-        this.run(this.slots.el(here))
+        this.run()
       } else this.switchTo(here, offset)
       this.loading = null
       this.notify()
@@ -222,12 +222,12 @@ export class RenderedClipTransport implements PreviewTransport {
     this.loading = null
     this.problem = null
     this.slots.el(win).currentTime = offsetSec
-    this.run(this.slots.el(win))
+    this.run()
     this.notify()
   }
 
-  private run(el: ClipAudio): void {
-    el.play().catch((error: unknown) => {
+  private run(el = this.slots.activeEl): void {
+    this.slots.play().catch((error: unknown) => {
       if (isAbort(error) || el !== this.slots.activeEl || this.listen.current === null) return
       this.stall('blocked')
     })
@@ -271,9 +271,9 @@ export class RenderedClipTransport implements PreviewTransport {
     } else if (type === 'timeupdate') {
       const idle = this.next === null && this.nextFailure === null && !this.pastEnd
       if (idle && wantsPreload(this.cur.clip, this.positionMs(), this.mixEndMs)) this.startPreload()
-    } else if (type === 'error') {
-      // The element could not load or decode the clip: say so and leave a retry that asks for a fresh clip here.
-      this.stall('failed', this.positionMs())
+    } else if (type === 'error' || type === 'stuck') {
+      // The element could not load or decode the clip, or it brings nothing: a retry asks for a fresh clip here.
+      this.stall(type === 'stuck' ? 'network' : 'failed', this.positionMs())
     } else {
       this.listen.timer.stop()
       if (type === 'ended') this.advance()

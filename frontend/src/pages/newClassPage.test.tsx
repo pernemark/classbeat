@@ -118,7 +118,7 @@ describe('the new-class form', () => {
     expect(form.querySelector('[style]')).toBeNull()
   })
 
-  it('keeps one idempotency key for the same form and a new one when it changes', async () => {
+  it('keeps one idempotency key until the class is known to have started, also when the form changes', async () => {
     let answers = 0
     const api = fakeApi({
       ...READY,
@@ -145,8 +145,8 @@ describe('the new-class form', () => {
       expect(api.to('POST', '/api/jobs')).toHaveLength(3)
     })
     const keys = api.to('POST', '/api/jobs').map((c) => c.headers.get('Idempotency-Key'))
-    expect(keys[0]).toBe(keys[1])
-    expect(keys[2]).not.toBe(keys[0])
+    // A 502 does not say whether the first one started: another key could start a second class (#1652).
+    expect(new Set(keys).size).toBe(1)
   })
 
   it('checks the fields before sending anything', async () => {

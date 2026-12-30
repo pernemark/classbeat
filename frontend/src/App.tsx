@@ -5,6 +5,7 @@ import { SessionProvider, useSession } from './auth/SessionContext'
 import { Banner } from './components/Banner'
 import { ChunkBoundary } from './components/ChunkBoundary'
 import { CookieNotice } from './components/CookieNotice'
+import { OtherAccountNote } from './components/OtherAccountNote'
 import { Card } from './components/forms'
 import { RequireAuth } from './components/RequireAuth'
 import { AppShell } from './components/shell/AppShell'
@@ -207,6 +208,7 @@ export function App({ initialLocation }: { initialLocation?: Location }) {
           </AppShell>
           <CookieNotice />
           <Toaster />
+          <OtherAccountNote />
         </GuardProvider>
       </RouterProvider>
     </SessionProvider>

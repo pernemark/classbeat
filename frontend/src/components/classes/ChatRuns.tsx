@@ -9,13 +9,15 @@ import {
   musicOnlySoundless,
   stageLabel,
 } from '../../api/jobMessages'
-import { cancelJob, getJob, isTerminal } from '../../api/jobs'
+import { getJob, isTerminal } from '../../api/jobs'
 import { useT } from '../../i18n/I18n'
 import { useJobProgress } from '../../hooks/useJobProgress'
+import { useStopJob } from '../../hooks/useStopJob'
 import { useRead } from '../../hooks/useRead'
 import { ReadFailed } from '../ReadFailed'
 import { Link } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StopButton } from '../jobs/StopButton'
 import { BeatBars } from '../ui/beat-bars'
 import { Button } from '../ui/button'
 import { UncertainAttach } from './UncertainAttach'
@@ -27,7 +29,7 @@ export type SongsWay = 'change' | 'own' | 'pending' | 'soundless'
 export function ReviseRun({ jobId, onFinished }: { jobId: string; onFinished: () => void }) {
   const t = useT()
   const { job, progress, problem, setJob } = useJobProgress(jobId)
-  const action = useAction()
+  const stop = useStopJob({ job, progress, onJob: setJob })
   const over = job !== null && isTerminal(job.state)
   const finished = useRef(false)
   useEffect(() => {
@@ -39,11 +41,6 @@ export function ReviseRun({ jobId, onFinished }: { jobId: string; onFinished: ()
 
   if (problem === 'not_found') return <Notice>{t('class.chat.noLonger')}</Notice>
   const stopping = job?.cancelRequested === true || progress.cancelRequested
-  const stop = () => {
-    void action.run(async () => {
-      setJob(await cancelJob(jobId))
-    })
-  }
   return (
     <div className="chat__run" role="status" aria-live="polite" data-testid="revise-progress">
       {problem === 'failed' ? <p>{t('class.runDropped')}</p> : null}
@@ -63,15 +60,7 @@ export function ReviseRun({ jobId, onFinished }: { jobId: string; onFinished: ()
         </p>
       )}
       {progress.operation === 'pending' ? <p>{t('class.chat.addingPlaylist')}</p> : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      <button
-        type="button"
-        className="button button--secondary"
-        disabled={action.busy || stopping || over}
-        onClick={stop}
-      >
-        {t('class.chat.stop')}
-      </button>
+      <StopButton stop={stop}>{t('class.chat.stop')}</StopButton>
     </div>
   )
 }

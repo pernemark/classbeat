@@ -5,6 +5,7 @@ import { useJobProgress } from '../../hooks/useJobProgress'
 import { useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
 import { Notice } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { Designing } from '../jobs/Designing'
 import { SongsForApproval } from '../songs/SongsForApproval'
 
@@ -63,7 +64,13 @@ export function DesignInPlace({
     return <Notice>{problem === 'failed' ? t('job.moment.unreachable') : t('job.moment.loading')}</Notice>
   }
   if (job.state === 'queued' || job.state === 'running') {
-    return <Designing job={job} progress={progress} onJob={setJob} embedded />
+    return (
+      <>
+        {/* The job cannot be read: what is drawn stays, and reading again is safe (it starts nothing). */}
+        {problem === 'failed' ? <ReadFailed failure="failed" onRetry={follow} message={t('job.dropped')} /> : null}
+        <Designing job={job} progress={progress} onJob={setJob} embedded />
+      </>
+    )
   }
   if (completed) return <Notice>{t('ws.opening')}</Notice>
   const songs = isSongKind(job.kind)

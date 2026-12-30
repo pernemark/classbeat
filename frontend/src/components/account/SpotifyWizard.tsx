@@ -67,8 +67,8 @@ export function SpotifyWizard({
     }
   }
 
-  return (
-    <form onSubmit={connect} noValidate className="flex flex-col gap-3">
+  const steps = (
+    <>
       <p className="m-0">{t('spot.intro')}</p>
       <ol className="m-0 flex flex-col gap-2 pl-5 wrap-anywhere">
         <li>{t('spot.step1')}</li>
@@ -95,6 +95,12 @@ export function SpotifyWizard({
         <li>{t('spot.step4')}</li>
         <li>{t('spot.step5')}</li>
       </ol>
+    </>
+  )
+
+  return (
+    <form onSubmit={connect} noValidate className="flex flex-col gap-3">
+      {confirmSwitch ? null : steps}
       {changing || confirmSwitch ? (
         <div className="notice notice--flush" data-kind="warning">
           <NoticeIcon kind="warning" />
@@ -155,6 +161,8 @@ export function SpotifyWizard({
           </button>
         ) : null}
       </div>
+      {/* A user who switches accounts has done the steps: the choice comes first, the steps after it. */}
+      {confirmSwitch ? steps : null}
     </form>
   )
 }

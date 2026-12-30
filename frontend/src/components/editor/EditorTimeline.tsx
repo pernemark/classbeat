@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { EditorBlock } from '../../lib/editor/blocks'
 import { actionsFor, dragRange } from '../../lib/editor/blockActions'
-import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, widthOf, xOf } from '../../lib/editor/geometry'
+import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, songLane, widthOf, xOf } from '../../lib/editor/geometry'
 import { GRIP_PX, gripTargets } from '../../lib/editor/gripTargets'
 import type { BlockMarks } from '../../lib/editor/overlayMarks'
 import { useBoxWidth } from '../../hooks/useBoxWidth'
@@ -23,7 +23,6 @@ import { BoundaryGrip } from './BoundaryGrip'
 const PLOT_H = 110
 const TOP = 22
 const AXIS_Y = TOP + PLOT_H
-const LANE_H = 26
 
 export interface EditorTimelineProps {
   blocks: EditorBlock[]
@@ -63,8 +62,9 @@ export function EditorTimeline(props: EditorTimelineProps) {
   const unit = boxPx > 0 ? VIEW_W / boxPx : 1
   // Room under the axis for the grips, kept while the page is busy so that nothing jumps.
   const movable = blocks.slice(0, -1).filter((block) => actionsFor(blocks, marks, block.index).drag)
-  const LANE_Y = AXIS_Y + (movable.length > 0 ? GRIP_PX * unit + 4 : 8)
-  const H = LANE_Y + LANE_H + 8
+  const LANE_Y = AXIS_Y + (movable.length > 0 ? GRIP_PX * unit + 4 : Math.max(8, 8 * unit + 2))
+  const lane = songLane(boxPx)
+  const H = LANE_Y + lane.height + 8
   const totalSec = totalMs / 1000
   const clamp = (index: number, deltaSec: number) => {
     const { earlier, later } = dragRange(blocks, index)
@@ -148,7 +148,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
               {mark?.anchors.start !== undefined || mark?.anchors.end !== undefined ? <Anchor x={x + 17} y={4} width={14} height={14} data-testid="mark-anchor" /> : null}
               {Object.keys(mark?.overrides ?? {}).length > 0 ? <Pencil x={x + 32} y={4} width={14} height={14} data-testid="mark-override" /> : null}
               {selected === block.index ? (
-                <circle data-testid="block-chosen" cx={x + widthOf(totalMs, block.endMs - block.startMs) / 2} cy={AXIS_Y + 4} r={4} className="fill-ride-ink stroke-none" />
+                <circle data-testid="block-chosen" cx={x + widthOf(totalMs, block.endMs - block.startMs) / 2} cy={AXIS_Y + 4 * unit} r={4 * unit} className="fill-ride-ink stroke-none" />
               ) : null}
             </g>
           )
@@ -210,7 +210,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
               x={xOf(totalMs, clip.startMs)}
               y={LANE_Y + (clip.piece % 2 === 0 ? 0 : 3)}
               width={Math.max(widthOf(totalMs, clip.endMs - clip.startMs), 1)}
-              height={LANE_H - 3}
+              height={lane.height - 3}
               rx={3}
               className={`${focusPiece === clip.piece ? 'fill-ride-label' : 'fill-ride-grid'} stroke-ride-label`}
               strokeWidth={1}
@@ -237,7 +237,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
                 }
               }}
             />
-            <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + 16} fontSize={11} className="pointer-events-none fill-ride-ink">
+            <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + (lane.height - 3) / 2 + lane.fontSize * 0.36 + (clip.piece % 2 === 0 ? 0 : 3)} fontSize={lane.fontSize} className="pointer-events-none fill-ride-ink">
               {clip.piece + 1}
             </text>
           </g>
@@ -249,7 +249,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
             x1={xOf(totalMs, cursorMs)}
             x2={xOf(totalMs, cursorMs)}
             y1={TOP - 8}
-            y2={LANE_Y + LANE_H}
+            y2={LANE_Y + lane.height}
             className="pointer-events-none stroke-ride-ink"
             strokeWidth={2}
           />

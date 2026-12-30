@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ApiError } from '../api/client'
 import { readJobEvents, type JobEvent } from '../api/jobEvents'
-import { getJob, isTerminal, type Job } from '../api/jobs'
+import { getJob, isTerminal, isWorking, type Job } from '../api/jobs'
 import { slowPollGate } from '../lib/readState'
+import { foldMarks, NO_MARKS, type SongMarks } from '../lib/songMarks_calc'
 
 /** What the Designing page shows, folded from the job's events (ADR 0005 section 6). */
 export interface Progress {
@@ -14,6 +15,8 @@ export interface Progress {
   /** State of the newest external operation event (the playlist attach). */
   operation: string | null
   cancelRequested: boolean
+  /** The newest event about it says that the job does not work now: it is over or waits for approval. */
+  over: boolean
   /**
    * The job went back to the queue because every mix-analysis slot was taken (`requeued` with the
    * reason `analysis_slot`, #572). Cleared when a worker claims it again.
@@ -25,6 +28,8 @@ export interface Progress {
   stageStarts: readonly { stage: string; at: number | null }[]
   /** The tools the current stage has called, by name, with how often (reset at each stage). */
   stageTools: Readonly<Record<string, number>>
+  /** The songs that are ready while they are found (`song_timed`, #1665). */
+  songs: SongMarks
 }
 
 /** The server's time of an event (`at`, ISO 8601), or null when it has none. */
@@ -41,10 +46,12 @@ const INITIAL: Progress = {
   retry: null,
   operation: null,
   cancelRequested: false,
+  over: false,
   waitingForSlot: false,
   startedAt: null,
   stageStarts: [],
   stageTools: {},
+  songs: NO_MARKS,
 }
 
 /**
@@ -60,7 +67,17 @@ export function startStage(
   return seen < 0 ? [...starts, { stage, at }] : starts.slice(0, seen + 1)
 }
 
+const ENDS: readonly string[] = ['waiting_for_approval', 'completed', 'failed', 'cancelled', 'expired']
+const WORKS: readonly string[] = ['queued', 'approved', 'claimed', 'requeued', 'retry_scheduled']
+
 export function foldEvent(progress: Progress, event: JobEvent): Progress {
+  const songs = foldMarks(progress.songs, event)
+  const over = ENDS.includes(event.kind) || (progress.over && !WORKS.includes(event.kind))
+  const next = foldStep(progress, event)
+  return songs === progress.songs && over === progress.over ? next : { ...next, songs, over }
+}
+
+function foldStep(progress: Progress, event: JobEvent): Progress {
   const { payload } = event
   switch (event.kind) {
     case 'claimed':
@@ -171,7 +188,8 @@ export function useJobProgress(jobId: string): JobProgress {
         }
         slow.answered()
         setProblem(null)
-        setJobState(current)
+        // A stop that was accepted is never taken back: an answer from before it says nothing about it.
+        setJobState((previous) => (previous?.cancelRequested === true && isWorking(current) ? { ...current, cancelRequested: true } : current))
         if (isTerminal(current.state) || current.state === 'waiting_for_approval') return
         let received = 0
         let ended: boolean
@@ -213,9 +231,16 @@ export function useJobProgress(jobId: string): JobProgress {
     }
   }, [jobId, round])
 
-  // A late answer (the cancel call, say) never replaces a state the stream already settled.
+  // A late answer (the stop, say) never replaces a state the stream already settled. A job that waits
+  // works again only once it is approved, so an older answer cannot take it out of the wait: nothing
+  // would follow it any more.
   const setJob = useCallback((next: Job) => {
-    setJobState((previous) => (previous !== null && isTerminal(previous.state) ? previous : next))
+    setJobState((previous) => {
+      if (previous === null) return next
+      if (isTerminal(previous.state)) return previous
+      const older = previous.state === 'waiting_for_approval' && isWorking(next) && next.approvedAt === null
+      return older ? previous : next
+    })
   }, [])
 
   const follow = useCallback(() => {

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 import { CODES, WORDS as UI, type Code } from './lang-url-helpers'
-import { canned } from './start-canned'
+import { canned } from './start-page'
 
 // #1663, ADR 0043 section 6: the box on the front page, before there is an account. The page is the served
 // one: prerendered, with the real scripts, styles and headers. Every request is watched, because the words
@@ -71,6 +71,38 @@ for (const code of CODES) {
     expect(await page.evaluate(() => document.cookie)).not.toContain(SECRET)
   })
 }
+
+for (const code of CODES) {
+  test(`${code}: with 24 px text at 320 px nothing runs off the page, empty and written in`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    const client = await page.context().newCDPSession(page)
+    await client.send('Page.enable')
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 24, fixed: 24 } })
+    await open(page, code)
+    for (const words of ['', TYPED[code]]) {
+      await box(page).fill(words)
+      if (words !== '') await expect(page.locator('.hero [data-field]').first()).toBeVisible()
+      const out = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth
+        const outside = [...document.querySelectorAll('.hero h1, .hero p, .hero a, .hero button, .hero textarea')].filter((at) => {
+          const { left, right, width: wide } = at.getBoundingClientRect()
+          return wide > 1 && (left < -0.5 || right > width + 0.5)
+        })
+        return { over: Math.max(0, document.documentElement.scrollWidth - width), outside: outside.map((at) => at.textContent.slice(0, 40)) }
+      })
+      expect(out, `with "${words}"`).toEqual({ over: 0, outside: [] })
+    }
+  })
+}
+
+test('on paper the hero keeps its words and its ride, and nothing to press', async ({ page }) => {
+  await open(page, 'en')
+  await box(page).fill(TYPED.en)
+  await page.emulateMedia({ media: 'print' })
+  await expect(join(page, 'en')).toBeHidden()
+  await expect(ride(page)).toBeVisible()
+  await expect(box(page)).toHaveValue(TYPED.en)
+})
 
 test('what is typed before the scripts arrive is still there after them, with the focus and the caret', async ({ page }) => {
   let release: () => void = () => undefined

@@ -28,10 +28,10 @@ from classbeat.auth.events import record_event
 from classbeat.auth.flowtools import factory, give_back_after_commit, reserve, user_agent
 from classbeat.auth.passwords import PasswordHasher, PasswordRuleError, normalize_password
 from classbeat.auth.ratelimit import password_buckets
+from classbeat.auth.session_rotation import rotate_session
 from classbeat.auth.sessions import (
     SessionGone,
     SessionInfo,
-    rotate_session,
     start_session,
 )
 from classbeat.auth.tables import users

@@ -2,13 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Issue 1270 and ADR 0043 section 2: the Landing's first screen (badge, title, lead, button) is in view
-// with no scroll, and the example ride fills the rest of it. The height comes from the small viewport
+// Issue 1270 and ADR 0043 section 2: the Landing's first screen (title, lead, box, button) is in view
+// with no scroll, and the ride fills the rest of it. The height comes from the small viewport
 // (`svh`, so the browser toolbar counts) minus a header allowance, with a `vh` fallback. The browser
 // check is e2e/tests/landing-phone.spec.ts; this keeps the rule's shape.
 const dir = import.meta.dirname
 const css = readFileSync(join(dir, 'hero.css'), 'utf8')
-const start = css.indexOf('@media (max-width: 40rem) {')
 
 function rule(sheet: string, selector: string): string {
   const open = sheet.indexOf(`${selector} {`)
@@ -33,11 +32,9 @@ describe('the hero', () => {
     expect(readFileSync(join(dir, 'app.css'), 'utf8')).toMatch(/:root\s*\{\s*--cb-notice-h:\s*0px;/)
   })
 
-  it('allows for a header of two rows on a phone (#1272), and for one row on a wide screen', () => {
-    const phone = Number(/--hero-chrome:\s*([\d.]+)rem/.exec(css.slice(start))?.[1])
-    expect(phone).toBeGreaterThanOrEqual(8.1)
-    expect(phone).toBeLessThanOrEqual(9.5)
+  it('allows for a header of one row, on a phone too (ADR 0043, the sweep)', () => {
     expect(Number(/--hero-chrome:\s*([\d.]+)rem/.exec(hero)?.[1])).toBeGreaterThanOrEqual(3.8)
+    expect(css.match(/--hero-chrome:/g)).toHaveLength(1)
   })
 
   it('gives the rest of the screen to the ride', () => {

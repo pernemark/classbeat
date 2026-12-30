@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { TFunction } from '../../i18n/t'
@@ -6,9 +7,11 @@ import { rideShape } from '../../lib/rideShape'
 import { isFaintZone, zoneFill } from '../classes/zoneClasses'
 import { RideDrawing } from '../ride/RideDrawing'
 import { readLabel } from './readLabels'
+import { TOUCH } from './touch'
 import { useMorph } from './useMorph'
 import type { Sketched } from './useSketch'
 import type { WordsEdit } from './useWordsEdit'
+import { WARNING } from './warning'
 
 // An example (zone, seconds) for an empty box: warm-up, three building hills, a sprint finish.
 const EXAMPLE: [number, number][] = [
@@ -71,18 +74,24 @@ export function StartRide({
   return (
     <section className={cn('flex flex-col gap-1.5', fill ? 'flex-1' : '-mx-4 sm:mx-0')} data-testid="start-ride">
       {over === null ? null : (
-        <p className="m-0 flex flex-wrap items-center gap-2 px-4 text-[0.9375rem] text-text sm:px-0" data-testid="over-plan">
-          {t('start.ride.over', { minutes: over })}
-          <button
-            type="button"
-            onClick={() => {
-              edit.correct('length', maxMinutes)
-            }}
-            className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-line bg-bg px-3 font-semibold text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            {t('start.ride.shorten', { minutes: over })}
-          </button>
-        </p>
+        <div className="px-4 sm:px-0" data-testid="over-plan">
+          <div className={WARNING}>
+            <TriangleAlert aria-hidden="true" size={18} className="shrink-0" />
+            <p className="m-0 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              {t('start.ride.over', { minutes: over })}
+              <button
+                type="button"
+                data-screen-only=""
+                onClick={() => {
+                  edit.correct('length', maxMinutes)
+                }}
+                className={`${TOUCH} inline-flex min-h-9 cursor-pointer items-center edge-control rounded-md bg-bg px-3 font-semibold text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus`}
+              >
+                {t('start.ride.shorten', { minutes: over })}
+              </button>
+            </p>
+          </div>
+        </div>
       )}
       <svg
         role="img"

@@ -53,9 +53,11 @@ export class SupersededError extends Error {
 /** Told `true` when an answer is late, and `false` if it then comes. */
 export interface Listener {
   (late: boolean): void
-  /** Asked right before the request goes out, after everything it had to wait for: throws to keep it back. */
-  still?: () => void
+  still?: Still
 }
+
+/** Asked right before the request goes out, after everything it had to wait for: throws to keep it back. */
+export type Still = () => void
 
 /**
  * Runs `task` with a signal that aborts at the deadline (or with the caller's `outer` signal), and
@@ -87,6 +89,18 @@ export async function withDeadline<T>(
     clearTimeout(timer)
     outer?.removeEventListener('abort', passOn)
   }
+}
+
+/**
+ * For a page that asks again by itself what became of a write (a poll): runs `task` with a listener and
+ * rejects with `OutcomeUnknownError` as soon as the answer is late. The request goes on; its answer is dropped.
+ */
+export function untilLate<T>(task: (listener: Listener) => Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    task((late) => {
+      if (late) reject(new OutcomeUnknownError())
+    }).then(resolve, reject)
+  })
 }
 
 /** Waits for `exchange` (one request and its answer) however long it takes; losing it is `OutcomeUnknownError`. */

@@ -13,9 +13,9 @@ import { UnknownNotice } from '../UnknownNotice'
  */
 export function ChangeEmail({ current }: { current: string }) {
   const t = useT()
-  const guard = useGuard()
   const formId = useId()
   const [open, setOpen] = useState(false)
+  const guard = useGuard(open)
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [asked, setAsked] = useState('')
@@ -49,7 +49,7 @@ export function ChangeEmail({ current }: { current: string }) {
     const wanted = email.trim()
     setSentTo(null)
     setAsked(wanted)
-    void action.send((listener) => guard(() => requestEmailChange(wanted, listener)), {
+    void action.send((listener) => guard({ text: 'guard.do.email', params: { email: wanted } }, (mine) => requestEmailChange(wanted, mine), listener), {
       done: () => {
         setSentTo(wanted)
         if (typed.current.trim() !== wanted) return // folded away meanwhile, or another address
