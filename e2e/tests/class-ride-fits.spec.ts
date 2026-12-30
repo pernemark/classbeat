@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CLASS_ID, cannedClass, interval } from './class-page-bar-helpers'
+import { editableClass } from './class-parts-helpers'
 import { CODES } from './lang-url-helpers'
 
 // Issue #1660: the light, the ride, its buttons and the names of the parts on the narrowest phone with
@@ -63,7 +64,14 @@ const misfits = (page: Page) =>
     const list = document.querySelector('[data-testid="segment-list"]')
     const cards = [...document.querySelectorAll('section[aria-labelledby="song-by-song-title"] h4')]
     const buttons = [...document.querySelectorAll('[data-testid="ride-controls"] button')]
-    for (const box of [lightBox, list, ...cards, ...buttons]) {
+    // The controls of a part (#1661): each by itself, what is written under them, and the note in the bottom bar.
+    const parts = [...document.querySelectorAll('[data-testid="part-controls"] :is(button, p, li), [data-testid="part-controls"], [data-testid="unsent-wish"]')]
+    for (const one of parts) {
+      const { overflowX, overflowY } = getComputedStyle(one)
+      const cut = [one, ...one.querySelectorAll('*')].some((e) => getComputedStyle(e).overflowX === 'hidden' && e.scrollWidth > e.clientWidth && !e.matches('.sr-only'))
+      if (cut || overflowX === 'hidden' || overflowY === 'hidden') wrong.push(`"${one.textContent}" can be cut`)
+    }
+    for (const box of [lightBox, list, ...cards, ...buttons, ...parts]) {
       if (box === null) continue
       const outer = box.getBoundingClientRect()
       const style = getComputedStyle(box)
@@ -130,6 +138,73 @@ for (const composer of [true, false]) {
     }
   }
 }
+
+/** A control of the part at the place, in any language. */
+const part = (page: Page, press: string) => page.locator(`[data-press="${press}"]`)
+const editable = (page: Page) => editableClass(page, { composer: true, saved: true, segments: RIDE as unknown as NonNullable<Parameters<typeof editableClass>[1]>['segments'] })
+
+for (const px of [16, 24]) {
+  for (const code of CODES) {
+    test(`the controls of a part and what they say fit 320 px with ${String(px)} px text in ${code}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await textSize(page, px)
+      const heights = async () => {
+        for (const button of await page.getByTestId('part-controls').getByRole('group').getByRole('button').all()) {
+          const box = (await button.boundingBox())!
+          expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+        }
+      }
+      // Before the approval: a wish of every kind, its sentence and the note at the next step.
+      await open(page, { code })
+      await partName(page, NAMES[4]!).click()
+      for (const press of ['length+', 'effort-', 'standing']) {
+        await part(page, press).click()
+        expect(await misfits(page), `a wish: ${press}`).toEqual([])
+      }
+      await expect(page.getByTestId('unsent-wish').first()).toBeVisible()
+      await heights()
+      // A draft: the message with Undo, a control that is off with its reason, and a refusal with the way on.
+      const state = await editable(page)
+      await page.goto(`/${code}/classes/${CLASS_ID}`)
+      await expect(light(page)).toContainText(NAMES[0]!)
+      await partName(page, NAMES[4]!).click()
+      const said = page.getByTestId('part-outcome')
+      for (const press of ['length-', 'effort-', 'standing']) {
+        await part(page, press).click()
+        await expect(said.getByRole('button')).toHaveCount(1)
+        expect(await misfits(page), `the message: ${press}`).toEqual([])
+      }
+      await heights()
+      await partName(page, NAMES[6]!).click()
+      await expect(page.getByTestId('part-reasons')).toBeVisible()
+      expect(await misfits(page), 'a reason').toEqual([])
+      await partName(page, NAMES[4]!).click()
+      state.refuse = 'class_length_out_of_tolerance'
+      await part(page, 'length-').click()
+      await expect(said.getByRole('alert')).toBeVisible()
+      expect(await misfits(page), 'a refusal').toEqual([])
+    })
+  }
+}
+
+test('on paper there is no control of a part, no message and no note', async ({ page }) => {
+  await editable(page)
+  await page.goto(`/en/classes/${CLASS_ID}`)
+  await part(page, 'effort+').click()
+  await expect(page.getByTestId('part-outcome').getByRole('button', { name: 'Undo' })).toBeVisible()
+  const [controlsOf, said] = [page.getByTestId('part-controls'), page.getByTestId('part-outcome')]
+  await page.emulateMedia({ media: 'print' })
+  await expect(controlsOf).toBeHidden()
+  await expect(said).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Fine-tune' })).toBeHidden()
+  await page.emulateMedia({ media: 'screen' })
+  await open(page)
+  await part(page, 'effort+').click()
+  await expect(page.getByTestId('unsent-wish')).toBeVisible()
+  await page.emulateMedia({ media: 'print' })
+  await expect(controlsOf).toBeHidden()
+  await expect(page.getByTestId('unsent-wish')).toBeHidden()
+})
 
 test('the figures of a run fit 320 px with 24 px text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })

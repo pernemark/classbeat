@@ -75,6 +75,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/auth/PasskeyReauth.tsx PasskeyReauth: reauthFinish': 'unknown: mfa.unknown.check',
   'components/auth/PasskeySignIn.tsx PasskeySignIn: usePasskeyAutofill': 'again: only a challenge is stored, and what the user picks goes through `useSignIn`',
   'components/auth/usePasskeyAutofill.ts usePasskeyAutofill: pickPasskey': 'caller',
+  'components/classes/ClassBody.tsx ClassBody: usePartEdits': 'unknown: part.unknown.not',
   // The message is stored once at most, under its own id. The panel keeps the text and reads the list again.
   'components/classes/SteerPanel.tsx SteerPanel: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
   'components/classes/UncertainAttach.tsx UncertainAttach: useDecision': 'unknown: unknown.decision.lost',
@@ -83,6 +84,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
   // While the answer is late the step says that it is on its way, and the class is read again; this text is for a lost one.
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useListActions': 'unknown: cw.step.lost',
+  'components/composer/ComposerWorkspace.tsx ComposerWorkspace: usePartEdits': 'unknown: part.unknown.not',
   'components/jobs/Designing.tsx Designing: stopJob': 'unknown: unknown.write.lost',
   'components/jobs/JobEnded.tsx Ended: useDesignAgain': 'unknown: unknown.start',
   'components/jobs/JobEnded.tsx FailedUncertain: useDesignAgain': 'unknown: unknown.start',
@@ -142,6 +144,8 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'hooks/composer/useListActions.ts useListActions: approveAndSave': 'unknown: cw.step.lost',
   'hooks/composer/useListActions.ts useListActions: swapSong': 'unknown: cw.step.lost',
   'hooks/composer/useSendMessage.ts useSendMessage: storePending': 'caller',
+  'hooks/ride/usePartEdits.ts usePartEdits: postPartEdit': 'unknown: part.unknown.not',
+  'hooks/ride/usePartEdits.ts usePartEdits: undoPartEdit': 'unknown: part.unknown.not',
   'hooks/useDecision.ts useDecision: checkAgain': 'unknown: unknown.decision.lost',
   'hooks/useDecision.ts useDecision: doItAnyway': 'unknown: unknown.decision.lost',
   'pages/EmailChangePage.tsx EmailChangePage: confirmEmailChange': 'unknown: unknown.emailChange.unread',

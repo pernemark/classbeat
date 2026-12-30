@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
-import { classReasonText, describeChange, isStale } from '../../api/classMessages'
+import { classReasonText, isStale } from '../../api/classMessages'
 import type { ClassMessage, ClassSummary, RevisionSummary } from '../../api/classes'
 import { getConnections } from '../../api/connections'
 import { createReviseJob, isTerminal } from '../../api/jobs'
@@ -10,7 +10,8 @@ import { useT } from '../../i18n/I18n'
 import { newIdempotencyKey } from '../../lib/submittedInput'
 import { Notice, useAction } from '../forms'
 import { UpgradeLink } from '../plans/UpgradeLink'
-import { ReviseRun, Unanswered, type SongsWay } from './ChatRuns'
+import { ChatHistory } from './ChatHistory'
+import { ReviseRun } from './ChatRuns'
 import { PageHeading } from '../ui/page-heading'
 
 export const MAX_REQUEST_CHARS = 2000
@@ -18,97 +19,6 @@ export const MAX_REQUEST_CHARS = 2000
 /** Characters the way the backend counts them (code points, not UTF-16 units). */
 function length(value: string): number {
   return Array.from(value).length
-}
-
-function History({
-  messages,
-  numbers,
-  openJobId,
-  onView,
-  onChangeSongs,
-  onReload,
-  songs,
-}: {
-  messages: ClassMessage[]
-  onReload: () => void
-  numbers: ReadonlyMap<string, number>
-  openJobId: string | null
-  onView: (revisionId: string) => void
-  onChangeSongs: () => void
-  songs: SongsWay
-}) {
-  const t = useT()
-  const answered = new Set(
-    messages.filter((m) => m.role === 'assistant' && m.jobId !== null).map((m) => m.jobId),
-  )
-  const unanswered = messages.filter(
-    (m) => m.role === 'user' && m.jobId !== null && !answered.has(m.jobId) && m.jobId !== openJobId,
-  )
-  const latestUnanswered = unanswered.at(-1)?.seq
-  if (messages.length === 0) {
-    return <p className="muted">{t('class.chat.empty')}</p>
-  }
-  return (
-    <ol className="chat__history" aria-label={t('class.chat.requests')}>
-      {messages.map((m) => {
-        if (m.role === 'user') {
-          return (
-            <li key={m.seq} className="chat__message chat__message--user">
-              <p className="chat__who">{t('class.chat.youAsked')}</p>
-              <p className="chat__text">{m.body}</p>
-              {m.jobId !== null && !answered.has(m.jobId) && m.jobId !== openJobId ? (
-                <Unanswered
-                  message={m}
-                  latest={m.seq === latestUnanswered}
-                  songs={songs}
-                  onChangeSongs={onChangeSongs}
-                  onReload={onReload}
-                />
-              ) : null}
-            </li>
-          )
-        }
-        const lines = m.change === null ? [] : describeChange(m.change)
-        const number = m.resultRevisionId === null ? undefined : numbers.get(m.resultRevisionId)
-        return (
-          <li key={m.seq} className="chat__message chat__message--answer">
-            <p className="chat__who">
-              {number === undefined
-                ? t('class.chat.changed')
-                : t('class.chat.changedVersion', { number })}
-            </p>
-            {lines.length > 0 ? (
-              <ul className="chat__change">
-                {lines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            ) : null}
-            {m.change?.musicChanged === true && songs !== 'soundless' ? (
-              <p className="chat__text">{t('class.chat.musicChanged')}</p>
-            ) : null}
-            {m.body ? (
-              <p className="chat__text">
-                <span className="muted">{t('class.chat.designerNote')} </span>
-                {m.body}
-              </p>
-            ) : null}
-            {m.resultRevisionId !== null && number !== undefined ? (
-              <button
-                type="button"
-                className="button button--link"
-                onClick={() => {
-                  onView(m.resultRevisionId!)
-                }}
-              >
-                {t('class.chat.viewVersion', { number })}
-              </button>
-            ) : null}
-          </li>
-        )
-      })}
-    </ol>
-  )
 }
 
 /**
@@ -125,6 +35,7 @@ export function ChatPanel({
   studio = false,
   waiting = null,
   requestJobId = null,
+  asked = null,
   onReload,
   onView,
   onChangeSongs,
@@ -143,6 +54,8 @@ export function ChatPanel({
   waiting?: string | null
   /** The reading job of a class started from the start screen: its message is shown by the workspace, not here. */
   requestJobId?: string | null
+  /** A change the instructor asks for here instead of making it on the ride: added after what is written, once. */
+  asked?: { text: string } | null
   onReload: () => void
   onView: (revisionId: string) => void
   /** Opens the Change songs panel on the Class side. */
@@ -151,6 +64,15 @@ export function ChatPanel({
   const t = useT()
   const [request, setRequest] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [taken, setTaken] = useState(asked)
+  if (asked !== null && taken !== asked) {
+    setTaken(asked)
+    setRequest((now) => [now.trim(), asked.text].filter((part) => part !== '').join(' '))
+  }
+  useEffect(() => {
+    if (asked !== null) field.current?.focus()
+  }, [asked])
   const action = useAction()
   // One key per user action: the same request on the same base keeps it, so a repeated click or
   // a retry after a lost answer returns the same job instead of a second one.
@@ -240,7 +162,7 @@ export function ChatPanel({
   return (
     <section className="panel chat" aria-labelledby="chat-title">
       <PageHeading size="section" as="h2" titleId="chat-title" title={t('class.chat.title')} />
-      <History
+      <ChatHistory
         messages={shown}
         numbers={numbers}
         openJobId={running?.id ?? null}
@@ -272,6 +194,7 @@ export function ChatPanel({
             <label htmlFor="change-request">{t('class.chat.label')}</label>
             <textarea
               id="change-request"
+              ref={field}
               rows={3}
               value={request}
               disabled={blocked !== null || revising}

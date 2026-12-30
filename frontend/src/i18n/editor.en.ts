@@ -211,6 +211,7 @@ export const editorEn = {
   'editor.reason.split_out_of_range': 'The block is too short to split there.',
   'editor.reason.duration_out_of_range': 'That class length is out of range.',
   'editor.reason.block_too_long': 'A block cannot be that long.',
+  'editor.reason.block_too_short': 'A block here is too short to give that much time.',
   'editor.reason.overlay_too_large': 'You have reached the most edits a class can keep. Clear some first.',
   'editor.reason.cut_out_of_range': 'That cut is outside the song.',
   'editor.reason.cut_on_inexact_track': 'This song cannot be cut at an exact place.',

@@ -6,6 +6,8 @@ const COLOUR_PX = 3
 /** A seam between neighbours of one zone, and the edge of the chosen part, in px. */
 export const SEAM_PX = 1
 export const EDGE_PX = 3
+/** The dotted outline of the ride before the last change (#1661), in px. */
+export const BEFORE_PX = 2
 /** The casing is a px wider than the ink on each side of it. */
 export const casingPx = (line: number): number => line + 2
 

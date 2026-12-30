@@ -7,7 +7,7 @@ import { clock } from '../../lib/workout'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import { NARROWEST_PX, rideShape } from '../../lib/rideShape'
 import { RideDrawing } from '../ride/RideDrawing'
-import { RideSeekContext } from '../ride/rideContext'
+import { RideGhostContext, RideSeekContext } from '../ride/rideContext'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
 import { ChartMarkers, MarkerList } from './ChartMarkers'
 import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
@@ -52,16 +52,18 @@ export function ProfileChart({
   const total = bars.reduce((sum, bar) => sum + bar.sec, 0)
   const [selected, setSelected] = useState<number | null>(null)
   const seek = useContext(RideSeekContext)
+  const before = useContext(RideGhostContext)
   const driven = seek !== null
   if (total <= 0) return null
   const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
   const { plotH, axisY } = geometry
   const H = axisY + 28
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
-  const shape = rideShape(
-    bars.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone), zone: bar.zone })),
-    { width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3, chosen: selected },
-  )
+  const stepsOf = (of: readonly Bar[]) => of.map((bar) => ({ length: bar.sec, level: heightShare(bar.zone), zone: bar.zone }))
+  const shape = rideShape(stepsOf(bars), {
+    width: UNITS, base: axisY, rise: plotH, slant: SHOULDER, narrowest: NARROWEST_PX.chart, line: 3, chosen: selected,
+    before: before === null ? [] : stepsOf(flatten(before as DraftSegment[])),
+  })
   const hardest = Math.max(...bars.map((b) => b.zone))
   const summary = t(running ? 'class.chart.summaryRunning' : 'class.chart.summary', {
     title,
