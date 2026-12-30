@@ -45,6 +45,11 @@ updates:
       # this away once typescript-eslint supports the new major and scan.ts works with it.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # @radix-ui stays where it is (#1721): the minor and patch releases of #1714 put the
+      # first-load JavaScript over its budget (check:bundle). Security updates still arrive. Take
+      # this away once a newer release fits the budget, or the budget changes by decision.
+      - dependency-name: "@radix-ui/*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     groups:
       npm:
         update-types: [minor, patch]
