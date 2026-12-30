@@ -2,100 +2,25 @@
 
 A browser stores and deletes a cookie by its name, in the order the answers arrive. So an answer to
 a request sent with a session that has ended, arriving after a newer sign-in in the same browser,
-must not touch the session cookie. ``Tabs`` is that browser: one real cookie jar, whose answers
-arrive when the test says so.
+must not touch the session cookie. ``browsertabs.Tabs`` is that browser.
 """
 
-from collections.abc import Awaitable, Callable
-from typing import Any
-
-import httpx
 import pytest
 from fastapi.routing import iter_route_contexts
 
 from authtools import ORIGIN, Env, set_cookies
+from browsertabs import EMAIL, OTHER, Tabs, reauthentication, signed_in
 from classbeat import auth
-from classbeat.auth import passkey_reauth_routes
 from classbeat.auth.cookies import CSRF_COOKIE
-from flows import PASSWORD, reason, user_with_password
+from flows import PASSWORD, reason
 from passkeytools import penv as penv
-from webauthnfake import SoftAuthenticator
 
-EMAIL, OTHER = "user@example.com", "other@example.com"
 ENDED = {
     "expired": "UPDATE sessions SET expires_at = now() - interval '1 second'",
     "idle": "UPDATE sessions SET last_seen_at = now() - interval '8 days'",
     "disabled": "UPDATE users SET disabled_at = now() WHERE email = 'user@example.com'",
     "revoked": "DELETE FROM sessions",
 }
-
-
-class Tabs:
-    """The tabs of one browser: they share the cookie jar (``http.cookiejar``, through httpx)."""
-
-    def __init__(self, env: Env) -> None:
-        self.env = env
-        self.jar = httpx.Cookies()
-
-    async def answer(self, method: str, path: str, json: Any = None, csrf: str = "") -> Any:
-        """The server's answer to a request sent now; it has not arrived in the browser yet."""
-        headers = {"Origin": ORIGIN} | ({"X-CSRF-Token": csrf} if csrf else {})
-        request = httpx.Request(method, f"{ORIGIN}{path}", json=json, headers=headers)
-        self.jar.set_cookie_header(request)
-        self.env.client.cookies.clear()  # the shared client's own jar plays no part
-        return await self.env.client.send(request)
-
-    def arrives(self, response: httpx.Response) -> httpx.Response:
-        self.jar.extract_cookies(response)
-        return response
-
-    async def get(self, path: str) -> httpx.Response:
-        return self.arrives(await self.answer("GET", path))
-
-    async def state(self) -> dict[str, Any]:
-        return (await self.get("/api/auth/session")).json()
-
-    async def answer_to_post(self, path: str, json: Any = None) -> httpx.Response:
-        return await self.answer("POST", path, json, (await self.state())["csrf_token"])
-
-    async def post(self, path: str, json: Any = None) -> httpx.Response:
-        return self.arrives(await self.answer_to_post(path, json))
-
-    async def sign_in(self, email: str = EMAIL) -> None:
-        response = await self.post("/api/auth/login", {"email": email, "password": PASSWORD})
-        assert response.status_code == 200, response.text
-
-    @property
-    def session(self) -> str | None:
-        """Which session cookie the browser holds: a digest, so no failure prints a value."""
-        value = self.jar.get(auth.SESSION_COOKIE)
-        return None if value is None else auth.token_hash(value).hex()[:12]
-
-    async def who(self) -> str | None:
-        state = await self.state()
-        return state["user"]["email"] if state["authenticated"] else None
-
-
-async def signed_in(env: Env) -> Tabs:
-    """Signed in as ``EMAIL``; ``OTHER`` has an account too."""
-    await user_with_password(env, EMAIL)
-    await user_with_password(env, OTHER)
-    tabs = Tabs(env)
-    await tabs.sign_in()
-    return tabs
-
-
-def once(original: Callable[..., Awaitable[Any]], meanwhile: Callable[[], Awaitable[object]]):
-    """``original``, with ``meanwhile`` run after its first call returns."""
-    pending = [meanwhile]
-
-    async def wrapper(*args: Any, **kwargs: Any) -> Any:
-        result = await original(*args, **kwargs)
-        if pending:
-            await pending.pop()()
-        return result
-
-    return wrapper
 
 
 # --- a session that ended (AC1) -----------------------------------------------------------------
@@ -178,29 +103,6 @@ async def test_no_route_touches_the_session_cookie_of_an_ended_session(env: Env)
 
 
 # --- a session that ends while its request runs --------------------------------------------------
-
-
-async def reauthentication(
-    tabs: Tabs,
-    monkeypatch: pytest.MonkeyPatch,
-    method: str,
-    meanwhile: Callable[[], Awaitable[object]],
-) -> httpx.Response:
-    """The answer to a re-authentication, with ``meanwhile`` run after its proof was checked or
-    looked up and before the session is replaced."""
-    if method == "password":
-        hasher = tabs.env.app.state.password_hasher
-        monkeypatch.setattr(hasher, "verify", once(hasher.verify, meanwhile))
-        return await tabs.answer_to_post("/api/auth/reauth", {"password": PASSWORD})
-    device = SoftAuthenticator()
-    created = device.create((await tabs.post("/api/auth/passkeys/register/start")).json())
-    done = await tabs.post("/api/auth/passkeys/register/finish", {"credential": created})
-    assert done.status_code == 201, done.text
-    find = passkey_reauth_routes.find_own_credential
-    monkeypatch.setattr(passkey_reauth_routes, "find_own_credential", once(find, meanwhile))
-    options = (await tabs.post("/api/auth/passkeys/reauth/start")).json()
-    credential = device.get(options, None)
-    return await tabs.answer_to_post("/api/auth/passkeys/reauth/finish", {"credential": credential})
 
 
 @pytest.mark.parametrize("method", ["password", "passkey"])
