@@ -1,9 +1,10 @@
-"""The lock order of a class and its jobs (ADR 0005 section 2, #1687): the jobs, then the class.
+"""The lock order of a class and its jobs (ADR 0005 section 2, #1687): the owner, the jobs, the
+class.
 
-Every path that locks a job and then its class is run against the class delete, deterministically
-(one side parked inside its transaction until Postgres reports the other one blocked). Both must
-end without a deadlock (Postgres would end one of them, a 500), with the class gone whole or kept
-whole, and no job of it left open by the pair.
+Each path that holds one of them and may ask for another is run against the class delete,
+deterministically (one side parked inside its transaction until Postgres reports the other one
+blocked). Both must end without a deadlock (Postgres would end one of them, a 500), with the class
+gone whole or kept whole, and no job of it left open by the pair.
 
 Before #1687 the delete took the class first and its jobs by cascade, so each pair deadlocked:
 
@@ -11,6 +12,10 @@ Before #1687 the delete took the class first and its jobs by cascade, so each pa
 - a studio song action on a list whose job has ended (it locks that job, then inserts the next);
 - a ``preview_render`` attempt (its class is ``preview_class_id``, so the delete does not see it as
   the class's open job), which re-checks the class under its fence.
+
+The account's deletes take the class before its jobs (the cascade of ``users``) or several jobs
+oldest first (``end_jobs``); the owner locks keep the class delete apart from them. The paths that
+hold another row of the class are in ``test_class_delete_lock_order_rows.py``.
 """
 
 import asyncio
@@ -21,12 +26,14 @@ from uuid import UUID
 import pytest
 from sqlalchemy import text
 
+from classbeat import auth
+from classbeat.account import erase
 from classbeat.classes import removal
 from classbeat.classes.class_sql import LOCK_JOBS
 from classbeat.classes.studio_songs import (
     _CancelWaiting,  # pyright: ignore[reportPrivateUsage]
 )
-from classbeat.db import user_session
+from classbeat.db import system_session, user_session
 from classbeat.jobs import Lease, fenced_session, service, user
 from classbeat.jobs.credits import UnmeteredLedger
 from classbeat.jobs.user import NewJob
@@ -39,16 +46,18 @@ from test_auth_reset_races import parked
 from test_jobs_discard import _exists, _revision  # pyright: ignore[reportPrivateUsage]
 
 BOUND = 20  # seconds: far above a real run, so only a hang or a deadlock reaches it
-BUSY = {"detail": {"reason": "class_busy"}}
 
 Parked = tuple[asyncio.Event, asyncio.Event]
 
 
-async def _until_blocked(env: JobsEnv, task: asyncio.Future[Any]) -> None:
-    while not env.sql(
-        "SELECT count(*) FROM pg_stat_activity WHERE usename = 'classbeat_app' "
-        "AND wait_event_type = 'Lock'"
-    ).scalar_one():
+async def _until_blocked(env: JobsEnv, task: asyncio.Future[Any], waiting: int = 1) -> None:
+    while (
+        waiting
+        > env.sql(
+            "SELECT count(*) FROM pg_stat_activity WHERE usename = 'classbeat_app' "
+            "AND wait_event_type = 'Lock'"
+        ).scalar_one()
+    ):
         assert not task.done(), f"finished without waiting for a lock: {task}"
         await asyncio.sleep(0.01)
 
@@ -163,28 +172,72 @@ async def test_a_clip_render_and_a_class_delete_both_end(jenv: JobsEnv) -> None:
     assert _jobs_left(jenv, owner) == []
 
 
-@pytest.mark.parametrize("preview", [False, True], ids=["ended", "render"])
-async def test_a_job_inserted_between_the_two_locks_keeps_the_class(
-    jenv: JobsEnv, preview: bool
+async def _delete_against(
+    env: JobsEnv, owner: UUID, class_id: UUID, erase_row: Callable[[], Awaitable[Any]]
+) -> list[Any]:
+    """The account's row delete stopped at the class (a third transaction has a key share on it, as
+    any insert of a row of the class has), then the class delete, then both run."""
+    with env.admin.engine.connect() as other:
+        other.execution_options(isolation_level="READ COMMITTED")  # the admin engine autocommits
+        other.execute(text("SELECT 1 FROM classes WHERE id = :c FOR KEY SHARE"), {"c": class_id})
+        tasks = [asyncio.ensure_future(erase_row())]
+        try:
+            await asyncio.wait_for(_until_blocked(env, tasks[0]), BOUND)
+            tasks.append(asyncio.ensure_future(_delete(env, owner, class_id)()))
+            await asyncio.wait_for(_until_blocked(env, tasks[1], waiting=2), BOUND)
+            other.rollback()
+            return await asyncio.wait_for(asyncio.gather(*tasks), BOUND)
+        finally:
+            other.rollback()
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+
+@pytest.mark.parametrize("operator", [False, True], ids=["own", "operator"])
+async def test_an_account_row_delete_and_a_class_delete_both_end(
+    jenv: JobsEnv, operator: bool
 ) -> None:
-    """The delete does not hold such a job, so its cascade could wait for it: ``class_busy``."""
     owner = jenv.user()
     class_id = new_class(jenv.admin, owner)
-    held = new_job(jenv.admin, owner, class_id, state="cancelled", finished_at="2026-01-01")
-    with jenv.admin.engine.connect() as other:  # holds a job, so the delete stops at its job locks
-        other.execution_options(isolation_level="READ COMMITTED")  # the admin engine autocommits
-        other.execute(text("SELECT 1 FROM jobs WHERE id = :j FOR UPDATE"), {"j": held})
-        task = asyncio.ensure_future(_delete(jenv, owner, class_id)())
-        await asyncio.wait_for(_until_blocked(jenv, task), BOUND)
-        if preview:
-            _render(jenv, owner, class_id)
-        else:
-            new_job(jenv.admin, owner, class_id, state="cancelled", finished_at="2026-01-01")
-        other.rollback()
-    assert (await asyncio.wait_for(task, BOUND)).reason == "class_busy"
-    assert _exists(jenv, class_id)
-    assert len(_jobs_left(jenv, owner)) == 2
-    assert (await _delete(jenv, owner, class_id)()).reason is None  # asked again, it goes
+    new_job(jenv.admin, owner, class_id, state="completed", finished_at="2026-01-01")
+
+    async def erase_row() -> bool:
+        if not operator:
+            return await erase.delete_row(jenv.factory, make_context(owner))
+        async with system_session(jenv.factory) as db:  # no advisory lock on that path (guard 11)
+            return await auth.delete_account(db, owner)
+
+    gone, deleted = await _delete_against(jenv, owner, class_id, erase_row)
+    assert (gone, deleted.reason) == (True, "not_found")
+    assert not _exists(jenv, class_id)
+    assert _jobs_left(jenv, owner) == []
+
+
+async def test_the_end_of_the_accounts_jobs_and_a_class_delete_both_end(
+    jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``end_jobs`` cancels oldest first in one transaction, the delete locks newest first."""
+    owner = jenv.user()
+    class_id = new_class(jenv.admin, owner)
+    for day in (1, 2):  # queued renders: no open job of the class itself, so it is not busy
+        jenv.sql(
+            "INSERT INTO jobs (id, owner_id, kind, state, class_id, preview_class_id, input, "
+            "idempotency_key, request_hash, credit_state, created_at) VALUES (gen_random_uuid(), "
+            ":o, :k, 'queued', NULL, :c, '{}', :key, :h, 'none', :at)",
+            o=owner,
+            k=render_kind.KIND,
+            c=class_id,
+            key=f"render-key-012345678{day}",
+            h=digest("render"),
+            at=f"2026-01-0{day}",
+        )
+    gate = parked(monkeypatch, user, "cancel")
+    end = lambda: erase.end_jobs(jenv.factory, make_context(owner), UnmeteredLedger(), wait=0)  # noqa: E731
+    ended, deleted = await _race(jenv, gate, end, _delete(jenv, owner, class_id))
+    assert (ended.cancelled, deleted.reason) == (2, None)
+    assert not _exists(jenv, class_id)
+    assert _jobs_left(jenv, owner) == []
 
 
 async def test_the_delete_locks_the_newest_job_first(jenv: JobsEnv) -> None:

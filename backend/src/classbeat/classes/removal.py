@@ -9,17 +9,13 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.classes import seams, song_views
-from classbeat.classes.class_sql import (
-    DELETE_CLASS,
-    LOCK_CLASS,
-    LOCK_JOBS,
-    OPEN_JOB_SQL,
-    UNLOCKED_JOB_SQL,
-)
+from classbeat.classes.class_sql import DELETE_CLASS, LOCK_CLASS, LOCK_JOBS, OPEN_JOB_SQL
 from classbeat.classes.schemas import PlaylistNameOut
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
+from classbeat.jobs.user import lock_owner
 from classbeat.player_send.publications import on_class_delete
 from classbeat.preview import purge as preview_purge
 from classbeat.preview import storage as preview_storage
@@ -69,20 +65,24 @@ def _ids(ctx: UserContext, class_id: UUID) -> dict[str, Any]:
     return {"owner_id": ctx.user_id, "class_id": class_id}
 
 
+async def _lock_owner(db: AsyncSession, ctx: UserContext) -> None:
+    """The delete's first locks (ADR 0005 section 2, #1687). The owner's advisory lock: no job of
+    the class can be inserted, and nobody else who takes it holds a row of the class. The user's
+    row: the first row every account delete locks, the operator's too, which cannot take the
+    advisory lock (guard 11); their cascade takes the classes before their jobs."""
+    await lock_owner(db, ctx)
+    await auth.lock_owner_row(db, ctx.user_id)
+
+
 async def _lock(db: AsyncSession, ids: dict[str, Any]) -> str | None:
-    """Lock the class's jobs, then the class row (ADR 0005 section 2, #1687): the cascade takes the
-    jobs, and whoever holds one of them may be about to ask for the class. ``not_found``, or
-    ``class_busy``: an open job (asked first without a lock, so a busy class is refused at once), or
-    one inserted before the class row was locked, which this transaction does not hold."""
+    """Under ``_lock_owner``: the class's jobs, then the class row, because the cascade takes the
+    jobs and whoever holds one without the owner's lock (a clip render's fence, a repeated cancel)
+    may be about to ask for the class. ``class_busy`` with an open job, asked once: no job can be
+    inserted meanwhile and an ended one never opens again. Else ``not_found`` or ``None``."""
     if (await db.execute(OPEN_JOB_SQL, ids)).first() is not None:
         return "class_busy"
-    locked = list((await db.execute(LOCK_JOBS, ids)).scalars())
-    if (await db.execute(LOCK_CLASS, ids)).first() is None:
-        return "not_found"
-    if (await db.execute(OPEN_JOB_SQL, ids)).first() is not None:
-        return "class_busy"
-    late = await db.execute(UNLOCKED_JOB_SQL, {**ids, "locked": locked})
-    return "class_busy" if late.first() is not None else None
+    await db.execute(LOCK_JOBS, ids)
+    return None if (await db.execute(LOCK_CLASS, ids)).first() is not None else "not_found"
 
 
 async def delete(
@@ -92,9 +92,9 @@ async def delete(
     *,
     confirm_uncertain: bool,
 ) -> DeleteOutcome:
-    """Orphaned writes are resolved first; the class's jobs and then the class row are locked
-    (``_lock``; no job or operation of the class can be inserted meanwhile); then, in this
-    order, ``class_busy`` (an open job, or one that came between the locks),
+    """The owner is locked before any other row (``_lock_owner``); orphaned writes are resolved;
+    the class's jobs and then the class row are locked (``_lock``; no job or operation of the
+    class can be inserted meanwhile); then, in this order, ``class_busy`` (an open job),
     ``call_may_be_running`` (a save or update row ``pending`` or ``uncertain`` and inside its
     bound), ``uncertain_write`` (an ``uncertain`` row, unless confirmed). A refusal returns
     normally, so what ``resolve_orphans`` marked stays marked.
@@ -105,6 +105,7 @@ async def delete(
     removed once the delete committed (their rows went with the cascade, migration 0072)."""
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await _lock_owner(db, ctx)
         await seams.resolve_orphans(db, ctx)
         refused = await _lock(db, _ids(ctx, class_id))
         if refused is not None:

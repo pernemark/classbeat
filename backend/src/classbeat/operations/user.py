@@ -45,6 +45,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from classbeat.context import UserContext, require_context
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
+from classbeat.jobs.user import lock_owner
 from classbeat.operations import orphans
 from classbeat.operations.kinds import (
     OPERATION_KINDS,
@@ -201,6 +202,7 @@ async def check_again(
     if found.outcome == "inconclusive":
         return Resolution(_view(row))
     async with user_session(factory, ctx) as db:
+        await lock_owner(db, ctx)  # before the row: its class may be next (ADR 0005 section 2)
         moved = await db.execute(
             RESOLVE,
             {
