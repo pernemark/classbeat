@@ -29,6 +29,24 @@ async function row(page: Page, at: { x: number; y: number; width: number }): Pro
   return pixels as Pixel[]
 }
 
+/** Until the page has not scrolled for 20 frames. */
+async function pageStill(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let last = window.scrollY
+        let still = 0
+        const look = () => {
+          still = window.scrollY === last ? still + 1 : 0
+          last = window.scrollY
+          if (still >= 20) done()
+          else requestAnimationFrame(look)
+        }
+        requestAnimationFrame(look)
+      }),
+  )
+}
+
 /** Ten times 1 min hard (zone 6, red) and 1 min easy: the peaks are about 4 px wide at 320. */
 const SPRINTS = [
   { name: 'Sprints', kind: 'main', intervals: Array.from({ length: 10 }, () => [interval(60, 6), interval(60, 2)]).flat() },
@@ -88,6 +106,9 @@ for (const theme of ['dark', 'light']) {
       await page.goto(`/en/classes/${CLASS_ID}`)
       await page.getByRole('button', { name: 'Set: 30 seconds longer' }).click()
       await expect(page.getByTestId('ride-ghost').first()).toBeAttached()
+      // The message under the controls scrolls itself clear of the bar: measure once the page is still again.
+      await expect(page.getByTestId('part-outcome')).toBeVisible()
+      await pageStill(page)
       const peak = page.locator('svg.profile-plot path.ride-bar[data-zone="6"]').nth(4)
       await peak.evaluate((bar) => {
         bar.scrollIntoView({ block: 'center', behavior: 'instant' })

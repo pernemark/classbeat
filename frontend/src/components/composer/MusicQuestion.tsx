@@ -8,6 +8,7 @@ import { NO_TAGS, attachedPlaylists, togglePlaylist, type PlaylistTag } from '..
 import { TextInput } from '../newclass/inputs'
 import { StyleChips } from '../newclass/StylePicker'
 import { Button } from '../ui/button'
+import { ConnectMowl } from '../connect/ConnectMowl'
 import { musicAnswerError } from './musicAnswerError'
 
 /** The longest note the server takes (`PUT /api/classes/{id}/music`). */
@@ -38,6 +39,8 @@ export function MusicQuestion({
   onWithoutMusic,
   withoutError,
   withoutBusy,
+  mowlMissing = false,
+  onMowl,
 }: {
   classId: string
   offered: readonly PlaylistTag[]
@@ -54,6 +57,9 @@ export function MusicQuestion({
   onWithoutMusic: () => void
   withoutError: string | null
   withoutBusy: boolean
+  /** No MOWL connection: the playlists are listed through it, so that answer asks for it first. */
+  mowlMissing?: boolean
+  onMowl?: () => void
 }) {
   const t = useT()
   const action = useAction()
@@ -145,7 +151,8 @@ export function MusicQuestion({
           </Button>
         </form>
       ) : null}
-      {mode === 'playlists' ? (
+      {mode === 'playlists' && mowlMissing ? <ConnectMowl why="connect.mowl.playlists" onConnected={onMowl} /> : null}
+      {mode === 'playlists' && !mowlMissing ? (
         <div className="flex flex-col gap-2">
           <p className="m-0 text-[0.875rem] text-muted">{t('cw.music.playlists.hint')}</p>
           <MusicTagRow

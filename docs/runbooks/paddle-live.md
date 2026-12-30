@@ -114,6 +114,12 @@ These are in "Waiting for the owner" in [status.md](../status.md):
   and da) **before** `CLASSBEAT_PUBLIC_SIGNUP` is turned on, which is separate from billing. The front
   page's button and line say that an invite is needed whatever the mode is: change `landing.box.join` and
   `landing.box.note` (en, sv, da) in that same release ([signup-controls.md](../plans/signup-controls.md)).
+- **Opening sign-up and a class before MOWL** (ADR 0043 section 6, #1664). Today a new user needs an invite
+  or a MOWL account before any model is called. `SKETCH_WITHOUT_MOWL=invite_only` (the default) keeps it so: when
+  `CLASSBEAT_PUBLIC_SIGNUP` opens sign-up, people with no MOWL connection are asked for it first again, at once and
+  without a deploy of code. `always` lets everyone who signs up read, sketch and change a sketch without
+  MOWL: choose it only together with the site-wide caps above. `never` turns it off. A sketch already made
+  stays; changing it then asks for MOWL.
 - **Refund and chargeback policy.** Until decided, refund and chargeback notifications are logged as
   ignored with a reason and never end a subscription.
 - **Legal text** (controller name, address, the four drafts) and, for the privacy text, how long an

@@ -10,7 +10,8 @@ export type Sport = 'cycling' | 'running'
 export interface ComposerRequest {
   /** What the instructor wrote, trimmed; never empty. */
   words: string
-  mowlConnectionId: string
+  /** Null for a user with no MOWL connection yet: the field is left out. */
+  mowlConnectionId: string | null
   spotifyConnectionId: string | undefined
   tags: MusicTags
   sport: Sport
@@ -26,7 +27,7 @@ export function composerInput(request: ComposerRequest): InterpretInput {
   const sport = sportOverride({ sport: request.sport, manual: request.sportByHand === true })
   return {
     request: request.words,
-    mowl_connection_id: request.mowlConnectionId,
+    ...(request.mowlConnectionId === null ? {} : { mowl_connection_id: request.mowlConnectionId }),
     ...musicInput(request.tags),
     ...(sport === undefined ? {} : { sport_override: sport }),
     ...(request.spotifyConnectionId === undefined ? {} : { spotify_connection_id: request.spotifyConnectionId }),

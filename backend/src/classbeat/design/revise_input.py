@@ -28,10 +28,13 @@ Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
 
 class ReviseDraftInput(SketchBaseField, ModelJobInput):
     CONNECTIONS: ClassVar[tuple[str, ...]] = ("mowl",)
+    # ADR 0043 section 6: only on a sketch. The base decides that, so ``admit`` refuses it on any
+    # other class (``not_connected``) before anything is written, and the worker again.
+    OPTIONAL_CONNECTIONS: ClassVar[frozenset[str]] = frozenset({"mowl"})
 
     base_revision_id: UUID
     request: Request
-    mowl_connection_id: UUID
+    mowl_connection_id: UUID | None = None
     # Server fields: only ``admit`` sets them (a browser sending one is refused).
     base_revision_hash: Sha256Hex | None = None
     request_message_id: UUID | None = None

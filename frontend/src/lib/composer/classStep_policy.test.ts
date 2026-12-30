@@ -79,6 +79,28 @@ describe('the class’s next step', () => {
   })
 })
 
+describe('a class that waits for a connection or a press (ADR 0043 section 6)', () => {
+  const SKETCH: StepInput = { ...READY, chip: 'rough', listWaits: false, flow: FLOW, ask: 'mowl' }
+  it.each(['mowl', 'mowlForDesign', 'spotify', 'find', 'design'] as const)('%s is the one next step', (ask) => {
+    expect(classStep({ ...SKETCH, ask })).toEqual({ kind: 'ask', ask, wait: null })
+  })
+  it.each<[string, Partial<StepInput>]>([
+    ['a job runs', { running: true }],
+    ['a message is on its way', { sending: true }],
+    ['a message is pending', { messagePending: true }],
+    ['the messages are not read yet', { messagePending: null }],
+    ['the composer is paused', { paused: true }],
+    ['the composer flag could not be read', { unchecked: true }],
+    ['a list waits that could not be read', { listUnread: true }],
+  ])('nothing is asked while %s: that comes first', (_, now) => {
+    expect(classStep({ ...SKETCH, ...now })).toEqual(NONE)
+  })
+  it('gives way to an approval, whatever else is missing', () => {
+    expect(classStep({ ...READY, ask: 'mowl' })).toEqual(approve(null))
+    expect(classStep({ ...READY, ask: 'mowl', messagePending: true })).toEqual(approve('message'))
+  })
+})
+
 describe('a step that waits for the page to read the class again', () => {
   // (step, the class could not be read, not read since the change, the change's own answer is late)
   it.each(['accepted', 'replaced', 'rereading'] as const)('%s: a failed read is said with a retry, and one that brought nothing new offers another', (wait) => {

@@ -52,23 +52,16 @@ retry restarts the stage from its beginning and the final store is the only writ
    ``current_revision_id`` (the new revision becomes current only if the base still is).
 """
 
-import uuid
 from typing import Final
 from uuid import UUID
 
-from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from classbeat import quota
 from classbeat.agent import run_stage
 from classbeat.agent.records import JobStageHost
 from classbeat.agent.revise import ReviseContext, ReviseResult, SongsRequested
 from classbeat.agent.running import revise_stage_for
-from classbeat.context import UserContext
 from classbeat.design import (
     chat,
     diff,
-    limits,
     mixadmit,
     music_kind,
     revise_base,
@@ -85,65 +78,19 @@ from classbeat.design.kind import (
     group_model,
     music_step,
 )
+from classbeat.design.revise_admit import admit
 from classbeat.design.revise_input import MAX_REQUEST as MAX_REQUEST
 from classbeat.design.revise_input import Request as Request
 from classbeat.design.revise_input import ReviseDraftInput as ReviseDraftInput
 from classbeat.design.revise_input import Sha256Hex as Sha256Hex
-from classbeat.design.revise_sketch import admit_base
 from classbeat.design.revise_soundless import run_soundless
 from classbeat.design.sport_rules import rules_for
 from classbeat.design.spotdown_base import base_sections
 from classbeat.jobs import KINDS, Complete, FencedSession, JobFailure, JobKind, JobRun, mail_handoff
-from classbeat.jobs.kinds import Admitted, Refused
 from classbeat.quota.route import with_plan, with_plan_run
 
 KIND: Final = "revise_draft"
 STAGES: Final = ("music", "revise")
-
-
-async def admit(db: AsyncSession, ctx: UserContext, parsed: BaseModel) -> Admitted | Refused:
-    if not isinstance(parsed, ReviseDraftInput) or parsed.class_id is None:
-        raise ValueError("admit gets this kind's input")
-    given, class_id = parsed, parsed.class_id
-    state = await chat.create_state(db, ctx.user_id, class_id, given.base_revision_id)
-    if not state.exists or state.base_kind != "draft" or state.base_hash is None:
-        return Refused("invalid_input")  # a foreign or unknown id answers like any other
-    if state.current != given.base_revision_id:
-        return Refused("stale_base")
-    # A sketch base (ADR 0038), or the music source (#536) and kind (#528) gates, before anything
-    # is written (no message, no job). A running class has no gate (#1544).
-    sketch, refused = await admit_base(db, ctx, class_id, given.base_revision_id)
-    if refused is not None:
-        return refused
-    chat_limits = limits.current()
-    allowed = await chat_limits.policy.limit_for(db, ctx, class_id)
-    if state.chat_revisions >= allowed:
-        return Refused("revision_limit", {"limit": allowed, "count": state.chat_revisions})
-    await quota.check_cost(db, ctx)  # QuotaRefused ``cost``: 409 ``quota`` (ADR 0011 section 4)
-    if state.requests >= chat_limits.max_requests:
-        return Refused("chat_full", {"limit": chat_limits.max_requests, "count": state.requests})
-    mix = await mixadmit.admit_class_mix(db, ctx, class_id, given.mowl_connection_id)
-    if mix is not None:
-        return mix
-    message_id = uuid.uuid4()
-
-    async def after_insert(db: AsyncSession, job_id: UUID) -> None:
-        try:
-            await chat.insert_message(
-                db,
-                owner_id=ctx.user_id,
-                class_id=class_id,
-                job_id=job_id,
-                role="user",
-                body=given.request,
-                base_revision_id=given.base_revision_id,
-                message_id=message_id,
-            )
-        except chat.MessageRefused:
-            raise RuntimeError("the job is not a job of this class") from None
-
-    fields = {"base_revision_hash": state.base_hash.hex(), "request_message_id": message_id}
-    return Admitted({**fields, "sketch_base": True} if sketch else fields, after_insert)
 
 
 async def run(job_run: JobRun) -> Complete:
@@ -162,6 +109,9 @@ async def run(job_run: JobRun) -> Complete:
     class_id, base_id = given.class_id, given.base_revision_id
     request_message_id = given.request_message_id
     sketch = given.sketch_base is True
+    mowl = given.mowl_connection_id
+    if mowl is None and not sketch:
+        raise JobFailure("not_connected")  # before any read or call (ADR 0043 section 6)
     loaded = await revise_base.load(
         job_run, base_id, given.base_revision_hash, runtime.context_requests, sketch=sketch
     )
@@ -171,6 +121,8 @@ async def run(job_run: JobRun) -> Complete:
         return await run_soundless(job_run, given, loaded, runtime, sketch=sketch)
     if isinstance(music, SwedebeatMusicChoice):
         await mixadmit.still_on(job_run, runtime.swedebeat_enabled)  # before anything is called
+    if mowl is None:
+        raise JobFailure("not_connected")  # not reached: a sketch ran above
     model = await group_model(runtime, job_run, given.route_key, "design")  # before any MOWL call
     if brief.sport == sport.RUNNING:
         sport.serve_model(model)  # served, or with the stale-route warning (ADR 0012, #1544)
@@ -180,7 +132,7 @@ async def run(job_run: JobRun) -> Complete:
         job_run,
         runtime,
         music,
-        given.mowl_connection_id,
+        mowl,
         base.fingerprint,
         carry,
         fresh_on_change=True,

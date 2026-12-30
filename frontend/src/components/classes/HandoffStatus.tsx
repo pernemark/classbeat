@@ -6,6 +6,7 @@ import { recallRequest, rememberRequest, startAgainPath } from '../../lib/startR
 import { Link, useRouter } from '../../router/Router'
 import { useWrite } from '../../hooks/useWrite'
 import { Notice } from '../forms'
+import { ConnectMowl } from '../connect/ConnectMowl'
 import { UnknownNotice } from '../UnknownNotice'
 import { Button } from '../ui/button'
 import { refusalCopy, type RefusalAction } from '../../lib/handoffRefusal'
@@ -60,6 +61,23 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
       { done: retry, unknown: retry },
     )
   }
+  if (phase === 'refused' && refusal === 'needs_mowl') {
+    // The class waits: once MOWL is there, only this button goes on, with the reading that was confirmed.
+    return (
+      <div className="flex flex-col gap-3" data-testid="handoff-stopped" data-kind="account">
+        <ConnectMowl
+          why="connect.mowl.design"
+          done={
+            <Button disabled={retrying.busy} onClick={retryRefusedNow}>
+              {t('interp.confirm.design')}
+            </Button>
+          }
+        />
+        {retrying.unknown ? <UnknownNotice>{[t('unknown.start', { button: t('interp.confirm.design') })]}</UnknownNotice> : null}
+        {retrying.error ? <Notice kind="error">{retrying.error}</Notice> : null}
+      </div>
+    )
+  }
   const copy = phase === 'refused' ? refusalCopy(refusal) : null
   const message = copy !== null ? t(copy.text) : t(phase === 'failed' ? 'start.handoff.failed' : 'start.handoff.error')
   const actions: readonly RefusalAction[] = copy !== null ? copy.actions : phase === 'error' ? ['retry', 'startAgain'] : ['startAgain']
@@ -79,6 +97,7 @@ export function HandoffStatus({ classId, handoff }: { classId: string; handoff: 
     spotify: <Link key="spotify" to="/account/spotify">{t('music.connectSpotify')}</Link>,
     startAgain: <Link key="startAgain" to={startAgainPath(classId)}>{t('start.handoff.tryAgain')}</Link>,
     changeRequest: <Link key="changeRequest" to={startAgainPath(classId)}>{t('start.handoff.changeRequest')}</Link>,
+    connectMowl: null, // asked in place, above
     classes: <Link key="classes" to="/classes">{t('class.list.title')}</Link>,
   }
   return (

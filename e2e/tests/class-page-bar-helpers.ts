@@ -36,6 +36,8 @@ export interface Canned {
   songs: boolean
   /** A song search runs, and this many of the eight songs are ready; the next one starts it again. */
   finding?: { ready: number; again: boolean }
+  /** A sketch begun without MOWL (#1664): whether MOWL is connected by now. `searches`: the song searches asked for. */
+  begunWithout?: { mowl: boolean; searches: number }
   /** The class's parts, instead of the usual eight. */
   segments?: { name: string; kind: string; intervals: ReturnType<typeof interval>[] }[]
 }
@@ -55,7 +57,7 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       session: { id: 's1', expires_at: '2100-01-01T00:00:00Z', recent_auth: true, mfa: false, stepup: false, admin_pending_mfa: false },
     }),
     '/api/connections': () => ({
-      connections: [connection('c0000000-0000-4000-8000-000000000001', 'mowl'), connection('c0000000-0000-4000-8000-000000000002', 'spotify')],
+      connections: [...(state.begunWithout?.mowl === false ? [] : [connection('c0000000-0000-4000-8000-000000000001', 'mowl')]), connection('c0000000-0000-4000-8000-000000000002', 'spotify')],
       composer_flow: true,
     }),
     '/api/connections/spotify': () => ({
@@ -76,6 +78,8 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       profile: parts.flatMap((s) => s.intervals.map((i) => [i.zone, i.sec])), sport: 'cycling', spotify: false, composer: state.composer,
       ...(state.asksMusic
         ? { open_job_id: null, open_job: null, fill_songs: null, music_decision: { state: 'undecided', choice: null, playlists: 0 } }
+        : state.begunWithout !== undefined
+        ? { open_job_id: null, open_job: null, fill_songs: null, music_decision: { state: 'decided', choice: 'request', playlists: 0 }, begun_without_mowl: true }
         : state.composer && state.finding !== undefined
         ? { fill_songs: { sketch_revision_id: SKETCH, attempt: 1, failure: null }, open_job_id: JOB, open_job: { id: JOB, kind: 'design_with_songs', state: 'running' } }
         : state.composer
@@ -123,7 +127,13 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `: keepalive\n\n${body}` })
       return
     }
+    if (request.method() === 'POST' && state.begunWithout !== undefined && pathname === '/api/connections/mowl') {
+      state.begunWithout.mowl = true
+      await route.fulfill({ json: connection('c0000000-0000-4000-8000-000000000001', 'mowl') })
+      return
+    }
     if (request.method() === 'POST') {
+      if (state.begunWithout !== undefined && pathname.endsWith('/fill-songs')) state.begunWithout.searches += 1
       if (pathname.endsWith('/approve')) state.approvals.push(request.postDataJSON())
       // No write goes on: the page shows the refusal and stays as it is.
       await route.fulfill({ status: 409, json: { detail: { reason: 'class_busy' } } })

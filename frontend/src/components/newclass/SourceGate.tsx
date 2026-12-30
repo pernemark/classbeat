@@ -4,7 +4,7 @@ import { Notice } from '../forms'
 import { Button } from '../ui/button'
 import { MusicWarning } from './MusicWarning'
 import { ReadFailed } from '../ReadFailed'
-import { loadSource, type Source } from './source'
+import { loadSource, type Source, type WithoutMowl } from './source'
 
 export type ReadySource = Extract<Source, { status: 'ready' }>
 
@@ -16,10 +16,13 @@ export type ReadySource = Extract<Source, { status: 'ready' }>
 export function SourceGate({
   children,
   onReady,
+  withoutMowl,
 }: {
   children: (source: ReadySource) => ReactNode
   /** Told whether the answer is ready, so a page can hold back what only makes sense with it (the start aside). */
   onReady?: (ready: boolean) => void
+  /** Drawn in place of the MOWL notice for a user who may start before connecting it (ADR 0043 section 6). */
+  withoutMowl?: (without: WithoutMowl) => ReactNode
 }) {
   const t = useT()
   const [source, setSource] = useState<Source>({ status: 'loading' })
@@ -55,9 +58,11 @@ export function SourceGate({
   return (
     <>
       {source.status === 'loading' ? <p className="m-0 text-muted">{t('newclass.loading')}</p> : null}
-      {source.status === 'no_mowl' ? (
+      {source.status !== 'no_mowl' ? null : source.without !== undefined && withoutMowl !== undefined ? (
+        withoutMowl(source.without)
+      ) : (
         <MusicWarning reconnect={source.reconnect} />
-      ) : null}
+      )}
       {source.status === 'playlists_failed' ? (
         <>
           <Notice kind="error">{t(source.message)}</Notice>

@@ -238,7 +238,7 @@ async def _create(
     if hold.planned not in ("sketch_revise", "revise") or hold.base is None:
         return await _decided(factory, ctx, hold, pending_policy.NOT_CHANGEABLE)
     connection = ctx.connection("mowl")
-    if connection is None:
+    if connection is None and hold.planned != "sketch_revise":  # ADR 0043 section 6
         return await _decided(factory, ctx, hold, "not_connected")
     try:
         parsed = ReviseDraftInput(

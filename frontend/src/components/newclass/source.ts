@@ -6,10 +6,18 @@ import { getMowlPlaylists, type Playlist } from '../../api/jobs'
 import { getSpotifyStatus } from '../../api/spotify'
 import type { SongsAvailability, SwedebeatMixAvailability } from '../songs/MusicChoice'
 
+/**
+ * What the composer has for a user with no MOWL connection who may start all the same (ADR 0043 section 6,
+ * `sketch_without_mowl`): no playlists and no mixes, since both are read through MOWL.
+ */
+export interface WithoutMowl {
+  songs: SongsAvailability
+}
+
 /** What the New class page knows once it has asked MOWL, Spotify and Swedebeat what is on offer. */
 export type Source =
   | { status: 'loading' }
-  | { status: 'no_mowl'; reconnect: boolean }
+  | { status: 'no_mowl'; reconnect: boolean; without?: WithoutMowl }
   | { status: 'playlists_failed'; message: CatalogueKey }
   | {
       status: 'ready'
@@ -56,8 +64,11 @@ export async function songsAvailability(connections: Connection[], signal: Abort
 /** Asks for the connections, the playlists, song picking and the Swedebeat mixes; `null` once aborted. */
 export async function loadSource(signal: AbortSignal): Promise<Source | null> {
   try {
-    const { connections, swedebeat: swedebeatAccess, composerFlow } = await getConnectionsView()
+    const { connections, swedebeat: swedebeatAccess, composerFlow, sketchWithoutMowl } = await getConnectionsView()
     const mowl = connections.find((c) => c.provider === 'mowl')
+    if (mowl === undefined && composerFlow && sketchWithoutMowl) {
+      return { status: 'no_mowl', reconnect: false, without: { songs: await songsAvailability(connections, signal) } }
+    }
     if (mowl === undefined || mowl.status !== 'connected') return { status: 'no_mowl', reconnect: mowl !== undefined }
     const playlists = await getMowlPlaylists(signal)
     const songs = await songsAvailability(connections, signal)
