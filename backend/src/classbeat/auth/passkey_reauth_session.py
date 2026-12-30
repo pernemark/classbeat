@@ -37,7 +37,8 @@ from classbeat.auth.events import record_event
 from classbeat.auth.flowtools import factory, user_agent
 from classbeat.auth.passkey_assertion import Asserted
 from classbeat.auth.passkey_counter import METHOD, advance_or_refuse, record_passkey_failure
-from classbeat.auth.sessions import IssuedSession, SessionInfo, rotate_session
+from classbeat.auth.session_rotation import rotate_session
+from classbeat.auth.sessions import IssuedSession, SessionInfo
 from classbeat.auth.tables import webauthn_credentials
 from classbeat.auth.userlock import lock_user
 from classbeat.db import system_session

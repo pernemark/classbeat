@@ -30,19 +30,21 @@ export async function enterCode() {
 }
 
 /** The session read before a write, held once `hold` was called: the token is dropped after every write. */
-export function heldSession() {
+export function heldSession(session: object = ADMIN) {
   const held = later()
   let holding = false
-  const route: Handler = (body, headers) => (holding ? held.handler(body, headers) : ADMIN)
+  const route: Handler = (body, headers) => (holding ? held.handler(body, headers) : session)
   const hold = () => {
     rememberCsrfToken(null)
     holding = true
   }
+  /** The next ones are answered again; what is held stays held. */
+  const release = () => { holding = false }
   const give = () => {
-    holding = false
-    return held.give(ADMIN)
+    release()
+    return held.give(session)
   }
-  return { route, hold, give }
+  return { route, hold, release, give }
 }
 
 export const WAITS = [

@@ -63,7 +63,7 @@ MAINT_SCRIPT = BACKEND_DIR.parent / "docker" / "postgres" / "maint" / "30-maint.
 AUTH_TABLES = (
     "users, identities, invites, sessions, known_devices, pending_signups, auth_tokens, "
     "oauth_flows, mfa_totp, mfa_recovery_codes, rate_limits, auth_events, webauthn_credentials, "
-    "webauthn_challenges"
+    "webauthn_challenges, replaced_tokens"
 )
 
 

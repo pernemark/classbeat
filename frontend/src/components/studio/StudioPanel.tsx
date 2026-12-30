@@ -55,9 +55,9 @@ export function StudioPanel({ summary, view, studioList }: { summary: ClassSumma
         </p>
       ) : null}
       {loaded !== null ? (
-        <StudioOutputStates classId={summary.id} outputs={loaded.outputs} onChange={outputs.replace} />
+        <StudioOutputStates classId={summary.id} outputs={loaded.outputs} onChange={outputs.replace} onStale={outputs.retry} />
       ) : null}
-      <StudioSpotifySync classId={summary.id} revisionId={view.timeline.revisionId} target="final" />
+      <StudioSpotifySync key={view.timeline.revisionId} classId={summary.id} revisionId={view.timeline.revisionId} target="final" />
       {current && outputs.load.status !== 'loading' ? (
         <StudioOutputs
           classId={summary.id}
@@ -65,6 +65,7 @@ export function StudioPanel({ summary, view, studioList }: { summary: ClassSumma
           songs={summary.songs}
           disabled={summary.openJob !== null}
           enabled={loaded?.enabled ?? null}
+          shown={loaded?.outputs}
           onRetry={outputs.retry}
           limitReached={outputLimitReached(summary.id)}
         />

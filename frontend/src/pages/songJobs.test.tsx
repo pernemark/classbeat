@@ -16,9 +16,11 @@ import {
   connectionsBody,
   listBody,
 } from '../test/songFixtures'
+import { firstThen, never } from '../test/openApp'
 import { renderAt } from '../test/render'
 
 const JOB = `/api/jobs/${JOB_ID}`
+const OTHER_OPERATION = '99999999-9999-4999-8999-999999999999'
 const OPS = `GET /api/external-operations?job_id=${JOB_ID}`
 
 function songJob(state: string, extra: Record<string, unknown> = {}) {
@@ -256,6 +258,22 @@ describe('a song job that failed', () => {
     expect(api.to('POST', `/api/external-operations/${OPERATION_ID}/do-it-anyway`)).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: 'Yes, not written' }))
     expect(await screen.findByRole('button', { name: 'Create playlist again' })).toBeInTheDocument()
+  })
+
+  it('shows both undecided writes with their buttons at once, from the one read (#1652)', async () => {
+    const operation = { id: OPERATION_ID, state: 'uncertain', resolved_by: null, class_id: CLASS_ID, actionable_at: null }
+    const both = [
+      { ...operation, kind: 'spotify_create_playlist' },
+      { ...operation, id: OTHER_OPERATION, kind: 'mowl_attach_playlist' },
+    ]
+    fakeApi({
+      ...SESSION_ROUTES,
+      [`GET ${JOB}`]: songJob('failed', { error_category: 'uncertain_write', approved_at: '2026-10-30T10:00:00Z' }),
+      [OPS]: firstThen({ operations: both }, never), // a card that reads for itself waits for ever
+    })
+    renderAt(`/jobs/${JOB_ID}`)
+    await screen.findByText(/could not confirm the playlist was written/)
+    expect(screen.getAllByRole('button', { name: 'Check again' })).toHaveLength(2)
   })
 
   it('says a stopped or expired list wrote nothing', async () => {
@@ -508,7 +526,7 @@ describe('a song job with an undecided MOWL attach', () => {
     fireEvent.click(checks[0]!) // the playlist write
     await screen.findByText(/Nothing was written to Spotify/)
     expect(resume()).toBeNull()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Check again' })[1]!) // the attach
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' })) // the attach
     expect(await screen.findByRole('button', { name: 'Create playlist again' })).toBeInTheDocument()
   })
 })
