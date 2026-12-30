@@ -97,7 +97,7 @@ describe('no group', () => {
     ['I want to spin with 4 climbs', { climbs: 4 }],
     ['I want to go up with 4 climbs', { climbs: 4 }],
     ['zone 2 riding with 3 climbs', { climbs: 3, steady: true }],
-    ['5 to 7 sprints', { sprints: 5 }],
+    ['5 to 7 sprints', { sprints: 'some' }],
     ['8 sprints x 30 sec', { sprints: 8 }],
     ['6 climbs in my class', { climbs: 6 }],
     ['4 sprints per class', { sprints: 4 }],

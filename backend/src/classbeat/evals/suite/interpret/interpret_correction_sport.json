@@ -1,0 +1,22 @@
+{
+ "kind": "interpret",
+ "name": "interpret_correction_sport",
+ "about": "A sentence that corrects the sport: the later one is read, and it is not a request for two sports (#1662).",
+ "request": "A hard 45 minute run with three climbs to rock music. Make it a cycling class.",
+ "sports": [
+  "cycling",
+  "running"
+ ],
+ "expect": {
+  "values": {
+   "sport": "cycling",
+   "length_min": 45,
+   "climbs": 3
+  },
+  "not_asks": [
+   "sport",
+   "length"
+  ],
+  "two_sports": false
+ }
+}

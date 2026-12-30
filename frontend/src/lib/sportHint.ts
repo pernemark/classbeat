@@ -2,7 +2,7 @@
 // owner 2026-11-26: "This switch toggles [if] running is mentioned"). Pure: no React, no storage.
 //
 // - `sportHint(text)`: Running when the text names running (whole words, case aside, in en, sv and
-//   da) and names no ride; Cycling otherwise, also when it names both ("a ride, then a run": the
+//   da), does not refuse it ("not a run") and names no ride; Cycling otherwise, also when it names both ("a ride, then a run": the
 //   reading refuses that politely, `two_sports`) or neither.
 // - The toggle state is `{ sport, manual }`. While `manual` is false, `followText` sets the sport
 //   from the hint on every change, so it flips back to Cycling when the running words are gone. A
@@ -15,7 +15,10 @@
 //   chosen by hand when it was (`manual`, kept with the request) or differs from what the words say,
 //   so the hint never undoes it and a hand-picked sport that matches the words is sent again.
 
-export type Sport = 'cycling' | 'running'
+import { readRide } from './rideRead'
+import type { Sport } from './sportWords'
+
+export { words, type Sport } from './sportWords'
 
 export interface SportToggle {
   sport: Sport
@@ -23,78 +26,8 @@ export interface SportToggle {
   manual: boolean
 }
 
-// Whole words only, compared case aside. "runners" and "spinal" are other words, so "for
-// runners who also ride" names no run, and a word inside a longer one never counts.
-const RUNNING_WORDS: ReadonlySet<string> = new Set([
-  // en
-  'run',
-  'runs',
-  'running',
-  'jog',
-  'jogs',
-  'jogging',
-  'treadmill',
-  // sv
-  'löpning',
-  'löppass',
-  'löpa',
-  'springa',
-  'jogga',
-  'joggning',
-  'löprunda',
-  'löprundor',
-  'löpträning',
-  'löpband',
-  'löpbandet',
-  'springpass',
-  'intervallöpning',
-  // da
-  'løb',
-  'løbe',
-  'løbetur',
-  'løbehold',
-  'jogge',
-  'løbetræning',
-  'løbebånd',
-  'løbebåndet',
-  'intervalløb',
-])
-
-const CYCLING_WORDS: ReadonlySet<string> = new Set([
-  // en
-  'ride',
-  'rides',
-  'riding',
-  'cycle',
-  'cycling',
-  'spin',
-  'spinning',
-  'bike',
-  'biking',
-  // sv
-  'cykel',
-  'cykla',
-  'cykling',
-  'cykelpass',
-  'spinningpass',
-  // da
-  'cykle',
-  'cykelhold',
-  'cykeltur',
-])
-
-/** The text's words, lower case: runs of letters and digits in any script, so "løb," is "løb". An "ö" typed as two characters is one. */
-export function words(text: string): string[] {
-  return text.normalize('NFC').toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
-}
-
-/** Running when the text names running and no ride; Cycling otherwise. */
-export function sportHint(text: string): Sport {
-  const said = words(text)
-  const runs = said.some((word) => RUNNING_WORDS.has(word))
-  const rides = said.some((word) => CYCLING_WORDS.has(word))
-  return runs && !rides ? 'running' : 'cycling'
-}
+/** The sport the reader reads, so that the select and what is listed as read never disagree (#1662). */
+export const sportHint = (text: string): Sport => readRide(text).sport
 
 export const AUTO_CYCLING: SportToggle = { sport: 'cycling', manual: false }
 

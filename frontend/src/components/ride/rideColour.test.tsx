@@ -10,6 +10,7 @@ import { ProfileChart } from '../classes/ProfileChart'
 import { RideTimeline } from '../classes/RideTimeline'
 import { EditorTimeline } from '../editor/EditorTimeline'
 import { SketchBars } from '../newclass/SketchBars'
+import { StartRide } from '../start/StartRide'
 
 // The rule of #1658, measured on what is really drawn: after every path that lies over a part, at least
 // half of its width and no less than 3 px shows its colour, and a part under 3 px keeps all of it. The
@@ -42,6 +43,7 @@ function randomClass(seed: number): Part[] {
 }
 
 const noop = () => undefined
+const NO_EDIT = { written: null, chose: noop, correct: noop, undo: null, failed: false }
 const segments = (parts: Part[]): DraftSegment[] => [
   { name: 'S', kind: 'main', intervals: parts.map(([zone, sec]) => ({ sec, zone, rpm: 'beat' as const, standing: false, cue: '' })) },
 ]
@@ -81,6 +83,13 @@ const KINDS: Kind[] = [
     name: 'reading timeline',
     element: (parts) => <RideTimeline parts={parts.map(([zone, sec], i) => ({ id: String(i), title: 'P', quote: null, added: false, minutes: sec / 60, level: heightShare(zone) * 100, zone: Math.min(zone, 5) as 1 }))} />,
     narrowest: NARROWEST_PX.timeline, down: () => 1, across: 1000, view: 1000,
+  },
+  {
+    name: 'start page',
+    element: (parts) => (
+      <StartRide sketch={{ words: 'x', read: [], assumed: [], music: undefined, ride: { profile: parts, minutes: 45, sport: 'cycling', over: null } }} edit={NO_EDIT} maxMinutes={null} />
+    ),
+    narrowest: NARROWEST_PX.mini, down: () => 2, across: 200, view: 200,
   },
   { name: 'sketch', element: (parts) => <SketchBars profile={parts.map(([zone, sec]) => [Math.min(zone, 4), sec])} />, narrowest: NARROWEST_PX.mini, down: () => 1, across: 200, view: 200 },
 ]
