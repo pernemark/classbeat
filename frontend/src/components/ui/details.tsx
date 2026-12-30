@@ -7,7 +7,7 @@ export function Details({ children, label }: { children: ReactNode; label?: stri
   const t = useT()
   return (
     <details className="group">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none hover:underline items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
         {label ?? t('common.details')}
         <ChevronDown aria-hidden="true" size={16} className="text-muted transition-transform group-open:rotate-180" />
       </summary>

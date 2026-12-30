@@ -1640,8 +1640,11 @@ arrives. A sign-in sent with it does the same, but only to a session a *rotation
 **What stays.**
 
 - *Two sign-ins at the same time* (two tabs): the later answer decides the cookie, and both sessions live
-  until a sign-out with the old cookie, or their own end. Putting them in order needs the page (for example
-  Web Locks): #1703. A sign-out sent with the *new* cookie of one of them ends that one only.
+  until a sign-out with the old cookie, or their own end. A sign-out sent with the *new* cookie of one of
+  them ends that one only. An accepted limit (#1703): the session whose cookie was overwritten stays
+  behind, in the device list, where the user can end it, until it expires unused after 7 idle days. It is
+  not closed, because the browser cannot use it, and ending it at the next sign-in would take a new field,
+  another table and a lock, which add more risk than they remove.
 - *A late rotation after a newer sign-in* still replaces that sign-in's cookie, now with a dead one. The
   browser is signed out instead of back in the account the user left. The newer session stays in the
   device list until it expires.

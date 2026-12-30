@@ -23,6 +23,7 @@ export function DuplicateClass({
   revisionId,
   versionNumber,
   label,
+  onClosed,
 }: {
   classId: string
   title: string
@@ -30,10 +31,12 @@ export function DuplicateClass({
   revisionId: string | null
   versionNumber: number | null
   label?: string
+  /** Opened from a menu: no button of its own, the dialog is open, and this says that it closed. */
+  onClosed?: () => void
 }) {
   const t = useT()
   const { navigate } = useRouter()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(onClosed !== undefined)
   const [name, setName] = useState(copyTitle(title))
   const start = useStart()
   /** Closed after no answer: a copy that then turns out to be made does not take the user away. */
@@ -88,12 +91,21 @@ export function DuplicateClass({
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant="secondary" aria-label={t('class.duplicate.trigger', { label: shown, title })}>
-          {shown}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      {onClosed !== undefined ? null : (
+        <DialogTrigger asChild>
+          <Button variant="secondary" aria-label={t('class.duplicate.trigger', { label: shown, title })}>
+            {shown}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent
+        // With no button of its own, the menu that opened it takes the focus back once it is gone.
+        onCloseAutoFocus={(event) => {
+          if (onClosed === undefined) return
+          event.preventDefault()
+          onClosed()
+        }}
+      >
         <DialogTitle>{t('class.duplicate.title')}</DialogTitle>
         <DialogDescription>
           {versionNumber !== null

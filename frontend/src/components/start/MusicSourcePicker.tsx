@@ -49,7 +49,7 @@ export function MusicSourcePicker({
           onChange={(e) => {
             setQuery(e.target.value)
           }}
-          className="min-h-11 w-full edge-control rounded-md bg-bg px-3 text-base text-text placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="min-h-11 w-full edge-control rounded-md bg-bg px-3 text-base text-text placeholder:text-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
         <div role="radiogroup" aria-label={t('start.music.listLabel')} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
           <MusicOption checked={value === null} title={t('start.music.auto')} source={t('start.music.autoHint')} onSelect={() => { onChange(null) }} />

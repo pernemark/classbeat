@@ -12,7 +12,7 @@ import { SegmentedControl } from '../../components/ui/segmented-control'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { adminText } from './noAnswerTexts'
 import { ApproveRequest } from './ApproveRequest'
-import { OneTimeCode } from './OneTimeCode'
+import { NewCodes, useAddCode } from './newCodes'
 import { OneTimeUnknown } from './OneTimeUnknown'
 import { Pager } from './Pager'
 import { RequestTable } from './RequestTable'
@@ -57,8 +57,7 @@ export function InviteRequests() {
   const [state, setState] = useState<RequestState>('pending')
   const [offset, setOffset] = useState(0)
   const [approving, setApproving] = useState<InviteRequest | null>(null)
-  // Each one until it is closed: an answer that comes late must not take another code off the screen.
-  const [issued, setIssued] = useState<Issued[]>([])
+  const addCode = useAddCode()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [confirming, setConfirming] = useState<InviteRequest[] | null>(null)
   const [note, setNote] = useState<DeclineNote | null>(null)
@@ -90,7 +89,7 @@ export function InviteRequests() {
     },
     onIssued: (made) => {
       closeForm(made.request.id)
-      setIssued((now) => [made, ...now])
+      addCode({ what: 'invite', code: made.code, note: deliveryNote(made) })
       refresh()
     },
   })
@@ -105,17 +104,7 @@ export function InviteRequests() {
   const chosen = (rows ?? []).filter((r) => selected.has(r.id)).slice(0, DECLINE_MAX)
   return (
     <div className="flex flex-col gap-4">
-      {issued.map((made) => (
-        <OneTimeCode
-          key={made.code}
-          shown={{ what: 'invite', code: made.code }}
-          onDone={() => {
-            setIssued((now) => now.filter((other) => other.code !== made.code))
-          }}
-        >
-          <p className="m-0 mb-3">{deliveryNote(made)}</p>
-        </OneTimeCode>
-      ))}
+      <NewCodes />
       <OneTimeUnknown write={approval} texts={APPROVAL_TEXTS} params={approval.params} />
       {approving !== null ? (
         <ApproveRequest

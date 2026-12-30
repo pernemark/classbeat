@@ -238,7 +238,7 @@ export function ChatPanel({
       {noVersion ? null : (
         <>
         {blocked !== null ? <Notice>{blocked}</Notice> : null}
-        <form onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
+        <form data-screen-only="" onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
           {problem ? <Notice kind="error">{problem}</Notice> : null}
           {/* A change that runs says what became of the press. */}
           {revising ? null : <StartNotice start={action} classId={summary.id} />}

@@ -1,4 +1,3 @@
-import { TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
@@ -25,7 +24,6 @@ export function CheckNeeded({
   return (
     <Card className={cn('flex flex-col gap-3 border-2 border-text', className)} {...props}>
       <Chip tone="warn" className="self-start">
-        <TriangleAlert aria-hidden="true" size={14} />
         {t('class.checkNeeded')}
       </Chip>
       {children}

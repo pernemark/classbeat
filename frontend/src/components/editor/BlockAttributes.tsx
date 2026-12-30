@@ -108,7 +108,7 @@ export function BlockAttributes({ block, marks, enabled, onEdit }: Props) {
       </SelectInput>
       {badge('game')}
       <div className="flex flex-wrap items-end gap-2">
-        <TextInput label={t('editor.field.cue')} maxLength={120} value={cue} onChange={(event) => { cueInput.type(event.target.value) }} className="min-w-56" />
+        <TextInput label={t('editor.field.cue')} maxLength={120} value={cue} onChange={(event) => { cueInput.type(event.target.value) }} className="min-w-[min(14rem,60vw)]" />
         <Button variant="secondary" disabled={cue === block.cue} onClick={() => { cueInput.sent(); set('cue', cue) }}>
           {t('editor.cue.set')}
         </Button>

@@ -29,7 +29,7 @@ export function AvatarMenu({
           type="button"
           aria-label={email}
           // The ring (ADR 0043): the ink shows through the 2 px padding.
-          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-mark p-0.5 text-text"
+          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-mark p-0.5 text-text [&:hover>span]:bg-raised"
         >
           <span
             aria-hidden="true"

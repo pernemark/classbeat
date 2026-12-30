@@ -142,7 +142,7 @@ export function MowlQr({
     setEnded(null)
     void action.run(async () => {
       release()
-      const started = await guard(() => startMowlQr())
+      const started = await guard({ text: 'guard.do.mowlQr' }, ({ still }) => startMowlQr(still))
       if (!mounted.current) {
         void cancelMowlQr(started.ticketId).catch(() => undefined)
         return

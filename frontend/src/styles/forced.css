@@ -1,0 +1,80 @@
+/* High contrast (forced colours) mode. The system replaces every text, ground and edge colour, drops
+   shadows and paints over fills, so what our look tells by a fill or a shadow is said again here with
+   the system's colours. The effort zones keep their colours: they are the content. */
+
+@media (forced-colors: active) {
+  /* The drawings (SVG) are not repainted by the system, so their ink and ground are its colours. */
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --cb-ride-ground: Canvas;
+    --cb-ride-ink: CanvasText;
+    --cb-ride-grid: GrayText;
+    --cb-ride-label: CanvasText;
+    --cb-text: CanvasText;
+    --cb-mark: CanvasText;
+  }
+
+  /* Chosen: a tab, a chip, an option of a group, a block, a switch that is on. */
+  button[aria-pressed='true'],
+  [role='tab'][data-state='active'],
+  [role='tab'][aria-selected='true'],
+  [role='radio'][aria-checked='true'],
+  [data-pill] > [role='radio'][aria-checked='true'],
+  [role='switch'][data-state='checked'],
+  [aria-current='step'] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  button[aria-pressed='true'] *,
+  [role='tab'][data-state='active'] *,
+  [role='tab'][aria-selected='true'] *,
+  [role='radio'][aria-checked='true'] *,
+  [aria-current='step'] * {
+    color: inherit;
+  }
+  .seg-pill {
+    display: none;
+  }
+  .switch-thumb {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+  .switch-thumb[data-state='checked'] {
+    background-color: HighlightText;
+  }
+
+  /* The page you are on: the bar over or under its link was a shadow. */
+  nav a[aria-current='page'] {
+    text-decoration: underline 3px;
+    text-underline-offset: 0.3em;
+  }
+
+  /* Buttons with no edge of their own, and the avatar's ring. */
+  .bg-action,
+  .bg-action-solid,
+  .bg-mark {
+    border: 2px solid ButtonText;
+  }
+
+  /* Bars that fill, and the dot of the step at work. */
+  .bg-progress,
+  .bg-meter,
+  [role='progressbar'] > * {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+
+  /* The songs under the editor's ride: their numbers stand on the page's ground. */
+  [data-testid='editor-timeline'] [data-piece] {
+    fill: Canvas;
+  }
+
+  /* Zone colours drawn as boxes: legends, time in each zone, the list of a version's intervals. */
+  [class*='bg-zone-'],
+  [style*='--cb-zone-'] {
+    forced-color-adjust: none;
+  }
+}

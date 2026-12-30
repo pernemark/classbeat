@@ -23,7 +23,7 @@ export function IdeasRow({ gamesOn, running, onAdd }: { gamesOn: boolean; runnin
   const open = group !== null && groups.includes(group) ? group : null
   return (
     <details className="group rounded-lg border border-line bg-surface px-4">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none hover:underline items-center gap-1 font-medium [&::-webkit-details-marker]:hidden">
         {t('start.ideas.title')}
         <ChevronDown aria-hidden="true" size={16} className="text-muted transition-transform group-open:rotate-180" />
       </summary>
