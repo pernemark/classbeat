@@ -7,9 +7,11 @@ reconnect detaches the rows. The in-process fake MOWL (``savetools``); never the
 from typing import Any
 from uuid import UUID
 
+import pytest
+
 from classbeat.connections import repository
 from ctx import make_context
-from optools import TOKEN_A, TOKEN_B
+from optools import PLANTED_MOWL_BASE, TOKEN_A, TOKEN_B
 from savetools import FakeMowlPrograms
 from updatetools import Live, UpdateEnv
 
@@ -26,9 +28,15 @@ def no_program_id(live: Live, body: dict[str, Any]) -> None:
 
 
 async def test_the_shown_id_is_accepted_by_update_for_its_class_and_refused_for_another(
-    uenv: UpdateEnv, fake_programs: FakeMowlPrograms, update_browser: Any
+    uenv: UpdateEnv,
+    fake_programs: FakeMowlPrograms,
+    update_browser: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Long program ids, so that no time or id in an answer holds one by chance.
+    monkeypatch.setattr(fake_programs, "_next_program", PLANTED_MOWL_BASE)
     live = await uenv.live()
+    assert live.program_id > PLANTED_MOWL_BASE
     sibling = await uenv.sibling(live)  # another class of the same user, saved
     browser = await update_browser(live)
 
