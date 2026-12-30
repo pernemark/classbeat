@@ -42,16 +42,15 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from classbeat.context import UserContext, require_context
+from classbeat.db.owner_lock import OWNER_LOCK_NAMESPACE as OWNER_LOCK_NAMESPACE
+from classbeat.db.owner_lock import lock_owner as lock_owner
 from classbeat.jobs.class_rows import insert_class
 from classbeat.jobs.credits import CreditLedger
 from classbeat.jobs.events import notify_event, validated_payload
 from classbeat.jobs.kinds import Refused
 
 USER_LEASE_VERSION: Final = 0
-# The owner lock's key namespace, so it never shares a key with another advisory lock.
-OWNER_LOCK_NAMESPACE: Final = "classbeat.jobs.owner:"
 
-_LOCK_OWNER = text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
 _ACTIVE = text(
     "SELECT count(*) FROM jobs WHERE owner_id = :owner_id AND state IN ('queued', 'running')"
 )
@@ -90,11 +89,6 @@ _EVENT = text(
     "VALUES (:id, :owner_id, :job_id, :seq, :kind, CAST(:payload AS jsonb), :v)"
 )
 NOTIFY_QUEUED = text("SELECT pg_notify('jobs_queued', '')")
-
-
-async def lock_owner(db: AsyncSession, ctx: UserContext) -> None:
-    """The owner's transaction-level advisory lock (ADR 0005 section 2)."""
-    await db.execute(_LOCK_OWNER, {"key": f"{OWNER_LOCK_NAMESPACE}{ctx.user_id}"})
 
 
 async def active_jobs(db: AsyncSession, ctx: UserContext) -> int:
