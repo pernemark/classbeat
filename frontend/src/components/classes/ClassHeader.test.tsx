@@ -92,4 +92,15 @@ describe('the duplicate dialog of the class header', () => {
     await close()
     expect(screen.getByRole('button', { name })).toHaveFocus()
   })
+
+  it('tells a screen reader that the button opens a dialog, and when it is open', async () => {
+    windowOf(false)
+    header()
+    const button = screen.getByRole('button', { name: 'Duplicate Tuesday climb' })
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    openFromButton()
+    await settle()
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+  })
 })

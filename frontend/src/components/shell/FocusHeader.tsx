@@ -8,11 +8,11 @@ import { BrandLink } from './BrandLink'
 export function FocusHeader({ label }: { label: string }) {
   return (
     <header className="border-b border-line bg-bg">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-x-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <BrandLink />
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center edge-control rounded-md bg-bg px-5 font-medium text-text no-underline hover:bg-raised"
+          className="inline-flex min-h-11 items-center edge-control rounded-md bg-bg px-5 text-center leading-tight font-medium text-text no-underline hover:bg-raised max-sm:max-w-max max-sm:grow max-sm:basis-[min(7rem,112px)] max-sm:justify-center max-sm:px-3 max-sm:text-sm"
         >
           {label}
         </Link>

@@ -89,7 +89,7 @@ export function ProfileChart({
     <figure className="m-0 flex flex-col gap-3">
       <div
         {...(driven ? {} : { tabIndex: 0, role: 'group', 'aria-label': t('class.chart.keys', { title }), onKeyDown: move })}
-        className={`rounded-lg bg-ride-ground px-2 ${driven ? 'py-0 sm:py-3' : 'py-3'} text-ride-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus`}
+        className={`rounded-lg bg-ride-ground px-2 ${driven ? 'py-0 sm:py-3' : 'py-3'} text-ride-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus has-[input:focus-visible]:outline-3 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus`}
         data-testid="profile"
       >
         <div className="flex">

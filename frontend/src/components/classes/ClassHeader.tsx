@@ -87,6 +87,8 @@ export function ClassHeader({
         <Button
           ref={duplicateButton}
           variant="secondary"
+          aria-haspopup="dialog"
+          aria-expanded={duplicating}
           aria-label={t('class.duplicate.trigger', { label: t('class.duplicate.label'), title: summary.title })}
           onClick={() => {
             setDuplicating(true)

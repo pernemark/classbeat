@@ -94,7 +94,7 @@ export function RideSeek({ title }: { title: string }) {
           take(Number(event.target.value))
         }}
       />
-      {/* Drawn with attributes, not `style`: the chart carries none (ADR 0030 and the CSP). It ends on
+      {/* Drawn with attributes, not `style`: the ride's drawing carries none (ADR 0030 and the CSP). It ends on
           the time axis, above the minute labels. */}
       <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%-1.75rem)] w-full overflow-visible">
         <rect data-testid="ride-head" x={percent} width="3" height="100%" transform="translate(-1.5 0)" className="ride-head fill-ride-ink" />

@@ -1058,7 +1058,8 @@ keep the old one until the check passes:
    ```
 
    If `nginx -t` fails, copy `site-old.conf` back. Delete it once the site answers.
-5. The redirect on port 80 is another file: section 7, step 3.
+5. The redirect on port 80 is another file: change it as section 7, step 3 says, then reload swag as
+   section 7, step 4 says. Then run the two test commands of step 3.
 6. **Logs from before the update** hold whole addresses: swag's `error.log` and `access.log`,
    `classbeat.access.log`, and their rotated copies. Links in them that have not been used or run out
    may still work, so treat them as secret until they are gone. Nothing deletes them for you, and

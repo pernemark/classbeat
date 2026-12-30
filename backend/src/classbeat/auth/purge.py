@@ -10,6 +10,7 @@ from classbeat.auth import securitylog
 from classbeat.auth.deps import purge_contexts
 from classbeat.auth.invite_request_purge import purge_invite_requests
 from classbeat.auth.oidc.upkeep import purge_oidc
+from classbeat.auth.replaced_tokens import purge_replaced
 from classbeat.auth.tables import (
     auth_events,
     auth_tokens,
@@ -56,6 +57,7 @@ async def purge_expired(
 
     - ``sessions``: past their absolute expiry, or idle longer than the idle limit; their ``ip``
       is cleared after 30 days;
+    - ``replaced_tokens``: past their 20 minutes (#1695);
     - ``pending_signups``, ``auth_tokens`` (also used ones), ``oauth_flows``,
       ``webauthn_challenges`` (ADR 0019 section 6): expired;
     - ``rate_limits``: windows over two hours old;
@@ -108,6 +110,8 @@ async def purge_expired(
             .values(ip=None)
         )
         counts["sessions_ip_cleared"] = int(cleared.rowcount or 0)  # pyright: ignore[reportAttributeAccessIssue]
+        # After every write to ``sessions``: a rotation too locks the session, then these rows.
+        counts["replaced_tokens"] = await purge_replaced(db)
         counts.update(await purge_oidc(db))  # ADR 0034 section 1
         contexts = await purge_contexts(db)
     counts["invite_requests"] = await purge_invite_requests(factory)

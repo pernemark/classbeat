@@ -10,6 +10,8 @@ export const LEVEL_CLASSES = ['', 'hidden @min-[22rem]:inline', 'hidden @min-[34
 /** Room for one label ("45 min" at 11 px) and for one marker. */
 const LABEL_PX = 40
 export const MARKER_PX = 14
+/** Room for one start of the reading's timeline ("22′" at 12 px) and what parts it from the next. */
+export const START_PX = 26
 
 /** Each step divides the next, so that a label that shows on a narrow plot also shows on a wide one. */
 const STEPS_MIN = [5, 10, 20, 40, 80]
@@ -50,6 +52,25 @@ export function markerLevels(items: readonly { share: number; rank: number }[]):
       levels[item.i] = level
       placed.push(item.share)
     }
+  })
+  return levels
+}
+
+/**
+ * The level from which each part of the reading's timeline says when it starts; null when it never
+ * has room. `shares` are the starts as shares of the class, in order: a label stands from its start
+ * rightwards, so it needs room to the next one shown and to the end.
+ */
+export function startLevels(shares: readonly number[]): (number | null)[] {
+  const levels: (number | null)[] = shares.map(() => null)
+  const placed: number[] = []
+  LEVEL_WIDTHS.forEach((width, level) => {
+    shares.forEach((share, i) => {
+      if (levels[i] !== null || (1 - share) * width < START_PX) return
+      if (placed.some((other) => Math.abs(other - share) * width < START_PX)) return
+      levels[i] = level
+      placed.push(share)
+    })
   })
   return levels
 }

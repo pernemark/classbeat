@@ -36,7 +36,7 @@ def applied_revisions(database_url: str) -> list[str]:
 
 def test_the_revisions_form_one_line() -> None:
     script = ScriptDirectory.from_config(alembic_config())
-    assert script.get_heads() == ["0085_song_timed_event"]
+    assert script.get_heads() == ["0086_replaced_tokens"]
     assert script.get_base() == "0001_baseline"
 
 
@@ -57,7 +57,7 @@ def test_upgrade_head_then_downgrade_base(
     config = alembic_config()
     try:
         command.upgrade(config, "head")
-        assert applied_revisions(database_url) == ["0085_song_timed_event"]
+        assert applied_revisions(database_url) == ["0086_replaced_tokens"]
         command.downgrade(config, "base")
         assert applied_revisions(database_url) == []
     finally:
@@ -167,6 +167,7 @@ JOBS = [
     # ADR 0034 section 1 (0049_oidc_provider, #1056).
     "oidc_requests",
     "oidc_codes",
+    "replaced_tokens",  # #1695 (0086)
     "oidc_grants",
     # ADR 0034 section 2 (0051_player_events, #1058).
     "player_events",

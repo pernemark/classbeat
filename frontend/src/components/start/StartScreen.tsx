@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../../api/client'
-import { createInterpretJob, type InterpretInput } from '../../api/interpret'
+import { startInterpretJob, type InterpretInput } from '../../api/interpret'
+import { useStart } from '../../hooks/useStart'
 import { useT } from '../../i18n/I18n'
 import { forgetExample } from '../../lib/exampleHandoff'
 import { chooseSport, followText, initialToggle, sportOverride } from '../../lib/sportHint'
 import { exampleKey, type ExampleSlug } from '../../publicSite/examples'
-import { newIdempotencyKey } from '../../lib/submittedInput'
 import { addPhrase, MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
 import { Link, useQuery, useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { createError } from '../newclass/createError'
+import { NEW_CLASS } from '../newclass/startJob'
 import { TextArea } from '../newclass/inputs'
 import type { ReadySource } from '../newclass/SourceGate'
 import { usePlanAllowance } from '../newclass/usePlanAllowance'
@@ -40,7 +42,7 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
   const { navigate } = useRouter()
   const from = useQuery().get('from')
   const kept = useMemo(() => (from === null ? null : recallRequest(from)), [from])
-  const action = useAction()
+  const action = useStart()
   const { allowed, plan, classesLeft, settled } = usePlanAllowance()
   // A request kept for `from` (the revise hand-off) wins over an example: then the example is not used, so it
   // is neither removed nor given focus, and stays kept for a day like any slug the start screen has not used.
@@ -63,7 +65,6 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
   })
   // A choice that the sport no longer offers falls back to "classbeat chooses".
   const chosen = rows.find((r) => r.key === musicKey) ?? null
-  // One key per distinct request: a repeated click or a retry after a lost answer returns the same job.
   // "Create a class like this" (PP6): the example's own words fill the prompt, which takes focus. This only
   // fills a field: nothing is sent until the instructor presses the button.
   const promptRef = useRef<HTMLTextAreaElement>(null)
@@ -72,7 +73,6 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
     forgetExample()
     promptRef.current?.focus()
   }, [usedExample])
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const spotify = spotifyConnectionId(source.songs)
   // A class with music needs Spotify (roadmap Amendment 25): say so before the request is sent.
   const gate = spotifyGate(source.songs, source.swedebeat, chosen?.override ?? null)
@@ -96,21 +96,20 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
       ...(override === undefined ? {} : { sport_override: override }),
       ...(spotify === undefined ? {} : { spotify_connection_id: spotify }),
     }
-    const fingerprint = JSON.stringify(input)
-    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: newIdempotencyKey() }
-    const key = attempt.current.key
-    void action.run(
-      async () => {
-        const job = await createInterpretJob(input, key)
+    void action.start({
+      scope: NEW_CLASS,
+      button: t('start.design'),
+      task: (key, listener) => startInterpretJob(input, key, listener),
+      done: (job) => {
         rememberRequest(job.classId, { request: words, music: chosen?.key ?? null, sport, ...(toggle.manual ? { manual: true } : {}) })
         navigate(`/classes/${job.classId}`)
       },
-      (error) => {
+      describe: (error) => {
         if (error instanceof ApiError && error.reason === 'needs_spotify') setRefusedForSpotify('connect')
         if (error instanceof ApiError && error.reason === 'song_picking_unavailable') setRefusedForSpotify('unavailable')
         return createError(t, error)
       },
-    )
+    })
   }
 
   // The words changed (typed, a starter, an idea): the toggle follows them unless chosen by hand.
@@ -118,7 +117,6 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
     setRequest(text)
     setToggle((held) => followText(held, text))
   }
-  const shown = problem ?? (refusedForSpotify !== null ? null : action.error)
   const services = [
     t('start.chip.mowl'),
     ...(source.songs.kind === 'ready' || source.songs.kind === 'needs_consent' ? [t('start.chip.spotify')] : []),
@@ -166,7 +164,7 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
           <SpotifyPrompt need={refusedForSpotify} soundless={!running} />
         ) : null}
       </div>
-      {shown ? <Notice kind="error">{shown}</Notice> : null}
+      {problem ? <Notice kind="error">{problem}</Notice> : <StartNotice start={action} error={refusedForSpotify === null ? undefined : null} />}
       {problem === null && action.upgrade ? <UpgradeLink /> : null}
       <div>
         <Button type="submit" disabled={action.busy || gate?.blocking === true} className="min-h-14 px-8 text-[1.0625rem] font-bold">

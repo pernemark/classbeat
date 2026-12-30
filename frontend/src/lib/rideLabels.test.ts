@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LEVEL_CLASSES, LEVEL_WIDTHS, MARKER_PX, markerLevels, minuteTicks } from './rideLabels'
+import { LEVEL_CLASSES, LEVEL_WIDTHS, MARKER_PX, START_PX, markerLevels, minuteTicks, startLevels } from './rideLabels'
 
 const shown = (total: number, level: number) => minuteTicks(total).filter((t) => t.level <= level).map((t) => t.minutes)
 
@@ -44,5 +44,25 @@ describe('markerLevels', () => {
   it('places the lower rank first', () => {
     expect(markerLevels([{ share: 0.5, rank: 2 }, { share: 0.52, rank: 0 }])).toEqual([3, 0])
     expect(markerLevels([{ share: 0.5, rank: 2 }, { share: 0.51, rank: 0 }])).toEqual([null, 0])
+  })
+})
+
+describe('startLevels', () => {
+  // Five one-minute parts in a row in a 30 minute class, then longer ones.
+  const starts = [0, 22, 23, 24, 25, 26, 44].map((minute) => minute / 45)
+
+  it('never lets two starts run together at any width, and keeps the last one inside', () => {
+    const levels = startLevels(starts)
+    LEVEL_WIDTHS.forEach((width, level) => {
+      const places = starts.filter((_, i) => levels[i] !== null && levels[i]! <= level).map((share) => share * width)
+      for (let i = 1; i < places.length; i++) expect(places[i]! - places[i - 1]!).toBeGreaterThanOrEqual(START_PX)
+      for (const at of places) expect(width - at).toBeGreaterThanOrEqual(START_PX)
+    })
+    expect(levels[0]).toBe(0)
+    expect(levels.filter((level) => level === null).length).toBeGreaterThan(0)
+  })
+
+  it('says every start where there is room', () => {
+    expect(startLevels([0, 0.25, 0.5, 0.75])).toEqual([0, 0, 0, 0])
   })
 })

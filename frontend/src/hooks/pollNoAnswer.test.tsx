@@ -5,7 +5,9 @@ import { ANSWER_TIMEOUT_MS, NoAnswerError } from '../api/deadline'
 import { readJobEvents } from '../api/jobEvents'
 import { readPlayerState } from '../api/spotifyPreview'
 import type { SwedebeatMatch } from '../api/swedebeatMatch'
-import { NextStep, timing } from '../components/swedebeat/NextStep'
+import { SessionProvider } from '../auth/SessionContext'
+import { NextStep } from '../components/swedebeat/NextStep'
+import { timing } from '../components/swedebeat/useNextStep'
 import { StudioSpotifySync } from '../components/studio/StudioSpotifySync'
 import { useStudioOutputs } from '../components/studio/useStudioOutputs'
 import { RouterProvider } from '../router/Router'
@@ -98,7 +100,7 @@ describe('the studio outputs poll', () => {
 describe('the poll of a sync to Spotify', () => {
   const path = `/api/classes/${CLASS_ID}/spotify-sync/${REVISION_ID}`
   const at = (state: string) => ({ working_copy: { state, detail: null }, final: null })
-  const show = () => render(<StudioSpotifySync classId={CLASS_ID} revisionId={REVISION_ID} target="working_copy" />)
+  const show = () => render(<StudioSpotifySync classId={CLASS_ID} revisionId={REVISION_ID} target="working_copy" />, { wrapper: SessionProvider })
 
   it('reads every 3 s while the sync runs, and stops when it is done', async () => {
     let state = 'pending'
@@ -157,7 +159,7 @@ describe('the Swedebeat verify poll', () => {
     const api = fakeApi({
       'GET /api/connections': { connections: [], swedebeat: { enabled: true, available: true, uses_swedebeat: true } },
       [`GET ${step}`]: HANDOFF,
-      [`POST /api/classes/${CLASS_ID}/swedebeat-handoff/check`]: { handoff: null, job_id: JOB_ID },
+      [`POST /api/classes/${CLASS_ID}/swedebeat-handoff/check`]: () => json({ handoff: null, job_id: JOB_ID }, 201),
       [`GET /api/jobs/${JOB_ID}`]: jobRead,
     })
     render(
@@ -168,6 +170,7 @@ describe('the Swedebeat verify poll', () => {
           onReload={() => undefined}
         />
       </RouterProvider>,
+      { wrapper: SessionProvider },
     )
     await pass(0)
     fireEvent.click(screen.getByRole('button', { name: 'I made it' }))
