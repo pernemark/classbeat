@@ -13,7 +13,7 @@ import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 export function UnsentWish() {
   const t = useT()
   return (
-    <p role="alert" className="notice notice--flush text-sm" data-kind="warning" data-testid="unsent-wish">
+    <p role="alert" data-screen-only="" className="notice notice--flush text-sm" data-kind="warning" data-testid="unsent-wish">
       <NoticeIcon kind="warning" />
       {t('part.wish.unsent')}
     </p>

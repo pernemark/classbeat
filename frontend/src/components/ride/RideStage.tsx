@@ -16,7 +16,12 @@ export function RideStage({ children, tools = null }: { children: ReactNode; too
       <RideLight />
       {children}
       <RideControls />
-      {tools}
+      {/* Nothing in it means anything on paper (styles/print.css). */}
+      {tools === null ? null : (
+        <div data-screen-only="" className="min-w-0 empty:hidden">
+          {tools}
+        </div>
+      )}
     </div>
   )
 }
