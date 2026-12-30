@@ -7,7 +7,7 @@ import {
   type Still,
 } from './deadline'
 import { object, type JsonObject } from './decode'
-import { isForOwner, isOwnerSeen, isPageTaken, pageOwner, sessionSeen, userChanges } from './pageOwner'
+import { isForOwner, isOwnerSeen, isPageTaken, loadAgain, pageOwner, sessionSeen, userChanges } from './pageOwner'
 import { pause } from './pause'
 
 /** An error answer from the API: HTTP status plus the machine-readable `detail.reason`. */
@@ -178,6 +178,7 @@ async function send(
   // What a user pressed is not sent once they signed out or somebody else is signed in (`pageOwner.ts`).
   const forOwner = isForOwner(path)
   const pressedAt = userChanges()
+  if (isPageTaken() && unsafe) loadAgain()
   for (;;) {
     if (isPageTaken()) throw otherAccount()
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }

@@ -130,7 +130,7 @@ describe('the page that is loaded for the other account', () => {
     ['sv', /^Ett annat konto är nu inloggat/],
     ['da', /^En anden konto er nu logget ind/],
   ])('shows it, and says why in %s, once', async (lang, note) => {
-    window.sessionStorage.setItem('classbeat.other-account', '1')
+    window.sessionStorage.setItem('classbeat.other-account', 'found')
     fakeApi({ ...BASE, 'GET /api/auth/session': BO })
     window.history.replaceState(null, '', `/${lang}/account`)
     render(<I18nProvider><App /></I18nProvider>)
@@ -141,7 +141,7 @@ describe('the page that is loaded for the other account', () => {
   })
 
   it('says it in the language of the page, also when that one comes later', async () => {
-    window.sessionStorage.setItem('classbeat.other-account', '1')
+    window.sessionStorage.setItem('classbeat.other-account', 'found')
     fakeApi({ ...BASE, 'GET /api/auth/session': BO })
     window.history.replaceState(null, '', '/en/account')
     render(<I18nProvider><App /></I18nProvider>)
@@ -157,7 +157,7 @@ describe('the page that is loaded for the other account', () => {
   })
 
   it('says nothing when nobody is signed in by then', async () => {
-    window.sessionStorage.setItem('classbeat.other-account', '1')
+    window.sessionStorage.setItem('classbeat.other-account', 'found')
     await open(SECURITY, { ...BASE, 'GET /api/auth/session': NOBODY })
     expect(screen.queryByText(NOTE)).toBeNull()
     expect(window.sessionStorage.getItem('classbeat.other-account')).toBeNull()

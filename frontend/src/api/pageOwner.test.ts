@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SIGNED_IN, fakeApi, json, reason } from '../test/fakeApi'
 import { setSwedebeatPreference } from './connections'
 import { fetchSessionJson, get, listening, post, postListening, rememberCsrfToken, request } from './client'
 import { errorMessage } from './messages'
-import { isForOwner, pageBelongsTo, takeArrival } from './pageOwner'
+import { isForOwner, pageBelongsTo, startPage, takeArrival } from './pageOwner'
 
 const reloadPage = vi.hoisted(() => vi.fn())
 vi.mock('../lib/reloadPage', () => ({ reloadPage }))
@@ -98,6 +98,61 @@ describe('a page whose account is not the one signed in any more', () => {
   })
 })
 
+describe('a load that does not happen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is tried again by a later press, and still nothing is sent', async () => {
+    const { api, sent } = await annsPage(BO)
+    await expect(post('/api/x')).rejects.toMatchObject(TAKEN)
+    const asked = api.calls.length
+    window.sessionStorage.setItem('classbeat.design-input.j1', 'mine')
+    for (const [at, act] of [() => post('/api/x'), () => postListening('/api/auth/logout', {}, heard)].entries()) {
+      vi.advanceTimersByTime(5000)
+      await expect(act()).rejects.toMatchObject(TAKEN)
+      expect(reloadPage).toHaveBeenCalledTimes(at + 2)
+    }
+    expect(Object.keys(window.sessionStorage)).toEqual(['classbeat.other-account'])
+    expect(api.calls).toHaveLength(asked)
+    expect(sent()).toBe(0)
+  })
+
+  it('is not tried by a read, nor over and over by a write that repeats itself', async () => {
+    await annsPage(BO)
+    await expect(post('/api/x')).rejects.toMatchObject(TAKEN)
+    for (let i = 0; i < 10; i++) await expect(post('/api/x')).rejects.toMatchObject(TAKEN)
+    expect(reloadPage).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(60_000)
+    await expect(get('/api/x')).rejects.toMatchObject(TAKEN)
+    await expect(fetchSessionJson()).rejects.toMatchObject(TAKEN)
+    expect(reloadPage).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the page that is loaded next', () => {
+  it('clears what a late answer kept after the first clearing, once, and still says why it came', async () => {
+    await annsPage(BO)
+    await expect(post('/api/x')).rejects.toMatchObject(TAKEN)
+    window.sessionStorage.setItem('classbeat.design-input.j1', 'mine') // Ann's request was answered while the page closed
+    startPage()
+    expect(window.sessionStorage.getItem('classbeat.design-input.j1')).toBeNull()
+    window.sessionStorage.setItem('classbeat.chunkReloadAt', '1')
+    startPage() // a chunk that failed loads the page once more, and must find its own mark
+    expect(window.sessionStorage.getItem('classbeat.chunkReloadAt')).toBe('1')
+    expect([takeArrival(), takeArrival()]).toEqual([true, false])
+  })
+
+  it('any other load keeps what the tab has', () => {
+    window.sessionStorage.setItem('classbeat.design-input.j1', 'mine')
+    startPage()
+    expect(window.sessionStorage.getItem('classbeat.design-input.j1')).toBe('mine')
+  })
+})
+
 describe('the rightful user', () => {
   it.each([
     ['the same session', ANN, 1],
@@ -171,13 +226,14 @@ describe('the rightful user', () => {
 
 /** The calls that are for whoever is signed in. Anything else under `/api/auth/` is checked. */
 const EXEMPT = [
-  'login', 'passkeys/signin/start', 'passkeys/signin/finish', 'logout', 'signup', 'signup/confirm', 'oauth/pending/email',
-  'invite-request', 'password/reset/request', 'password/reset/info', 'password/reset/complete', 'email/revert',
+  'auth/login', 'auth/passkeys/signin/start', 'auth/passkeys/signin/finish', 'auth/logout', 'auth/signup', 'auth/signup/confirm',
+  'auth/oauth/pending/email', 'auth/invite-request', 'auth/password/reset/request', 'auth/password/reset/info',
+  'auth/password/reset/complete', 'auth/email/revert', 'mail/unsubscribe/confirm',
 ]
 
 describe('signing in and out, and the public forms', () => {
   it.each(EXEMPT)('%s is sent, whoever is signed in, and the page stays', async (name) => {
-    const path = `/api/auth/${name}`
+    const path = `/api/${name}`
     const { api, sent } = await annsPage(BO, { routes: { [`POST ${path}`]: () => json({ ok: true }) } })
     await request('POST', path, { body: {} })
     expect(api.to('POST', path).map((call) => call.headers.get('X-CSRF-Token'))).toEqual(['csrf-bo'])
@@ -187,12 +243,12 @@ describe('signing in and out, and the public forms', () => {
     await expect(post('/api/x')).rejects.toMatchObject(TAKEN)
   })
 
-  it('are the only ones: every other path the app sends to under /api/auth/ is checked', () => {
+  it('are the only ones: every other path of the app is checked', () => {
     const sources = import.meta.glob<string>('./*.ts', { query: '?raw', import: 'default', eager: true })
     const paths = Object.entries(sources)
       .filter(([file]) => !file.includes('.test.') && !file.endsWith('/pageOwner.ts'))
-      .flatMap(([, text]) => [...text.matchAll(/['"`]\/api\/auth\/([a-z/-]+)/g)].map((match) => match[1] as string))
-    expect(paths).toEqual(expect.arrayContaining([...EXEMPT, 'logout-all', 'password/change', 'email/change', 'email/confirm']))
-    expect([...new Set(paths)].filter((path) => !isForOwner(`/api/auth/${path}`)).sort()).toEqual([...EXEMPT].sort())
+      .flatMap(([, text]) => [...text.matchAll(/['"`]\/api\/([a-z/-]+)/g)].map((match) => match[1] as string))
+    expect(paths).toEqual(expect.arrayContaining([...EXEMPT, 'auth/logout-all', 'auth/password/change', 'auth/email/change', 'auth/email/confirm']))
+    expect([...new Set(paths)].filter((path) => !isForOwner(`/api/${path}`)).sort()).toEqual([...EXEMPT].sort())
   })
 })

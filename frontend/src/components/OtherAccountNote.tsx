@@ -8,7 +8,7 @@ const ID = 'other-account'
 
 /** Says why the page changed, once it shows the account that was found (`pageOwner.ts`). Mount once near the root. */
 export function OtherAccountNote() {
-  const text = useT()('error.reason.other_account')
+  const text = useT()('shell.otherAccount')
   const { status, session } = useSession()
   useEffect(() => {
     if (status !== 'ready' || !takeArrival()) return

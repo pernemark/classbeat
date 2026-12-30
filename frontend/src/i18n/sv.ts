@@ -194,6 +194,7 @@ const sv: Catalogue = {
   'shell.menu.signOut': 'Logga ut',
   'shell.skip': 'Hoppa till innehållet',
   'shell.admin': 'Admin',
+  'shell.otherAccount': 'Ett annat konto är nu inloggat i webbläsaren, så sidan visar det. Osparade ändringar är borta.',
   'shell.notAdmin': 'Ditt konto är inte ett adminkonto.',
   'shell.notFound': 'Sidan finns inte',
   'shell.backToStart': 'Tillbaka till start',
@@ -222,7 +223,7 @@ const sv: Catalogue = {
   'error.reason.totp_changed': 'Din tvåfaktorsinställning ändrades under tiden. Börja om.',
   'error.reason.totp_not_enabled': 'Tvåfaktorsautentisering är inte inställd.',
   'error.reason.not_authenticated': 'Du är utloggad. Logga in och försök igen.',
-  'error.reason.other_account': 'Ett annat konto är nu inloggat i webbläsaren, så sidan visar det. Osparade ändringar är borta.',
+  'error.reason.other_account': 'Ett annat konto är nu inloggat i webbläsaren. Ladda om sidan för att fortsätta.',
   'error.reason.no_pending_signup':
     'Ingen inloggning väntar på en adress. Starta inloggningen hos leverantören igen.',
   'error.reason.provider_disabled': 'Den inloggningsmetoden är inte tillgänglig.',

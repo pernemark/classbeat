@@ -18,7 +18,6 @@ interface Prompt {
   asked: Asked
   /** Throws when what asked is gone, and says that the action was not done. */
   still: () => void
-  /** The user it was asked of. */
   resolve: () => void
   reject: (reason: unknown) => void
   /** Gives the focus back: to `before`, which had it as the prompt opened, or else to what was pressed. */
