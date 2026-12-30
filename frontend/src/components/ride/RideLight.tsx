@@ -1,9 +1,10 @@
 import { useContext, type ReactNode } from 'react'
+import type { Song } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
 import { gameLabel } from '../../lib/games'
 import { zoneName } from '../../lib/profile'
 import { knownBpm, placeAt, type Place } from '../../lib/ride/place_calc'
-import { paceFigure, positionWord, timesLine } from '../../lib/ride/placeWords'
+import { paceFigure, positionWord, timesLine, type Figure } from '../../lib/ride/placeWords'
 import { clock } from '../../lib/workout'
 import { zoneBg } from '../classes/zoneClasses'
 import { RideStateContext } from './rideContext'
@@ -13,27 +14,50 @@ const longest = (texts: readonly string[]): string => texts.reduce((a, b) => (b.
 
 /**
  * A line that keeps the height its longest text needs, so that the ride under the light does not move
- * as the place moves: the longest is laid under the shown one, unseen.
+ * as the place moves: the longest is laid under the shown one, unseen. A word longer than the line breaks.
  */
+const STEADY =
+  'grid min-w-0 break-words *:col-start-1 *:row-start-1 *:min-w-0 after:invisible after:col-start-1 after:row-start-1 after:min-w-0 after:content-[attr(data-widest)]'
+
 function Steady({ widest, className, children }: { widest: string; className: string; children: ReactNode }) {
   return (
-    <p
-      data-widest={widest}
-      className={`m-0 grid min-w-0 break-words *:col-start-1 *:row-start-1 after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-widest)] ${className}`}
-    >
+    <p data-widest={widest} className={`m-0 ${STEADY} ${className}`}>
       <span>{children}</span>
     </p>
   )
 }
 
-function Cell({ value, label }: { value: string; label: string }) {
+/** Where a line has little room for the size of its text (a phone with large text), it is never cut. */
+const LARGE_TEXT =
+  '@max-[15rem]:after:line-clamp-none @max-[15rem]:after:overflow-visible @max-[15rem]:after:whitespace-normal @max-[15rem]:*:line-clamp-none @max-[15rem]:*:overflow-visible @max-[15rem]:*:whitespace-normal'
+
+const hasNumber = (text: string) => /\d/.test(text)
+/** The text with a number in it, held together: "70–90" and "Zone 5" are never broken in two. */
+const whole = (text: string) => (hasNumber(text) ? text.replaceAll(' ', '\u00a0').replaceAll('–', '\u2060–\u2060') : text)
+
+/** One text of a figure, as wide as the longest word it shows at any place of the ride (`all`, laid out with no height). */
+function FigureText({ text, all, className }: { text: string; all: readonly string[]; className: string }) {
+  const texts = [...new Set(all.map(whole))]
+  // A number is always one line, so the longest of the words is the one that may need two.
+  const words = texts.filter((one) => !hasNumber(one))
   return (
-    <div className="flex flex-col">
-      <span className="font-display text-xl leading-tight font-extrabold break-words sm:text-2xl">
-        {/* A range of numbers is never broken in two (the display type sets its own wrapping). */}
-        <span className={/\d/.test(value) ? 'whitespace-nowrap' : ''}>{value}</span>
+    <span data-words={texts.join(' ')} className={`block break-words hyphens-manual before:invisible before:block before:h-0 before:overflow-clip before:content-[attr(data-words)] ${className}`}>
+      <span data-widest={longest(words.length > 0 ? words : texts)} className={STEADY}>
+        <span className={hasNumber(text) ? 'whitespace-nowrap' : ''}>{text}</span>
       </span>
-      <span className="text-[0.8125rem] leading-tight break-words">{label}</span>
+    </span>
+  )
+}
+
+/**
+ * A figure and its label. It takes the width of its longest word and a share of what is left, so that the
+ * figures stand side by side where they fit, whatever the size of the text, and under each other where not.
+ */
+function Cell({ value, label, all }: { value: string; label: string; all: readonly Figure[] }) {
+  return (
+    <div className="flex w-min max-w-full min-w-0 grow flex-col">
+      <FigureText text={value} all={all.map((one) => one.value)} className="font-display text-xl leading-tight font-extrabold sm:text-2xl" />
+      <FigureText text={label} all={all.map((one) => one.label)} className="text-[0.8125rem] leading-tight" />
     </div>
   )
 }
@@ -47,10 +71,14 @@ export function RideLight() {
   if (state === null || place === null) return null
   const { ride, running } = state
   const { bar, song } = place
-  const bpm = knownBpm(place)
-  const pace = paceFigure(place, running)
+  const pace = paceFigure(place.bar, running)
+  const zoneFigure = (b: Place['bar']): Figure => ({ value: t('place.zone', { zone: b.zone }), label: zoneName(b.zone) })
   // The interval's game, when it is one, and its cue; the widest of them holds the line's height.
   const aboutBar = (b: Place['bar']) => [b.game === undefined ? '' : gameLabel(b.game), b.cue].filter((part) => part !== '').join(' · ')
+  const aboutSong = (one: Song) => {
+    const bpm = knownBpm({ song: one })
+    return [bpm === null ? '' : t('place.bpm', { bpm }), one.title, one.artist].filter((part) => part !== '').join(' · ')
+  }
   const widest = longest(ride.bars.map(aboutBar))
   const widestSaid = running ? widest : [t('class.position.standing'), widest].filter((part) => part !== '').join(' · ')
   return (
@@ -63,25 +91,25 @@ export function RideLight() {
         <Steady widest={longest(ride.partNames)} className="font-display text-[clamp(2.25rem,13cqw,4rem)] leading-none font-extrabold">
           {place.partName}
         </Steady>
-        <p className="m-0 text-[0.875rem] font-semibold whitespace-nowrap tabular-nums">{timesLine(place)}</p>
+        <p className="m-0 min-w-0 text-[0.875rem] font-semibold tabular-nums">{timesLine(place)}</p>
       </div>
       {widestSaid === '' ? null : (
-        <Steady widest={widestSaid} className="text-base leading-snug max-sm:after:line-clamp-2 max-sm:*:line-clamp-2">
+        <Steady widest={widestSaid} className={`text-base leading-snug max-sm:after:line-clamp-2 max-sm:*:line-clamp-2 ${LARGE_TEXT}`}>
           {running ? null : <strong>{positionWord(place)}</strong>}
           {running || aboutBar(bar) === '' ? '' : ' · '}
           {aboutBar(bar)}
         </Steady>
       )}
-      <div className="grid grid-cols-[6rem_1fr_1fr] gap-x-2 tabular-nums @sm:grid-cols-3">
-        <Cell value={t('place.zone', { zone: bar.zone })} label={zoneName(bar.zone)} />
-        <Cell value={pace.value} label={pace.label} />
-        <Cell value={clock(place.left)} label={t('place.left')} />
+      <div data-testid="ride-figures" className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+        <Cell {...zoneFigure(bar)} all={ride.bars.map(zoneFigure)} />
+        <Cell {...pace} all={ride.bars.map((b) => paceFigure(b, running))} />
+        <Cell value={clock(place.left)} label={t('place.left')} all={ride.bars.map((b) => ({ value: clock(b.sec), label: t('place.left') }))} />
       </div>
       {ride.songs.length > 0 ? (
         // One line, the tempo first so that a long title never cuts it.
-        <p className="m-0 min-h-5 truncate text-[0.9375rem] leading-snug font-semibold">
-          {song === null ? '' : [bpm === null ? '' : t('place.bpm', { bpm }), song.title, song.artist].filter((part) => part !== '').join(' · ')}
-        </p>
+        <Steady widest={longest(ride.songs.map(aboutSong))} className={`text-[0.9375rem] leading-snug font-semibold after:truncate *:truncate ${LARGE_TEXT}`}>
+          {song === null ? '' : aboutSong(song)}
+        </Steady>
       ) : null}
     </div>
   )

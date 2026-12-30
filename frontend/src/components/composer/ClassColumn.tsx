@@ -95,7 +95,7 @@ export function ClassColumn(p: ClassColumnProps) {
           {p.summary.composer.fill?.failure != null && p.chip.findAgain ? (
             <p className="m-0 text-[0.9375rem] text-muted">{t('cw.fill.failed')}</p>
           ) : null}
-          <Button disabled={p.actionBusy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
+          <Button data-screen-only="" disabled={p.actionBusy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
             {p.chip.createAgain ? t('cw.createAgain') : t('cw.findAgain')}
           </Button>
         </div>

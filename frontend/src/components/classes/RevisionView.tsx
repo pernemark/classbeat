@@ -115,7 +115,7 @@ export function RevisionView({
           {revision.segments.map((segment, index) => (
             <Card key={index} role="region" aria-label={segment.name} className="flex flex-col gap-2 p-4">
               <h4 className="m-0 font-display text-base font-bold">
-                <PartName index={index} name={segment.name} className="font-bold" />{' '}
+                <PartName index={index} name={segment.name} className="[font-weight:inherit]" />{' '}
                 <span className="text-[0.9375rem] font-normal text-muted">
                   {kindLabel(segment.kind)},{' '}
                   {clock(segmentSeconds(segment))}

@@ -84,7 +84,7 @@ export function placeAt(ride: Ride, at: number): Place | null {
 }
 
 /** The tempo of the song at the place, when it is known. */
-export function knownBpm(place: Place | null): number | null {
+export function knownBpm(place: Pick<Place, 'song'> | null): number | null {
   const bpm = place?.song?.bpm ?? 0
   return bpm > 0 ? bpm : null
 }

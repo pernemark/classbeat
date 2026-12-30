@@ -186,7 +186,7 @@ export function ChatPanel({
       {noVersion ? null : (
         <>
         {blocked !== null ? <Notice>{blocked}</Notice> : null}
-        <form onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
+        <form data-screen-only="" onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
           {problem ? <Notice kind="error">{problem}</Notice> : null}
           {action.error ? <Notice kind="error">{action.error}</Notice> : null}
           {action.upgrade ? <UpgradeLink /> : null}

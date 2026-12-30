@@ -53,11 +53,11 @@ export function SegmentList({
       {rows.map((row) => (
         <li key={row.index} className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
           {/* A kind that does not fit goes under the name, not under the time. */}
-          <div className="flex items-baseline gap-x-3 [&>button]:-my-2">
+          <div className="flex items-baseline gap-x-3">
             <span className="w-12 shrink-0 tabular-nums text-muted">{clock(row.startSec)}</span>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-              <PartName index={row.index} name={row.name} className="min-w-0 font-semibold break-words" />
-              <span className="text-sm text-muted">{kindLabel(row.kind)}</span>
+              <PartName index={row.index} name={row.name} className="min-w-0 font-semibold" />
+              <span className="min-w-0 text-sm break-words text-muted">{kindLabel(row.kind)}</span>
             </div>
           </div>
           {row.songs.length === 0 ? (
@@ -80,6 +80,7 @@ export function SegmentList({
                   <TimingMark timing={song.timing} />
                   {canSwap ? (
                     <Button
+                      data-screen-only=""
                       variant="secondary"
                       className="min-h-11 px-3 text-[0.8125rem]"
                       aria-label={t('cw.swap.label', { title: song.title })}
