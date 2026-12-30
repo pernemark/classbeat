@@ -4,6 +4,7 @@ import { useGuard } from '../../auth/prompts'
 import { useDeletion } from '../../auth/useDeletion'
 import { useT } from '../../i18n/I18n'
 import { Field, Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../ui/dialog'
 
@@ -13,7 +14,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
  * goes through the guard, which asks for recent authentication and, with two-factor on, a step-up
  * code, exactly as the server answers. The dialog closes before the request so the guard's prompt
  * is on top. The typed text is sent only to that request and kept nowhere. The page frame waits for the
- * answer (`useDeletion`) and says what it found when none comes.
+ * answer (`useDeletion`) and says what it found when none comes. The confirmation is this section's, not the
+ * frame's: leaving the page before it is given ends the deletion, as nothing has been deleted yet and a prompt
+ * on another page would ask about something no longer in view. A request already sent is not touched.
  */
 export function DeleteAccount({ email }: { email: string }) {
   const t = useT()
@@ -29,7 +32,9 @@ export function DeleteAccount({ email }: { email: string }) {
     const confirmEmail = typed.trim()
     setOpen(false)
     setTyped('')
-    deletion.remove((listener) => guard(() => deleteAccount(confirmEmail, listener)))
+    deletion.remove((listener) =>
+      guard({ text: 'guard.do.delete', params: { email } }, (mine) => deleteAccount(confirmEmail, mine), listener),
+    )
   }
 
   return (
@@ -53,13 +58,18 @@ export function DeleteAccount({ email }: { email: string }) {
         {open ? (
           <DialogContent aria-describedby="delete-account-description delete-account-also delete-account-stays">
             <DialogTitle>{t('delete.title')}</DialogTitle>
-            <DialogDescription id="delete-account-description">{t('delete.text')}</DialogDescription>
-            <p className="m-0" id="delete-account-also">
-              {t('delete.also')}
-            </p>
-            <p className="m-0" id="delete-account-stays">
-              {t('delete.stays')}
-            </p>
+            <div className="notice" data-kind="warning">
+              <NoticeIcon kind="warning" />
+              <DialogDescription id="delete-account-description" className="mb-2 text-text">
+                {t('delete.text')}
+              </DialogDescription>
+              <p className="m-0 mb-2" id="delete-account-also">
+                {t('delete.also')}
+              </p>
+              <p className="m-0" id="delete-account-stays">
+                {t('delete.stays')}
+              </p>
+            </div>
             <form onSubmit={submit}>
               <Field
                 label={t('delete.emailLabel')}

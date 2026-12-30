@@ -56,6 +56,9 @@ exists today (2026-10-30):
 > violet" (A4); §4 (A2); §5 (A3); §10's contrast pairs are those of A1. §6 (wording), §7 (the
 > profile) and §9 are unchanged.
 >
+> *Replaced ([ADR 0043](0043-the-ride-is-the-page.md) section 2): the A1 tokens, the heat line and the logo below are gone. The tokens are
+> those of ADR 0043; the logo is the ride's outline and the wordmark in ink.*
+>
 > **A1. Tokens** (`tokens.css`, both themes; zone and stage colours unchanged):
 >
 > | Token | Dark | Light |
@@ -95,6 +98,8 @@ exists today (2026-10-30):
 > **Logo** (replaces §2's "rounded violet tile with four bars"): three rising bars in the heat
 > gradient beside the wordmark in Archivo.
 >
+> *Replaced ([ADR 0043](0043-the-ride-is-the-page.md)): there is no glow, and the logo is not three heat bars.*
+>
 > **Motion.** The new motion (a draft card's shimmer, the brief box's glow on focus, a tile's lift,
 > the code's countdown ring) follows the 2026-11-11 motion amendment: rules 3 to 5 hold (nothing
 > moves under reduced motion, text is moved never faded, tokens only).
@@ -132,6 +137,8 @@ exists today (2026-10-30):
 >
 > **A4. Rules kept from §3, where the canvas differed.** Cover art stays unaltered: the canvas's
 > play button over a playlist mosaic is **not** built; OPEN SPOTIFY stays a link beside the art.
+> *Replaced ([ADR 0043](0043-the-ride-is-the-page.md)): classbeat's own controls are ink.*
+>
 > The Spotify logo is the bundled official one. classbeat's own controls are violet or the heat
 > gradient, never Spotify green (§3). **SwedeBeat has no logo rule of the kind Spotify's
 > guidelines impose** (classbeat reaches it only through the owner's gateway, ADR 0035), so it is
@@ -160,6 +167,9 @@ exists today (2026-10-30):
   page.
 
 ### 2. Visual language
+
+*Replaced ([ADR 0043](0043-the-ride-is-the-page.md) section 2): a visitor with no stored choice gets the device's theme, the tokens are
+those of ADR 0043, and there is no violet.*
 
 **Themes.** Dark is the default, because studios, MOWL and Spotify are dark. Light is available.
 Account → Appearance offers Dark, Light and Same as device, kept per browser in `localStorage`.
@@ -209,6 +219,9 @@ MOWL's. The fade (§7) is classbeat's own, lighter one. The values are the same 
 
 FTP ranges are those of `mowl.workout.ZONES` (0.6.0). Zones 5 to 7 share a colour, so they are
 told apart by bar height, the marker and the zone number in every label. Zone colours are used only for effort, never for buttons or status.
+
+*Replaced ([ADR 0043](0043-the-ride-is-the-page.md) section 2): there is no stage. The ride stands on the page's ground with an ink
+outline; where the text below says "stage", read that.*
 
 **The stage.** A class profile always sits on a charcoal stage, in the light theme too, like MOWL's
 editor and the studio screen:
@@ -322,6 +335,8 @@ skeletons and short transitions, and is turned off under `prefers-reduced-motion
 > section 2). The placeholder no longer moves like an equaliser: its whole shape rises and falls from
 > its foot, so that its outline stays on its bars.
 
+*The logo is that of [ADR 0043](0043-the-ride-is-the-page.md) section 2.*
+
 **Icons.** `lucide-react`, 2 px stroke. The logo stays classbeat's own: a rounded violet tile with
 four bars.
 
@@ -346,6 +361,8 @@ four bars.
     and no raw Spotify id reaches the page, except inside a link the API returns. Whether Songs for
     approval needs a link back to Spotify is settled in UI8 against the guidelines' current text. If
     it does, the link is built by the API, which needs an ADR 0008 §9 change.
+
+  *Since [ADR 0043](0043-the-ride-is-the-page.md), "stay violet" reads "stay ink".*
 
   Spotify green appears only inside Spotify's logo. classbeat's own controls (Approve songs, the
   sidebar) stay violet, so the app never looks like a Spotify product. The "Spotify feel" is in the

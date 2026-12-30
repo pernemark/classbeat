@@ -1,7 +1,8 @@
 import { getIdentities, startOAuth, unlinkIdentity } from '../../api/auth'
 import { providerName } from '../../api/messages'
-import { useGuard } from '../../auth/prompts'
+import { useGuard, type Asked } from '../../auth/prompts'
 import { isGone, useCheckedWrite } from '../../hooks/useCheckedWrite'
+import { useMounted } from '../../hooks/useMounted'
 import { useRead } from '../../hooks/useRead'
 import { useT } from '../../i18n/I18n'
 import { goToProvider } from '../../lib/navigation'
@@ -14,14 +15,16 @@ import { WriteUnknown } from '../WriteUnknown'
 export function SignInMethods() {
   const t = useT()
   const guard = useGuard()
+  const mounted = useMounted()
   const read = useRead(getIdentities)
   const { data: state, failure, reading, retry, reload, replace } = read
   const change = useCheckedWrite({ read: getIdentities, show: replace })
   const action = useAction()
 
-  const unlink = (id: string) => {
+  const unlink = (id: string, provider: string) => {
     action.clear()
-    void change.send((listener) => guard(() => unlinkIdentity(id, listener)), {
+    const what: Asked = { text: 'signin.unlink', params: { provider: providerName(provider) } }
+    void change.send((listener) => guard(what, (mine) => unlinkIdentity(id, mine), listener), {
       about: id,
       went: (seen) => !seen.identities.some((item) => item.id === id),
       already: isGone,
@@ -33,8 +36,9 @@ export function SignInMethods() {
   const link = (provider: string) => {
     change.clear()
     void action.run(async () => {
-      const url = await guard(() => startOAuth(provider, 'link', { returnTo: '/account' }))
-      goToProvider(url)
+      const what: Asked = { text: 'signin.link', params: { provider: providerName(provider) } }
+      const url = await guard(what, ({ still }) => startOAuth(provider, 'link', { returnTo: '/account' }, still))
+      if (mounted()) goToProvider(url)
     })
   }
 
@@ -69,7 +73,7 @@ export function SignInMethods() {
               className="button button--secondary"
               disabled={busy}
               onClick={() => {
-                unlink(item.id)
+                unlink(item.id, item.provider)
               }}
             >
               {t('signin.unlink', { provider: providerName(item.provider) })}

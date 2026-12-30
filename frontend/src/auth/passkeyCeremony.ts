@@ -8,9 +8,10 @@ import {
   signinStart,
   type CredentialJson,
 } from '../api/passkeys'
-import type { Listener } from '../api/deadline'
+import { SupersededError, type Listener } from '../api/deadline'
 import type { SignedIn } from '../api/signedIn'
 import { t } from '../i18n/t'
+import { PromptCancelled } from './prompts'
 import {
   createCredential,
   getCredential,
@@ -23,12 +24,23 @@ import {
 // The three ceremonies of ADR 0019, each from the server's options to the server's verdict.
 // The browser's dialog is the only place a user proves anything; a cancel is a PasskeyCancelled.
 
-/** Adds a passkey to the signed-in account. Run it through `guard()`: it needs recent auth and step-up. */
+/**
+ * Adds a passkey to the signed-in account. Run it through `guard()`: it needs recent auth and step-up. When
+ * the page is left after the confirmation, the browser's dialog does not open, or its passkey is not sent.
+ */
 export async function registerPasskey(label: string | undefined, listener: Listener): Promise<void> {
-  const options = await registerStart()
+  const options = await registerStart(listener.still)
+  listener.still?.()
   const created = await createCredential(options)
-  await registerFinish(created.json, label, listener)
   const rp = options.rp as { id?: string } | undefined
+  try {
+    await registerFinish(created.json, label, listener)
+  } catch (error) {
+    // Kept back: the passkey manager may drop what the server will never know.
+    const kept = error instanceof PromptCancelled || error instanceof SupersededError
+    if (kept && rp?.id && typeof created.json.id === 'string') void signalUnknownCredential(rp.id, created.json.id)
+    throw error
+  }
   const user = options.user as { id?: string; name?: string; displayName?: string } | undefined
   if (rp?.id && user?.id && user.name) {
     // Keeps the passkey manager's entry named like the account (a hint only).

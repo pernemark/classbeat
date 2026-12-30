@@ -41,7 +41,7 @@ export function SideCard({
         </dl>
       </div>
       {classesLeft === null ? null : (
-        <p className="m-0 min-w-0 text-[0.8125rem] text-muted max-lg:flex-1">
+        <p className="m-0 min-w-0 text-[0.8125rem] text-muted">
           {classesLeft > 0 ? t('newclass.side.classesLeft', { count: classesLeft }) : t('newclass.side.noClassesLeft')}
         </p>
       )}

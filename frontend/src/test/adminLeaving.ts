@@ -30,19 +30,21 @@ export async function enterCode() {
 }
 
 /** The session read before a write, held once `hold` was called: the token is dropped after every write. */
-export function heldSession() {
+export function heldSession(session: object = ADMIN) {
   const held = later()
   let holding = false
-  const route: Handler = (body, headers) => (holding ? held.handler(body, headers) : ADMIN)
+  const route: Handler = (body, headers) => (holding ? held.handler(body, headers) : session)
   const hold = () => {
     rememberCsrfToken(null)
     holding = true
   }
+  /** The next ones are answered again; what is held stays held. */
+  const release = () => { holding = false }
   const give = () => {
-    holding = false
-    return held.give(ADMIN)
+    release()
+    return held.give(session)
   }
-  return { route, hold, give }
+  return { route, hold, release, give }
 }
 
 export const WAITS = [
@@ -88,16 +90,18 @@ export async function pressAndLeave(wait: Wait, press: Press, instead: () => Pro
   if (wait === WAITS[3]) await enterCode()
   const before = calls
   await instead()
+  const asking = screen.queryByRole('dialog') !== null
   if (wait === WAITS[0]) await session.give()
   if (wait === WAITS[1]) await first.give(reason(403, 'stepup_required'))
   if (wait === WAITS[3]) await check.give({ ok: true })
-  return { before, sent: () => calls }
+  return { before, asking, sent: () => calls }
 }
 
 /** Left meanwhile: not sent any more, and no code is asked for it. */
 export async function leaveDuring(wait: Wait, press: Press, instead?: () => Promise<void>) {
-  const { before, sent } = await pressAndLeave(wait, press, instead)
+  const { before, asking, sent } = await pressAndLeave(wait, press, instead)
   expect(before).toBe(wait === WAITS[0] ? 0 : 1)
+  expect(asking).toBe(false) // at once, also while a code is being checked
   expect(sent()).toBe(before)
   expect(screen.queryByRole('dialog')).toBeNull()
 }

@@ -8,23 +8,57 @@ import { useAccountChange } from '../components/account/useAccountChange'
 import { PasskeyReauth, usePasskeyWay } from '../components/auth/PasskeyReauth'
 import { Field, Notice } from '../components/forms'
 import { ReadFailed } from '../components/ReadFailed'
+import { useMounted } from '../hooks/useMounted'
 import { useRead } from '../hooks/useRead'
-import { useLocale, useT } from '../i18n/I18n'
+import { Trans, useLocale, useT } from '../i18n/I18n'
 import { goToProvider } from '../lib/navigation'
-import { reauthReturnTo } from './prompts'
+import { reauthReturnTo, type Asked } from './prompts'
 import { useSession } from './SessionContext'
 
 // The two prompts the guard shows (ADR 0003 section 5): confirm it is you, and the TOTP step-up.
 
 export interface PromptProps {
+  /** The action it is for: said in the text and on the button that goes on with it. */
+  asked: Asked
   /** `failure` is for the action that asked; without one it counts as cancelled. */
   onDone: (success: boolean, failure?: ApiError) => void
 }
 
-export function ReauthPrompt({ onDone }: PromptProps) {
+/** What is confirmed. A name in it (`Asked.params`) is plain text, never markup. */
+function What({ id, wanted }: { id: 'guard.reauthIntro' | 'guard.stepUpIntro'; wanted: string }) {
+  return (
+    <p id="prompt-what" className="wrap-anywhere">
+      <Trans id={id} slots={{ action: <strong>{wanted}</strong> }} />
+    </p>
+  )
+}
+
+/**
+ * Shut only while the answer of a check may still come in time. After that the user may give up: the action is
+ * not sent, and a check that went through after all only renews the session.
+ */
+function Cancel({ action, onDone }: { action: ReturnType<typeof useAccountChange> } & Pick<PromptProps, 'onDone'>) {
+  const t = useT()
+  return (
+    <button
+      className="button button--link"
+      type="button"
+      disabled={action.open && !action.unknown}
+      onClick={() => {
+        onDone(false)
+      }}
+    >
+      {t('common.cancel')}
+    </button>
+  )
+}
+
+export function ReauthPrompt({ asked, onDone }: PromptProps) {
   const t = useT()
   const { locale } = useLocale()
   const { session } = useSession()
+  const wanted = t(asked.text, asked.params)
+  const mounted = useMounted()
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
   const action = useAccountChange()
@@ -59,7 +93,7 @@ export function ReauthPrompt({ onDone }: PromptProps) {
       const url = await startOAuth(provider, 'reauth', {
         returnTo: reauthReturnTo(window.location.pathname, window.location.search, window.location.hash),
       })
-      goToProvider(url)
+      if (mounted()) goToProvider(url)
     })
   }
 
@@ -74,7 +108,7 @@ export function ReauthPrompt({ onDone }: PromptProps) {
   return (
     <>
       <h2 id="prompt-title">{t('guard.reauthTitle')}</h2>
-      <p>{t('guard.reauthIntro')}</p>
+      <What id="guard.reauthIntro" wanted={wanted} />
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {action.unknown ? <UnknownOutcome of="check" /> : null}
       {unread !== null ? (
@@ -83,9 +117,9 @@ export function ReauthPrompt({ onDone }: PromptProps) {
         <p>{t('common.loading')}</p>
       ) : null}
       {state?.hasPassword ? (
-        <form onSubmit={submitPassword}>
+        <form aria-label={t('guard.confirmPassword')} onSubmit={submitPassword}>
           <Field
-            label={t('common.password')}
+            label={t('guard.password')}
             type="password"
             autoComplete="current-password"
             value={password}
@@ -94,13 +128,13 @@ export function ReauthPrompt({ onDone }: PromptProps) {
             }}
             required
           />
-          <button className="button" type="submit" disabled={action.busy}>
-            {t('guard.confirmPassword')}
+          <button className="button wrap-anywhere" type="submit" disabled={action.busy}>
+            {wanted}
           </button>
         </form>
       ) : null}
       {isAdmin ? (
-        <form onSubmit={submitCode}>
+        <form aria-label={t('guard.confirmCode')} onSubmit={submitCode}>
           <Field
             label={t('guard.code')}
             autoComplete="one-time-code"
@@ -110,12 +144,12 @@ export function ReauthPrompt({ onDone }: PromptProps) {
             }}
             required
           />
-          <button className="button" type="submit" disabled={action.busy}>
-            {t('guard.confirmCode')}
+          <button className="button wrap-anywhere" type="submit" disabled={action.busy}>
+            {wanted}
           </button>
         </form>
       ) : null}
-      <PasskeyReauth action={action} onDone={onDone} has={passkey.has} />
+      <PasskeyReauth action={action} onDone={onDone} has={passkey.has} wanted={wanted} />
       {linked.map((provider) => (
         <button
           key={provider}
@@ -138,22 +172,14 @@ export function ReauthPrompt({ onDone }: PromptProps) {
           })}
         </p>
       ) : null}
-      <button
-        className="button button--link"
-        type="button"
-        disabled={action.open}
-        onClick={() => {
-          onDone(false)
-        }}
-      >
-        {t('common.cancel')}
-      </button>
+      <Cancel action={action} onDone={onDone} />
     </>
   )
 }
 
-export function StepUpPrompt({ onDone }: PromptProps) {
+export function StepUpPrompt({ asked, onDone }: PromptProps) {
   const t = useT()
+  const wanted = t(asked.text, asked.params)
   const [code, setCode] = useState('')
   const action = useAccountChange()
   const submit = (event: FormEvent) => {
@@ -175,7 +201,7 @@ export function StepUpPrompt({ onDone }: PromptProps) {
   return (
     <>
       <h2 id="prompt-title">{t('guard.stepUpTitle')}</h2>
-      <p>{t('guard.stepUpIntro')}</p>
+      <What id="guard.stepUpIntro" wanted={wanted} />
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       {action.unknown ? <UnknownOutcome of="check" /> : null}
       <form onSubmit={submit}>
@@ -189,20 +215,11 @@ export function StepUpPrompt({ onDone }: PromptProps) {
           }}
           required
         />
-        <button className="button" type="submit" disabled={action.busy}>
-          {t('common.continue')}
+        <button className="button wrap-anywhere" type="submit" disabled={action.busy}>
+          {wanted}
         </button>
       </form>
-      <button
-        className="button button--link"
-        type="button"
-        disabled={action.open}
-        onClick={() => {
-          onDone(false)
-        }}
-      >
-        {t('common.cancel')}
-      </button>
+      <Cancel action={action} onDone={onDone} />
     </>
   )
 }

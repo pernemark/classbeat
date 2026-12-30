@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Refusal } from '../../api/songMessages'
 import { useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
-import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import type { useNewPick } from './useNewPick'
@@ -46,7 +46,7 @@ export function PickAgain({ pick }: { pick: ReturnType<typeof useNewPick> }) {
     <Button
       disabled={pick.action.busy}
       onClick={() => {
-        pick.start(null, '')
+        pick.start(null, '', t('songs.ended.pickAgain'))
       }}
     >
       {t('songs.ended.pickAgain')}
@@ -59,13 +59,14 @@ export function Ended({
   classId,
   children,
   extra = null,
-  error = null,
+  pick = null,
 }: {
   title: string
   classId: string | null
   children: ReactNode
   extra?: ReactNode
-  error?: string | null
+  /** The search that `extra` starts. */
+  pick?: ReturnType<typeof useNewPick> | null
 }) {
   const t = useT()
   return (
@@ -73,7 +74,7 @@ export function Ended({
       <CardTitle>{title}</CardTitle>
       <div className="flex flex-col gap-3">
         <p className="m-0 text-text">{children}</p>
-        {error ? <Notice kind="error">{error}</Notice> : null}
+        {pick !== null ? <StartNotice start={pick.action} classId={classId ?? undefined} /> : null}
         <div className="flex flex-wrap gap-3">
           {extra}
           {classId !== null ? (

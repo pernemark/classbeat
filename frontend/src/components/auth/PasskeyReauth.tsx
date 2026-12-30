@@ -13,6 +13,8 @@ interface Props {
   onDone: (success: boolean) => void
   /** The user has a passkey to use (`usePasskeyWay`). */
   has: boolean
+  /** The action that goes on with it, in words. */
+  wanted: string
 }
 
 /**
@@ -31,20 +33,21 @@ export function usePasskeyWay() {
 }
 
 /**
- * "Use your passkey" in the re-authentication prompt (ADR 0019 section 8). Offered only
+ * "... with your passkey" in the re-authentication prompt (ADR 0019 section 8). Offered only
  * where the flag is on, the browser has WebAuthn and the user has a passkey to use: a passkey
  * confirms identity but is never a step-up, so the step-up prompt has no such button.
  */
-export function PasskeyReauth({ action, onDone, has }: Props): ReactNode {
+export function PasskeyReauth({ action, onDone, has, wanted }: Props): ReactNode {
   const t = useT()
   if (!has) return null
   return (
     <Button
       variant="secondary"
+      className="wrap-anywhere"
       disabled={action.busy}
       onClick={() => {
         void action.run(async () => {
-          const credential = await passkeyForReauth() // the browser's dialog: Cancel works meanwhile
+          const credential = await passkeyForReauth() // the browser's dialog: Cancel works meanwhile, and then nothing is sent
           await action.send(async (listener) => {
             await reauthFinish(credential, listener)
             onDone(true)
@@ -52,7 +55,7 @@ export function PasskeyReauth({ action, onDone, has }: Props): ReactNode {
         }, passkeyErrorMessage)
       }}
     >
-      {t('guard.confirmPasskey')}
+      {t('guard.confirmPasskey', { action: wanted })}
     </Button>
   )
 }

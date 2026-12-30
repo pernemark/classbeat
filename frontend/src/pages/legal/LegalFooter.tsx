@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useT } from '../../i18n/I18n'
 import { visibleSiteLinks } from '../../publicSite/siteLinks'
 import { Link } from '../../router/Router'
@@ -8,10 +9,11 @@ import { Link } from '../../router/Router'
  * the two places cannot drift apart. The footer is the last thing in the page (the cookie notice
  * spec measures it).
  */
-export function LegalFooter({ published }: { published?: readonly string[] }) {
+export function LegalFooter({ published, language }: { published?: readonly string[]; language?: ReactNode }) {
   const t = useT()
   return (
     <footer className="mt-12 border-t border-line pt-4 text-muted">
+      {language}
       <nav aria-label={t('legal.footer.label')} className="flex flex-wrap gap-x-6 text-sm">
         <Link to="/privacy" className="inline-flex min-h-11 items-center text-muted no-underline hover:text-text">
           {t('legal.link.privacy')}

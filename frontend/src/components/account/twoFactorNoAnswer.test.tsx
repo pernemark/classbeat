@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/client'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
@@ -111,8 +111,8 @@ describe('two-factor set-up when a request gets no answer', () => {
       'POST /api/auth/mfa/totp/start': inTurn(() => reason(403, 'reauth_required'), STARTED),
     })
     await press(SET_UP)
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a password' } })
-    await press('Confirm with password')
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'a password' } })
+    await submit('Confirm with password')
     await pass(ANSWER_TIMEOUT_MS)
     expect(screen.getByText('JBSWY3DPEHPK3PXP')).toBeInTheDocument()
   })
@@ -158,6 +158,11 @@ async function turnOn(confirm: Handler | object, routes: Record<string, Handler 
   type('Code from the app', '123456')
   await press(TURN_ON)
   return api
+}
+/** Presses the button of one of the forms of "Confirm it is you". */
+async function submit(form: string) {
+  fireEvent.click(within(screen.getByRole('form', { name: form })).getByRole('button'))
+  await pass(0)
 }
 /** What the Enter key does, whatever the button says. */
 async function enter(label: string) {
@@ -268,7 +273,7 @@ describe('turning two-factor off when the answer is late or lost', () => {
       'POST /api/auth/mfa/stepup': () => reason(409, 'totp_not_enabled'),
     })
     type('Authenticator or recovery code', '123456')
-    await press('Continue')
+    await enter('Authenticator or recovery code')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('button', { name: SET_UP })).toBeEnabled()
   })
@@ -338,7 +343,7 @@ describe('the code checks when the answer is late or lost', () => {
     await expectUnknown(CHECK)
   })
 
-  it('step-up: cannot be closed while it is open, and a late answer lets the action run', async () => {
+  it('step-up: cannot be closed while the answer may come in time, and a late one lets the action run', async () => {
     const answer = later()
     await show(<TwoFactor />, {
       'GET /api/auth/mfa': ON,
@@ -347,7 +352,7 @@ describe('the code checks when the answer is late or lost', () => {
     })
     await press('New recovery codes')
     type(LABEL, '123456')
-    await press('Continue')
+    await press('Make new recovery codes')
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
     await pass(ANSWER_TIMEOUT_MS)
     await expectUnknown(CHECK)
@@ -356,9 +361,9 @@ describe('the code checks when the answer is late or lost', () => {
   })
 
   it.each([
-    ['Password', 'Confirm with password', 'POST /api/auth/reauth'],
+    ['Current password', 'Confirm with password', 'POST /api/auth/reauth'],
     [LABEL, 'Confirm with code', 'POST /api/auth/reauth/totp'],
-  ])('"confirm it is you" by %s: says so while listening, and a late answer lets the action run', async (label, button, route) => {
+  ])('"confirm it is you" by %s: says so while listening, and a late answer lets the action run', async (label, form, route) => {
     const answer = later()
     await show(<TwoFactor />, {
       'GET /api/auth/session': { ...SIGNED_IN, user: { ...SIGNED_IN.user, role: 'admin' } },
@@ -368,7 +373,7 @@ describe('the code checks when the answer is late or lost', () => {
     })
     await press(SET_UP)
     type(label, '123456')
-    await press(button)
+    await submit(form)
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
     await pass(ANSWER_TIMEOUT_MS)
     await expectUnknown(CHECK)
@@ -385,14 +390,51 @@ describe('the code checks when the answer is late or lost', () => {
       'POST /api/auth/reauth/totp': busy,
     })
     await press(SET_UP)
-    type('Password', 'a password')
-    await press('Confirm with password')
+    type('Current password', 'a password')
+    await submit('Confirm with password')
     expectKnown()
     expect(screen.getByText(/server is busy/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Confirm with password' })).toBeEnabled()
+    expect(screen.getByLabelText('Current password').closest('form')!.querySelector('button')).toBeEnabled()
     type(LABEL, '123456')
-    await press('Confirm with code')
+    await submit('Confirm with code')
     await expectUnknown(CHECK)
+  })
+
+  it.each([
+    ['late', NEVER],
+    ['lost', LOST],
+  ])('a check whose answer is %s can be left: the prompt closes and the action is not sent', async (_how, answer) => {
+    const api = await show(<TwoFactor />, {
+      'GET /api/auth/identities': { identities: [], has_password: true, available: [] },
+      'POST /api/auth/mfa/totp/start': () => reason(403, 'reauth_required'),
+      'POST /api/auth/reauth': answer,
+    })
+    await press(SET_UP)
+    type('Current password', 'a password')
+    await submit('Confirm with password')
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(CHECK)
+    await press('Cancel')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: SET_UP })).toBeEnabled()
+    expect(api.to('POST', '/api/auth/mfa/totp/start')).toHaveLength(1)
+  })
+
+  it('a step-up whose answer is late can be left, and the answer that comes then sends nothing', async () => {
+    const answer = later()
+    const api = await show(<TwoFactor />, {
+      'GET /api/auth/mfa': ON,
+      'POST /api/auth/mfa/recovery-codes': () => reason(403, 'stepup_required'),
+      'POST /api/auth/mfa/stepup': answer.handler,
+    })
+    await press('New recovery codes')
+    type(LABEL, '123456')
+    await press('Make new recovery codes')
+    await pass(ANSWER_TIMEOUT_MS)
+    await press('Cancel')
+    await answer.give({})
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.to('POST', '/api/auth/mfa/recovery-codes')).toHaveLength(1)
   })
 
   function Write({ done }: { done: () => void }) {
@@ -408,7 +450,7 @@ describe('the code checks when the answer is late or lost', () => {
     return <button onClick={go}>Write</button>
   }
 
-  it('admin step-up: cannot be closed while it is open, and a late answer lets the write run', async () => {
+  it('admin step-up: cannot be closed while the answer may come in time, and a late one lets the write run', async () => {
     const done = vi.fn()
     const answer = later()
     const api = await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={done} /></StepUpProvider>, {
@@ -417,16 +459,35 @@ describe('the code checks when the answer is late or lost', () => {
     await press('Write')
     type(LABEL, '123456')
     await press('Continue')
-    await pass(ANSWER_TIMEOUT_MS)
-    await expectUnknown(CHECK)
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await pass(ANSWER_TIMEOUT_MS)
+    await expectUnknown(CHECK)
     type(LABEL, '654321')
     await enter(LABEL)
     expect(api.to('POST', '/api/auth/mfa/stepup')).toHaveLength(1)
     await answer.give({})
     expect(done).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('admin step-up: one with a late answer can be left, and that answer does not end the next one', async () => {
+    const done = vi.fn()
+    const answer = later()
+    await show(<StepUpProvider onMfaRequired={vi.fn()}><Write done={done} /></StepUpProvider>, {
+      'POST /api/auth/mfa/stepup': answer.handler,
+    })
+    await press('Write')
+    type(LABEL, '123456')
+    await press('Continue')
+    await pass(ANSWER_TIMEOUT_MS)
+    await press('Cancel')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await press('Write')
+    await answer.give({})
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+    expect(done).not.toHaveBeenCalled()
   })
 
   it('admin step-up: says nothing when a newer sign-in dropped it', async () => {
