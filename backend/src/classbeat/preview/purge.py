@@ -8,11 +8,12 @@ security.
 
 - ``cap``: the owner's clips and sources over ``storage.owner_max_bytes()`` together, the least
   recently used first (the newest is kept while it fits).
-- ``purge_owner``: listening sessions a day old (``session_policy.KEEP_SESSIONS``), clips and
-  sources idle for 14 days (``IDLE_DAYS``), then ``cap``, then the **orphan sweep** of the
-  owner's directory: a row whose file is gone is deleted; a file no row names (a crash between
-  ``storage.place`` and its insert, or a delete whose file removal failed) is returned once it is
-  older than ``ORPHAN_GRACE``, so a file placed for an insert still in flight is never taken.
+- ``PASSES``, the hourly purge of an owner: listening sessions a day old
+  (``session_policy.KEEP_SESSIONS``) with the sources and clips idle for 14 days (``IDLE_DAYS``),
+  then ``cap``, then the **orphan sweep** of the owner's directory: a row whose file is gone is
+  deleted; a file no row names (a crash between ``storage.place`` and its insert, or a delete
+  whose file removal failed) is returned once it is older than ``ORPHAN_GRACE``, so a file placed
+  for an insert still in flight is never taken.
 - ``stray_owner_dirs``: directories under the root that are no user's (an account deleted while
   its removal failed; the admin delete), older than the grace.
 
@@ -146,22 +147,7 @@ def _old(path: Path, now: float) -> bool:
         return False
 
 
-async def _sweep(db: AsyncSession, root: Path, owner_id: UUID, out: Purged) -> None:
-    now = time.time()
-    for kind in storage.KINDS:
-        rows = set((await db.execute(_IDS[kind], {"owner_id": owner_id})).scalars())
-        named, other = _on_disk(root, owner_id, kind)
-        missing = [i for i in rows if i not in named]
-        await _delete(db, root, owner_id, kind, missing)
-        out.add(f"preview_{kind}_missing", len(missing))
-        unnamed = [p for i, p in named.items() if i not in rows] + other
-        orphans = [p for p in unnamed if _old(p, now)]
-        out.files += orphans
-        out.add(f"preview_{kind}_orphans", len(orphans))
-
-
-async def purge_owner(db: AsyncSession, root: Path | None, owner_id: UUID) -> Purged:
-    """The hourly purge of one owner (see the module docstring)."""
+async def _idle(db: AsyncSession, root: Path | None, owner_id: UUID) -> Purged:
     out = Purged()
     days = {"owner_id": owner_id, "days": session_policy.KEEP_SESSIONS.days}
     gone = await db.execute(_SESSIONS, days)
@@ -173,11 +159,39 @@ async def purge_owner(db: AsyncSession, root: Path | None, owner_id: UUID) -> Pu
         ids = list((await db.execute(_IDLE[kind], idle)).scalars())
         out.files += _paths(root, owner_id, kind, ids)
         out.add(f"preview_{kind}", len(ids))
-    evicted = await cap(db, root, owner_id)
-    out.files += evicted
-    out.add("preview_evicted", len(evicted))
-    await _sweep(db, root, owner_id, out)
     return out
+
+
+async def _evict(db: AsyncSession, root: Path | None, owner_id: UUID) -> Purged:
+    out = Purged()
+    if root is not None:
+        out.files = await cap(db, root, owner_id)
+        out.add("preview_evicted", len(out.files))
+    return out
+
+
+async def _sweep(db: AsyncSession, root: Path | None, owner_id: UUID) -> Purged:
+    out = Purged()
+    if root is None:
+        return out
+    now = time.time()
+    for kind in storage.KINDS:
+        rows = set((await db.execute(_IDS[kind], {"owner_id": owner_id})).scalars())
+        named, other = _on_disk(root, owner_id, kind)
+        missing = [i for i in rows if i not in named]
+        await _delete(db, root, owner_id, kind, missing)
+        out.add(f"preview_{kind}_missing", len(missing))
+        unnamed = [p for i, p in named.items() if i not in rows] + other
+        orphans = [p for p in unnamed if _old(p, now)]
+        out.files += orphans
+        out.add(f"preview_{kind}_orphans", len(orphans))
+    return out
+
+
+# The hourly purge of one owner, in this order, **each in its own transaction** (``auth.purge``).
+# Each deletes sources before clips; two in one transaction would hold clips and then ask for a
+# source, against that order (ADR 0005 section 2, #1718).
+PASSES: Final = (_idle, _evict, _sweep)
 
 
 def stray_owner_dirs(root: Path | None, known: Iterable[UUID]) -> list[Path]:

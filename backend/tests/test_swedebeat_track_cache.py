@@ -18,7 +18,7 @@ from authtools import Env
 from classbeat import connections
 from classbeat.account.export import build_export
 from classbeat.account.registry import NOT_EXPORTED
-from classbeat.connections.repository import delete_all_in
+from classbeat.connections.removal import delete_all_in
 from classbeat.db import RETENTION, SYSTEM_TABLES, user_session
 from classbeat.design import track_cache
 from ctx import make_context

@@ -30,6 +30,7 @@ from classbeat.connections.spotify_data import revoke_pool
 from classbeat.connections.tables import connections
 from classbeat.context import UserContext
 from classbeat.db import user_session
+from classbeat.db.owner_lock import lock_owner
 
 PROVIDER = "spotify"
 Factory = async_sessionmaker[AsyncSession]
@@ -144,7 +145,9 @@ async def pool_consent_in(db: AsyncSession, ctx: UserContext, account: str) -> b
 async def revoke_pool_consent(factory: Factory, ctx: UserContext) -> bool:
     """True when a consent row was there."""
     async with user_session(factory, ctx) as db:
-        # The connection row lock first, as every Spotify forget path takes it (spotify_data).
+        # The jobs of a deleted class are cleared from the pool operations (ADR 0005 section 2).
+        await lock_owner(db, ctx)
+        # The connection row lock next, as every Spotify forget path takes it (spotify_data).
         await db.execute(
             select(_C.id)
             .where(_C.owner_id == ctx.user_id, _C.provider == PROVIDER)

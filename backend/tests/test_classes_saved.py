@@ -9,7 +9,7 @@ from uuid import UUID
 
 import pytest
 
-from classbeat.connections import repository
+from classbeat.connections import removal
 from ctx import make_context
 from optools import PLANTED_MOWL_BASE, TOKEN_A, TOKEN_B
 from savetools import FakeMowlPrograms
@@ -80,7 +80,7 @@ async def test_a_disconnect_detaches_the_rows_and_the_summary_shows_no_id(
     browser = await update_browser(live)
     other_browser = await update_browser(other)
     ctx = make_context(live.saved.owner)
-    assert await repository.disconnect(uenv.s.ops.factory, ctx, "mowl")
+    assert await removal.disconnect(uenv.s.ops.factory, ctx, "mowl")
     summary = await saved_of(browser, live.saved.class_id)
     assert (summary["count"], summary["latest_saved_workout_id"]) == (0, None)
     assert summary["detached_count"] == 1
