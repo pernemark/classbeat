@@ -160,7 +160,10 @@ describe('Update the reading with no answer', () => {
     await press('Update the reading')
     const [a, b] = api.to('POST', REREAD)
     expect(b?.body).toEqual(a?.body)
-    expect(screen.getByText('Reading your request.')).toBeInTheDocument()
+    // A wait is said politely, and is no notice (ADR 0043 section 2).
+    const waits = screen.getAllByRole('status').filter((line) => line.textContent === 'Reading your request.')
+    expect(waits).toHaveLength(1)
+    expect(waits[0]?.closest('.notice')).toBeNull()
   })
 
   it('a late answer changes nothing once the instructor went on to the design', async () => {
