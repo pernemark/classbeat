@@ -10,7 +10,8 @@ import {
 import { sentenceText } from '../../api/sentences'
 import { parseRetryAfter, spotifySentence } from '../../api/spotifyMessages'
 import { useCheckedWrite } from '../../hooks/useCheckedWrite'
-import { useGuard } from '../../auth/prompts'
+import { useMounted } from '../../hooks/useMounted'
+import { useGuard, type Asked } from '../../auth/prompts'
 import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { t as translate } from '../../i18n/t'
@@ -50,6 +51,13 @@ function startError(error: unknown): string {
   return errorMessage(error)
 }
 
+/** What the way to Spotify is for, in the words of the button that starts it. */
+function startAsked(clientId: string, preview: boolean, confirm: boolean, now: SpotifyStatus | null | undefined): Asked {
+  if (confirm) return { text: 'guard.do.spotSwitch', destructive: true }
+  if (now?.status !== 'connected') return { text: now?.status === 'needs_reconnect' ? 'spot.connectAgain' : 'spot.connect' }
+  return preview && clientId === now.clientId ? { text: 'spot.previewEnable' } : { text: 'spot.changeId', destructive: true }
+}
+
 type Dialog = 'disconnect' | 'change' | null
 
 function useSpotifyStatus() {
@@ -66,6 +74,7 @@ function useSpotifyStatus() {
 export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifyStatus | null) => void }) {
   const t = useT()
   const guard = useGuard()
+  const mounted = useMounted()
   const query = useQuery()
   const result = query.get('result')
   const retryAfter = parseRetryAfter(query.get('retry_after'))
@@ -89,7 +98,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
     setNote(null)
     setDialog(null)
     action.clear()
-    void off.send((listener) => guard(() => disconnectSpotify(listener)), {
+    void off.send((listener) => guard({ text: 'spot.disconnect', destructive: true }, disconnectSpotify, listener), {
       went: (seen) => seen === null || seen.status === 'not_connected',
       done: async (_answer, seen) => {
         if (seen === null) await reload()
@@ -102,7 +111,10 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
     setNote(null)
     off.clear()
     void action.run(async () => {
-      goToProvider(await guard(() => startSpotify(clientId, confirm, preview)))
+      const url = await guard(startAsked(clientId, preview, confirm, status), ({ still }) =>
+        startSpotify(clientId, confirm, preview, still),
+      )
+      if (mounted()) goToProvider(url)
     }, startError)
   }
 

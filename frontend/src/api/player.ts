@@ -1,5 +1,5 @@
 import { get, listening, postGivingUp } from './client'
-import { readAnswer, type Listener } from './deadline'
+import { readAnswer, type Listener, type Still } from './deadline'
 import { flag, object, optionalText, text } from './decode'
 
 // The classbeat-player connection (ADR 0034 section 3, backend/src/classbeat/player_link/routes.py).
@@ -37,8 +37,9 @@ export async function getPlayerStatus(signal?: AbortSignal): Promise<PlayerStatu
  * The player's own address to send the browser to (it needs a recent sign-in: the guard asks). The server
  * only prepares the round trip (`player_link/connect.py`), so a start with no answer is given up.
  */
-export async function startPlayerLink(): Promise<string> {
-  return text(object(await postGivingUp('/api/connections/player/start'), 'start'), 'link_url')
+export async function startPlayerLink(still?: Still): Promise<string> {
+  const answer = await postGivingUp('/api/connections/player/start', {}, undefined, undefined, still)
+  return text(object(answer, 'start'), 'link_url')
 }
 
 export interface PlayerDisconnected {

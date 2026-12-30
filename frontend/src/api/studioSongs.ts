@@ -1,6 +1,8 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get } from './client'
+import type { Listener } from './deadline'
 import { count, flag, isObject, list, object, optionalCount, optionalText, text } from './decode'
-import { decodeStartedJob, type Job } from './jobs'
+import { decodeStartedJob, notEnded, type Job } from './jobs'
+import { keyedStart } from './keyedStart'
 import { swedebeatError } from './swedebeatMatch'
 import type { CatalogueKey } from '../i18n/en'
 import { t } from '../i18n/t'
@@ -160,9 +162,10 @@ export async function actOnStudioList(
   action: StudioAction,
   position: number | null,
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Job> {
   const body = position === null ? {} : { position }
-  return decodeStartedJob(await post(`${base(classId, revisionId)}/${action}`, body, { 'Idempotency-Key': idempotencyKey }))
+  return keyedStart(`${base(classId, revisionId)}/${action}`, { body, key: idempotencyKey }, listener, decodeStartedJob, notEnded)
 }
 
 /** `{limit, count}` of a `revision_limit` refusal (409), the class's song changes against its limit. */

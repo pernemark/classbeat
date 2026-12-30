@@ -62,7 +62,7 @@ describe('what an entrance may change', () => {
     const sheet = css('motion.css')
     // On scroll, a clip belongs to an <svg> and ends when the picture has fully entered the screen.
     const rule = /([^{}]*)\{[^{}]*animation: draw-in[^{}]*\}/.exec(sheet)
-    expect(rule?.[1]?.trim().split(/,\s*/)).toEqual(['svg.draw-in', '.draw-in-plot .profile-plot'])
+    expect(rule?.[1]?.trim().split(/,\s*/)).toEqual(['.draw-in-plot .profile-plot'])
     // The plot is ProfileChart's outer <svg>, named so that no icon inside it is drawn in too.
     const chart = readFileSync(join(import.meta.dirname, '../components/classes/ProfileChart.tsx'), 'utf8')
     expect(chart.match(/profile-plot/g)).toHaveLength(1)

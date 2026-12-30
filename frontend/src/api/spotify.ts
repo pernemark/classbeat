@@ -1,5 +1,5 @@
 import { ApiError, get, listening, postGivingUp } from './client'
-import type { Listener } from './deadline'
+import type { Listener, Still } from './deadline'
 import { decodeSentence, type SentenceRef } from './sentences'
 import { flag, object, optionalCount, optionalFlag, optionalText, text } from './decode'
 
@@ -70,13 +70,20 @@ export async function startSpotify(
   clientId: string,
   confirmAccountChange: boolean,
   preview = false,
+  still?: Still,
 ): Promise<string> {
   const body = object(
-    await postGivingUp('/api/connections/spotify/start', {
-      client_id: clientId,
-      confirm_account_change: confirmAccountChange,
-      ...(preview ? { preview: true } : {}),
-    }),
+    await postGivingUp(
+      '/api/connections/spotify/start',
+      {
+        client_id: clientId,
+        confirm_account_change: confirmAccountChange,
+        ...(preview ? { preview: true } : {}),
+      },
+      undefined,
+      undefined,
+      still,
+    ),
     'start',
   )
   return text(body, 'authorize_url')

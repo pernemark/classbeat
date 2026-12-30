@@ -270,9 +270,17 @@ describe('Stop never costs a finished list (#1665)', () => {
     await waitFor(async () => {
       expect(await stopButton()).toBeEnabled()
     })
+    const slider = screen.getByRole('slider')
+    slider.focus()
+    fireEvent.keyDown(slider, { key: 'End' })
+    const place = (slider as HTMLInputElement).value
+    expect(place).not.toBe('0')
     fireEvent.click(await stopButton())
     expect(await screen.findByText('Ready to approve')).toBeInTheDocument()
-    expect(await region().findByText(/Rolling/)).toBeInTheDocument()
+    // The same ride, at the same place: only the search's own slots and status are gone.
+    expect(screen.getByRole('slider')).toBe(slider)
+    expect(slider).toHaveValue(place)
+    expect(await within(region().getByTestId('segment-list')).findByText(/Rolling/)).toBeInTheDocument()
     expect(screen.queryByTestId('running-ride')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
     expect(api.to('POST', CANCEL)).toHaveLength(1)
@@ -337,7 +345,7 @@ describe('Stop never costs a finished list (#1665)', () => {
     await screen.findByText('2 of 11 songs ready')
     fireEvent.click(await stopButton())
     expect(await screen.findByText(/we cannot tell whether the work is stopping/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Stop finding songs' })).toBeNull()
+    expect(await stopButton()).toBeDisabled()
     lost = false
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
     expect(await stopButton()).toBeEnabled()

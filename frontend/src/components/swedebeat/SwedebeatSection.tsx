@@ -4,9 +4,9 @@ import { getConnections, getConnectionsView, type Connection } from '../../api/c
 import { createMatchJob, getSwedebeatMatch, swedebeatError, needsReconnect } from '../../api/swedebeatMatch'
 import { isFeatureOff } from '../../api/spotify'
 import { useT } from '../../i18n/I18n'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
 import { Link, useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { useStart } from '../../hooks/useStart'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { MatchCard } from './MatchCard'
@@ -56,7 +56,7 @@ function useSwedebeatConnection(): Connection | null | undefined {
 function StartMatch({ summary }: { summary: ClassSummary }) {
   const t = useT()
   const view = useRead(getConnectionsView)
-  const action = useAction()
+  const action = useStart()
   const { navigate } = useRouter()
   const [reconnect, setReconnect] = useState(false)
   const listId = summary.songs.state === 'approved' ? summary.songs.revisionId : null
@@ -70,21 +70,19 @@ function StartMatch({ summary }: { summary: ClassSummary }) {
 
   const start = () => {
     if (connection === null) return
-    const scope = `swedebeat-match.${summary.id}.${listId}`
-    void action.run(
-      async () => {
-        const job = await createMatchJob(
-          { class_id: summary.id, song_list_revision_id: listId, swedebeat_connection_id: connection.id },
-          actionKey(scope),
-        )
-        dropActionKey(scope)
+    const input = { class_id: summary.id, song_list_revision_id: listId, swedebeat_connection_id: connection.id }
+    void action.start({
+      scope: `swedebeat-match.${summary.id}.${listId}`,
+      button: t('swstart.match'),
+      task: (key, listener) => createMatchJob(input, key, listener),
+      done: (job) => {
         navigate(`/jobs/${job.id}`)
       },
-      (error) => {
+      describe: (error) => {
         if (needsReconnect(error)) setReconnect(true)
         return swedebeatError(error)
       },
-    )
+    })
   }
 
   return (
@@ -97,7 +95,7 @@ function StartMatch({ summary }: { summary: ClassSummary }) {
         </p>
       ) : null}
       {connection?.status === 'needs_reconnect' || reconnect ? <ReconnectPrompt /> : null}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+      <StartNotice start={action} classId={summary.id} />
       <div>
         <Button disabled={!ready || action.busy || summary.openJob !== null} onClick={start}>
           {t('swstart.match')}

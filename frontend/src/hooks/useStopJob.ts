@@ -1,26 +1,26 @@
-import { useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { getJob, isWorking, stopJob, type Job } from '../api/jobs'
-import { errorMessage } from '../api/messages'
-import { useT } from '../i18n/I18n'
+import { useCheckedWrite, type CheckedWrite } from './useCheckedWrite'
 import type { Progress } from './useJobProgress'
 
 export interface StopJob {
   /** Nothing can be stopped now: the job does not work, a stop is on its way, or it is not known what became of one. */
   off: boolean
-  /** Why the last press stopped nothing, in plain words. */
+  /** Why the server refused the last press, in plain words. */
   error: string | null
-  /** No answer came, and the job could not be read either: nothing is sent before `check` has read it. */
-  unsure: boolean
+  /** For `WriteUnknown`: the answer is late or lost, and what the job said when it was read. */
+  write: CheckedWrite
   press: () => void
-  check: () => void
 }
 
 /**
- * The Stop of a job that works (#1665). It ends work and never costs a result: it is off once the job is
- * known not to work, and the server refuses one that comes too late (`stopJob`). That refusal is no error:
- * the job is read again, `onOver` is called, and the page shows what the job made. After a lost answer the
- * job is read before anything more can be sent.
+ * The Stop of a job that works (#1665), as a `useCheckedWrite`. It ends work and never costs a result: it is off
+ * once the job is known not to work, and the server refuses one that comes too late (`stopJob`). That refusal is no
+ * error: the job is read again, `onOver` is called, and the page shows what the job made. After a lost answer the job
+ * is read, and only when that says that the work goes on can another be sent.
+ *
+ * Not `whileShown`: who presses Stop and leaves did ask for it, and the server decides whether there is work to stop.
  */
 export function useStopJob({
   job,
@@ -35,73 +35,40 @@ export function useStopJob({
   /** The job did not work any more when the stop arrived. */
   onOver?: () => void
 }): StopJob {
-  const t = useT()
-  const [state, setState] = useState<'idle' | 'busy' | 'unsure' | 'over'>('idle')
-  const [error, setError] = useState<string | null>(null)
-  // Two presses can come before the page is drawn again.
-  const sent = useRef(false)
+  const id = job?.id ?? ''
+  const write = useCheckedWrite<Job>({ read: () => getJob(id), show: onJob, sure: true })
+  /** The server said that this job does not work: true until the job itself says it, too. */
+  const [late, setLate] = useState(false)
   // A stop that is known to have taken, or a job that is over, answers what the last press left open.
-  const settled = progress.cancelRequested || progress.over || (job !== null && (job.cancelRequested || !isWorking(job)))
-  const off = state !== 'idle' || job === null || settled
+  const settled = late || progress.cancelRequested || progress.over || (job !== null && (job.cancelRequested || !isWorking(job)))
+  const { unknown, drop } = write
+  useEffect(() => {
+    if (settled && unknown) drop()
+  }, [settled, unknown, drop])
 
-  const over = async (id: string) => {
-    setState('over')
-    onOver?.()
-    try {
-      onJob(await getJob(id))
-      setState('idle') // the job's own state says it from here
-    } catch {
-      // Stop stays off: the page's own reading of the job goes on.
-    }
-  }
-
-  const read = async (id: string) => {
-    setState('busy')
-    setError(null)
-    let now: Job
-    try {
-      now = await getJob(id)
-    } catch {
-      setState('unsure')
-      return
-    }
-    onJob(now)
-    setState('idle')
-    if (!isWorking(now)) onOver?.()
-    else if (!now.cancelRequested) setError(t('job.stop.notTaken'))
-  }
-
-  const run = (task: (id: string) => Promise<void>) => {
-    if (job === null || sent.current) return
-    sent.current = true
-    void task(job.id).finally(() => {
-      sent.current = false
+  const press = () => {
+    if (job === null || settled) return
+    void write.send((listener) => stopJob(id, listener), {
+      went: (seen) => seen.cancelRequested || !isWorking(seen),
+      already: (error) => error instanceof ApiError && error.status === 409,
+      done: async (answer, seen) => {
+        const now = answer ?? seen
+        if (now !== null) {
+          onJob(now)
+          if (!isWorking(now)) onOver?.()
+          return
+        }
+        setLate(true)
+        onOver?.()
+        try {
+          onJob(await getJob(id))
+          setLate(false) // the job's own state says it from here
+        } catch {
+          // Stop stays off: the page's own reading of the job goes on.
+        }
+      },
     })
   }
 
-  const send = async (id: string) => {
-    setState('busy')
-    setError(null)
-    try {
-      onJob(await stopJob(id))
-      setState('idle')
-    } catch (failure) {
-      if (!(failure instanceof ApiError) || failure.status >= 500) return read(id)
-      if (failure.status === 409) return over(id)
-      setError(errorMessage(failure))
-      setState('idle')
-    }
-  }
-
-  return {
-    off,
-    error: settled ? null : error,
-    unsure: state === 'unsure' && !settled,
-    press: () => {
-      if (!off) run(send)
-    },
-    check: () => {
-      run(read)
-    },
-  }
+  return { off: job === null || settled || write.busy, error: settled ? null : write.error, write: { ...write, wentLate: false }, press }
 }

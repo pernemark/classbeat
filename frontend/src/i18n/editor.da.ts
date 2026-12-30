@@ -203,6 +203,7 @@ export const editorDa: Catalogue = {
   'editor.reason.split_out_of_range': 'Blokken er for kort til at blive delt der.',
   'editor.reason.duration_out_of_range': 'Den holdlængde ligger uden for grænserne.',
   'editor.reason.block_too_long': 'En blok kan ikke være så lang.',
+  'editor.reason.block_too_short': 'En blok her er for kort til at give så meget tid.',
   'editor.reason.overlay_too_large': 'Du har nået det højeste antal ændringer, et hold kan gemme. Ryd nogle først.',
   'editor.reason.cut_out_of_range': 'Klippet ligger uden for sangen.',
   'editor.reason.cut_on_inexact_track': 'Den her sang kan ikke klippes et præcist sted.',

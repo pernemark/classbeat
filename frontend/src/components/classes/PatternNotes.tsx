@@ -5,7 +5,7 @@ import { useT } from '../../i18n/I18n'
 import { MAX_NOTES, RULE_COPY, valueText } from '../../lib/patternNotes'
 
 const ACTION =
-  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-3 text-[0.9375rem] text-text underline underline-offset-2 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+  'inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-3 text-[0.9375rem] text-text underline underline-offset-2 hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 function without(set: ReadonlySet<string>, rule: string): Set<string> {
   const next = new Set(set)
@@ -80,7 +80,7 @@ export function PatternNotes({
 
   return (
     <details className="rounded-md border border-line bg-surface" data-testid="pattern-notes">
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-[0.9375rem] text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-[0.9375rem] text-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">
         <StickyNote aria-hidden="true" size={16} />
         <span>
           {t('class.notes.title')} <span className="tabular-nums">({notes.length})</span>
@@ -105,6 +105,7 @@ export function PatternNotes({
                   <button
                     ref={remember(hit.rule)}
                     type="button"
+                    data-screen-only=""
                     className={ACTION}
                     aria-label={t('class.notes.showAgainAria', { note: copy ?? '' })}
                     onClick={() => {
@@ -144,6 +145,7 @@ export function PatternNotes({
                 <button
                   ref={remember(hit.rule)}
                   type="button"
+                  data-screen-only=""
                   className={ACTION}
                   aria-label={t('class.notes.dismissAria', { note: copy ?? '' })}
                   onClick={() => {

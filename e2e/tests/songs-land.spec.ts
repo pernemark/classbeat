@@ -110,6 +110,8 @@ async function answer(page: Page): Promise<Stage> {
       songs: SONGS.map((title, i) => ({ position: i + 1, title, artist: 'Marlo Vance', role: 'climb', bpm: 100, length_sec: 190, new: false })),
       omitted_no_bpm: 0,
       note: '',
+      // As the server's: the class designed on the songs, so that the light above the ride names them.
+      preview: { content, songs: SONGS.map((_, i) => ({ start: i * 187, end: (i + 1) * 187 })) },
     }),
     [`/api/jobs/${JOB}`]: job,
   }
@@ -170,9 +172,6 @@ for (const motion of ['no-preference', 'reduce'] as const) {
     job.events.push(timed(3))
     await expect(page.getByTestId('songs-ready')).toHaveText('1 of 8 songs ready', { timeout: 15_000 })
     await expect.poll(() => slots(page)).toEqual({ all: 8, full: 1, falls: motion === 'reduce' ? 0 : 1, overflow: 0 })
-    // The ride, its slots and the status are seen without scrolling.
-    expect(await clear(page, 'song-slots')).toBeGreaterThanOrEqual(0)
-    expect(await clear(page, 'job-status')).toBeGreaterThanOrEqual(0)
 
     job.events.push(timed(6), timed(7))
     await expect(page.getByTestId('songs-ready')).toHaveText('3 of 8 songs ready', { timeout: 15_000 })
@@ -196,7 +195,7 @@ for (const motion of ['no-preference', 'reduce'] as const) {
 
     job.done = true
     job.events.push(['waiting_for_approval', {}])
-    await expect(page.getByText('Low Tide')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('segment-list').getByText('Low Tide')).toBeVisible({ timeout: 15_000 })
     await expect(page.getByTestId('running-ride')).toHaveCount(0)
     // The finished chart stands where the ride stood.
     const chart = (await page.locator('.profile-plot').boundingBox())!
@@ -235,10 +234,16 @@ for (const [width, height] of [[320, 568], [390, 844], [1024, 768], [1280, 800]]
       job.events.push(timed(2), timed(5))
       await expect(page.getByTestId('songs-ready')).toBeVisible({ timeout: 15_000 })
       await still('songs arriving')
+      // The light, the ride, its slots and the status are seen without scrolling. A phone 568 px high has room for the light and the ride only.
+      if (height === 844) {
+        expect(await clear(page, 'song-slots')).toBeGreaterThanOrEqual(0)
+        expect(await clear(page, 'job-status')).toBeGreaterThanOrEqual(0)
+      }
       job.done = true
       job.events.push(['waiting_for_approval', {}])
       await expect(page.getByTestId('class-state')).toContainText(FINISHED[lang], { timeout: 15_000 })
       await expect(page.getByTestId('running-ride')).toHaveCount(0)
+      await expect(page.getByTestId('ride-light')).toContainText('Low Tide')
       await still('the list is here')
       // The state and the length share the row, and nothing is cut off or pushed out.
       const row = page.getByTestId('class-state')

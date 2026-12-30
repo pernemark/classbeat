@@ -27,5 +27,5 @@ export function chartShape(bars: readonly Bar[], topZone: number, ride: number):
   return { plotH, axisY: TOP + Math.max(0, ...over) + ride }
 }
 
-/** The height of a class page's chart box with no marker over it: the hardest line, the time axis (28) and the padding. */
-export const boxHeight = (small: boolean): number => TOP + (small ? SHORT_RIDE_PX : TALL_RIDE_PX) + 28 + (small ? 8 : 24)
+/** The height of a class page's chart with no marker over it: the hardest line and the time axis (28). */
+export const boxHeight = (small: boolean): number => TOP + (small ? SHORT_RIDE_PX : TALL_RIDE_PX) + 28

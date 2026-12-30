@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { ClassSummary } from '../../api/classes'
-import type { DraftSegment } from '../../api/draftTypes'
 import { isTerminal } from '../../api/jobs'
 import { useJobProgress } from '../../hooks/useJobProgress'
 import { useT } from '../../i18n/I18n'
@@ -9,7 +8,7 @@ import { SKETCH } from '../../lib/composer/workspaceKind'
 import { rideJob } from '../../lib/songRide_policy'
 import { ReadFailed } from '../ReadFailed'
 import { BeatBars } from '../ui/beat-bars'
-import { RunningRide } from './RunningRide'
+import { RunningRide, type RidePlace } from './RunningRide'
 
 type OpenJob = NonNullable<ClassSummary['openJob']>
 
@@ -43,18 +42,15 @@ export function JobStatusLine({
   job,
   phaseTwo,
   currentOrigin,
-  segments = null,
-  title = '',
+  place = null,
   onFinished,
 }: {
   job: OpenJob
   /** The job makes the playlist and the class of an approved list (`inPhaseTwo`). */
   phaseTwo: boolean
   currentOrigin: string | null
-  /** The class's parts, for the ride a song search is drawn on; null before the first version. */
-  segments?: readonly DraftSegment[] | null
-  /** The class's title, which names that ride's chart. */
-  title?: string
+  /** Where the class's ride has room for the slots and the status of a song search; null while it has none. */
+  place?: RidePlace | null
   onFinished: () => void
 }) {
   const t = useT()
@@ -77,31 +73,18 @@ export function JobStatusLine({
   const line = t(statusKey(job, phaseTwo, currentOrigin))
   // The job cannot be read: what is drawn stays, and reading again is safe (it starts nothing).
   const notice = problem === 'failed' ? <ReadFailed failure="failed" onRetry={follow} message={t('job.dropped')} /> : null
+  if (ride !== null) {
+    return <RunningRide job={ride} followed={followed} progress={progress} place={place} fallback={line} notice={notice} onJob={setJob} onOver={tell} />
+  }
   return (
     <div className="flex flex-col gap-3 text-[0.9375rem] text-muted">
-      {ride !== null ? (
-        <RunningRide
-          job={ride}
-          followed={followed}
-          progress={progress}
-          title={title}
-          segments={segments}
-          fallback={line}
-          notice={notice}
-          onJob={setJob}
-          onOver={tell}
-        />
-      ) : (
-        <>
-          <div role="status" aria-live="polite" data-testid="job-status">
-            <p className="m-0 flex items-center gap-2">
-              <BeatBars />
-              {line}
-            </p>
-          </div>
-          {notice}
-        </>
-      )}
+      <div role="status" aria-live="polite" data-testid="job-status">
+        <p className="m-0 flex items-center gap-2">
+          <BeatBars />
+          {line}
+        </p>
+      </div>
+      {notice}
     </div>
   )
 }

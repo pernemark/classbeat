@@ -220,6 +220,7 @@ export async function getRevision(
     notesUseCurrentRules: optionalFlag(body, 'notes_use_current_rules') ?? false,
     raw: body.content,
     interpretation: decodeInterpretationItems(isObject(body.provenance) ? body.provenance.interpretation : null),
+    editId: isObject(body.provenance) ? optionalText(body.provenance, 'edit_id') : null,
   }
 }
 

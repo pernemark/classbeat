@@ -58,6 +58,7 @@
   --color-zone-5: var(--cb-zone-5);
   --color-zone-6: var(--cb-zone-6);
   --color-zone-7: var(--cb-zone-7);
+  --color-on-zone: var(--cb-on-zone);
   --color-google-bg: var(--cb-google-bg);
   --color-google-line: var(--cb-google-line);
   --color-google-text: var(--cb-google-text);
@@ -92,6 +93,13 @@
 @layer base {
   .font-display {
     font-stretch: var(--cb-font-stretch-display);
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  /* The titles that are not `font-display` elements. */
+  .panel__title,
+  .card__title,
+  .dialog h2 {
     hyphens: auto;
     overflow-wrap: anywhere;
   }

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { retryLabel, designSteps, stageLabel, waitingToStart } from '../../api/jobMessages'
 import type { Job } from '../../api/jobs'
-import type { DraftSegment } from '../../api/draftTypes'
 import type { Progress } from '../../hooks/useJobProgress'
 import { useNow } from '../../hooks/useNow'
 import { useSmallPhone } from '../../hooks/useSmallPhone'
@@ -11,24 +11,28 @@ import { estimate, stepTimes } from '../../lib/jobEstimate'
 import { readySongs } from '../../lib/songMarks_calc'
 import type { RideJob } from '../../lib/songRide_policy'
 import { boxHeight } from '../classes/plotHeight_calc'
-import { ProfileChart } from '../classes/ProfileChart'
 import { GhostProfile } from '../jobs/GhostProfile'
 import { StopButton } from '../jobs/StopButton'
 import { SongSlots } from '../ride/SongSlots'
 import { BeatBars } from '../ui/beat-bars'
 
+/** The room for a song search at the class's own ride: under its drawing, and under it all. Null until it is drawn. */
+export interface RidePlace {
+  slots: HTMLElement | null
+  status: HTMLElement | null
+}
+
 /**
- * A sketch or a song search as it runs on the class page (#1665): the ride first, where the finished
- * chart will stand, the song slots under it, one line of status, and what the instructor can do now.
- * Every word of it comes from the job's state and events. The status is not atomic: with each song only the
- * count is read out, not the step again.
+ * A sketch or a song search as it runs on the class page (#1665): the ride first, the song slots under it, one
+ * line of status, and what the instructor can do now. A search is drawn at the class's own ride, whose place, light and
+ * controls go on (`place`); before the first version the ride is the rough one. Every word of it comes from the job's
+ * state and events. The status is not atomic: with each song only the count is read out, not the step again.
  */
 export function RunningRide({
   job,
   followed,
   progress,
-  title,
-  segments,
+  place,
   fallback,
   notice,
   onJob,
@@ -38,9 +42,7 @@ export function RunningRide({
   /** The job as read, or null before the first answer. */
   followed: Job | null
   progress: Progress
-  title: string
-  /** The class's parts; null before the first version, and then the ride is the rough one. */
-  segments: readonly DraftSegment[] | null
+  place: RidePlace | null
   /** The status while the job has told of no step. */
   fallback: string
   /** What to say under the status (the job cannot be read). */
@@ -68,21 +70,8 @@ export function RunningRide({
         : current !== null
           ? stageLabel(current)
           : fallback
-  return (
-    <div className={`flex flex-col ${small ? 'gap-2' : 'gap-3'}`} data-testid="running-ride">
-      {segments !== null && segments.length > 0 ? (
-        <ProfileChart
-          segments={segments as DraftSegment[]}
-          title={title}
-          songs={null}
-          tall
-          under={songs === null ? undefined : <SongSlots songs={songs} />}
-        />
-      ) : (
-        <div style={{ height: boxHeight(small) }}>
-          <GhostProfile className="h-full" />
-        </div>
-      )}
+  const status = (
+    <div className="flex flex-col gap-3" data-testid="running-ride">
       <div role="status" aria-live="polite" aria-atomic="false" data-testid="job-status" className="flex flex-col gap-1">
         <p className="m-0 flex flex-wrap items-center gap-x-2">
           <BeatBars />
@@ -103,6 +92,37 @@ export function RunningRide({
         {job === 'sketch' ? ` ${t('cw.running.stopSketch')}` : null}
       </p>
       <StopButton stop={stop}>{t(job === 'songs' ? 'job.stopSongs' : 'job.stop')}</StopButton>
+    </div>
+  )
+  if (place !== null) {
+    return (
+      <>
+        {place.slots !== null && songs !== null ? createPortal(<SongSlots songs={songs} />, place.slots) : null}
+        {place.status !== null ? createPortal(status, place.status) : null}
+      </>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-1 text-[0.9375rem] text-muted sm:gap-2">
+      <LightRoom />
+      <div className="sm:py-3">
+        <div style={{ height: boxHeight(small) }}>
+          <GhostProfile className="h-full" />
+        </div>
+      </div>
+      {status}
+    </div>
+  )
+}
+
+/** About as high as the light that stands over the ride (`RideLight`), so that the first ride comes where the rough one was. */
+function LightRoom() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-1 rounded-lg bg-raised px-4 py-2 sm:py-3">
+      <span className="font-display text-4xl leading-none">{'\u00a0'}</span>
+      <span className="text-base leading-snug">{'\u00a0'}</span>
+      <span className="font-display text-xl leading-tight sm:text-2xl">{'\u00a0'}</span>
+      <span className="text-[0.8125rem] leading-tight">{'\u00a0'}</span>
     </div>
   )
 }
