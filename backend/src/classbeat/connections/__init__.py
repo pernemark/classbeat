@@ -12,13 +12,12 @@ from classbeat.connections.errors import (
     classify,
     run_library_call,
 )
+from classbeat.connections.removal import delete_all_in, disconnect
 from classbeat.connections.repository import (
     ConnectionInfo,
     call_opened,
     connect,
     connection_refs,
-    delete_all_in,
-    disconnect,
     find,
     find_in,
     hold,

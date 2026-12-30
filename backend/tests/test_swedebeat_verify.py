@@ -19,7 +19,7 @@ from agentfake import CONFIG, FactoryModels, from_dict
 from authtools import running_env
 from classbeat import design, swedebeat_handoff
 from classbeat.classes import handoff as handoff_api
-from classbeat.connections.repository import disconnect
+from classbeat.connections.removal import disconnect
 from classbeat.design import mix_spotdown, mixfetch, track_spotdown
 from classbeat.design.swedebeat_music import load_swedebeat_mix, swedebeat_step
 from classbeat.egress import Allowlist, mowl_media_test_client

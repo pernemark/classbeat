@@ -34,7 +34,8 @@ from classbeat import auth
 from classbeat.config import Settings
 from classbeat.connections.errors import ConnectionFailure
 from classbeat.connections.preferences import set_uses_swedebeat, uses_swedebeat
-from classbeat.connections.repository import disconnect, list_connections
+from classbeat.connections.removal import disconnect
+from classbeat.connections.repository import list_connections
 from classbeat.connections.routes import ConnectionOut, event, failure_response
 from classbeat.connections.swedebeat_account import (
     PROVIDER,

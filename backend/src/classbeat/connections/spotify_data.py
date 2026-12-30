@@ -18,7 +18,7 @@ the user's Spotify are the user's own and are never deleted (ADR 0008 section 8)
 - ``forget_replaced_spotify``: a connect that rewrites an existing row decides, from the account
   and the Client ID it replaces, between ``forget_spotify_account``, ``revoke_pool`` and nothing.
 
-The operations go first, as in the MOWL forget of ``classbeat.connections.repository``: a worker
+The operations go first, as in the MOWL forget of ``classbeat.connections.forget``: a worker
 recording an outcome locks the operation row and then writes ``spotify_pool`` or
 ``class_playlists``, so the same order here cannot deadlock with it, and an outcome recorded after
 this finds its row gone.
