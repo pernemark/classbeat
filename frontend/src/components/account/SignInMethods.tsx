@@ -23,7 +23,7 @@ export function SignInMethods() {
 
   const unlink = (id: string, provider: string) => {
     action.clear()
-    const what: Asked = { text: 'signin.unlink', params: { provider: providerName(provider) } }
+    const what: Asked = { text: 'signin.unlink', params: { provider: providerName(provider) }, destructive: true }
     void change.send((listener) => guard(what, (mine) => unlinkIdentity(id, mine), listener), {
       about: id,
       went: (seen) => !seen.identities.some((item) => item.id === id),

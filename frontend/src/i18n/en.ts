@@ -239,6 +239,7 @@ export const en = {
   'error.reason.totp_changed': 'Your two-factor setup changed meanwhile. Start again.',
   'error.reason.totp_not_enabled': 'Two-factor authentication is not set up.',
   'error.reason.not_authenticated': 'You are signed out. Sign in and try again.',
+  'error.reason.other_account': 'Another account is now signed in in this browser, so this page shows it. Unsaved changes are gone.',
   'error.reason.no_pending_signup': 'No sign-in is waiting for an address. Start the provider sign-in again.',
   'error.reason.provider_disabled': 'That sign-in method is not available.',
   'error.reason.reauth_use_password': 'Your account has a password, so confirm with your password.',

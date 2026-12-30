@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { getSession, type SessionState } from '../api/auth'
+import { isPageTaken, pageBelongsTo } from '../api/pageOwner'
 import { failureOf, type ReadFailure } from '../lib/readState'
 import { clearSubmittedInputs } from '../lib/submittedInput'
 import { setPhoneSignIn } from './phoneSignIn'
@@ -50,7 +51,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // bring a signed-out browser back to a signed-in view (the account menu staying after Sign out).
   const started = useRef(0)
 
+  const show = useCallback((next: SessionState) => {
+    if (!next.authenticated) signedOut()
+    pageBelongsTo(next.user?.id ?? null)
+    setSession(next)
+    setStatus('ready')
+  }, [])
+
   const ended = useCallback(() => {
+    if (isPageTaken()) return // it is being loaded again, and this session is not the one that ended
+    pageBelongsTo(null)
     started.current += 1 // an open read was asked before the session ended
     signedOut()
     setEnds((n) => n + 1)
@@ -61,13 +71,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async (options?: { newSession?: boolean }) => {
     const mine = ++started.current
+    if (options?.newSession === true) pageBelongsTo(null) // whoever it names signed in here
     try {
       const next = await getSession()
-      if (mine === started.current) {
-        if (!next.authenticated) signedOut()
-        setSession(next)
-        setStatus('ready')
-      }
+      if (mine === started.current) show(next)
       return next
     } catch (error) {
       if (mine === started.current) {
@@ -77,17 +84,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       return null
     }
-  }, [])
+  }, [show])
 
   useEffect(() => {
     let current = true
     const mine = ++started.current
     getSession().then(
       (next) => {
-        if (!current || mine !== started.current) return
-        if (!next.authenticated) signedOut()
-        setSession(next)
-        setStatus('ready')
+        if (current && mine === started.current) show(next)
       },
       (error: unknown) => {
         if (current && mine === started.current) {
@@ -99,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       current = false
     }
-  }, [])
+  }, [show])
 
   const value = useMemo(
     () => ({ status, session, failure, refresh, ended, ends }),

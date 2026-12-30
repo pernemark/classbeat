@@ -32,7 +32,7 @@ export function DeleteAccount({ email }: { email: string }) {
     setOpen(false)
     setTyped('')
     deletion.remove((listener) =>
-      guard({ text: 'guard.do.delete', params: { email } }, (mine) => deleteAccount(confirmEmail, mine), listener),
+      guard({ text: 'guard.do.delete', params: { email }, destructive: true }, (mine) => deleteAccount(confirmEmail, mine), listener),
     )
   }
 

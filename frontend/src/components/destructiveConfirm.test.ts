@@ -51,6 +51,14 @@ describe('a destructive confirmation', () => {
     expect(found.every((variant) => variant === 'danger'), found.join()).toBe(true)
   })
 
+  it('the prompts have a danger button for an action that is marked destructive (which are: guardCallers.test.tsx)', () => {
+    const source = (file: string) => readFileSync(join(srcDir, file), 'utf8')
+    expect(source('auth/GuardPrompts.tsx')).toContain("variant={asked.destructive === true ? 'danger' : 'primary'}")
+    expect(source('auth/GuardPrompts.tsx').match(/<GoOn asked=/g)).toHaveLength(3)
+    expect(source('auth/GuardPrompts.tsx')).not.toMatch(/type="submit" (?!variant=\{asked)/)
+    expect(source('components/auth/PasskeyReauth.tsx')).toContain("variant={destructive ? 'danger' : 'secondary'}")
+  })
+
   it('the class deletion is a warning, not an error', () => {
     const source = readFileSync(join(srcDir, 'components/classes/DeleteClass.tsx'), 'utf8')
     expect(source).toContain("<Notice kind=\"warning\">\n        {t('class.delete.warning')}")

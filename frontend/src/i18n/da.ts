@@ -225,6 +225,7 @@ const da: Catalogue = {
   'error.reason.totp_changed': 'Din tofaktoropsætning blev ændret i mellemtiden. Start forfra.',
   'error.reason.totp_not_enabled': 'Tofaktorgodkendelse er ikke sat op.',
   'error.reason.not_authenticated': 'Du er logget ud. Log ind, og prøv igen.',
+  'error.reason.other_account': 'En anden konto er nu logget ind i browseren, så siden viser den. Ændringer, der ikke var gemt, er væk.',
   'error.reason.no_pending_signup': 'Intet login venter på en adresse. Start login hos udbyderen igen.',
   'error.reason.provider_disabled': 'Den loginmetode er ikke tilgængelig.',
   'error.reason.reauth_use_password': 'Din konto har en adgangskode, så bekræft med din adgangskode.',

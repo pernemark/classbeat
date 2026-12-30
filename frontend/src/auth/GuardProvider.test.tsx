@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { StrictMode, useState } from 'react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { ApiError } from '../api/client'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, post } from '../api/client'
 import { Toaster } from '../components/ui/toast'
 import { lockPageBehind } from '../lib/modalLock'
 import { RouterProvider, useRouter } from '../router/Router'
@@ -9,6 +9,9 @@ import { SIGNED_IN, fakeApi } from '../test/fakeApi'
 import { GuardProvider } from './GuardProvider'
 import { PromptCancelled, useGuard, type Asked } from './prompts'
 import { SessionProvider, useSession } from './SessionContext'
+
+const reloadPage = vi.hoisted(() => vi.fn())
+vi.mock('../lib/reloadPage', () => ({ reloadPage }))
 
 type Outcome = 'pending' | 'done' | 'cancelled' | 'failed'
 
@@ -23,6 +26,7 @@ const NOT_DONE = /^Not carried out this time/
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/en/account')
+  reloadPage.mockClear()
 })
 
 /** Longer than the message waits after the prompt has gone. */
@@ -176,7 +180,7 @@ describe('GuardProvider with several prompts', () => {
 })
 
 /** One action in a part that can be closed (it stays mounted) or taken away; `ask`: how often it is refused. */
-function part({ ask = 1, answers = {}, asked = A } = {}) {
+function part({ ask = 1, answers = {}, asked = A, send = (): Promise<unknown> => Promise.resolve() } = {}) {
   const sent: string[] = []
   const settled: string[] = []
   let refresh!: () => Promise<unknown>
@@ -190,7 +194,7 @@ function part({ ask = 1, answers = {}, asked = A } = {}) {
           guard(asked, (listener) => {
             listener.still?.()
             sent.push('sent')
-            return sent.length <= ask ? Promise.reject(refused('reauth')) : Promise.resolve()
+            return sent.length <= ask ? Promise.reject(refused('reauth')) : send()
           }).then(
             () => settled.push('done'),
             (error: unknown) => settled.push(error instanceof PromptCancelled ? 'cancelled' : 'failed'),
@@ -338,8 +342,8 @@ describe('a confirmation belongs to what asked for it', () => {
     expect(settled).toEqual(['cancelled'])
   })
 
-  it('ends when somebody else is signed in by then, and tells that person nothing', async () => {
-    let who = SIGNED_IN
+  it('ends when nobody is signed in by then, and tells the next person nothing', async () => {
+    let who: object = SIGNED_IN
     const { sent, settled, refresh } = part({ answers: { 'GET /api/auth/session': () => who } })
     await waitFor(() => {
       expect(screen.getByText('go')).toBeInTheDocument()
@@ -347,7 +351,7 @@ describe('a confirmation belongs to what asked for it', () => {
     await act(() => refresh())
     click('go')
     await passwordField()
-    who = { ...SIGNED_IN, user: { ...SIGNED_IN.user, id: 'u2' } }
+    who = { authenticated: false, csrf_token: 'csrf-anon', user: null }
     await act(() => refresh())
     expect(settled).toEqual(['cancelled'])
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -358,7 +362,8 @@ describe('a confirmation belongs to what asked for it', () => {
 
   it('is not sent for somebody else that the check itself found', async () => {
     let who = SIGNED_IN
-    const { sent, settled, refresh } = part({
+    const { api, settled, refresh } = part({
+      send: () => post('/api/x'),
       answers: {
         'GET /api/auth/session': () => who,
         'POST /api/auth/reauth': () => {
@@ -371,9 +376,10 @@ describe('a confirmation belongs to what asked for it', () => {
     click('go')
     await confirm()
     await waitFor(() => {
-      expect(settled).toEqual(['cancelled'])
+      expect(settled).toEqual(['failed'])
     })
-    expect(sent).toHaveLength(1)
+    expect(api.to('POST', '/api/x')).toHaveLength(0)
+    expect(reloadPage).toHaveBeenCalledOnce()
   })
 
   it('asks three times at most', async () => {
