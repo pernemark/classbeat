@@ -112,6 +112,8 @@ const closeDialog = (name: string) => async () => {
 interface Caller extends Asking {
   /** The file that calls the guard, under `src/`. */
   file: string
+  /** It takes something away: the button of its prompt is the `danger` one. */
+  destroys?: true
   /** Another way than leaving the page. */
   close?: () => Promise<void>
 }
@@ -144,6 +146,7 @@ const CALLERS: Record<string, Caller> = {
     },
   },
   'delete the account': {
+    destroys: true,
     file: 'components/account/DeleteAccount.tsx',
     url: DATA,
     write: 'POST /api/account/delete',
@@ -181,6 +184,7 @@ const CALLERS: Record<string, Caller> = {
     },
   },
   'remove a passkey': {
+    destroys: true,
     file: 'components/account/Passkeys.tsx',
     url: SECURITY,
     write: 'DELETE /api/auth/passkeys/p1',
@@ -189,6 +193,7 @@ const CALLERS: Record<string, Caller> = {
     act: () => press('Remove Desk'),
   },
   'unlink a provider': {
+    destroys: true,
     file: 'components/account/SignInMethods.tsx',
     url: SECURITY,
     write: 'DELETE /api/auth/identities/i1',
@@ -224,6 +229,7 @@ const CALLERS: Record<string, Caller> = {
     },
   },
   'make new recovery codes': {
+    destroys: true,
     file: 'components/account/TwoFactor.tsx',
     url: SECURITY,
     write: 'POST /api/auth/mfa/recovery-codes',
@@ -233,6 +239,7 @@ const CALLERS: Record<string, Caller> = {
     act: () => press('New recovery codes'),
   },
   'turn two-factor off': {
+    destroys: true,
     file: 'components/account/TwoFactor.tsx',
     url: SECURITY,
     write: 'DELETE /api/auth/mfa/totp',
@@ -262,6 +269,7 @@ const CALLERS: Record<string, Caller> = {
     close: closeDialog('Connect MOWL'),
   },
   'disconnect MOWL': {
+    destroys: true,
     file: 'components/account/connections/ConnectionsList.tsx',
     url: '/en/account',
     write: 'DELETE /api/connections/mowl',
@@ -282,6 +290,7 @@ const CALLERS: Record<string, Caller> = {
     close: closeDialog('Connect Swedebeat'),
   },
   'disconnect Swedebeat': {
+    destroys: true,
     file: 'components/account/connections/ConnectionsList.tsx',
     url: '/en/account',
     write: 'DELETE /api/connections/swedebeat',
@@ -310,6 +319,7 @@ const CALLERS: Record<string, Caller> = {
     act: startWizard('Connect Spotify again'),
   },
   'switch the Spotify account': {
+    destroys: true,
     file: 'components/account/Spotify.tsx',
     url: '/en/account/spotify?result=account_changed',
     write: 'POST /api/connections/spotify/start',
@@ -322,6 +332,21 @@ const CALLERS: Record<string, Caller> = {
       await settle()
     },
   },
+  'change the Spotify Client ID': {
+    destroys: true,
+    file: 'components/account/Spotify.tsx',
+    url: '/en/account/spotify',
+    write: 'POST /api/connections/spotify/start',
+    words: 'Change Client ID',
+    routes: spotify('connected'),
+    act: async () => {
+      await press('Change Client ID')
+      await press('Continue')
+      type('Spotify Client ID', 'f'.repeat(32))
+      fireEvent.submit(screen.getByLabelText('Spotify Client ID').closest('form') as HTMLFormElement)
+      await settle()
+    },
+  },
   'turn the Spotify preview on': {
     file: 'components/account/Spotify.tsx',
     url: '/en/account/spotify',
@@ -331,6 +356,7 @@ const CALLERS: Record<string, Caller> = {
     act: () => press('Enable listening preview'),
   },
   'disconnect Spotify': {
+    destroys: true,
     file: 'components/account/Spotify.tsx',
     url: '/en/account/spotify',
     write: 'DELETE /api/connections/spotify',
@@ -353,6 +379,7 @@ const CALLERS: Record<string, Caller> = {
     },
   },
   'revoke the working playlist': {
+    destroys: true,
     file: 'components/account/ConsentSwitch.tsx',
     url: '/en/account/spotify',
     write: 'DELETE /api/connections/spotify/pool-consent',
@@ -381,6 +408,7 @@ const CALLERS: Record<string, Caller> = {
     act: () => pressIn('classbeat-player', 'Reconnect classbeat-player'),
   },
   'disconnect the player': {
+    destroys: true,
     file: 'components/account/connections/PlayerConnection.tsx',
     url: '/en/account/player',
     write: 'DELETE /api/connections/player',
@@ -444,15 +472,17 @@ describe('the prompt says what is confirmed', () => {
   it.each(names)('%s: in its text and on its button, and it is sent again after the confirmation', async (name) => {
     const asking = caller(name)
     let text: string | null = null
-    let buttons = 0
+    let buttons: HTMLElement[] = []
     const { sent } = await pressAnd(asking, 'the check of what was typed', async () => {
       const shown = prompt(asking.asks)
       text = shown?.textContent ?? null
-      buttons = shown === null ? 0 : within(shown).getAllByRole('button', { name: asking.words }).length
+      buttons = shown === null ? [] : within(shown).getAllByRole('button', { name: asking.words })
       await settle()
     })
     expect(text).toContain(`You asked for this: ${asking.words}.`)
-    expect(buttons).toBe(1)
+    expect(buttons).toHaveLength(1)
+    // The `danger` button is the one with the warning icon (ui.test.tsx).
+    expect(buttons[0]?.querySelector('.lucide-triangle-alert') != null).toBe(asking.destroys === true)
     expect(sent()).toBe(2)
     expect(prompt(asking.asks)).toBeNull()
     await pass(150)

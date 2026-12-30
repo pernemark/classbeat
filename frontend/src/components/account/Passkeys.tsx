@@ -90,7 +90,7 @@ function PasskeysCard() {
   const remove = (id: string) => {
     setAdding(false)
     setNote(null)
-    const what: Asked = { text: 'guard.do.passkeyRemove', params: { name: nameOf(id) } }
+    const what: Asked = { text: 'guard.do.passkeyRemove', params: { name: nameOf(id) }, destructive: true }
     void action.send((listener) => guard(what, (mine) => removePasskey(id, mine), listener), {
       about: id,
       went: (seen) => !seen.passkeys.some((passkey) => passkey.id === id),

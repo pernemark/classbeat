@@ -8,6 +8,7 @@ import { useAccountChange } from '../components/account/useAccountChange'
 import { PasskeyReauth, usePasskeyWay } from '../components/auth/PasskeyReauth'
 import { Field, Notice } from '../components/forms'
 import { ReadFailed } from '../components/ReadFailed'
+import { Button } from '../components/ui/button'
 import { useMounted } from '../hooks/useMounted'
 import { useRead } from '../hooks/useRead'
 import { Trans, useLocale, useT } from '../i18n/I18n'
@@ -30,6 +31,16 @@ function What({ id, wanted }: { id: 'guard.reauthIntro' | 'guard.stepUpIntro'; w
     <p id="prompt-what" className="wrap-anywhere">
       <Trans id={id} slots={{ action: <strong>{wanted}</strong> }} />
     </p>
+  )
+}
+
+/** Goes on with what was asked, in its words. */
+function GoOn({ asked, disabled }: { asked: Asked; disabled: boolean }) {
+  const t = useT()
+  return (
+    <Button type="submit" variant={asked.destructive === true ? 'danger' : 'primary'} className="wrap-anywhere" disabled={disabled}>
+      {t(asked.text, asked.params)}
+    </Button>
   )
 }
 
@@ -128,9 +139,7 @@ export function ReauthPrompt({ asked, onDone }: PromptProps) {
             }}
             required
           />
-          <button className="button wrap-anywhere" type="submit" disabled={action.busy}>
-            {wanted}
-          </button>
+          <GoOn asked={asked} disabled={action.busy} />
         </form>
       ) : null}
       {isAdmin ? (
@@ -144,12 +153,10 @@ export function ReauthPrompt({ asked, onDone }: PromptProps) {
             }}
             required
           />
-          <button className="button wrap-anywhere" type="submit" disabled={action.busy}>
-            {wanted}
-          </button>
+          <GoOn asked={asked} disabled={action.busy} />
         </form>
       ) : null}
-      <PasskeyReauth action={action} onDone={onDone} has={passkey.has} wanted={wanted} />
+      <PasskeyReauth action={action} onDone={onDone} has={passkey.has} wanted={wanted} destructive={asked.destructive === true} />
       {linked.map((provider) => (
         <button
           key={provider}
@@ -215,9 +222,7 @@ export function StepUpPrompt({ asked, onDone }: PromptProps) {
           }}
           required
         />
-        <button className="button wrap-anywhere" type="submit" disabled={action.busy}>
-          {wanted}
-        </button>
+        <GoOn asked={asked} disabled={action.busy} />
       </form>
       <Cancel action={action} onDone={onDone} />
     </>

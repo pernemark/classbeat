@@ -72,7 +72,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
     setLeaving(which)
     const task = which === 'mowl' ? disconnectMowl : disconnectSwedebeat
     const text = which === 'mowl' ? 'mowl.disconnect' : 'swed.disconnect'
-    void off.send((listener) => guard({ text }, task, listener), {
+    void off.send((listener) => guard({ text, destructive: true }, task, listener), {
       about: which,
       went: (seen) => !seen.connections.some((item) => item.provider === which),
       done: async () => {

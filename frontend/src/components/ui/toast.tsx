@@ -55,7 +55,12 @@ function show(message: string, { id = `toast-${++next}`, duration, action }: Toa
   }
 }
 
-export const toast = Object.assign(show, { dismiss })
+/** Another text for a toast that is still shown, for example in the language that has arrived since. */
+function reword(id: string, message: string): void {
+  if (shown.some((s) => s.id === id && s.message !== message)) publish(shown.map((s) => (s.id === id ? { ...s, message } : s)))
+}
+
+export const toast = Object.assign(show, { dismiss, reword })
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)

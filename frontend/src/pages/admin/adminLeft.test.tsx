@@ -9,6 +9,9 @@ import { json, reason, type Handler } from '../../test/fakeApi'
 import { firstThen, later, lost, open, pass, settle } from '../../test/openApp'
 import { ADMIN_TEXTS } from './noAnswerTexts'
 
+const reloadPage = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/reloadPage', () => ({ reloadPage }))
+
 // A press has to wait before its request goes out: for a look at an earlier one, for the admin's code, for
 // the session read before every write. A form that was closed, replaced or left meanwhile sends nothing
 // (`useAdminSend`; #1652, second review of #1691). The changes that can be read back are in adminNoAnswer.test.tsx.
@@ -198,8 +201,9 @@ describe('a grant that looks for an earlier one first', () => {
   })
 
   it('is not sent once another admin is signed in', async () => {
+    reloadPage.mockClear()
     let who: object = ADMIN
-    const { api, answer, hold, sent } = await lostGrant({
+    const { answer, hold, sent } = await lostGrant({
       'GET /api/auth/session': () => who,
       [`POST ${USER_PATH}/disable`]: lost,
     })
@@ -209,9 +213,8 @@ describe('a grant that looks for an earlier one first', () => {
     who = { ...ADMIN, user: { ...ADMIN.user, id: 'u2', email: 'bo@example.test' } }
     let refused = 0
     answer(() => (refused++ < 2 ? reason(401, 'not_authenticated') : detail()))
-    const asked = api.to('GET', '/api/admin/whoami').length
     await click('Disable account')
-    expect(api.to('GET', '/api/admin/whoami')).toHaveLength(asked + 1)
+    expect(reloadPage).toHaveBeenCalledOnce()
     await look.give(detail())
     expect(sent()).toBe(1)
   })

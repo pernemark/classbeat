@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { rememberCsrfToken } from '../api/client'
+import { startPage } from '../api/pageOwner'
 
 export type Handler = (body: unknown, headers: Headers) => unknown
 export interface Call {
@@ -93,6 +94,7 @@ export const SIGNED_IN = {
  */
 export function fakeApi(routes: Record<string, Handler | object | string>) {
   rememberCsrfToken(null)
+  startPage()
   const calls: Call[] = []
   const table: Record<string, Handler | object | string> = {
     'GET /api/auth/session': ANONYMOUS,
