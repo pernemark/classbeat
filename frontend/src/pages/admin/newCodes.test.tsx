@@ -264,6 +264,19 @@ describe('the answer to the code is lost', () => {
     expect(screen.queryByText(ADMIN_TEXTS['unknown.admin.check.not'])).toBeNull()
   })
 
+  it('and the next code is wrong: only that is said', async () => {
+    const { api, server } = await windowEnds()
+    server.verify = lost
+    await pass()
+    expect(screen.getByText(ADMIN_TEXTS['unknown.admin.check.not'])).toBeInTheDocument()
+    server.verify = () => reason(400, 'invalid_code')
+    await pass()
+    expect(sent(api)).toBe(2)
+    expect(screen.queryByText(ADMIN_TEXTS['unknown.admin.check.not'])).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('That code is not right.')
+    expect(screen.getByText(KEPT)).toBeInTheDocument()
+  })
+
   it('and the look had none either: Try again looks once more', async () => {
     const { api, server } = await windowEnds()
     server.verify = lost

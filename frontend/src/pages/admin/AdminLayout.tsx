@@ -141,6 +141,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     recheck()
   }, [recheck])
 
+  const forgetLast = useCallback(() => {
+    setGate((now) => (now.state === 'mfa' ? { ...now, unanswered: false } : now))
+  }, [])
+
   const kept = newCodes.codes.length > 0 ? <KeptCodes /> : null
   const tryAgain = (
     <button
@@ -196,7 +200,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           <p>Admins confirm a code from their authenticator app every 12 hours.</p>
           {kept}
           {gate.unanswered ? <UnknownNotice>{[adminText('unknown.admin.check.not')]}</UnknownNotice> : null}
-          <MfaPrompt key={gate.round} onVerified={recheck} onLost={look} waiting={WAITING} />
+          <MfaPrompt key={gate.round} onVerified={recheck} onLost={look} onSend={forgetLast} waiting={WAITING} />
         </Card>
       ) : (
         <Card title="Set up two-factor">

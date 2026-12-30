@@ -22,9 +22,12 @@ import { Button } from '../ui/button'
 export function MfaPrompt({
   onVerified,
   onLost,
+  onSend,
   waiting,
 }: {
   onVerified: () => void
+  /** A code is sent: what was said about an earlier one is over. */
+  onSend?: () => void
   onLost: () => void
   /** What to say while the answer is late, and once none can come. */
   waiting: { late: string; lost: string }
@@ -36,6 +39,7 @@ export function MfaPrompt({
   const submit = (event: FormEvent) => {
     event.preventDefault()
     void change.send(async (listener) => {
+      onSend?.()
       await verifyMfa(code.trim(), listener)
       await refresh() // the code was right: with no answer the page goes on as it is
       onVerified()
