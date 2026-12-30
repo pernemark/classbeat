@@ -102,7 +102,21 @@ responses, and `verify_registration_response` / `verify_authentication_response`
 Python server library, small, typed, focused on the relying-party side only, and maintained with
 regular releases.
 
-**Version (checked 2026-11-05 on PyPI).** The current release is **3.0.1** (2026-09-25; 3.0.0 was
+**Version.** Pinned: **3.1.0** (2026-12-18), since #1713. Its sources were compared with 3.0.1's: the
+keyword names and defaults of the four functions below (apart from the algorithm list), the counter
+check, the dependencies, the licence and the absence of network code are the same. What changed, and what it means here:
+- ES384 (-35) is supported and now leads the library's default algorithm list. The options and the
+  registration check are given our three, and sign-in and re-auth check the stored key's algorithm
+  first, so an ES384 credential is refused in all three places (tests cover registration and sign-in).
+- A `packed` or `tpm` attestation statement that carries a certificate has new checks (for
+  `packed`, the certificate requirements of WebAuthn §8.2.1; for both, its AAGUID extension). With
+  `attestation: "none"` a browser normally removes such a statement; a client that sends one anyway
+  is refused at registration when the certificate breaks these rules. A `none` or self attestation
+  has no certificate and is not affected.
+- Malformed keys, attestation statements and backup flags now raise the library's own response
+  errors. Our wrappers already turn every exception into one refusal, so nothing changes.
+
+**As first chosen (checked 2026-11-05 on PyPI).** The current release then was **3.0.1** (2026-09-25; 3.0.0 was
 2026-06-29), Python `>=3.10`. It requires `cryptography>=49.0.0` (ours was 50.0.2 then; 51.0.1 in `uv.lock` since #1629),
 `cbor2>=6.1.2` (MIT), `pyasn1>=0.6.2` (BSD-2-Clause), `pyasn1-modules>=0.4.2` (BSD-2-Clause) and
 `pyOpenSSL>=26.3.0` (Apache-2.0); the 2.x line used `asn1crypto` instead. W1 pins `webauthn==3.0.1`
@@ -113,13 +127,13 @@ in its PR. The 3.0.1 wheel was checked in #638's review: `generate_registration_
 `expected_origin`, `require_user_verification`, `credential_current_sign_count`), the package has no
 network code, and `pem_root_certs_bytes_by_fmt` defaults to none. **Algorithms:** registration
 verification is given the same `supported_pub_key_algs` as the options (ES256, EdDSA, RS256; §4),
-never the library's longer default. py_webauthn 3.0.1 takes no such argument on authentication and
+never the library's longer default. py_webauthn 3.1.0 takes no such argument on authentication and
 verifies with whatever algorithm the stored key names, so sign-in and re-auth check first that the
 stored key's COSE algorithm is one of the three (`passkey_assertion.verify_assertion`). A
 credential with another algorithm is therefore refused at registration, and a stored key of
 another algorithm is refused at sign-in and re-auth.
 **Counter:** both verify calls pass `credential_current_sign_count=0`; the counter rule is ours
-alone (§7). py_webauthn 3.0.1 refuses a rollback itself, with the same `InvalidAuthenticationResponse`
+alone (§7). py_webauthn 3.1.0 refuses a rollback itself, with the same `InvalidAuthenticationResponse`
 it raises for every other failure, so passing the stored count would leave the `counter` category,
 the `passkey_counter_regressed` event and the mail reachable only by matching message text. With 0,
 the library's check can never fire (`new <= 0` with a stored 0 only when both are 0, which it
@@ -208,7 +222,8 @@ Finish, in three steps (the lock order of §6):
    deletes it) or finds its session gone and stores nothing.
 
 The credential is always stored for the flow's user (= the session's user), never a user named by
-the request. Whatever attestation statement arrives is not trusted and drives no decision. The credential
+the request. Whatever attestation statement arrives is not trusted and drives no decision of ours (the library
+refuses one that is malformed or fails its own checks, §2). The credential
 id must be new (`UNIQUE`; a clash answers 409 `passkey_exists`, the same for one's own and another
 user's). The row is stored with a label (user text, 1 to 64 characters after trimming, default
 "Passkey" and the date; rendered as text). Then an `auth_events` row `passkey_added` and a mail to

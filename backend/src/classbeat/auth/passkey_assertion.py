@@ -9,7 +9,7 @@ is required either way.
 ``verify_assertion`` first parses the response and checks, in this order, what section 10 names a
 reason category for (the client data type, the challenge, the origin, the RP ID hash, the UP and
 UV flags) and that the stored key's COSE algorithm is one of the three the options offer, because
-py_webauthn 3.0.1 takes no ``supported_pub_key_algs`` on authentication and verifies with whatever
+py_webauthn 3.1.0 takes no ``supported_pub_key_algs`` on authentication and verifies with whatever
 algorithm the key names. Only then does the library verify everything again and check the
 signature, with ``credential_current_sign_count=0`` so that its own counter check can never fire:
 the counter rule is the finish's conditional ``UPDATE`` alone (section 7). Every refusal is one

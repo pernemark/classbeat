@@ -40,8 +40,8 @@ def unb64url(text: str) -> bytes:
 
 @dataclass
 class SoftAuthenticator:
-    """One credential on one authenticator. ``alg`` is ``es256``, ``eddsa`` or ``es512`` (an
-    algorithm py_webauthn knows but classbeat does not offer, for the refusal tests)."""
+    """One credential on one authenticator. ``alg`` is ``es256``, ``eddsa``, or ``es384`` or
+    ``es512`` (algorithms py_webauthn knows but classbeat does not offer, for the refusal tests)."""
 
     alg: str = "es256"
     sign_count: int = 0
@@ -58,6 +58,8 @@ class SoftAuthenticator:
             self._key = ec.generate_private_key(ec.SECP256R1())
         elif self.alg == "eddsa":
             self._key = ed25519.Ed25519PrivateKey.generate()
+        elif self.alg == "es384":
+            self._key = ec.generate_private_key(ec.SECP384R1())
         elif self.alg == "es512":
             self._key = ec.generate_private_key(ec.SECP521R1())
         else:
@@ -73,6 +75,17 @@ class SoftAuthenticator:
                     -1: 1,
                     -2: numbers.x.to_bytes(32, "big"),
                     -3: numbers.y.to_bytes(32, "big"),
+                }
+            )
+        if self.alg == "es384":
+            numbers = self._key.public_key().public_numbers()
+            return cbor2.dumps(
+                {
+                    1: 2,
+                    3: -35,
+                    -1: 2,
+                    -2: numbers.x.to_bytes(48, "big"),
+                    -3: numbers.y.to_bytes(48, "big"),
                 }
             )
         if self.alg == "es512":
@@ -92,6 +105,8 @@ class SoftAuthenticator:
     def sign(self, data: bytes) -> bytes:
         if self.alg == "es256":
             return self._key.sign(data, ec.ECDSA(hashes.SHA256()))
+        if self.alg == "es384":
+            return self._key.sign(data, ec.ECDSA(hashes.SHA384()))
         if self.alg == "es512":
             return self._key.sign(data, ec.ECDSA(hashes.SHA512()))
         return self._key.sign(data)

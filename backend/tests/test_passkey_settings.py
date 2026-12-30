@@ -182,8 +182,8 @@ async def test_forged_host_headers_change_neither_the_rp_id_nor_the_origin() -> 
 
 
 def test_the_pinned_library_keeps_the_names_the_adr_uses() -> None:
-    """ADR 0019 section 2: ``webauthn==3.0.1`` and the keyword names the ceremonies call."""
-    assert version("webauthn") == "3.0.1"
+    """ADR 0019 section 2: ``webauthn==3.1.0`` and the keyword names the ceremonies call."""
+    assert version("webauthn") == "3.1.0"
 
     def keywords(name: str) -> set[str]:
         return set(inspect.signature(getattr(webauthn, name)).parameters)
