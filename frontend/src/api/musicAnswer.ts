@@ -1,4 +1,5 @@
-import { request } from './client'
+import { listening } from './client'
+import type { Listener } from './deadline'
 
 // The answer to the composer's music question (ADR 0038 amendment of 2026-11-24, #1495):
 // `PUT /api/classes/{id}/music`. It stores the answer on the class; it makes no Spotify, MOWL or model
@@ -20,6 +21,7 @@ export function musicAnswerBody(answer: MusicAnswer): Record<string, unknown> {
   return { choice: answer.choice }
 }
 
-export async function putMusicAnswer(classId: string, answer: MusicAnswer): Promise<void> {
-  await request('PUT', `/api/classes/${encodeURIComponent(classId)}/music`, { body: musicAnswerBody(answer) })
+/** The last one to arrive is the answer: another is sent only when an earlier one cannot arrive any more. */
+export async function putMusicAnswer(classId: string, answer: MusicAnswer, listener: Listener): Promise<void> {
+  await listening('PUT', `/api/classes/${encodeURIComponent(classId)}/music`, listener, { body: musicAnswerBody(answer) })
 }

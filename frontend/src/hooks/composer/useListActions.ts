@@ -1,19 +1,22 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { approveAndSave } from '../../api/approveAndSave'
 import type { ClassSummary } from '../../api/classes'
 import { OutcomeUnknownError, type Listener } from '../../api/deadline'
-import { approveRefusal, startError } from '../../api/songMessages'
+import { fillSongs } from '../../api/fillSongs'
+import { resumePlaylist } from '../../api/resumePlaylist'
+import { approveRefusal, isClassBusy, startError } from '../../api/songMessages'
 import type { Song, SongList } from '../../api/songs'
 import { swapSong } from '../../api/swapSong'
-import { useAction } from '../../components/forms'
 import { t } from '../../i18n/t'
 import type { Approval } from '../../lib/composer/approval_model'
+import { useStart } from '../useStart'
 
 /** What this page has asked of one list. `replaced` and `accepted` last: the server will take nothing more for it. */
 export type Asked = 'swapping' | 'replaced' | 'approving' | 'accepted'
 
 /**
- * What the composer workspace does to its song list: swap a song, approve the list, run a job start.
+ * What the composer workspace does to its song list: swap a song, approve the list, and
+ * once it ended with nothing to show, find songs or create the playlist again (`again`).
  * Everything is kept by list, so an answer that is late or never comes holds only the list it was asked
  * for. After every answer, a refusal and a lost one too, the class is read again (`changed`), and until
  * that has answered the page does not know what waits (`useClassData`'s `behind`).
@@ -29,7 +32,11 @@ export function useListActions(
   const [errors, setErrors] = useState<Record<string, { doing: Asked; text: string } | undefined>>({})
   // The same as `asked`, known at once: a second press in the same frame must see it.
   const held = useRef(new Set<string>())
-  const act = useAction()
+  const again = useStart()
+  const reread = useRef(read.reload)
+  useEffect(() => {
+    reread.current = read.reload
+  })
 
   /** Asks the server one thing about a list; true when it took it. A list that is held is not asked for again. */
   const ask = async (listId: string, doing: 'swapping' | 'approving', done: Asked, task: (late: Listener) => Promise<unknown>, refusal: (error: unknown) => string) => {
@@ -55,10 +62,45 @@ export function useListActions(
       read.changed()
     }
   }
-  const run = (task: () => Promise<unknown>) =>
-    void act.run(task, startError).then((done) => {
-      if (done !== undefined) read.reload()
+
+  // The class says what became of a start that is not answered, or that an earlier press made.
+  const { unknown, pending, other, drop } = again
+  useEffect(() => {
+    if (unknown || other) reread.current()
+  }, [unknown, pending, other])
+  const openJob = summary.openJob?.id ?? null
+  /** The job that was open at the press: another one since is the answer. */
+  const before = useRef<string | null>(null)
+  useEffect(() => {
+    if (unknown && openJob !== null && openJob !== before.current) drop()
+  }, [unknown, openJob, drop])
+
+  const startAgain = (scope: string, button: string, task: (key: string, late: Listener) => Promise<string>) => {
+    before.current = openJob
+    void again.start({
+      scope,
+      button,
+      unknown: 'cw.lost.again',
+      task,
+      done: () => {
+        read.reload()
+      },
+      describe: (error, doubt) => {
+        if (!doubt || !isClassBusy(error)) return startError(error)
+        read.reload() // the earlier press did start it, and it still runs
+        return null
+      },
     })
+  }
+  const onFindAgain = () => {
+    const sketchRevisionId = summary.currentRevisionId
+    // No key goes along: the server refuses a second one while the first is at work (`api/fillSongs.ts`).
+    if (sketchRevisionId !== null) startAgain(`find.${sketchRevisionId}`, t('cw.findAgain'), (_key, late) => fillSongs({ classId, sketchRevisionId, retry: true }, late))
+  }
+  const onCreateAgain = () => {
+    const jobId = list?.jobId ?? summary.songs.jobId
+    if (jobId !== null) startAgain(`resume.${jobId}`, t('cw.createAgain'), (key, late) => resumePlaylist(classId, key, late))
+  }
   const onSwap = (song: Song) => {
     if (list === null) return
     const { id, jobId } = list
@@ -72,8 +114,9 @@ export function useListActions(
   const now = list === null ? undefined : asked[list.id]
   const error = list === null ? undefined : errors[list.id]
   return {
-    act,
-    run,
+    again,
+    onFindAgain,
+    onCreateAgain,
     onSwap,
     onApprove,
     /** What this page has asked of the list it shows, and whether the answer is late. */

@@ -4,7 +4,8 @@ import type { MusicSetup as Setup } from '../../hooks/composer/useMusicSetup'
 import { useT } from '../../i18n/I18n'
 import { askOf, type MusicGate } from '../../lib/composer/musicGate'
 import { useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { useStart } from '../../hooks/useStart'
+import { Notice } from '../forms'
 import { createError } from '../newclass/createError'
 import { MusicConsentCard } from './MusicConsentCard'
 import { MusicQuestion } from './MusicQuestion'
@@ -40,7 +41,7 @@ export function MusicSetup({
   const t = useT()
   const { navigate } = useRouter()
   const [later, setLater] = useState(false)
-  const without = useAction()
+  const without = useStart()
   if (decision === null) return null
   // A read that brought nothing is offered again, whatever else is shown: the search waits for it.
   const unread =
@@ -69,15 +70,17 @@ export function MusicSetup({
           }}
           onWithoutMusic={() => {
             if (words === null || (mowl === null && !setup.withoutMowl)) return
-            void without.run(
-              async () => {
-                navigate(`/classes/${await startWithoutMusic(words, mowl)}`)
+            void without.start({
+              scope: `without-music.${classId}`,
+              button: t('cw.music.none'),
+              task: (key, listener) => startWithoutMusic(words, mowl, key, listener),
+              done: (made) => {
+                navigate(`/classes/${made}`)
               },
-              (error) => createError(t, error, true),
-            )
+              describe: (error) => createError(t, error, true),
+            })
           }}
-          withoutError={without.error}
-          withoutBusy={without.busy}
+          without={without}
         />
       </>
     )

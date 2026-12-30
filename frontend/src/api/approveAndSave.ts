@@ -1,7 +1,7 @@
-import { request } from './client'
-import type { Listener } from './deadline'
+import { postListening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { decodeJob, type Job } from './jobs'
-import { createSaveJob } from './saving'
+import { startSave } from './saving'
 
 // Approve and save (ADR 0038 section 7; backend #1189). The click on Approve carries `save: true`
 // with the song list's revision id and content hash, exactly as ADR 0008 section 5's approval does.
@@ -13,12 +13,8 @@ import { createSaveJob } from './saving'
  * answer still counts (`late` hears of it) and a lost one is `OutcomeUnknownError`.
  */
 export async function approveAndSave(jobId: string, revisionId: string, contentHash: string, late: Listener): Promise<Job> {
-  return decodeJob(
-    await request('POST', `/api/jobs/${encodeURIComponent(jobId)}/approve`, {
-      body: { revision_id: revisionId, content_hash: contentHash, save: true },
-      listener: late,
-    }),
-  )
+  const body = { revision_id: revisionId, content_hash: contentHash, save: true }
+  return readAnswer(await postListening(`/api/jobs/${encodeURIComponent(jobId)}/approve`, body, late), decodeJob)
 }
 
 /** The idempotency key of the save of a phase-2 job: the same on every tab and every reload. */
@@ -37,10 +33,11 @@ export interface SavePendingTarget {
 
 /**
  * Saves exactly the revision and hash `save_pending` names, never "the current revision". The
- * save admit checks them against `save_pending` because `save_pending_job_id` is present.
+ * save admit checks them against `save_pending` because `save_pending_job_id` is present. A repeat is the
+ * same save for ever; one that is over by then is `EndedStartError`, and the class says how it ended.
  */
-export function saveExactly(target: SavePendingTarget): Promise<Job> {
-  return createSaveJob(
+export function saveExactly(target: SavePendingTarget, listener: Listener): Promise<Job> {
+  return startSave(
     {
       class_id: target.classId,
       revision_id: target.revisionId,
@@ -49,5 +46,6 @@ export function saveExactly(target: SavePendingTarget): Promise<Job> {
       save_pending_job_id: target.jobId,
     },
     savePendingKey(target.jobId),
+    listener,
   )
 }

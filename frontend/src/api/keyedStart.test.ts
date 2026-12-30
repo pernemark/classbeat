@@ -57,13 +57,9 @@ describe.each([
   })
 })
 
-// A new sender of a key belongs in `keyedStart`; these are the ones that do not take an ended job for a new one,
-// or that #1652 has still to replace.
+// A new sender of a key belongs in `keyedStart`; these are the ones that do not take an ended job for a new one.
 const OTHERS = [
   'api/billing.ts', // no job: the key makes one order
-  'api/interpret.ts', // `createInterpretJob`: a new key per press
-  'api/resumePlaylist.ts',
-  'api/saving.ts', // `createSaveJob`: one save per phase-2 job, for ever (`savePendingKey`)
   'api/studioOutputStates.ts', // answers with the output as it stands; a new key per press
   'api/swapSong.ts', // the swap stops the list it is about
 ]

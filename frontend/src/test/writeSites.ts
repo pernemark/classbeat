@@ -107,6 +107,13 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/classes/useSaveFlow.ts useSaveFlow: startSave': 'caller',
   'components/classes/useSaveFlow.ts useSaveFlow: startUpdate': 'caller',
   'components/classes/useSendToPlayer.ts useSendToPlayer: createSendToPlayerJob': 'caller',
+  'components/classes/ClassReads.tsx ClassReads: useSubmitPending': 'unknown: cw.lost.submit',
+  'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useComposerDriver': 'unknown: cw.lost.fill',
+  // The last answer to arrive counts, so another is sent only when none can come any more.
+  'components/composer/MusicQuestion.tsx MusicQuestion: putMusicAnswer': 'unknown: unknown.write.lost',
+  // One class per key, kept until the start is known (`useStart`).
+  'components/composer/MusicSetup.tsx MusicSetup: startWithoutMusic': 'unknown: unknown.start',
+  'components/composer/startWithoutMusic.ts startWithoutMusic: startInterpretJob': 'caller',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useHandoff': 'unknown: start.handoff.unanswered',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useSaveFlow': 'unknown: unknown.start',
   // The approval waits until the instructor sends it again or goes on without it (`classStep_policy.ts`).
@@ -176,6 +183,15 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/swedebeat/useNextStep.ts useNextStep: notNow': 'again: the server stores nothing',
   'components/swedebeat/useNextStep.ts useNextStep: overrideHandoff': 'unknown: unknown.write.lost',
   'components/swedebeat/useNextStep.ts useNextStep: startHandoff': 'unknown: unknown.start.check',
+  // All three are asked for once however often they are sent: the fill by the sketch and its attempt, the submit by the
+  // message's id, the save by the phase-2 job.
+  'hooks/composer/useComposerDriver.ts run: fillSongs': 'caller',
+  'hooks/composer/useComposerDriver.ts run: saveExactly': 'caller',
+  'hooks/composer/useComposerDriver.ts run: submitPending': 'caller',
+  'hooks/composer/useComposerDriver.ts useComposerDriver: run': 'unknown: cw.lost.save',
+  // "Find songs again": refused while the search that the lost one started is at work.
+  'hooks/composer/useListActions.ts useListActions: fillSongs': 'unknown: cw.lost.again',
+  'hooks/composer/useListActions.ts useListActions: resumePlaylist': 'unknown: cw.lost.again',
   'hooks/composer/useListActions.ts useListActions: approveAndSave': 'unknown: cw.step.lost',
   'hooks/composer/useListActions.ts useListActions: swapSong': 'unknown: cw.step.lost',
   'hooks/composer/useSendMessage.ts useSendMessage: storePending': 'caller',
@@ -190,6 +206,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'hooks/ride/usePartEdits.ts usePartEdits: undoPartEdit': 'unknown: part.unknown.not',
   'hooks/useDecision.ts useDecision: checkAgain': 'unknown: unknown.decision.lost',
   'hooks/useDecision.ts useDecision: doItAnyway': 'unknown: unknown.decision.lost',
+  'hooks/useSubmitPending.ts useSubmitPending: submitPending': 'unknown: cw.lost.submit',
   'hooks/useHandoff.ts useHandoff: designFromInterpretation': 'caller',
   'hooks/useHandoff.ts useHandoff: rereadClass': 'unknown: interp.confirm.unanswered',
   'hooks/useUseRevision.ts useUseRevision: pickCurrent': 'caller',
@@ -247,20 +264,4 @@ export const COOKIE_WRITES = {
 } as const
 
 /** Buttons that still stay busy for ever when no answer comes. Never add to these: handle the new one. */
-export const PENDING: Record<`issue ${number}`, readonly string[]> = {
-  // The composer.
-  'issue 1652': [
-    'components/classes/ClassReads.tsx ClassReads: useSubmitPending',
-    'components/composer/ComposerWorkspace.tsx ComposerWorkspace: fillSongs',
-    'components/composer/ComposerWorkspace.tsx ComposerWorkspace: resumePlaylist',
-    'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useComposerDriver',
-    'components/composer/MusicQuestion.tsx MusicQuestion: putMusicAnswer',
-    'components/composer/MusicSetup.tsx MusicSetup: startWithoutMusic',
-    'components/composer/startWithoutMusic.ts startWithoutMusic: createInterpretJob',
-    'hooks/composer/useComposerDriver.ts run: fillSongs',
-    'hooks/composer/useComposerDriver.ts run: saveExactly',
-    'hooks/composer/useComposerDriver.ts run: submitPending',
-    'hooks/composer/useComposerDriver.ts useComposerDriver: run',
-    'hooks/useSubmitPending.ts useSubmitPending: submitPending',
-  ],
-}
+export const PENDING: Record<`issue ${number}`, readonly string[]> = {}

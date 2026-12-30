@@ -4,15 +4,26 @@ import { saveExactly } from '../../api/approveAndSave'
 import { classReasonText } from '../../api/classMessages'
 import type { ClassSummary } from '../../api/classes'
 import { getConnections } from '../../api/connections'
+import { OutcomeUnknownError, type Listener } from '../../api/deadline'
 import { fillSongs } from '../../api/fillSongs'
+import { EndedStartError } from '../../api/keyedStart'
 import { submitPending, type PendingMessage } from '../../api/pendingMessages'
 import { nextStep, stepKey, type DriverStep } from '../../lib/composer/driver'
 import type { MusicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
+import { nothingDone } from '../../lib/nothingDone'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 
 /** A read a step needed before it could ask for anything: nothing was sent, so running the step again is safe. */
 class StepUnread extends Error {}
+
+/** A step that was sent and got no answer: it may have been done, and running it again does no harm. */
+export interface UnansweredStep {
+  kind: 'fill' | 'submit' | 'save'
+  /** It is being sent again. */
+  sending: boolean
+  onRetry: () => void
+}
 
 /** For `ReadFailed`: the page still says "Saving…" and has no Save button, so this is the way on. */
 export interface UnreadStep {
@@ -28,8 +39,9 @@ export interface UnreadStep {
  * id, the save by the phase-2 job id), so a closed tab, a second tab or a reload only repeats an
  * answer; the state is read from the class, never remembered here. A step that failed is not run
  * again for the same state: the fill's refusal is stored on the class for Find songs again, and a
- * failed save shows its error with the ordinary Save button. One that stopped at a read (`unread`)
- * is run again when the user says so.
+ * failed save shows its error with the ordinary Save button. One that stopped before it did anything
+ * (`unread`) is run again when the user says so. So is one with no answer (`unanswered`), but first the class
+ * is read: when that shows what the step did, there is another step, and nothing is said.
  */
 export function useComposerDriver({
   summary,
@@ -56,10 +68,12 @@ export function useComposerDriver({
   paused?: boolean
   /** The class was begun without MOWL: `music` is `ready` only after the user's press, and the server is told so. */
   press?: boolean
-}): { error: string | null; unread: UnreadStep | null } {
+}): { error: string | null; unread: UnreadStep | null; unanswered: UnansweredStep | null } {
   const [error, setError] = useState<string | null>(null)
   const [unread, setUnread] = useState<{ at: string; step: Omit<UnreadStep, 'onRetry'> } | null>(null)
+  const [unanswered, setUnanswered] = useState<{ at: string; step: Omit<UnansweredStep, 'onRetry'> } | null>(null)
   const [round, setRound] = useState(0)
+  const runs = useRef(0)
   const last = useRef<string>('')
   const reloadRef = useRef(reload)
   const changedRef = useRef(changed)
@@ -87,27 +101,36 @@ export function useComposerDriver({
     if (step.kind === 'none') return
     // A submit replaces the waiting list, so what the page holds is old before any read says so.
     const after = step.kind === 'submit' ? changedRef : reloadRef
-    void run(summary.id, summary.currentRevisionId, step, press).then(
+    const mine = ++runs.current
+    const { kind } = step
+    const settle = (found: { error?: string; unread?: Omit<UnreadStep, 'onRetry'>; unanswered?: true } = {}) => {
+      setError(found.error ?? null)
+      // An answer clears what was said of its own state only: another step may have been run since.
+      setUnread((was) => (found.unread !== undefined ? { at: key, step: found.unread } : was?.at === key ? null : was))
+      setUnanswered((was) => (found.unanswered === true ? { at: key, step: { kind, sending: false } } : was?.at === key ? null : was))
+      refreshRef.current()
+      after.current()
+    }
+    // Only of the newest run, and of the state it was run for: else the page knows better already.
+    const doubt = () => {
+      if (mine === runs.current && key === last.current) settle({ unanswered: true })
+    }
+    const listener: Listener = (late) => {
+      if (late) doubt()
+    }
+    void run(summary.id, summary.currentRevisionId, step, press, listener).then(
       (outcome) => {
-        if (outcome === 'busy') {
-          last.current = '' // the job is still running: the next reload tries again
-          return
-        }
-        setError(null)
-        setUnread(null)
-        refreshRef.current()
-        after.current()
+        if (outcome === 'busy' && last.current === key) last.current = '' // a job is running: once the class says so, its end tries again
+        settle()
       },
       (failure: unknown) => {
-        if (failure instanceof StepUnread) {
-          setError(null)
-          setUnread({ at: key, step: { failure: failureOf(failure.cause), reading: false, message: classReasonText(failure.cause) } })
-        } else {
-          setError(classReasonText(failure))
-          setUnread(null)
+        if (failure instanceof OutcomeUnknownError) {
+          doubt()
+          return
         }
-        refreshRef.current()
-        after.current()
+        const cause = failure instanceof StepUnread ? failure.cause : failure
+        if (failure instanceof StepUnread || nothingDone(failure)) settle({ unread: { failure: failureOf(cause), reading: false, message: classReasonText(cause) } })
+        else settle({ error: classReasonText(failure) })
       },
     )
     // `step` is a function of `key`: the effect runs once per state, and once more per retry.
@@ -116,16 +139,21 @@ export function useComposerDriver({
   const onRetry = () => {
     last.current = ''
     setUnread((was) => (was === null ? null : { ...was, step: { ...was.step, reading: true } }))
+    setUnanswered((was) => (was === null ? null : { ...was, step: { ...was.step, sending: true } }))
     setRound((n) => n + 1)
   }
-  return { error, unread: unread !== null && unread.at === key ? { ...unread.step, onRetry } : null }
+  return {
+    error,
+    unread: unread !== null && unread.at === key ? { ...unread.step, onRetry } : null,
+    unanswered: unanswered !== null && unanswered.at === key ? { ...unanswered.step, onRetry } : null,
+  }
 }
 
-async function run(classId: string, current: string | null, step: DriverStep, press: boolean): Promise<'done' | 'busy'> {
+async function run(classId: string, current: string | null, step: DriverStep, press: boolean, listener: Listener): Promise<'done' | 'busy'> {
   if (step.kind === 'fill') {
     if (current === null) return 'done'
     try {
-      await fillSongs({ classId, sketchRevisionId: current, retry: false, press })
+      await fillSongs({ classId, sketchRevisionId: current, retry: false, press }, listener)
     } catch (error) {
       // `class_busy` is the one refusal the server does not store: try again at the next reload.
       if (error instanceof ApiError && error.reason === 'class_busy') return 'busy'
@@ -137,7 +165,7 @@ async function run(classId: string, current: string | null, step: DriverStep, pr
   }
   if (step.kind === 'submit') {
     try {
-      await submitPending(classId, step.messageId)
+      await submitPending(classId, step.messageId, listener)
     } catch (error) {
       if (error instanceof ApiError && error.reason === 'class_busy') return 'busy'
       // Any other refusal left the message `failed` with its reason: the list shows it.
@@ -152,13 +180,11 @@ async function run(classId: string, current: string | null, step: DriverStep, pr
     })
     const mowl = connections.find((c) => c.provider === 'mowl' && c.status === 'connected')
     if (mowl === undefined) throw new ApiError(409, 'not_connected', null, undefined)
-    await saveExactly({
-      classId,
-      revisionId: step.target.revisionId,
-      contentHash: step.target.contentHash,
-      jobId: step.target.jobId,
-      mowlConnectionId: mowl.id,
-    })
+    try {
+      await saveExactly({ classId, ...step.target, mowlConnectionId: mowl.id }, listener)
+    } catch (error) {
+      if (!(error instanceof EndedStartError)) throw error // an earlier run's save, over by now: the class says how it ended
+    }
   }
   return 'done'
 }

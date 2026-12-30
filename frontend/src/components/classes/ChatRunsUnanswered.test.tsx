@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as jobs from '../../api/jobs'
 import type { ClassMessage } from '../../api/classes'
+import { ApiError } from '../../api/client'
 import { RouterProvider } from '../../router/Router'
 import { JOB_ID, jobBody } from '../../test/jobFixtures'
 import { Unanswered } from './ChatRuns'
@@ -24,6 +25,10 @@ const MESSAGE: ClassMessage = {
 
 function show(state: string, onReload: () => void) {
   vi.mocked(jobs.getJob).mockResolvedValue(jobs.decodeJob(jobBody(state, { kind: 'studio_revise' })))
+  mount(onReload)
+}
+
+function mount(onReload: () => void) {
   render(
     <RouterProvider>
       <Unanswered message={MESSAGE} latest songs="change" onChangeSongs={() => undefined} onReload={onReload} />
@@ -58,5 +63,25 @@ describe('Unanswered and a completed job', () => {
       expect(screen.queryByText('Checking what happened')).toBeNull()
     })
     expect(onReload).not.toHaveBeenCalled()
+  })
+})
+
+describe('Unanswered and a job that cannot be read', () => {
+  const failing = (status: number) => {
+    vi.resetAllMocks()
+    vi.mocked(jobs.getJob).mockRejectedValue(new ApiError(status, null, null, undefined))
+    mount(vi.fn())
+  }
+
+  it('says that the request did not finish when the job is gone, with no button that never helps', async () => {
+    failing(404)
+    expect(await screen.findByText('This request did not finish. Nothing changed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('claims nothing and offers to look again after another failure', async () => {
+    failing(500)
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.queryByText('This request did not finish. Nothing changed.')).toBeNull()
   })
 })

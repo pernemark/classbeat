@@ -67,7 +67,7 @@ const isUnsent = (error: unknown) => error instanceof NoAnswerError || error ins
  */
 export function useStart() {
   const write = useWrite({ repeat: true })
-  const { send } = write
+  const { send, settle } = write
   const [asked, setAsked] = useState<{ button: string; unknown: CatalogueKey }>({ button: '', unknown: 'unknown.start' })
   const [earlier, setEarlier] = useState<Earlier | null>(null)
   const prepared = useRef<{ of: string; value: unknown } | null>(null)
@@ -126,6 +126,8 @@ export function useStart() {
     earlier,
     asked,
     start,
+    /** The page shows by itself what came of it. The key stays: the press may still be on its way. */
+    drop: settle,
   }
 }
 

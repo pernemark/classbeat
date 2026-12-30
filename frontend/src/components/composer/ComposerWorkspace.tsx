@@ -1,8 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Deleted } from '../../api/classes'
-import { fillSongs } from '../../api/fillSongs'
 import { pendingOf } from '../../lib/composer/driver'
-import { resumePlaylist } from '../../api/resumePlaylist'
 import type { ComposerFlag } from '../../hooks/composer/useComposerFlag'
 import { useComposerDriver } from '../../hooks/composer/useComposerDriver'
 import { usePendingMessages } from '../../hooks/composer/usePendingMessages'
@@ -127,7 +125,6 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   // What the version about to be approved or saved does not do as asked: its own reading, and the waiting list's.
   const notAsked = notAskedOf(current.status === 'ready' ? current.revision.interpretation : null, column.waiting?.unmet ?? null)
   const actions = useListActions(classId, summary, list, { reload, changed: read.changed })
-  const sketchId = summary.currentRevisionId
   const unreadList = songList.failure !== null && list === null ? songList : null
   const listUnread = unreadList !== null && summary.songs.state === 'waiting'
   const { step, sheet, press, ways } = useClassStep({
@@ -268,15 +265,10 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             swapping={actions.asked === 'swapping'}
             onSwap={actions.onSwap}
             onFinished={reload}
-            onFindAgain={() => {
-              if (sketchId !== null) actions.run(() => fillSongs({ classId, sketchRevisionId: sketchId, retry: true }))
-            }}
-            onCreateAgain={() => {
-              const jobId = list?.jobId ?? summary.songs.jobId
-              if (jobId !== null) actions.run(() => resumePlaylist({ classId, listJobId: jobId }))
-            }}
-            actionError={actions.swapError ?? actions.act.error}
-            actionBusy={actions.act.busy}
+            onFindAgain={actions.onFindAgain}
+            onCreateAgain={actions.onCreateAgain}
+            again={actions.again}
+            swapError={actions.swapError}
           />
         </section>
         <section aria-label={t('cw.region.chat')} className="order-2 min-w-0 lg:order-1" data-testid="cw-chat">

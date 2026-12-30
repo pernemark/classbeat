@@ -2,6 +2,7 @@ import type { Read } from '../../hooks/useRead'
 import { useSubmitPending } from '../../hooks/useSubmitPending'
 import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
+import { TryAgain } from '../TryAgain'
 
 /**
  * The class page's reads that have no card of their own, shown when one brings nothing: the queued
@@ -26,7 +27,12 @@ export function ClassReads({
   return (
     <>
       {queued.failure !== null ? (
-        <ReadFailed failure={queued.failure} reading={queued.reading} onRetry={queued.retry} message={t('cw.approve.checkFailed')} />
+        <ReadFailed failure={queued.failure} reading={queued.reading} onRetry={queued.retry} message={queued.message ?? t('cw.approve.checkFailed')} />
+      ) : null}
+      {queued.unanswered ? (
+        <TryAgain sending={queued.reading} onRetry={queued.retry}>
+          {t('cw.lost.submit')}
+        </TryAgain>
       ) : null}
       {kind !== null && kind.failure !== null ? (
         <ReadFailed failure={kind.failure} reading={kind.reading} onRetry={kind.retry} />
