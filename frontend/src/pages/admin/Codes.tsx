@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { InviteCodes } from './InviteCodes'
-import { OneTimeCode, type Shown } from './OneTimeCode'
+import { NewCodes, useAddCode } from './newCodes'
 import { RedeemCodes } from './RedeemCodes'
 
 /**
@@ -9,22 +8,10 @@ import { RedeemCodes } from './RedeemCodes'
  * is never kept anywhere else (no storage, no URL, not in the lists, which never carry it).
  */
 export function Codes() {
-  // Each one until it is closed: an answer that comes late must not take another code off the screen.
-  const [shown, setShown] = useState<Shown[]>([])
-  const add = (made: Shown) => {
-    setShown((now) => [made, ...now])
-  }
+  const add = useAddCode()
   return (
     <div className="flex flex-col gap-4">
-      {shown.map((one) => (
-        <OneTimeCode
-          key={one.code}
-          shown={one}
-          onDone={() => {
-            setShown((now) => now.filter((other) => other.code !== one.code))
-          }}
-        />
-      ))}
+      <NewCodes />
       <InviteCodes
         onCreated={(code) => {
           add({ what: 'invite', code })
