@@ -39,7 +39,7 @@ export function BlockInspector({ blocks, marks, timeline, music = true, index, b
       {timingLocked(mark.lock) ? <Notice>{t('editor.block.timingLocked')}</Notice> : null}
       {attributesLocked(mark.lock) ? <Notice>{t('editor.block.attributesLocked')}</Notice> : null}
       <BlockStructure blocks={blocks} block={block} actions={actions} busy={busy} onEdit={onEdit} key={`s-${String(block.index)}-${String(block.sec)}`} />
-      <BlockAttributes block={block} marks={mark} enabled={actions.setAttributes && !busy} onEdit={onEdit} key={`a-${String(block.index)}-${JSON.stringify([block.rpm, block.cue])}`} />
+      <BlockAttributes block={block} marks={mark} enabled={actions.setAttributes && !busy} onEdit={onEdit} key={`a-${String(block.index)}-${block.segmentKind}-${String(block.startMs)}`} />
       {music ? <BlockMusic blocks={blocks} block={block} marks={mark} timeline={timeline} busy={busy} onEdit={onEdit} onAudition={onAudition} /> : null}
     </section>
   )

@@ -354,7 +354,9 @@ row already loaded for the request, writes and audits nothing, and decides nothi
 keeps its own `403 forbidden` / `403 mfa_required`. The page fetches the lazy admin chunk for
 `role == admin` or `admin_pending_mfa`, and `AdminLayout` shows the code prompt (or the first-time
 enrolment) from the `mfa_required` answer of `whoami`; after the check the session is fetched
-again and the area opens.
+again and the area opens. (2026-12-30, #1710: codes made just before the window ended
+are kept in the page's memory during the check, not rendered, and shown again after it to the same
+admin on the same page; they are dropped when the page is left, on sign-out and for anyone else.)
 
 | Area | Reads | Writes (step-up) |
 |---|---|---|

@@ -7,7 +7,7 @@ import type { Sketched } from './useSketch'
 import type { WordsEdit } from './useWordsEdit'
 
 const CHIP =
-  'inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-[0.9375rem] text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+  'inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-[0.9375rem] text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus'
 const READ = `${CHIP} border-transparent bg-raised font-semibold`
 const CHOSEN = `${CHIP} border-line bg-transparent font-medium`
 

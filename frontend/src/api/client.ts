@@ -4,8 +4,11 @@ import {
   OutcomeUnknownError,
   withDeadline,
   type Listener,
+  type Still,
 } from './deadline'
 import { object, type JsonObject } from './decode'
+import { isForOwner, isOwnerSeen, isPageTaken, loadAgain, pageOwner, sessionSeen, userChanges } from './pageOwner'
+import { pause } from './pause'
 
 /** An error answer from the API: HTTP status plus the machine-readable `detail.reason`. */
 export class ApiError extends Error {
@@ -68,35 +71,20 @@ function retryAfterOf(response: Response): number | null {
 const SESSION_BUSY_RETRIES = 2
 const SESSION_BUSY_MAX_WAIT_SECONDS = 5
 
-function abortReason(signal: AbortSignal): Error {
-  return signal.reason instanceof Error ? signal.reason : new DOMException('Aborted', 'AbortError')
-}
-
-/** Waits, or rejects with the signal's reason at once when it aborts. */
-function pause(seconds: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(abortReason(signal))
-      return
-    }
-    const onAbort = () => {
-      clearTimeout(timer)
-      if (signal) reject(abortReason(signal))
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort)
-      resolve()
-    }, seconds * 1000)
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
 function tokenOf(session: JsonObject): string | null {
   return typeof session.csrf_token === 'string' ? session.csrf_token : null
 }
 
-/** GET /api/auth/session raw; also refreshes the remembered CSRF token. */
-export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject> {
+const userOf = ({ user }: JsonObject) => (typeof user === 'object' && user !== null ? (user as JsonObject).id : null)
+
+const otherAccount = () => new ApiError(401, 'other_account', null, null)
+
+/**
+ * GET /api/auth/session raw; also refreshes the remembered CSRF token. `forOwner` false: for a call that is
+ * not about the account shown, so whoever is signed in is fine (`pageOwner.ts`).
+ */
+export async function fetchSessionJson(signal?: AbortSignal, forOwner = true): Promise<JsonObject> {
+  const askedFor = pageOwner()
   for (let attempt = 0; ; attempt += 1) {
     const response = await fetch('/api/auth/session', {
       headers: { Accept: 'application/json' },
@@ -105,7 +93,8 @@ export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject
     const body = await readBody(response)
     if (response.ok) {
       const session = object(body, 'session')
-      csrfToken = tokenOf(session)
+      if (sessionSeen(userOf(session), askedFor, forOwner)) csrfToken = tokenOf(session)
+      if (isPageTaken()) throw otherAccount()
       return session
     }
     const why = reasonOf(body)
@@ -119,14 +108,14 @@ export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject
 
 /** The session read a page waits for: given up at the deadline, unlike the one before a write. */
 export function readSessionJson(signal?: AbortSignal): Promise<JsonObject> {
-  return withDeadline(fetchSessionJson, undefined, signal)
+  return withDeadline((given) => fetchSessionJson(given), undefined, signal)
 }
 
 // Uses the token its own read returned, never the shared one read back afterwards: another
 // request may finish meanwhile and drop it. A token that is stale by the time it is sent gets one
 // CSRF 403 and a fresh read in `request()`.
-async function currentCsrfToken(signal?: AbortSignal): Promise<string> {
-  const token = csrfToken ?? tokenOf(await fetchSessionJson(signal))
+async function currentCsrfToken(forOwner: boolean, signal?: AbortSignal): Promise<string> {
+  const token = (isOwnerSeen() ? csrfToken : null) ?? tokenOf(await fetchSessionJson(signal, forOwner))
   if (token === null) throw new ApiError(500, 'no_csrf_token', null, undefined)
   return token
 }
@@ -149,11 +138,15 @@ export interface RequestOptions {
    * changes nothing, has the deadline.
    */
   listener?: Listener
+  /** `Listener.still` for a call without a listener. */
+  still?: Still
   /**
    * With `listener`: the reasons this route gives with a 5xx only when it has changed nothing (`busy`, or
    * "MOWL cannot be reached"). List one only after reading the route; any other 5xx is an unknown outcome.
    */
   refusals?: readonly string[]
+  /** The status of an answer that went through, for a route that says with it whether it made something new. */
+  answered?: (status: number) => void
 }
 
 /**
@@ -182,14 +175,22 @@ async function send(
   const unsafe = !SAFE_METHODS.has(method)
   let csrfRetried = false
   let sessionRetried = false
+  // What a user pressed is not sent once they signed out or somebody else is signed in (`pageOwner.ts`).
+  const forOwner = isForOwner(path)
+  const pressedAt = userChanges()
+  if (isPageTaken() && unsafe) loadAgain()
   for (;;) {
+    if (isPageTaken()) throw otherAccount()
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
     if (unsafe) {
       headers[CSRF_HEADER] = await (options.listener
-        ? withDeadline(currentCsrfToken)
-        : currentCsrfToken(options.signal))
+        ? withDeadline((signal) => currentCsrfToken(forOwner, signal))
+        : currentCsrfToken(forOwner, options.signal))
+      if (isPageTaken()) throw otherAccount()
+      if (forOwner && pressedAt !== userChanges()) throw new ApiError(401, 'not_authenticated', null, null)
       options.listener?.still?.()
+      options.still?.()
     }
     const exchange = async () => {
       const answer = await fetch(path, {
@@ -203,6 +204,7 @@ async function send(
     const { response, body } = await (options.listener ? keepListening(exchange, options.listener) : exchange())
     if (response.ok) {
       if (unsafe) csrfToken = null
+      options.answered?.(response.status)
       return body
     }
     const reason = reasonOf(body)
@@ -230,6 +232,7 @@ async function send(
       } catch {
         // The session cannot be read: report the original 401.
       }
+      if (isPageTaken()) throw otherAccount()
     }
     throw new ApiError(response.status, reason, retryAfterOf(response), body)
   }
@@ -267,9 +270,9 @@ export function listening(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   listener: Listener,
-  { body, headers, refusals = [] }: Pick<RequestOptions, 'body' | 'headers' | 'refusals'> = {},
+  { body, headers, refusals = [], answered }: Pick<RequestOptions, 'body' | 'headers' | 'refusals' | 'answered'> = {},
 ): Promise<unknown> {
-  return request(method, path, { body, headers, listener, refusals: [...BUSY, ...refusals] })
+  return request(method, path, { body, headers, listener, answered, refusals: [...BUSY, ...refusals] })
 }
 
 /** A POST that changes nothing when it is lost: given up at the deadline, so it may be repeated. */
@@ -278,8 +281,9 @@ export function postGivingUp(
   body: unknown = {},
   signal?: AbortSignal,
   timeoutMs: number = ANSWER_TIMEOUT_MS,
+  still?: Still,
 ): Promise<unknown> {
-  return request('POST', path, { body, signal, timeoutMs })
+  return request('POST', path, { body, signal, timeoutMs, still })
 }
 
 export function del(path: string): Promise<unknown> {

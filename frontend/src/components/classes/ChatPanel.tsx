@@ -1,16 +1,18 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { ApiError } from '../../api/client'
-import { classReasonText, describeChange, isStale } from '../../api/classMessages'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { classReasonText, isStale } from '../../api/classMessages'
 import type { ClassMessage, ClassSummary, RevisionSummary } from '../../api/classes'
-import { getConnections } from '../../api/connections'
+import { connectedId } from '../../api/connections'
 import { createReviseJob, isTerminal } from '../../api/jobs'
 import { createStudioReviseJob } from '../../api/studioOutputs'
 import { studioError } from '../../api/studioSongs'
+import { useDoubtReload } from '../../hooks/useDoubtReload'
+import { useStart } from '../../hooks/useStart'
 import { useT } from '../../i18n/I18n'
-import { newIdempotencyKey } from '../../lib/submittedInput'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { UpgradeLink } from '../plans/UpgradeLink'
-import { ReviseRun, Unanswered, type SongsWay } from './ChatRuns'
+import { ChatHistory } from './ChatHistory'
+import { ReviseRun } from './ChatRuns'
 import { PageHeading } from '../ui/page-heading'
 
 export const MAX_REQUEST_CHARS = 2000
@@ -18,97 +20,6 @@ export const MAX_REQUEST_CHARS = 2000
 /** Characters the way the backend counts them (code points, not UTF-16 units). */
 function length(value: string): number {
   return Array.from(value).length
-}
-
-function History({
-  messages,
-  numbers,
-  openJobId,
-  onView,
-  onChangeSongs,
-  onReload,
-  songs,
-}: {
-  messages: ClassMessage[]
-  onReload: () => void
-  numbers: ReadonlyMap<string, number>
-  openJobId: string | null
-  onView: (revisionId: string) => void
-  onChangeSongs: () => void
-  songs: SongsWay
-}) {
-  const t = useT()
-  const answered = new Set(
-    messages.filter((m) => m.role === 'assistant' && m.jobId !== null).map((m) => m.jobId),
-  )
-  const unanswered = messages.filter(
-    (m) => m.role === 'user' && m.jobId !== null && !answered.has(m.jobId) && m.jobId !== openJobId,
-  )
-  const latestUnanswered = unanswered.at(-1)?.seq
-  if (messages.length === 0) {
-    return <p className="muted">{t('class.chat.empty')}</p>
-  }
-  return (
-    <ol className="chat__history" aria-label={t('class.chat.requests')}>
-      {messages.map((m) => {
-        if (m.role === 'user') {
-          return (
-            <li key={m.seq} className="chat__message chat__message--user">
-              <p className="chat__who">{t('class.chat.youAsked')}</p>
-              <p className="chat__text">{m.body}</p>
-              {m.jobId !== null && !answered.has(m.jobId) && m.jobId !== openJobId ? (
-                <Unanswered
-                  message={m}
-                  latest={m.seq === latestUnanswered}
-                  songs={songs}
-                  onChangeSongs={onChangeSongs}
-                  onReload={onReload}
-                />
-              ) : null}
-            </li>
-          )
-        }
-        const lines = m.change === null ? [] : describeChange(m.change)
-        const number = m.resultRevisionId === null ? undefined : numbers.get(m.resultRevisionId)
-        return (
-          <li key={m.seq} className="chat__message chat__message--answer">
-            <p className="chat__who">
-              {number === undefined
-                ? t('class.chat.changed')
-                : t('class.chat.changedVersion', { number })}
-            </p>
-            {lines.length > 0 ? (
-              <ul className="chat__change">
-                {lines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            ) : null}
-            {m.change?.musicChanged === true && songs !== 'soundless' ? (
-              <p className="chat__text">{t('class.chat.musicChanged')}</p>
-            ) : null}
-            {m.body ? (
-              <p className="chat__text">
-                <span className="muted">{t('class.chat.designerNote')} </span>
-                {m.body}
-              </p>
-            ) : null}
-            {m.resultRevisionId !== null && number !== undefined ? (
-              <button
-                type="button"
-                className="button button--link"
-                onClick={() => {
-                  onView(m.resultRevisionId!)
-                }}
-              >
-                {t('class.chat.viewVersion', { number })}
-              </button>
-            ) : null}
-          </li>
-        )
-      })}
-    </ol>
-  )
 }
 
 /**
@@ -125,6 +36,7 @@ export function ChatPanel({
   studio = false,
   waiting = null,
   requestJobId = null,
+  asked = null,
   onReload,
   onView,
   onChangeSongs,
@@ -143,6 +55,8 @@ export function ChatPanel({
   waiting?: string | null
   /** The reading job of a class started from the start screen: its message is shown by the workspace, not here. */
   requestJobId?: string | null
+  /** A change the instructor asks for here instead of making it on the ride: added after what is written, once. */
+  asked?: { text: string } | null
   onReload: () => void
   onView: (revisionId: string) => void
   /** Opens the Change songs panel on the Class side. */
@@ -151,10 +65,16 @@ export function ChatPanel({
   const t = useT()
   const [request, setRequest] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
-  const action = useAction()
-  // One key per user action: the same request on the same base keeps it, so a repeated click or
-  // a retry after a lost answer returns the same job instead of a second one.
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const [taken, setTaken] = useState(asked)
+  if (asked !== null && taken !== asked) {
+    setTaken(asked)
+    setRequest((now) => [now.trim(), asked.text].filter((part) => part !== '').join(' '))
+  }
+  useEffect(() => {
+    if (asked !== null) field.current?.focus()
+  }, [asked])
+  const action = useStart()
   const numbers = new Map(revisions.map((r) => [r.id, r.number]))
   const running = summary.openJob
   const revising =
@@ -171,55 +91,31 @@ export function ChatPanel({
     setProblem(invalid)
     const base = summary.currentRevisionId
     if (invalid !== null || base === null) return
-    const fingerprint = JSON.stringify([summary.id, base, text])
-    if (attempt.current?.fingerprint !== fingerprint) {
-      attempt.current = { fingerprint, key: newIdempotencyKey() }
-    }
-    const key = attempt.current.key
-    void action
-      .run(
-        async () => {
-          const provider = studio ? 'swedebeat' : 'mowl'
-          const connection = (await getConnections()).find((c) => c.provider === provider)
-          if (connection === undefined || connection.status !== 'connected') {
-            throw new ApiError(409, 'not_connected', null, undefined)
-          }
-          if (studio) {
-            await createStudioReviseJob(
-              {
-                class_id: summary.id,
-                base_revision_id: base,
-                request: text,
-                swedebeat_connection_id: connection.id,
-              },
-              key,
-            )
-          } else {
-            await createReviseJob(
-              {
-                class_id: summary.id,
-                base_revision_id: base,
-                request: text,
-                mowl_connection_id: connection.id,
-              },
-              key,
-            )
-          }
-          return true
-        },
-        (error) => {
-          if (isStale(error)) onReload()
-          return studio ? studioError(error) : classReasonText(error)
-        },
-      )
-      .then((sent) => {
-        if (sent === true) {
-          setRequest('')
-          attempt.current = null
-          onReload()
-        }
-      })
+    void action.start({
+      // One key for the changes of this class: the same request again gets the same job, and another one
+      // after a press with no answer never becomes a second change.
+      scope: `chat.${summary.id}`,
+      button: t('class.chat.title'),
+      about: studio ? 'swedebeat' : 'mowl',
+      prepare: () => connectedId(studio ? 'swedebeat' : 'mowl'),
+      task: (key, listener, connection) => {
+        const input = { class_id: summary.id, base_revision_id: base, request: text }
+        return studio
+          ? createStudioReviseJob({ ...input, swedebeat_connection_id: connection }, key, listener)
+          : createReviseJob({ ...input, mowl_connection_id: connection }, key, listener)
+      },
+      done: () => {
+        // What was typed while the answer was awaited stays.
+        setRequest((now) => (now.trim() === text ? '' : now))
+        onReload()
+      },
+      describe: (error) => {
+        if (isStale(error)) onReload()
+        return studio ? studioError(error) : classReasonText(error)
+      },
+    })
   }
+  useDoubtReload(action, onReload)
 
   // Before the first version there is nothing to change: the reading above takes corrections ("Anything to
   // correct?"), so no disabled form is shown here (owner, 2026-11-28), only the history when there is one.
@@ -240,7 +136,7 @@ export function ChatPanel({
   return (
     <section className="panel chat" aria-labelledby="chat-title">
       <PageHeading size="section" as="h2" titleId="chat-title" title={t('class.chat.title')} />
-      <History
+      <ChatHistory
         messages={shown}
         numbers={numbers}
         openJobId={running?.id ?? null}
@@ -264,14 +160,16 @@ export function ChatPanel({
       {noVersion ? null : (
         <>
         {blocked !== null ? <Notice>{blocked}</Notice> : null}
-        <form onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
+        <form data-screen-only="" onSubmit={submit} noValidate aria-label={t('class.chat.form')}>
           {problem ? <Notice kind="error">{problem}</Notice> : null}
-          {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+          {/* A change that runs says what became of the press. */}
+          {revising ? null : <StartNotice start={action} classId={summary.id} />}
           {action.upgrade ? <UpgradeLink /> : null}
           <div className="field">
             <label htmlFor="change-request">{t('class.chat.label')}</label>
             <textarea
               id="change-request"
+              ref={field}
               rows={3}
               value={request}
               disabled={blocked !== null || revising}

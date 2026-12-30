@@ -33,6 +33,8 @@ function show(hits: RuleHit[], flagged = false) {
   return view
 }
 
+const UNKNOWN = (button: string) => `We got no answer, so the note may have changed anyway. Press ${button} again: it does no harm.`
+
 describe('PatternNotes', () => {
   it('renders nothing without hits, even when the rules are flagged', () => {
     const { container } = show([], true)
@@ -101,7 +103,7 @@ describe('PatternNotes', () => {
   })
 
   it('puts the note back and says so when the dismissal fails', async () => {
-    fakeApi({ [`PUT ${RULE_PATH('warmup_short')}`]: () => reason(500, 'server_error') })
+    fakeApi({ [`PUT ${RULE_PATH('warmup_short')}`]: () => reason(429, 'busy') })
     const user = userEvent.setup()
     show([WARMUP])
     await user.click(screen.getByRole('button', { name: /^Dismiss:/ }))
@@ -118,7 +120,7 @@ describe('PatternNotes', () => {
   it('keeps the note hidden and says so when showing it again fails', async () => {
     fakeApi({
       [`PUT ${RULE_PATH('warmup_short')}`]: json({ dismissed_rules: [] }),
-      [`DELETE ${RULE_PATH('warmup_short')}`]: () => reason(500, 'server_error'),
+      [`DELETE ${RULE_PATH('warmup_short')}`]: () => reason(429, 'busy'),
     })
     const user = userEvent.setup()
     show([WARMUP])
@@ -128,6 +130,32 @@ describe('PatternNotes', () => {
       await screen.findByText('The note could not be shown again. Try again in a moment.'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('pattern-note-hidden')).toBeInTheDocument()
+  })
+
+  it('puts the note back after a server error that may have changed it, and works again', async () => {
+    let calls = 0
+    const api = fakeApi({
+      [`PUT ${RULE_PATH('warmup_short')}`]: () => (++calls === 1 ? reason(500, 'server_error') : json({ dismissed_rules: ['warmup_short'] })),
+    })
+    const user = userEvent.setup()
+    show([WARMUP])
+    await user.click(screen.getByRole('button', { name: /^Dismiss:/ }))
+    expect(await screen.findByText(UNKNOWN('Dismiss'))).toHaveAttribute('role', 'status')
+    await user.click(screen.getByRole('button', { name: /^Dismiss:/ }))
+    await waitFor(() => {
+      expect(api.to('PUT', RULE_PATH('warmup_short'))).toHaveLength(2)
+    })
+    expect(screen.queryByText(UNKNOWN('Dismiss'))).toBeNull()
+    expect(screen.getByTestId('pattern-note-hidden')).toBeInTheDocument()
+  })
+
+  it('puts the note back when the connection broke, and works again', async () => {
+    fakeApi({ [`PUT ${RULE_PATH('warmup_short')}`]: () => Promise.reject(new TypeError('Failed to fetch')) })
+    const user = userEvent.setup()
+    show([WARMUP])
+    await user.click(screen.getByRole('button', { name: /^Dismiss:/ }))
+    expect(await screen.findByText(UNKNOWN('Dismiss'))).toHaveAttribute('role', 'status')
+    expect(screen.getByRole('button', { name: /^Dismiss:/ })).toBeEnabled()
   })
 
   it('gives every action a 44 px target', () => {

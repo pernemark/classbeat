@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
 import { previewMix, type MixChoicesBody, type MixPreview, type MixSuggestion } from '../../api/studioMix'
 import { studioError } from '../../api/studioSongs'
@@ -23,11 +23,12 @@ export function useMixPreview(
   contentHash: string,
   choices: MixChoicesBody,
   enabled: boolean,
-): { answer: PreviewAnswer; suggestions: readonly MixSuggestion[] } {
+): { answer: PreviewAnswer; suggestions: readonly MixSuggestion[]; retry: () => void } {
   const key = JSON.stringify([classId, revisionId, contentHash, choices])
   const [found, setFound] = useState<{ key: string; answer: PreviewAnswer } | null>(null)
   const [suggestions, setSuggestions] = useState<readonly MixSuggestion[]>([])
   const asked = useRef(false)
+  const [round, setRound] = useState(0)
   useEffect(() => {
     if (!enabled) return
     let cancelled = false
@@ -55,7 +56,12 @@ export function useMixPreview(
     }
     // `choices` is in the key: a new object with the same content is the same question.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classId, revisionId, contentHash, key, enabled])
+  }, [classId, revisionId, contentHash, key, enabled, round])
   const answer: PreviewAnswer = enabled && found?.key === key ? found.answer : { status: 'loading' }
-  return { answer, suggestions }
+  const retry = useCallback(() => {
+    asked.current = false // a press is answered at once
+    setFound(null)
+    setRound((n) => n + 1)
+  }, [])
+  return { answer, suggestions, retry }
 }

@@ -24,6 +24,7 @@ export const EDIT_REASONS = [
   'split_out_of_range',
   'duration_out_of_range',
   'block_too_long',
+  'block_too_short',
   'overlay_too_large',
   'cut_out_of_range',
   'cut_on_inexact_track',

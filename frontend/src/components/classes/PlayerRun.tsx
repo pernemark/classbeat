@@ -1,11 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { retryLabel } from '../../api/jobMessages'
-import { cancelJob, isTerminal } from '../../api/jobs'
+import { isTerminal } from '../../api/jobs'
 import { useJobProgress } from '../../hooks/useJobProgress'
 import { useT } from '../../i18n/I18n'
-import { Notice, useAction } from '../forms'
 import { BeatBars } from '../ui/beat-bars'
-import { Button } from '../ui/button'
+import { StopRun } from './StopRun'
 import type { SendEnded } from './useSendToPlayer'
 
 /** The live progress of the class's running send to the player, from the job's events. */
@@ -24,7 +23,6 @@ export function PlayerRun({
 }) {
   const t = useT()
   const { job, progress, problem, setJob } = useJobProgress(jobId)
-  const action = useAction()
   const over = job !== null && isTerminal(job.state)
   const finished = useRef(false)
   useEffect(() => {
@@ -59,18 +57,7 @@ export function PlayerRun({
           {t('player.send.run')}
         </p>
       )}
-      {action.error ? <Notice kind="error">{action.error}</Notice> : null}
-      <Button
-        variant="secondary"
-        disabled={action.busy || stopping || over}
-        onClick={() => {
-          void action.run(async () => {
-            setJob(await cancelJob(jobId))
-          })
-        }}
-      >
-        {t('class.save.stop')}
-      </Button>
+      <StopRun jobId={jobId} stopping={stopping} over={over} setJob={setJob} />
     </div>
   )
 }

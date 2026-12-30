@@ -86,10 +86,9 @@ export async function overflowPixels(page: Page): Promise<number> {
 
 /**
  * Wait until nothing is moving: every finite CSS transition and animation has finished, checked after
- * every two frames. Under `prefers-reduced-motion` the app's rule gives
- * every element a 0.01 ms transition (tailwind.css), so a theme switch or a route or tab change
- * leaves a CSSTransition on `html`, `body` and most elements until the next frame ticks; a
- * computed colour read before that is the previous theme's (a dark label on a dark surface, #346).
+ * every two frames, so that no computed colour is read in the middle of a change (#346). Under
+ * `prefers-reduced-motion` the app has no transition at all (tailwind.css); finite animations still
+ * run for 0.01 ms and are waited for.
  * Infinite animations (the designing page's pulse) are not waited for: they never finish.
  */
 export async function settle(page: Page): Promise<void> {

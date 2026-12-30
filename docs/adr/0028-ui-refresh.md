@@ -26,6 +26,9 @@ explored the answer. The owner reviewed it on 2026-11-09.
 
 ### 1. Owner decisions (2026-11-09)
 
+*Replaced by [ADR 0043](0043-the-ride-is-the-page.md) section 2: there is no violet and no stage, and titles are Archivo set narrow. The
+zone colours and the served fonts stay.*
+
 1. The colours stay as designed: violet accent, the ADR 0013 zone colours and stage. Titles use
    Archivo at a wide setting (`font-stretch`), body text stays Inter.
    The width axis needs the variable font, so the tokens PR swaps the bundled `@fontsource/archivo`

@@ -1,5 +1,6 @@
-import { get, post } from './client'
-import { PROVIDER_READ_TIMEOUT_MS } from './deadline'
+import { ApiError, get, post, postListening } from './client'
+import { PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
+import { EndedStartError, keyedStart } from './keyedStart'
 import { decodeSentence, type SentenceRef } from './sentences'
 import { count, flag, list, object, optionalText, text } from './decode'
 import { decodeDraftContent, decodeUnknownBpm, type DraftSummary } from './draftTypes'
@@ -147,9 +148,18 @@ export interface DesignInput {
   mowl_connection_id: string
 }
 
-export async function createDesignJob(input: DesignInput, idempotencyKey: string): Promise<Job> {
-  const body = { kind: 'design_draft', input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+/** For `keyedStart`: a job that is over was not made by this press. */
+export function notEnded(job: Job): void {
+  if (isTerminal(job.state)) throw new EndedStartError(job.classId || null, job.state === 'completed')
+}
+
+/** Starts a job. Only ever repeat it with the same key (`hooks/useStart.ts`): the server starts one job per key. */
+export function startJob(kind: string, input: object, key: string, listener: Listener): Promise<Job> {
+  return keyedStart('/api/jobs', { body: { kind, input }, key }, listener, decodeJob, notEnded)
+}
+
+export function createDesignJob(input: DesignInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('design_draft', input, idempotencyKey, listener)
 }
 
 export async function getJob(id: string, signal?: AbortSignal): Promise<Job> {
@@ -158,6 +168,11 @@ export async function getJob(id: string, signal?: AbortSignal): Promise<Job> {
 
 export async function cancelJob(id: string): Promise<Job> {
   return decodeJob(await post(`/api/jobs/${encodeURIComponent(id)}/cancel`))
+}
+
+/** The same for a page that says so when no answer comes (`cancelJob` is what #1652 has still to replace). */
+export async function stopJob(id: string, listener: Listener): Promise<Job> {
+  return readAnswer(await postListening(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}, listener), decodeJob)
 }
 
 // The draft summary: GET /api/jobs/{id}/revision answers the stored WorkoutDraft and the tracks
@@ -180,9 +195,8 @@ export interface ReviseInput {
   mowl_connection_id: string
 }
 
-export async function createReviseJob(input: ReviseInput, idempotencyKey: string): Promise<Job> {
-  const body = { kind: 'revise_draft', input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createReviseJob(input: ReviseInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('revise_draft', input, idempotencyKey, listener)
 }
 
 /** What `POST /api/jobs` takes for `refit_draft` (ADR 0007 amendment "beat-one corrections"). */
@@ -192,9 +206,8 @@ export interface RefitInput {
   mowl_connection_id: string
 }
 
-export async function createRefitJob(input: RefitInput, idempotencyKey: string): Promise<Job> {
-  const body = { kind: 'refit_draft', input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+export function createRefitJob(input: RefitInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('refit_draft', input, idempotencyKey, listener)
 }
 
 // The user's Spotify playlists as MOWL lists them (backend/src/classbeat/design/routes.py).
@@ -266,14 +279,22 @@ export async function listUncertainOperations(jobId?: string): Promise<Operation
   return list(object(await get(path), 'operations'), 'operations').map(decodeOperation)
 }
 
-export async function checkAgain(id: string): Promise<Operation> {
-  return decodeOperation(
-    await post(`/api/external-operations/${encodeURIComponent(id)}/check-again`),
-  )
+const operationPath = (id: string) => `/api/external-operations/${encodeURIComponent(id)}`
+
+/** One operation, decided or not; `null` when it is not there any more. */
+export async function getOperation(id: string): Promise<Operation | null> {
+  try {
+    return decodeOperation(await get(operationPath(id)))
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
 }
 
-export async function doItAnyway(id: string): Promise<Operation> {
-  return decodeOperation(
-    await post(`/api/external-operations/${encodeURIComponent(id)}/do-it-anyway`),
-  )
+export async function checkAgain(id: string, listener: Listener): Promise<Operation> {
+  return readAnswer(await postListening(`${operationPath(id)}/check-again`, {}, listener), decodeOperation)
+}
+
+export async function doItAnyway(id: string, listener: Listener): Promise<Operation> {
+  return readAnswer(await postListening(`${operationPath(id)}/do-it-anyway`, {}, listener), decodeOperation)
 }

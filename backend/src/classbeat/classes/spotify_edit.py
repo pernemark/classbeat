@@ -61,6 +61,7 @@ async def apply(
             state.map_version,
             made,
             body.edit.op,
+            body.edit_id,
         )
     except EditRefused as refused:
         return Outcome(refused.reason)

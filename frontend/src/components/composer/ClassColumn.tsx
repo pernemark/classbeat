@@ -8,7 +8,11 @@ import { lengthLabel } from '../../lib/classCards'
 import { totalSeconds } from '../../lib/workout'
 import { Notice } from '../forms'
 import { ProfileChart } from '../classes/ProfileChart'
+import { RideProvider } from '../ride/RideProvider'
+import { RideStage } from '../ride/RideStage'
 import { Button } from '../ui/button'
+import { RollingNumber } from '../ui/rolling-number'
+import { FitTitle } from '../ui/fit-title'
 import { JobStatusLine } from './JobStatusLine'
 import { SegmentList } from './SegmentList'
 import { StateChip } from './StateChip'
@@ -19,7 +23,15 @@ export interface ClassColumnProps {
   chip: WorkspaceChip & { state: Parameters<typeof StateChip>[0]['state'] }
   segments: readonly DraftSegment[] | null
   songs: readonly Song[] | null
+  /** The version shown: another one stops a rehearsal. */
+  version: string
+  /** The songs that belong to that version, for the light above the ride. */
+  rideSongs: readonly Song[] | null
   hasList: boolean
+  /** What changes the parts, under Rehearse (`PartTools`). */
+  tools: ReactNode
+  /** The class before the last change, dotted behind the ride. */
+  ghost: readonly DraftSegment[] | null
   attached: number
   currentOrigin: string | null
   /** The More menu, on the state's line. */
@@ -52,13 +64,15 @@ export function ClassColumn(p: ClassColumnProps) {
   const job = p.summary.openJob
   const seconds = p.segments === null ? 0 : totalSeconds(p.segments as DraftSegment[])
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
-      <h1 className="m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
+      <FitTitle title={p.title}>
+        <h1 className="title-fit m-0 font-display text-3xl font-extrabold break-words">{p.title}</h1>
+      </FitTitle>
       <div className="flex items-start justify-between gap-3 lg:flex-wrap">
-        <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
-          {/* On a phone the state comes first, so that the menu is on its row. */}
-          {seconds > 0 ? <span className="text-muted max-sm:order-last">{lengthLabel(seconds)}</span> : null}
+        {/* The length, then the state, on one row beside the menu: a long state wraps inside its chip. */}
+        <div className="flex min-h-11 min-w-0 items-center gap-2 max-[18rem]:flex-wrap lg:flex-wrap">
+          {seconds > 0 ? <span className="shrink-0 whitespace-nowrap text-muted"><RollingNumber value={seconds} format={lengthLabel} /></span> : null}
           <StateChip state={p.chip.state} summary={p.summary} />
         </div>
         <div className="flex shrink-0 items-start gap-3 lg:ml-auto">
@@ -81,15 +95,17 @@ export function ClassColumn(p: ClassColumnProps) {
           {p.summary.composer.fill?.failure != null && p.chip.findAgain ? (
             <p className="m-0 text-[0.9375rem] text-muted">{t('cw.fill.failed')}</p>
           ) : null}
-          <Button disabled={p.actionBusy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
+          <Button data-screen-only="" disabled={p.actionBusy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
             {p.chip.createAgain ? t('cw.createAgain') : t('cw.findAgain')}
           </Button>
         </div>
       ) : null}
       {p.actionError !== null ? <Notice kind="error">{p.actionError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
-        <>
-          <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall />
+        <RideProvider version={p.version} ghost={p.ghost} segments={p.segments as DraftSegment[]} songs={p.rideSongs} title={p.title}>
+          <RideStage tools={p.tools}>
+            <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall />
+          </RideStage>
           <SegmentList
             segments={p.segments}
             songs={p.songs}
@@ -99,7 +115,7 @@ export function ClassColumn(p: ClassColumnProps) {
             swapping={p.swapping}
             onSwap={p.onSwap}
           />
-        </>
+        </RideProvider>
       ) : null}
       {p.below}
     </div>

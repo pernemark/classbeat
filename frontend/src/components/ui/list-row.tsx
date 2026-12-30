@@ -23,7 +23,7 @@ export function ListRow({
   action?: ReactNode
 } & Omit<HTMLAttributes<HTMLLIElement>, 'title'>) {
   return (
-    <li className={cn('flex items-center gap-4 px-5 py-4', className)} {...props}>
+    <li className={cn('flex items-center gap-4 px-[min(1.25rem,4vw)] py-4', className)} {...props}>
       {leading}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2 font-semibold text-text">

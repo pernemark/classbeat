@@ -39,6 +39,8 @@ const TABLE: Readonly<Record<string, FailureInfo>> = {
   upstream_unavailable: { key: 'preview.err.upstream_unavailable', action: 'retry', stops: false },
   outbound_blocked: { key: 'preview.err.upstream_unavailable', action: 'retry', stops: false },
   invalid_response: { key: 'preview.err.invalid_response', action: 'retry', stops: false },
+  // A play or pause whose answer is late or lost: the next read of the player shows what it did.
+  no_answer: { key: 'preview.err.no_answer', action: 'none', stops: false },
   network: { key: 'preview.err.network', action: 'retry', stops: false },
   unauthorized: { key: 'preview.err.unauthorized', action: 'sign_in', stops: true },
   no_draft: { key: 'preview.err.no_draft', action: 'reload', stops: true },

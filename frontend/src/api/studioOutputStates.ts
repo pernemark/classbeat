@@ -1,4 +1,5 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get, listening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { count, DecodeError, isObject, list, object, optionalText, strings, text } from './decode'
 import { OUTPUTS, type Output } from './studioOutputs'
 
@@ -90,21 +91,25 @@ export async function getOutputs(classId: string, signal?: AbortSignal): Promise
 const actionPath = (classId: string, output: Output, action: string) =>
   `${classBase(classId)}/outputs/${output}/${action}`
 
+/** The routes want a key and make nothing of it: a repeat acts on the output as it is then. */
+async function act(path: string, body: object, key: string, listener: Listener): Promise<OutputStatus> {
+  return readAnswer(await listening('POST', path, listener, { body, headers: { 'Idempotency-Key': key } }), decodeOutputStatus)
+}
+
 /** "Check again": reconcile the output once more. Safe to repeat; it never creates anything. */
-export async function checkAgain(classId: string, revisionId: string, output: Output, key: string): Promise<OutputStatus> {
-  return decodeOutputStatus(await post(actionPath(classId, output, 'check-again'), { revision_id: revisionId }, { 'Idempotency-Key': key }))
+export function checkAgain(classId: string, revisionId: string, output: Output, key: string, listener: Listener): Promise<OutputStatus> {
+  return act(actionPath(classId, output, 'check-again'), { revision_id: revisionId }, key, listener)
 }
 
 /** The user's decision that the MOWL entry shown is their mix. */
-export async function confirmMix(classId: string, revisionId: string, key: string): Promise<OutputStatus> {
-  return decodeOutputStatus(await post(actionPath(classId, 'swedebeat_mix', 'confirm'), { revision_id: revisionId }, { 'Idempotency-Key': key }))
+export function confirmMix(classId: string, revisionId: string, key: string, listener: Listener): Promise<OutputStatus> {
+  return act(actionPath(classId, 'swedebeat_mix', 'confirm'), { revision_id: revisionId }, key, listener)
 }
 
 /**
  * "Create another anyway" (ADR 0005's Do it anyway): only after the user has accepted the
  * duplicate risk in words. The next approval of the outputs then makes a new attempt.
  */
-export async function createAnotherAnyway(classId: string, revisionId: string, output: Output, key: string): Promise<OutputStatus> {
-  const body = { revision_id: revisionId, acknowledge_duplicate: true }
-  return decodeOutputStatus(await post(actionPath(classId, output, 'create-another'), body, { 'Idempotency-Key': key }))
+export function createAnotherAnyway(classId: string, revisionId: string, output: Output, key: string, listener: Listener): Promise<OutputStatus> {
+  return act(actionPath(classId, output, 'create-another'), { revision_id: revisionId, acknowledge_duplicate: true }, key, listener)
 }

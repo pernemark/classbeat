@@ -33,6 +33,8 @@
   --cb-zone-5: #f0483c;
   --cb-zone-6: #f0483c;
   --cb-zone-7: #f0483c;
+  /* Text on a zone colour: always ink (ADR 0043 section 2). */
+  --cb-on-zone: #141414;
 
   /* Sign-in providers (ADR 0028 section 4): each provider's own button look and logo colours, the
      same in both themes (Google's dark button, Microsoft's dark button). */
@@ -179,6 +181,26 @@
 
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
+    color-scheme: light;
+    --cb-bg: #ffffff;
+    --cb-surface: #ffffff;
+    --cb-raised: #efefec;
+    --cb-line: #c9c9c4;
+    --cb-text: #141414;
+    --cb-muted: #585855;
+    --cb-brand: #141414;
+    --cb-on-brand: #ffffff;
+    --cb-action-hover: #3a3a38;
+    --cb-scrim: rgb(20 20 20 / 0.5);
+    --cb-image-dim: 0;
+    --cb-ride-casing: transparent;
+    --cb-ride-hair: var(--cb-ride-ink);
+  }
+}
+
+/* Paper is white whatever the screen's theme: the light values once more. */
+@media print {
+  :root[data-theme] {
     color-scheme: light;
     --cb-bg: #ffffff;
     --cb-surface: #ffffff;

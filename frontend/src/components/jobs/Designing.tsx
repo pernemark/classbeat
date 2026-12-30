@@ -1,5 +1,5 @@
 import { designSteps, mixStageLabel, retryLabel, stageLabel, waitingForSlot, waitingToStart, youCanLeave } from '../../api/jobMessages'
-import { cancelJob, type Job } from '../../api/jobs'
+import { getJob, isTerminal, stopJob, type Job } from '../../api/jobs'
 import { ApiError } from '../../api/client'
 import { isSongKind } from '../../api/songs'
 import type { Progress } from '../../hooks/useJobProgress'
@@ -9,7 +9,9 @@ import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { t as translate } from '../../i18n/t'
 import { recallInput, recallPick } from '../../lib/submittedInput'
-import { Notice, useAction } from '../forms'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
+import { Notice } from '../forms'
+import { WriteUnknown } from '../WriteUnknown'
 import { Button } from '../ui/button'
 import { Card as Panel } from '../ui/card'
 import { PageHeading } from '../ui/page-heading'
@@ -48,12 +50,17 @@ export function Designing({
   embedded?: boolean
 }) {
   const t = useT()
-  const action = useAction()
+  // Stopping twice does no more than once (`jobs/user.py cancel`), and the job says whether it went through.
+  const action = useCheckedWrite<Job>({ read: () => getJob(job.id), show: onJob })
   const stopping = job.cancelRequested || progress.cancelRequested
   const stop = () => {
-    void action.run(async () => {
-      onJob(await cancelJob(job.id))
-    }, cancelError)
+    void action.send((listener) => stopJob(job.id, listener), {
+      went: (seen) => seen.cancelRequested || isTerminal(seen.state),
+      done: (answer) => {
+        if (answer !== null) onJob(answer)
+      },
+      describe: cancelError,
+    })
   }
   const waiting = job.state === 'queued' && progress.stage === null
   const picking = isSongKind(job.kind) && job.approvedAt === null
@@ -135,6 +142,7 @@ export function Designing({
         {left.slow && !stopping ? <p className="m-0 text-muted">{t('job.slowStep')}</p> : null}
       </div>
       <p className="m-0 text-muted">{youCanLeave()}</p>
+      <WriteUnknown write={action}>{stopping ? <></> : null}</WriteUnknown>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <p className="m-0">
         <Button variant="secondary" disabled={action.busy || stopping} onClick={stop}>

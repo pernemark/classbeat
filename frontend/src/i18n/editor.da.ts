@@ -176,6 +176,9 @@ export const editorDa: Catalogue = {
   'editor.prov.missing': 'ikke registreret',
 
   'editor.outcome.failed': 'Ændringen kunne ikke gennemføres. Intet er ændret. Prøv igen om lidt.',
+  'editor.unknown.not': 'Vi fik intet svar. Da vi kiggede lige nu, var din ændring ikke på holdet. Du kan gøre den igen.',
+  'editor.unknown.moved': 'Vi fik intet svar, men holdet er ændret siden. Se efter, om din ændring er med, før du gør den igen.',
+  'editor.unknown.unread': 'Vi fik intet svar, og vi kunne heller ikke kigge, så din ændring kan være gjort. Det, du har skrevet, er her stadig. Tjek din internetforbindelse, og tryk så på {check}.',
   'editor.stale.reloaded': 'Holdet blev ændret et andet sted, for eksempel i en anden fane. Det er indlæst igen.',
   'editor.stale.kept': 'Din seneste ændring blev ikke gennemført. Den passer stadig, så du kan gøre den nu.',
   'editor.stale.moved': 'Din seneste ændring blev ikke gennemført, og den blok, den gjaldt, er ændret. Gør den igen, hvis du stadig vil have den.',
@@ -203,6 +206,7 @@ export const editorDa: Catalogue = {
   'editor.reason.split_out_of_range': 'Blokken er for kort til at blive delt der.',
   'editor.reason.duration_out_of_range': 'Den holdlængde ligger uden for grænserne.',
   'editor.reason.block_too_long': 'En blok kan ikke være så lang.',
+  'editor.reason.block_too_short': 'En blok her er for kort til at give så meget tid.',
   'editor.reason.overlay_too_large': 'Du har nået det højeste antal ændringer, et hold kan gemme. Ryd nogle først.',
   'editor.reason.cut_out_of_range': 'Klippet ligger uden for sangen.',
   'editor.reason.cut_on_inexact_track': 'Den her sang kan ikke klippes et præcist sted.',

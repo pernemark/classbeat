@@ -66,7 +66,7 @@ export function StartRide({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
             onClick={() => {
               edit.correct('length', maxMinutes)
             }}
-            className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-line bg-bg px-3 font-semibold text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="inline-flex min-h-9 cursor-pointer items-center rounded-md border border-line bg-bg px-3 font-semibold text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             {t('start.ride.shorten', { minutes: over })}
           </button>

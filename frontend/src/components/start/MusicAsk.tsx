@@ -4,7 +4,7 @@ import type { WordsEdit } from './useWordsEdit'
 const GENRES = ['house', 'pop', 'rock'] as const
 
 const CHOICE =
-  'inline-flex min-h-9 cursor-pointer items-center rounded-md border border-line bg-bg px-2 text-[0.875rem] sm:px-3 sm:text-[0.9375rem] font-semibold text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+  'inline-flex min-h-9 cursor-pointer items-center rounded-md border border-line bg-bg px-2 text-[0.875rem] sm:px-3 sm:text-[0.9375rem] font-semibold text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 /**
  * "Which music?" (#1662): asked while neither the words nor the attached music name any, never assumed,

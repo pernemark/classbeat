@@ -17,6 +17,7 @@ const SONG = {
   alignment: { offset_ms: 1250, source: 'spotdown' },
   correction: null,
 }
+const quiet = () => undefined
 const ALIGNMENT = { revision_id: 'r1', map_version: 3, crossfade_ms: 9000, songs: [SONG] }
 const STATE = { status: 'playing', track_id: 'x', pieces: [0], progress_ms: 5000, is_playing: true, timestamp: 1_700_000_000_000, device: { name: 'Kitchen', type: 'Speaker' }, round_trip_ms: 80 }
 
@@ -126,18 +127,19 @@ describe('alignment and corrections', () => {
 
   it('a correction is sent with the draft it applies to and nothing else', async () => {
     const api = fakeApi({ [`PUT ${BASE}/corrections/2`]: ALIGNMENT })
-    expect(await setCorrection('c1', 2, 'r1', -500)).toMatchObject({ ok: true })
+    expect(await setCorrection('c1', 2, 'r1', -500, quiet)).toMatchObject({ revisionId: 'r1' })
     expect(api.to('PUT', `${BASE}/corrections/2`)[0]?.body).toEqual({ revision_id: 'r1', offset_ms: -500 })
   })
 
   it('clearing names the draft in the query', async () => {
     const api = fakeApi({ [`DELETE ${BASE}/corrections/2?revision_id=r1`]: ALIGNMENT })
-    expect(await clearCorrection('c1', 2, 'r1')).toMatchObject({ ok: true })
+    expect(await clearCorrection('c1', 2, 'r1', quiet)).toMatchObject({ revisionId: 'r1' })
     expect(api.calls.at(-1)?.path).toBe(`${BASE}/corrections/2?revision_id=r1`)
   })
 
   it('a stale draft is a failure the page can name', async () => {
     fakeApi({ [`PUT ${BASE}/corrections/1`]: reason(409, 'stale_base') })
-    expect(await setCorrection('c1', 1, 'old', 100)).toMatchObject({ ok: false, failure: { reason: 'stale_base' } })
+    const error: unknown = await setCorrection('c1', 1, 'old', 100, quiet).catch((thrown: unknown) => thrown)
+    expect(failureOf(error)).toMatchObject({ reason: 'stale_base', status: 409 })
   })
 })

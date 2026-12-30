@@ -57,6 +57,7 @@ export const previewSv: Catalogue = {
   'preview.err.rate_limited_for': 'Spotify ber dig vänta. Försök igen om {seconds} sekunder.',
   'preview.err.upstream_unavailable': 'Spotify svarar inte just nu. Försök igen om en stund.',
   'preview.err.invalid_response': 'Spotify gav ett svar som inte gick att använda. Försök igen om en stund.',
+  'preview.err.no_answer': 'Vi fick inget svar. Det kan ha fungerat ändå: vad din Spotify-app gör visas här om en stund.',
   'preview.err.network': 'Anslutningen bröts. Kontrollera din internetanslutning och försök igen.',
   'preview.err.unauthorized': 'Du blev utloggad. Logga in igen för att lyssna.',
   'preview.err.no_draft': 'Passet har ingen version med Spotify-låtar att lyssna på. Ladda om sidan.',

@@ -12,6 +12,7 @@ import { editorEn } from './editor.en'
 import { previewEn } from './preview.en'
 import { workspaceEn } from './workspace.en'
 import { shapeEn } from './shape.en'
+import { partEn } from './part.en'
 
 export const en = {
   ...legalEn,
@@ -21,6 +22,7 @@ export const en = {
   ...examplesEn,
   ...workspaceEn,
   ...shapeEn,
+  ...partEn,
   ...editorEn,
   ...previewEn,
   'language.label': 'Language',
@@ -98,7 +100,7 @@ export const en = {
   'auth.backToSignIn': 'Back to sign in',
   'signup.sent': 'If we can use this address, we sent a link. Open it and retype your password to finish. It works for 24 hours.',
 
-  // Request an invite (ADR 0033, PB-8 #986). English only until the translation PR.
+  // Request an invite (ADR 0033, PB-8 #986).
   'inviteRequest.link': 'No invite code? Request an invite',
   'signup.modeFailed': 'We could not check whether you can request an invite.',
   'inviteRequest.title': 'Request an invite',
@@ -172,7 +174,8 @@ export const en = {
 
   // The confirm-it-is-you prompts of the guard.
   'guard.reauthTitle': 'Confirm it is you',
-  'guard.reauthIntro': 'This change needs a recent sign-in. Confirm your identity to continue.',
+  'guard.reauthIntro': 'You asked for this: {action}. It needs a recent sign-in, so confirm that it is you.',
+  'guard.password': 'Current password',
   'guard.code': 'Authenticator or recovery code',
   'guard.confirmPassword': 'Confirm with password',
   'guard.confirmCode': 'Confirm with code',
@@ -180,7 +183,19 @@ export const en = {
   'guard.oidc': 'To confirm with {providers}, sign in there in the last 5 minutes.',
   'guard.oidcPassword': 'To confirm with {providers}, sign in there in the last 5 minutes. Your password always works.',
   'guard.stepUpTitle': 'Enter a two-factor code',
-  'guard.stepUpIntro': 'This change needs a code from your authenticator app or a recovery code.',
+  'guard.stepUpIntro': 'You asked for this: {action}. It needs a code from your authenticator app or a recovery code.',
+  'guard.notDone': 'Not carried out this time, because the page or dialog closed first: {action}.',
+  // What a prompt confirms where the button that asks says too little on its own.
+  'guard.do.email': 'Change your email to {email}',
+  'guard.do.password': 'Save your new password',
+  'guard.do.delete': 'Delete the account {email}',
+  'guard.do.passkeyRename': 'Rename the passkey {name}',
+  'guard.do.passkeyRemove': 'Remove the passkey {name}',
+  'guard.do.newCodes': 'Make new recovery codes',
+  'guard.do.mowlQr': 'Show the code for the MOWL app',
+  'guard.do.spotSwitch': 'Switch to another Spotify account',
+  'guard.do.consentRevoke': 'Revoke the consent for the working playlist',
+  'guard.do.playerDeny': 'Cancel the sign-in to classbeat-player',
 
   // The frame around every page.
   'shell.nav.main': 'Main',
@@ -200,6 +215,7 @@ export const en = {
   'shell.menu.signOut': 'Sign out',
   'shell.skip': 'Skip to content',
   'shell.admin': 'Admin',
+  'shell.otherAccount': 'Another account is now signed in in this browser, so this page shows it. Unsaved changes are gone.',
   'shell.notAdmin': 'Your account is not an admin account.',
   'shell.notFound': 'Page not found',
   'shell.backToStart': 'Back to start',
@@ -226,6 +242,7 @@ export const en = {
   'error.reason.totp_changed': 'Your two-factor setup changed meanwhile. Start again.',
   'error.reason.totp_not_enabled': 'Two-factor authentication is not set up.',
   'error.reason.not_authenticated': 'You are signed out. Sign in and try again.',
+  'error.reason.other_account': 'Another account is now signed in in this browser. Reload this page to go on.',
   'error.reason.no_pending_signup': 'No sign-in is waiting for an address. Start the provider sign-in again.',
   'error.reason.provider_disabled': 'That sign-in method is not available.',
   'error.reason.reauth_use_password': 'Your account has a password, so confirm with your password.',
@@ -334,6 +351,7 @@ export const en = {
   'class.version': 'Version {number}',
   'class.useThisVersion': 'Use this version',
   'class.useVersionAria': 'Use this version {number}',
+  'class.use.unknown': 'We got no answer. The version may have changed anyway, or still can. Press {button} again: it does no harm.',
   'class.view': 'View',
   'class.viewing': 'Viewing',
   'class.viewVersionAria': 'View version {number}',
@@ -486,6 +504,7 @@ export const en = {
   'class.notes.dismissAria': 'Dismiss: {note}',
   'class.notes.dismissFailed': 'The note could not be dismissed. Try again in a moment.',
   'class.notes.showAgainFailed': 'The note could not be shown again. Try again in a moment.',
+  'class.notes.unknown': 'We got no answer, so the note may have changed anyway. Press {button} again: it does no harm.',
   'class.notes.matches': 'Matches your brief',
   'class.notes.worth': 'Worth a look',
   'class.notes.good': 'Good to know',
@@ -572,6 +591,8 @@ export const en = {
   'class.delete.anyway': 'Delete anyway',
   'class.delete.confirm': 'Yes, delete',
   'class.delete.keep': 'Keep it',
+  'class.delete.late': 'We have no answer yet. When we looked, the class was still there, but it can still be deleted. Wait, then press {check}.',
+  'class.delete.lost': 'We got no answer. When we looked just now, the class was still there. You can delete it again.',
   'class.list.delete': 'Delete class {title}',
 
   // Duplicate a class.
@@ -583,6 +604,7 @@ export const en = {
   'class.duplicate.descriptionThis':
     'This version becomes version 1 of a new class, not saved to MOWL, without approved songs or conversation. It counts as one class this month.',
   'class.duplicate.name': 'Name of the copy',
+  'class.duplicate.ended': 'An earlier try did make a copy after all. This time nothing was copied.',
   'class.duplicate.sending': 'Duplicating…',
 
   // Words the class-page helpers return (lib/profile.ts, lib/classCards.ts, api/classHistory.ts, api/classDuplicate.ts; ML5e).
@@ -1014,6 +1036,7 @@ export const en = {
   'start.handoff.refused': 'classbeat could not start this design. Nothing was charged and your request is kept.',
   'start.handoff.failed': 'Your request could not be read.',
   'start.handoff.error': 'The design could not be started.',
+  'start.handoff.unanswered': 'We got no answer, so we cannot tell whether the design has started. Press {button}: if it has, it shows here, and nothing starts twice.',
   'start.handoff.tryAgain': 'Try again with the same request',
   'start.handoff.changeRequest': 'Change my request',
   'interp.title': 'How we read your request',
@@ -1049,6 +1072,24 @@ export const en = {
   'plan.questions': 'Before we design',
   'plan.side': 'Summary and actions',
   'plan.decides': 'Decided by classbeat',
+  'place.slider': '{title}: place in the ride',
+  'place.rehearsing': 'Rehearsing the class',
+  'place.of': '{time} of {total}',
+  'place.turns': 'turns a minute',
+  'place.turnsFixed': '{value} turns a minute',
+  'place.turnsSaid': '{low} to {high} turns a minute',
+  'place.onBeat': 'On the beat',
+  'place.incline': 'treadmill',
+  'place.left': 'left of this',
+  'place.leftSaid': '{time} left of this interval',
+  'place.zone': 'Zone {zone}',
+  'place.song': 'Song: {title} by {artist}',
+  'place.bpm': '{bpm} BPM',
+  'place.rehearse': 'Rehearse',
+  'place.pause': 'Pause',
+  'place.beat': 'Hear the beat',
+  'place.beatStop': 'Stop the beat',
+  'place.beatRefused': 'Sound is blocked',
   'ride.guess': 'Part lengths are a first guess',
   'ride.minute': '{minute}′',
   'ride.part': '{n} · {title}',
@@ -1069,6 +1110,7 @@ export const en = {
   'steer.failed': 'Could not be made',
   'steer.oneAtATime': 'One change can wait at a time. Add the next one when this one has started.',
   'interp.confirm.rereadFailed': 'The reading could not be updated. Your earlier reading is kept, so you can try again or design it as it is.',
+  'interp.confirm.unanswered': 'We got no answer. Your answers are kept here, but we may be reading them already. Press {button} again: the same answers are read only once.',
   'interp.confirm.error.full': 'This class has reached its limit of requests, so the reading cannot be updated.',
   'interp.confirm.error.answer': 'The answers could not be used. Check them and try again.',
   'interp.line': '{what}: {value}',
@@ -1410,7 +1452,9 @@ export const en = {
   'common.didNotWork': 'That did not work. Try again.',
   'songs.uncertain.mayStillRunning':
     'We may still be writing to Spotify, so this cannot be decided yet. Wait a few minutes.',
-  'songs.uncertain.alreadySettled': 'That was already settled. Reload the page.',
+  'songs.uncertain.alreadySettled': 'That was already settled.',
+  'songs.uncertain.notSettled': 'That did not count, and this is not settled yet. Wait a little, then press Check again.',
+  'songs.uncertain.notRead': 'That did not count, and we could not look whether this is settled by now. Press Check again.',
   'songs.uncertain.waiting':
     'We may still be sending this to Spotify, so Check again and Do it anyway wait a few minutes.',
   'songs.uncertain.confirm': 'Confirm',
@@ -1521,7 +1565,7 @@ export const en = {
   'songs.ended.startNew': 'Start new class',
   'songs.ended.backToClass': 'Back to class',
   'songs.approval.privacy': 'Public so MOWL finds it; anyone with the link can open it.',
-  'songs.approval.stopped': 'The songs were stopped, but we could not read the class. Press Ask for changes again.',
+  'songs.approval.stopped': 'The songs were stopped, but the new search did not start. Press Ask for changes again.',
   'songs.approval.cannotChange': 'These songs can no longer be changed, so nothing was started. Pick songs again.',
   'songs.approval.loading': 'Loading the songs',
   'songs.approval.loadFailedTitle': 'The songs could not be loaded',
@@ -1923,6 +1967,20 @@ export const en = {
   'unknown.write.lost': 'We got no answer. When we looked just now, the change had not gone through. You can try again: doing it twice does no harm.',
   'unknown.write.unread': 'We got no answer, and we could not look either, so we cannot tell whether the change went through. Check your internet connection, then press {check}.',
   'unknown.write.went': 'It went through after all.',
+  'unknown.start': 'We got no answer. It may have started anyway. Press {button} again: if it did, we show you that one, and nothing starts twice.',
+  'unknown.start.other': 'An earlier try did start after all, with what you had chosen then.',
+  'unknown.start.finished': 'An earlier try did start after all, and it finished. This time nothing was started.',
+  'unknown.start.stopped': 'An earlier try did start after all, but it stopped. This time nothing was started.',
+  'unknown.start.more': 'To start a new one, press {button}.',
+  'unknown.start.newPick': 'We got no answer. These songs may already be stopped, and the new search may have started. Press {button} again: if it did, we show you that one, and nothing starts twice.',
+  'unknown.start.outputs': 'We got no answer. What you chose may already be on its way. Press {button} again: if it is, we show you where, and nothing is made twice.',
+  'unknown.start.check': 'We got no answer. The check may have started anyway. Press {button} once more: if it did, you get the result of that one.',
+  'unknown.look': 'See what happened',
+  'unknown.decision.late': 'We have no answer yet. When we looked just now, nothing had changed here, but it still can. Wait a little, then press {check}.',
+  'unknown.decision.lost': 'We got no answer. When we looked just now, nothing had changed here. You can press the button again.',
+  'unknown.decision.unread': 'We got no answer, and we could not look either, so we cannot tell what happened. Check your internet connection, then press {check}.',
+  'unknown.approve.late': 'We have no answer yet. When we looked just now, the songs were not approved, but they still can be. Wait a little, then press {check}.',
+  'unknown.approve.lost': 'We got no answer. When we looked just now, the songs were not approved. You can press {button} again: that does not approve them twice.',
   'unknown.passkey.lost': 'We got no answer, and the new passkey is not in your list. Your device may have saved it anyway: delete it there, then add a passkey again.',
   'unknown.passkey.found': 'We got no answer, but there is a new passkey in your list now: {name}. If that is not the one you just made, add yours again.',
   'unknown.connect.lost': 'We got no answer. When we looked just now, the new {service} connection had not been saved. You can type your password and try again.',
@@ -2204,7 +2262,7 @@ export const en = {
   'reset.passkeys': 'Passkeys',
   'reset.passkeysHint': 'These can also sign in. Remove any you do not recognise.',
   'reset.removePasskey': 'Remove {name}',
-  'guard.confirmPasskey': 'Use your passkey',
+  'guard.confirmPasskey': '{action} with your passkey',
   'error.reason.passkey_busy': 'Passkey sign-in is busy. Use your password or a provider, or try the passkey again in a few minutes.',
   'error.reason.passkey_failed': 'That passkey could not be checked. Try again.',
   'error.reason.passkey_unknown': 'That passkey is not registered here any more. Sign in another way.',
@@ -2289,6 +2347,7 @@ export const en = {
     'What we saved in Swedebeat (a playlist or a mix) cannot be deleted from here. It stays in Swedebeat.',
   'player.remove.run': 'Removing it from the player…',
   'player.remove.uncertain': 'We could not tell if the player removed it. Check your account page.',
+  'player.remove.unread': 'This class was on the player too. We got no answer about that, so check on the player that it is gone.',
   'player.reason.not_connected': 'classbeat-player is not connected. Connect it on your account page first.',
   'player.reason.unresolved_write': 'An earlier send to the player is still undecided. Decide it first.',
   'player.reason.no_songs': 'This class has music but no song list the player can play. Pick songs for it first.',

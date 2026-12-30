@@ -1,5 +1,5 @@
-import { get, listening, postGivingUp, request } from './client'
-import { ANSWER_TIMEOUT_MS, PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
+import { ApiError, get, listening, postGivingUp, request } from './client'
+import { ANSWER_TIMEOUT_MS, PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener, type Still } from './deadline'
 import { DecodeError, flag, list, object, optionalText, text } from './decode'
 
 // Provider connections (ADR 0004, backend/src/classbeat/connections/routes.py). Statuses and
@@ -51,6 +51,13 @@ export async function getConnections(): Promise<Connection[]> {
 /** What a connect answers with a 5xx when the sign-in was not stored (`failure_response`, connections/routes.py). */
 const NOT_STORED = ['upstream_unavailable', 'key_unavailable', 'unknown'] as const
 
+/** The connection a job is started with, or the server's own refusal when there is none that works. */
+export async function connectedId(provider: string): Promise<string> {
+  const connection = (await getConnections()).find((c) => c.provider === provider)
+  if (connection === undefined || connection.status !== 'connected') throw new ApiError(409, 'not_connected', null, undefined)
+  return connection.id
+}
+
 /** Sends the MOWL email and password once, in the JSON body (never the URL). */
 export async function connectMowl(email: string, password: string, listener: Listener): Promise<Connection> {
   const body = { email, password }
@@ -89,8 +96,8 @@ const QR_STATES: readonly MowlQrState[] = ['waiting', 'connected', 'expired', 'f
  * A new code. Its image must be our own QR route for that ticket: nothing else is ever shown. The server
  * asks MOWL for it. One that never arrives is no use to anybody, and ends by itself (`mowl_qr.py`).
  */
-export async function startMowlQr(): Promise<MowlQrTicket> {
-  const body = object(await postGivingUp(QR, {}, undefined, PROVIDER_READ_TIMEOUT_MS), 'qr ticket')
+export async function startMowlQr(still?: Still): Promise<MowlQrTicket> {
+  const body = object(await postGivingUp(QR, {}, undefined, PROVIDER_READ_TIMEOUT_MS, still), 'qr ticket')
   const ticketId = text(body, 'ticket_id')
   const image = text(body, 'image')
   if (!/^[A-Za-z0-9_-]+$/.test(ticketId) || image !== `${QR}/${ticketId}/image`) {

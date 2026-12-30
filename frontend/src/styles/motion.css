@@ -88,15 +88,7 @@
     }
   }
 
-  /* The profile plays: all the time on the Landing, under the pointer on a card or a row. */
-  .mini-profile--play .mini-veil {
-    display: block;
-    animation: mini-veil 14s linear infinite;
-  }
-  .mini-profile--play .mini-playhead {
-    display: block;
-    animation: mini-head 14s linear infinite;
-  }
+  /* The profile plays under the pointer on a card or a row. */
   @media (hover: hover) {
     :is(.glow-card, .class-row):hover .mini-profile--hover .mini-veil {
       display: block;
@@ -125,7 +117,6 @@
        the plot is fully on screen, so a chart at rest in view is never clipped. Only the picture
        is clipped, never a caption, and only the plot itself (ProfileChart's `profile-plot`), not
        an icon inside it. */
-    svg.draw-in,
     .draw-in-plot .profile-plot {
       animation: draw-in linear both;
       animation-timeline: view();
