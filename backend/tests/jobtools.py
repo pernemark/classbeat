@@ -74,7 +74,7 @@ def new_job(
         "credit_state": "reserved",
         **columns,
     }
-    if values["kind"] in NEEDS_MOWL:  # the check ``jobs_mowl_connection`` (migration 0086)
+    if values["kind"] in NEEDS_MOWL:  # the check ``jobs_mowl_connection`` (migration 0087)
         values["input"] = json.dumps({**json.loads(NAMED), **json.loads(values["input"])})
     names = ", ".join(values)
     params = ", ".join(f"CAST(:{k} AS jsonb)" if k == "input" else f":{k}" for k in values)

@@ -28,6 +28,9 @@ export const ADMIN_TEXTS = {
   'unknown.admin.declined.late': 'We have no answer yet. When we looked just now, at least one of the chosen requests was still waiting, but it can still be declined. Wait a little, then press {check}.',
   'unknown.admin.testMail.late': 'We have no answer yet. The test mail may already be on its way to you: look in your inbox.',
   'unknown.admin.testMail.lost': 'We got no answer, so we cannot tell whether the test mail was sent. Look in your inbox first. If none comes, you can send it again.',
+  'unknown.admin.check.late': 'We have no answer to that code yet. This page goes on by itself if it comes. Or check whether it went through.',
+  'unknown.admin.check.lost': 'We got no answer to that code. We are looking whether it went through.',
+  'unknown.admin.check.not': 'We got no answer to your last code. When we looked just now, the check was still open. Enter the code that your app shows now.',
 } as const
 
 export type AdminTextKey = keyof typeof ADMIN_TEXTS

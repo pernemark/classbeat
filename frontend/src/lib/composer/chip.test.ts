@@ -28,7 +28,7 @@ function input(over: Omit<Partial<ChipInput>, 'composer'> & { composer?: Partial
   }
 }
 
-const FILL = { sketchRevisionId: SKETCH_ID, attempt: 1, failure: null }
+const FILL = { sketchRevisionId: SKETCH_ID, attempt: 1, failure: null, ended: null }
 const running = (kind: string) => ({ id: 'j', kind, state: 'running' })
 
 describe('the workspace state chip', () => {
@@ -46,8 +46,12 @@ describe('the workspace state chip', () => {
     ['an expired list of an older sketch', input({ songs: { ...NO_SONGS, state: 'expired' }, composer: { fill: { ...FILL, sketchRevisionId: 'r-old' } } }), 'rough', false, false],
     ['phase 2 failed after the approval', input({ songs: { ...NO_SONGS, state: 'approved' }, composer: { fill: FILL, phase2: 'failed' } }), 'playlistNotCreated', false, true],
     ['phase 2 failed, then the sketch was revised', input({ songs: { ...NO_SONGS, state: 'approved' }, composer: { fill: { ...FILL, sketchRevisionId: 'r-old' }, phase2: 'failed' } }), 'rough', false, false],
-    ['phase 2 runs after the approval', input({ songs: { ...NO_SONGS, state: 'approved' }, openJob: running('design_with_songs'), composer: { fill: FILL } }), 'creating', false, false],
+    ['phase 2 runs after the approval', input({ songs: { ...NO_SONGS, state: 'approved', jobId: 'j' }, openJob: running('design_with_songs'), composer: { fill: FILL } }), 'creating', false, false],
+    ['the playlist is created again by another job', input({ songs: { ...NO_SONGS, state: 'approved', jobId: 'old' }, openJob: running('design_with_songs'), composer: { fill: { ...FILL, failure: 'spotify_unavailable' } } }), 'creating', false, false],
     ['phase 2 runs for an approved list of an older sketch', input({ songs: { ...NO_SONGS, state: 'approved' }, openJob: running('design_with_songs'), composer: { fill: { ...FILL, sketchRevisionId: 'r-old' } } }), 'rough', false, false],
+    ['songs are found for a new sketch, the approved list is of an older one', input({ songs: { ...NO_SONGS, state: 'approved', jobId: 'old' }, openJob: running('design_with_songs'), composer: { fill: FILL } }), 'rough', false, false],
+    ['that search was stopped: find songs again', input({ songs: { ...NO_SONGS, state: 'approved', jobId: 'old' }, composer: { fill: { ...FILL, failure: 'cancelled', ended: { work: 'fill', how: 'stopped' } } } }), 'rough', true, false],
+    ['an approved list of this sketch whose receipt is gone offers no new search', input({ songs: { ...NO_SONGS, state: 'approved', jobId: 'j' }, composer: { fill: { ...FILL, failure: 'cancelled' } } }), 'rough', false, false],
     ['save_pending is set', input({ currentOrigin: 'design_with_songs', composer: { savePending: { revisionId: 'd', contentHash: 'h', jobId: 'p' } } }), 'saving', false, false],
     ['the save runs', input({ currentOrigin: 'design_with_songs', openJob: running('save_workout') }), 'saving', false, false],
     ['a draft saved and up to date', input({ currentOrigin: 'design_with_songs', saved: { ...SAVED_NONE, count: 1, latestUpToDate: true } }), 'saved', false, false],

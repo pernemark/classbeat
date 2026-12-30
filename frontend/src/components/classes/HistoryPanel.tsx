@@ -202,7 +202,7 @@ export function HistoryPanel({
                 </>
               }
               action={
-                <span className="flex flex-wrap gap-2">
+                <span data-screen-only="" className="flex flex-wrap gap-2">
                   <ChipButton
                     pressed={chosen.includes(r.id)}
                     aria-label={t('class.history.compareAria', { number: r.number })}
@@ -242,7 +242,7 @@ export function HistoryPanel({
         })}
       </ol>
       {older !== null && newer !== null ? (
-        <p className="m-0">
+        <p data-screen-only="" className="m-0">
           <Button variant="secondary" onClick={compare}>
             {t('class.history.compareButton', { older: older.number, newer: newer.number })}
           </Button>

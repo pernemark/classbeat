@@ -3,7 +3,8 @@
 ``clip`` runs in one user transaction, every statement filtered on ``owner_id`` as well as through
 row security:
 
-1. the audition on (``feature_off``); the user's **own session of this class**, locked
+1. the audition on (``feature_off``); the owner's advisory lock, before any row lock (ADR 0005
+   section 2, #1687); the user's **own session of this class**, locked
    (``preview_sessions.locked``: another user's, another class's or an unknown session is
    ``not_found``); past its ``expires_at`` it is ``ended``;
 2. the class's current studio draft as its reference-keyed plan (``plan_source.load``: its
@@ -15,11 +16,11 @@ row security:
    and ``last_used_at`` updated, and the file served (``Served``). A row whose file is gone is
    deleted and the clip is rendered again;
 4. **no clip**: a new clip the session could not count is ``ended`` before anything is rendered;
-   then, under the owner's advisory lock, an open ``preview_render`` job of the same key is
-   reused, a job of the key that failed in the last two minutes is ``render_failed`` with its
-   category, and a new job beyond ``OPEN_RENDERS`` open or ``RENDERS_PER_HOUR`` an hour is
-   ``rate_limited``. Else the job is inserted with ``class_id`` NULL and ``preview_class_id`` set
-   (migration 0072: outside the class's job slot) with its ``queued`` event (``Rendering``).
+   then an open ``preview_render`` job of the same key is reused, a job of the key that failed in
+   the last two minutes is ``render_failed`` with its category, and a new job beyond
+   ``OPEN_RENDERS`` open or ``RENDERS_PER_HOUR`` an hour is ``rate_limited``. Else the job is
+   inserted with ``class_id`` NULL and ``preview_class_id`` set (migration 0072: outside the
+   class's job slot) with its ``queued`` event (``Rendering``).
 
 The job is never offered to the jobs API (its input is no ``JobInput``). Nothing of the rows is
 logged.
@@ -135,7 +136,6 @@ async def _enqueue(
 async def _render(
     db: AsyncSession, ctx: UserContext, class_id: UUID, window: ClipWindow, key: str
 ) -> Rendering | Refused:
-    await lock_owner(db, ctx)
     params = {"owner_id": ctx.user_id, "kind": KIND, "key": key}
     open_job = (await db.execute(_OPEN_FOR_KEY, params)).scalar_one_or_none()
     if open_job is not None:
@@ -164,6 +164,7 @@ async def clip(
         root = storage.current()
         if root is None or not await preview_sessions.available(db):
             return Refused("feature_off")
+        await lock_owner(db, ctx)
         session = await preview_sessions.locked(db, ctx.user_id, class_id, session_id)
         if session is None:
             return Refused("not_found")

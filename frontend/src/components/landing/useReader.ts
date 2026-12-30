@@ -6,7 +6,7 @@ import { loadReader } from './loadReader'
  * The reader for the front page (#1663): loaded right after the first paint, or at the first focus or key when
  * that comes first. Null until then: the box works, and the example ride stands. A load that failed is tried
  * once more at the next key, and nothing is said of it: the words are kept for the start page all the same
- * (`lib/chunkReload` leaves a page with this box alone, since a reload would lose what is being written).
+ * (`loadReader`: the page is not reloaded for it).
  */
 export function useReader() {
   const [reader, setReader] = useState<RideReader | null>(null)

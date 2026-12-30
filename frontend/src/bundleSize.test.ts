@@ -76,7 +76,7 @@ describe('the budget', () => {
 describe('the reader of the words (#1663)', () => {
   const base = { 'theme-init.js': 1, 'assets/index-abc.js': 1000, 'assets/vendor-def.js': 1000 }
   const put = (dir: string, name: string) => {
-    writeFileSync(join(dir, 'assets', name), 'const r=new Set(["löpband"])')
+    writeFileSync(join(dir, 'assets', name), 'const r=new Set(["intervallöpning"])')
   }
 
   it('may be one chunk that is loaded later', () => {

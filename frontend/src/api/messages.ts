@@ -22,6 +22,7 @@ const REASON_CODES = [
   'totp_changed',
   'totp_not_enabled',
   'not_authenticated',
+  'other_account', // our own (`pageOwner.ts`)
   'no_pending_signup',
   'provider_disabled',
   'reauth_use_password',

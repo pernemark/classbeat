@@ -41,7 +41,6 @@ const LIMITS: readonly [CatalogueKey, number][] = [
   ['swnext.design', 3],
   ['swnext.made', 3],
   ['swnext.right', 3],
-  ['guard.confirmPasskey', 3],
   ['passkey.add', 3],
   ['passkey.rename', 3],
   ['passkey.signIn', 3],
@@ -176,6 +175,28 @@ describe('account, security and connection copy', () => {
     for (const [lang, catalogue] of catalogues()) {
       for (const [key, limit] of LIMITS) {
         expect(longest(catalogue, key), `${lang} ${key}`).toBeLessThanOrEqual(limit)
+      }
+    }
+  })
+
+  // The button of a confirmation says the whole action (#1696), so it may be longer than another button.
+  it('keeps what a confirmation is for at 7 words or fewer in every language', () => {
+    const actions = SCOPE_KEYS.filter((key) => key.startsWith('guard.do.'))
+    expect(actions.length).toBeGreaterThan(5)
+    for (const [lang, catalogue] of catalogues()) {
+      for (const key of actions) expect(longest(catalogue, key), `${lang} ${key}`).toBeLessThanOrEqual(7)
+    }
+  })
+
+  it('says what is confirmed in every language', () => {
+    const frames = ['guard.reauthIntro', 'guard.stepUpIntro', 'guard.confirmPasskey', 'guard.notDone'] as const
+    const actions = SCOPE_KEYS.filter((key) => key.startsWith('guard.do.'))
+    for (const [lang, catalogue] of catalogues()) {
+      for (const key of frames) expect(catalogue[key], `${lang} ${key}`).toContain('{action}')
+      if (catalogue === en) continue
+      for (const key of [...frames, ...actions]) {
+        expect(catalogue[key], `${lang} ${key}`).toBeDefined()
+        expect(catalogue[key], `${lang} ${key}`).not.toBe(en[key])
       }
     }
   })

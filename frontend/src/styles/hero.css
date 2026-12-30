@@ -19,8 +19,8 @@
 
 /*
  * As tall as the screen under the header (`svh`: the browser toolbar counts; `100vh` where it is
- * unknown), so that the ride ends where the screen does. The header is one row (61 px); on a narrow
- * phone two (issue 1272, at most 113 px). A first-visit cookie notice on a phone takes its height
+ * unknown), so that the ride ends where the screen does. The header is one row (61 px),
+ * on a phone too (ADR 0043, the sweep). A first-visit cookie notice on a phone takes its height
  * (`--cb-notice-h`, 0 without it) off. The words never shrink, and the ride keeps its least
  * height (`StartRide`): what is read under the box takes from the ride, not from the button's place.
  */
@@ -46,7 +46,6 @@
 
 @media (max-width: 40rem) {
   .hero {
-    --hero-chrome: 9rem;
     gap: var(--cb-space-4);
     padding-top: var(--cb-space-4);
   }

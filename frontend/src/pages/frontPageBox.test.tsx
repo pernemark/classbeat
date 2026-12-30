@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { CARRY_MS, keepWords, recallWords } from '../lib/waitingWords'
 import { setDocumentLoader } from '../router/Router'
-import { fakeApi } from '../test/fakeApi'
+import { SIGNED_IN, fakeApi } from '../test/fakeApi'
 import { renderAt } from '../test/render'
 
 // #1663, ADR 0043 section 6: the start page's box on the front page, before there is an account. The layout,
@@ -314,6 +314,24 @@ describe('the front page', () => {
     document.body.innerHTML = '<div id="early"><textarea data-front-box=""></textarea></div>'
     renderAt('/')
     expect(document.body).toHaveFocus()
+  })
+})
+
+describe('a visitor who turns out to be signed in', () => {
+  it('has the words written meanwhile waiting for the start page', async () => {
+    let answer: (session: unknown) => void = () => undefined
+    fakeApi({
+      'GET /api/auth/session': () => new Promise((resolve) => { answer = resolve }),
+      'GET /api/classes': { classes: [] },
+    })
+    renderAt('/')
+    write(WORDS)
+    await act(async () => {
+      answer(SIGNED_IN)
+      await Promise.resolve()
+    })
+    expect(await screen.findByRole('button', { name: 'ann@example.test' })).toBeInTheDocument()
+    expect(recallWords()).toBe(WORDS)
   })
 })
 

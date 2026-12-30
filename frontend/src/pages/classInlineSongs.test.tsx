@@ -352,3 +352,30 @@ describe('Change music', () => {
     expect(screen.queryByTestId('change-music')).toBeNull()
   })
 })
+
+describe('a song search on a class that has a version', () => {
+  const RUNNING = { id: JOB_ID, kind: 'design_with_songs', state: 'running' }
+  const routes = (cls: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    ...SESSION_ROUTES,
+    ...classRoutes({ cls: { open_job: RUNNING, brief: BRIEF, ...cls }, ...extra }),
+    [`GET ${JOB}`]: jobBody('running', { kind: 'design_with_songs' }),
+    [`GET ${JOB}/events`]: openStream,
+  })
+
+  it('draws one ride: the class\u2019s own, and no placeholder in the job\u2019s card (#1665)', async () => {
+    fakeApi(routes({}))
+    renderAt(PAGE)
+    expect(await screen.findByTestId('profile')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Stop finding songs' })).toBeInTheDocument()
+    expect(document.querySelectorAll('.ghost-bars')).toHaveLength(0)
+    expect(screen.getAllByTestId('profile')).toHaveLength(1)
+  })
+
+  it('draws the placeholder while there is no ride of its own', async () => {
+    fakeApi(routes(NO_VERSION, { revisions: [] }))
+    renderAt(PAGE)
+    expect(await screen.findByRole('button', { name: 'Stop finding songs' })).toBeInTheDocument()
+    expect(document.querySelectorAll('.ghost-bars')).toHaveLength(1)
+    expect(screen.queryByTestId('profile')).toBeNull()
+  })
+})

@@ -1,6 +1,9 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get, listening, postGivingUp, postListening } from './client'
+import { NoAnswerError, OutcomeUnknownError, readAnswer, type Listener } from './deadline'
 import { count, flag, list, object, optionalCount, optionalText, strings, text } from './decode'
-import { decodeJob, type Job } from './jobs'
+import { getJob, notEnded, startJob, type Job } from './jobs'
+import { keyedStart } from './keyedStart'
+import { errorMessage } from './messages'
 import type { CatalogueKey } from '../i18n/en'
 import { t } from '../i18n/t'
 
@@ -80,21 +83,21 @@ export async function getSwedebeatMatch(
 }
 
 /** Records the selection the mix is built from. Nothing is written to Swedebeat. */
-export async function approveSwedebeatMatch(classId: string, revisionId: string): Promise<void> {
-  await post(`${base(classId)}/swedebeat-match`, { revision_id: revisionId })
+export async function approveSwedebeatMatch(classId: string, revisionId: string, listener: Listener): Promise<void> {
+  await postListening(`${base(classId)}/swedebeat-match`, { revision_id: revisionId }, listener)
 }
 
 /** `swedebeat_match`: match an approved song list against the catalogue (no model, no credit). */
-export async function createMatchJob(
+export function createMatchJob(
   input: { class_id: string; song_list_revision_id: string; swedebeat_connection_id: string },
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Job> {
-  const body = { kind: 'swedebeat_match', input }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+  return startJob('swedebeat_match', input, idempotencyKey, listener)
 }
 
 /** `revise_songs` that names a match: the server picks the missing and unsure slots itself. */
-export async function createCatalogueReplaceJob(
+export function createCatalogueReplaceJob(
   input: {
     class_id: string
     base_revision_id: string
@@ -103,9 +106,9 @@ export async function createCatalogueReplaceJob(
     spotify_connection_id: string
   },
   idempotencyKey: string,
+  listener: Listener,
 ): Promise<Job> {
-  const body = { kind: 'revise_songs', input: { ...input, mode: 'pick' } }
-  return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+  return startJob('revise_songs', { ...input, mode: 'pick' }, idempotencyKey, listener)
 }
 
 // The hand-off (ADR 0016 section 7).
@@ -158,9 +161,12 @@ export async function getHandoff(classId: string, signal?: AbortSignal): Promise
   }
 }
 
+/** The user's mixes are listed, and MOWL asked, before anything is stored (`classes/handoff.py`). */
+const NOT_LISTED = ['upstream_unavailable', 'key_unavailable', 'outbound_blocked'] as const
+
 /** Starts the step: the server snapshots the user's mixes. The same live row again is a no-op. */
-export async function startHandoff(classId: string): Promise<Handoff> {
-  return decodeHandoff(await post(`${base(classId)}/swedebeat-handoff`))
+export async function startHandoff(classId: string, listener: Listener): Promise<Handoff> {
+  return readAnswer(await listening('POST', `${base(classId)}/swedebeat-handoff`, listener, { body: {}, refusals: NOT_LISTED }), decodeHandoff)
 }
 
 export interface Check {
@@ -168,19 +174,32 @@ export interface Check {
   handoff: Handoff | null
 }
 
+/** These two routes name the job and not how it stands, so an earlier one is asked about (`keyedStart`). */
+async function stillOpen({ jobId }: { jobId: string | null }, repeated: boolean): Promise<void> {
+  if (!repeated || jobId === null) return
+  const job = await getJob(jobId).catch(() => {
+    throw new OutcomeUnknownError() // it did start: whether it runs is not known, so the key is kept
+  })
+  notEnded(job)
+}
+
 /** "I made the mix" / "Check again". Verified already: no job. A mix id only from the picker. */
-export async function checkHandoff(classId: string, mixId: string | null, key: string): Promise<Check> {
+export async function checkHandoff(classId: string, mixId: string | null, key: string, listener: Listener): Promise<Check> {
   const body = mixId === null ? {} : { mix_id: mixId }
-  const answer = object(await post(`${base(classId)}/swedebeat-handoff/check`, body, { 'Idempotency-Key': key }), 'check')
-  return {
-    jobId: optionalText(answer, 'job_id'),
-    handoff: answer.handoff === null || answer.handoff === undefined ? null : decodeHandoff(answer.handoff),
+  const decode = (value: unknown): Check => {
+    const answer = object(value, 'check')
+    return {
+      jobId: optionalText(answer, 'job_id'),
+      handoff: answer.handoff === null || answer.handoff === undefined ? null : decodeHandoff(answer.handoff),
+    }
   }
+  return keyedStart(`${base(classId)}/swedebeat-handoff/check`, { body, key }, listener, decode, stillOpen)
 }
 
 /** "This is the right mix": the verdict never blocks. */
-export async function overrideHandoff(classId: string, mixId: string): Promise<Handoff> {
-  return decodeHandoff(await post(`${base(classId)}/swedebeat-handoff/override`, { mix_id: mixId }))
+export async function overrideHandoff(classId: string, mixId: string, listener: Listener): Promise<Handoff> {
+  const options = { body: { mix_id: mixId }, refusals: NOT_LISTED }
+  return readAnswer(await listening('POST', `${base(classId)}/swedebeat-handoff/override`, listener, options), decodeHandoff)
 }
 
 export interface Designed {
@@ -190,18 +209,21 @@ export interface Designed {
 }
 
 /** Designs the class on the verified mix. */
-export async function designOnMix(classId: string, key: string): Promise<Designed> {
-  const answer = object(await post(`${base(classId)}/swedebeat-handoff/design`, {}, { 'Idempotency-Key': key }), 'design')
-  return {
-    jobId: optionalText(answer, 'job_id'),
-    revisionId: optionalText(answer, 'revision_id'),
-    designed: flag(answer, 'designed'),
+export async function designOnMix(classId: string, key: string, listener: Listener): Promise<Designed> {
+  const decode = (value: unknown): Designed => {
+    const answer = object(value, 'design')
+    return {
+      jobId: optionalText(answer, 'job_id'),
+      revisionId: optionalText(answer, 'revision_id'),
+      designed: flag(answer, 'designed'),
+    }
   }
+  return keyedStart(`${base(classId)}/swedebeat-handoff/design`, { body: {}, key }, listener, decode, stillOpen)
 }
 
 /** "Not now": writes nothing. */
 export async function notNow(classId: string): Promise<void> {
-  await post(`${base(classId)}/swedebeat-handoff/not-now`)
+  await postGivingUp(`${base(classId)}/swedebeat-handoff/not-now`)
 }
 
 // Plain sentences for the refusals of these routes (catalogue keys swmatch.reason.*, ADR 0028 section 2).
@@ -242,6 +264,7 @@ export function needsReconnect(error: unknown): boolean {
 }
 
 export function swedebeatError(error: unknown): string {
+  if (error instanceof NoAnswerError) return errorMessage(error)
   if (error instanceof ApiError && error.reason !== null && Object.hasOwn(REASONS, error.reason)) {
     return t(REASONS[error.reason]!)
   }

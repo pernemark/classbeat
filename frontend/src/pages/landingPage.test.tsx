@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { EXAMPLE_PROFILE, EXAMPLE_SONGS } from '../components/landing/exampleClass'
+import { EXAMPLE_SONGS } from '../components/landing/exampleClass'
 import { setWidth } from '../test/layout'
 import { fakeApi } from '../test/fakeApi'
 import { renderAt } from '../test/render'
@@ -19,10 +19,10 @@ describe('Landing', () => {
     expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(1)
   })
 
-  it('shows an example class on the stage with its numbered song list', async () => {
+  it('shows an example ride until there are words, and an example class with its numbered song list', async () => {
     fakeApi({})
     renderAt('/')
-    expect(await screen.findByRole('img', { name: /Class profile, 30 min, 20 intervals/ })).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: /^Example class shape: a warm-up/ })).toBeInTheDocument()
     const songs = within(screen.getByRole('list', { name: 'Songs of the example class' })).getAllByRole('listitem')
     expect(songs).toHaveLength(EXAMPLE_SONGS.length)
     expect(songs[0]).toHaveTextContent('Sample Song One')
@@ -55,7 +55,6 @@ describe('Landing', () => {
       expect(song.title).toMatch(/^Sample Song /)
       expect(song.artist).toMatch(/^Example Artist /)
     }
-    expect(EXAMPLE_PROFILE.reduce((sum, [, sec]) => sum + sec, 0)).toBe(1800)
   })
 })
 

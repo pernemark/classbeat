@@ -1,4 +1,4 @@
-"""Migration 0086 (#1664): the check on a filled table, both ways, and what it lets through."""
+"""Migration 0087 (#1664): the check on a filled table, both ways, and what it lets through."""
 
 import uuid
 from pathlib import Path
@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
-BEFORE = "0085_song_timed_event"
+BEFORE = "0086_replaced_tokens"
 NAME = "jobs_mowl_connection"
 ID = '{"mowl_connection_id": "00000000-0000-4000-8000-000000000001"}'
 NULL = '{"mowl_connection_id": null}'
@@ -54,7 +54,7 @@ def _owner(conn: Connection) -> uuid.UUID:
             "INSERT INTO users (id, email, email_normalized, email_verified_at) "
             "VALUES (:o, :e, :e, now())"
         ),
-        {"o": owner, "e": f"m86-{owner.hex}@example.com"},
+        {"o": owner, "e": f"m87-{owner.hex}@example.com"},
     )
     return owner
 
@@ -112,7 +112,7 @@ def ready(owner_database_url: str, database_url: str, monkeypatch: pytest.Monkey
         yield config, admin
     finally:
         with admin.begin() as conn:
-            conn.execute(text("DELETE FROM users WHERE email LIKE 'm86-%'"))
+            conn.execute(text("DELETE FROM users WHERE email LIKE 'm87-%'"))
         admin.dispose()
         command.downgrade(config, "base")
 
@@ -126,7 +126,7 @@ def test_a_filled_table_is_validated_and_the_check_holds_both_ways(ready: Any) -
         for kind in ("interpret_request", "design_draft", "design_with_songs"):
             _discard(conn, _job(conn, owner, kind, ID))  # the old rows with no connection
         rows = conn.execute(text("SELECT count(*) FROM jobs")).scalar_one()
-    command.upgrade(config, "0086_jobs_mowl_connection")
+    command.upgrade(config, "0087_jobs_mowl_connection")
     with admin.begin() as conn:
         assert _state(conn) == [True]
         assert conn.execute(text("SELECT count(*) FROM jobs")).scalar_one() == rows
@@ -153,12 +153,12 @@ def test_an_old_row_that_breaks_the_rule_stops_the_upgrade_and_it_can_be_run_aga
         owner = _owner(conn)
         bad = _job(conn, owner, "save_workout", NULL)
     with pytest.raises(IntegrityError, match=NAME):
-        command.upgrade(config, "0086_jobs_mowl_connection")
+        command.upgrade(config, "0087_jobs_mowl_connection")
     with admin.begin() as conn:
         assert _state(conn) == [False]  # new rows are checked already
         version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         assert version == BEFORE
         conn.execute(text("DELETE FROM jobs WHERE id = :j"), {"j": bad})
-    command.upgrade(config, "0086_jobs_mowl_connection")
+    command.upgrade(config, "0087_jobs_mowl_connection")
     with admin.connect() as conn:
         assert _state(conn) == [True]

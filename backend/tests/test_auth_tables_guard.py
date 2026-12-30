@@ -238,10 +238,11 @@ def test_the_scanned_names_are_exactly_the_auth_tables() -> None:
     passkey tables of ADR 0019) cannot be left out of guard 8."""
     from auth_tables_scan import TABLE_NAMES
     from classbeat.auth.oidc.schema import TABLE_NAMES as OIDC_TABLES
+    from classbeat.auth.replaced_tokens import TABLE_NAMES as REPLACED
     from classbeat.auth.tables import metadata
 
     # ADR 0034 (#1056): the provider's tables have their own metadata (``classbeat.auth.oidc``).
-    assert sorted(TABLE_NAMES) == sorted({*metadata.tables, *OIDC_TABLES})
+    assert sorted(TABLE_NAMES) == sorted({*metadata.tables, *OIDC_TABLES, *REPLACED})
 
 
 @pytest.mark.parametrize("table", ["oidc_requests", "oidc_codes", "oidc_grants"])
@@ -249,6 +250,11 @@ def test_the_oidc_tables_are_guarded(table: str) -> None:
     assert scan_source(f"q = 'DELETE FROM {table} WHERE id = :i'") != []  # noqa: S608 (scanned)
     assert scan_source("from classbeat.auth.oidc.schema import oidc_codes") != []
     assert scan_source("from classbeat.auth import oidc") != []
+
+
+def test_the_replaced_tokens_are_guarded() -> None:
+    assert scan_source("q = 'DELETE FROM replaced_tokens WHERE token_hash = :h'") != []
+    assert scan_source("from classbeat.auth.replaced_tokens import replaced_tokens") != []
 
 
 @pytest.mark.parametrize("table", ["webauthn_credentials", "webauthn_challenges"])

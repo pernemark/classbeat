@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { isReloading } from '../../lib/chunkReload'
+import { FRONT_BOX } from '../../lib/frontBox'
 import { MAX_REQUEST } from '../../lib/startRequest'
 import { carriedWords, carryWords, forgetWords, hasWaitingWords, keepWords, settleCarried, WORDS_KEY } from '../../lib/waitingWords'
 import { splitPath } from '../../router/paths'
 import { LANGUAGE_PICKER } from '../pickerMark'
-
-/** Marks the box, so that the client finds the prerendered one it is about to replace. */
-export const FRONT_BOX = 'data-front-box'
 
 /** The box of the prerendered page, which a visitor may have typed in before the scripts ran. */
 function earlyBox() {
@@ -55,7 +54,7 @@ export function useFrontBox(box: RefObject<HTMLTextAreaElement | null>) {
   }, [early, box])
 
   useEffect(() => {
-    settleCarried()
+    if (!isReloading()) settleCarried() // else the words are on their way to the page after this one
   }, [])
 
   useEffect(() => {

@@ -13,7 +13,7 @@ import { BrandLink } from './BrandLink'
 import { DeletionNotice } from './DeletionNotice'
 import { useBottomTaken } from './bottomBar'
 import { FocusHeader } from './FocusHeader'
-import { SignedOutHeader } from './SignedOutHeader'
+import { FooterLanguage, SignedOutHeader } from './SignedOutHeader'
 import { SignOutNotice } from './SignOutNotice'
 import { TabBar } from './TabBar'
 import { TopBar } from './TopBar'
@@ -24,6 +24,8 @@ interface FrameProps {
   mainClass: string
   alert: ReactNode
   bottom?: ReactNode
+  /** The footer's language choice, signed out only. */
+  language?: ReactNode
   children: ReactNode
 }
 
@@ -32,7 +34,7 @@ interface FrameProps {
  * main keeps its state when the session arrives or the width changes: a mail-link page reads and
  * strips its token once and must not be mounted again.
  */
-function Frame({ top, mainClass, alert, bottom, children }: FrameProps) {
+function Frame({ top, mainClass, alert, bottom, language, children }: FrameProps) {
   const t = useT()
   return (
     <div>
@@ -47,7 +49,7 @@ function Frame({ top, mainClass, alert, bottom, children }: FrameProps) {
         <div className="mx-auto max-w-5xl">
           {alert}
           {children}
-          <LegalFooter />
+          <LegalFooter language={language} />
         </div>
       </main>
       {bottom}
@@ -75,14 +77,14 @@ function Shell({ children }: { children: ReactNode }) {
   const { busy, signOut } = useSignOut()
 
   if (status !== 'ready' || session === null || !session.authenticated) {
+    const ready = status === 'ready' && session !== null
+    const offered = session?.locales ?? []
     return (
       <Frame
         top={
-          <SignedOutHeader
-            ready={status === 'ready' && session !== null}
-            offered={session?.locales ?? []}
-          />
+          <SignedOutHeader ready={ready} offered={offered} />
         }
+        language={<FooterLanguage ready={ready} offered={offered} />}
         mainClass="app-main"
         alert={
           <>
@@ -136,7 +138,7 @@ function Shell({ children }: { children: ReactNode }) {
     return (
       <Frame
         top={
-          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-bg px-4 py-2">
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-[12px] border-b border-line bg-bg px-[min(1rem,16px)] py-2">
             <BrandLink />
             {menu}
           </header>

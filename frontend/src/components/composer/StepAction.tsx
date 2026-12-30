@@ -5,6 +5,7 @@ import { useFocusAnswer } from '../../hooks/composer/useFocusAnswer'
 import type { ClassStep, StepAsk } from '../../lib/composer/classStep_policy'
 import { Link } from '../../router/Router'
 import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { StepWaitNotice, type WaysOn } from './StepWaitNotice'
 
@@ -23,6 +24,20 @@ const ASKS: Record<StepAsk, { said: CatalogueKey; label: CatalogueKey }> = {
 }
 
 /**
+ * Beside an approval, a save or the press that finds songs: the message box holds a wish that was not sent. It comes up where the
+ * instructor's finger may still be, so it is words only: a tap on it does nothing.
+ */
+export function UnsentWish() {
+  const t = useT()
+  return (
+    <p role="alert" data-screen-only="" className="notice notice--flush text-sm" data-kind="warning" data-testid="unsent-wish">
+      <NoticeIcon kind="warning" />
+      {t('part.wish.unsent')}
+    </p>
+  )
+}
+
+/**
  * The class's next step (ADR 0043 section 3): one primary button, in the bottom bar or in the title
  * line. It writes nothing: Approve and save opens the approval sheet, Save and Update open their
  * confirmation. When it cannot be pressed it says why, with the ways on (`StepWaitNotice`).
@@ -33,6 +48,7 @@ export function StepAction({
   onPress,
   ways,
   error,
+  unsent = false,
   buttonRef,
   answer = 0,
 }: {
@@ -43,6 +59,8 @@ export function StepAction({
   ways: WaysOn
   /** An approval that failed after its sheet was closed. */
   error: string | null
+  /** A wish stands in the message box: this step (the search for songs, too) would leave it out. */
+  unsent?: boolean
   buttonRef: Ref<HTMLButtonElement>
   /** How many times MOWL was connected from this button (`useFocusAnswer`). */
   answer?: number
@@ -58,11 +76,12 @@ export function StepAction({
     const spotify = step.ask === 'spotify' || step.ask === 'spotifyForDesign'
     const dialog = step.ask === 'mowl' || step.ask === 'mowlForDesign' || step.ask === 'mowlAgain'
     return (
-      <section ref={section} aria-label={t('cw.step.region')} data-testid="class-step" data-ask={step.ask} className={PLACE}>
+      <section ref={section} aria-label={t('cw.step.region')} data-screen-only="" data-testid="class-step" data-ask={step.ask} className={PLACE}>
         <div className="flex min-w-0 flex-col gap-2" data-testid={spotify ? 'music-connect' : undefined}>
           <p id={why} role="status" className="m-0 text-sm text-muted">
             {t(said)}
           </p>
+          {unsent && step.ask === 'find' ? <UnsentWish /> : null}
           {spotify ? (
             <Button asChild aria-describedby={why}>
               <Link to="/account/spotify">{t(label)}</Link>
@@ -91,6 +110,7 @@ export function StepAction({
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       <StepWaitNotice id={why} step={step} ways={ways} />
+      {unsent && step.wait === null ? <UnsentWish /> : null}
       <Button
         ref={buttonRef}
         disabled={step.wait !== null}

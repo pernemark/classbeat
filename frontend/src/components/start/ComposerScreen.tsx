@@ -1,14 +1,16 @@
 import { ArrowRight, Shuffle } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { ApiError } from '../../api/client'
-import { createInterpretJob } from '../../api/interpret'
+import { startInterpretJob } from '../../api/interpret'
+import { useStart } from '../../hooks/useStart'
 import { useLocale, useT } from '../../i18n/I18n'
 import { AUTO_CYCLING, chooseSport, followText } from '../../lib/sportHint'
-import { newIdempotencyKey } from '../../lib/submittedInput'
 import { MAX_REQUEST, recallRequest, rememberRequest } from '../../lib/startRequest'
 import { Link, useQuery, useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { createError } from '../newclass/createError'
+import { NEW_CLASS } from '../newclass/startJob'
 import { TextArea } from '../newclass/inputs'
 import type { ReadySource } from '../newclass/SourceGate'
 import { usePlanAllowance } from '../newclass/usePlanAllowance'
@@ -53,7 +55,7 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
   const { locale } = useLocale()
   const { navigate } = useRouter()
   const from = useQuery().get('from')
-  const action = useAction()
+  const action = useStart()
   const { allowed, plan, classesLeft, settled } = usePlanAllowance()
   const offered = useMemo<PlaylistTag[]>(
     () => source.playlists.map((p) => ({ id: p.spotifyPlaylistId, name: p.name })),
@@ -83,8 +85,6 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
   const tags = forSport(picked, running)
   const noMusicOffered = !running
   const promptRef = useRef<HTMLTextAreaElement>(null)
-  // One key per distinct request: a repeated click or a retry after a lost answer returns the same job.
-  const attempt = useRef<{ fingerprint: string; key: string } | null>(null)
   const spotify = spotifyConnectionId(source.songs)
   // Songs need Spotify, but the composer asks about the music after the sketch (ADR 0038 amendment of
   // 2026-11-24): a request with the music left open is not blocked, it only says so. Attached playlists still are.
@@ -110,21 +110,20 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
       sportByHand: toggle.manual,
     }
     const input = composerInput(sent)
-    const fingerprint = JSON.stringify(input)
-    if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, key: newIdempotencyKey() }
-    const key = attempt.current.key
-    void action.run(
-      async () => {
-        const job = await createInterpretJob(input, key)
+    void action.start({
+      scope: NEW_CLASS,
+      button: t('composer.start'),
+      task: (key, listener) => startInterpretJob(input, key, listener),
+      done: (job) => {
         rememberRequest(job.classId, keptFromRequest(sent))
         navigate(`/classes/${job.classId}`)
       },
-      (error) => {
+      describe: (error) => {
         if (error instanceof ApiError && error.reason === 'needs_spotify') setRefusedForSpotify('connect')
         if (error instanceof ApiError && error.reason === 'song_picking_unavailable') setRefusedForSpotify('unavailable')
         return createError(t, error)
       },
-    )
+    })
   }
   // "Surprise me" is offered only while the box is empty, so that it never hides or replaces words of the
   // instructor's own (#1662). It starts at once, as if its words had been typed. The button goes away with
@@ -151,7 +150,6 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
   const musicOpen =
     sketch !== null && sketch.music !== 'named' && tags.kind === 'playlists' && attachedPlaylists(tags).length === 0
 
-  const shown = problem ?? (refusedForSpotify !== null ? null : action.error)
   const later = connectLater({
     mowl: source.connection !== null,
     songs: source.songs,
@@ -199,7 +197,7 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
                     const next: Sport = e.target.value === 'running' ? 'running' : 'cycling'
                     setToggle(chooseSport(next))
                   }}
-                  className="min-h-11 cursor-pointer edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="min-h-11 cursor-pointer edge-control rounded-md bg-bg px-4 text-[0.9375rem] text-text focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <option value="cycling">{t('newclass.sport.cycling')}</option>
                   <option value="running">{t('newclass.sport.running')}</option>
@@ -237,9 +235,9 @@ export function ComposerScreen({ source, handed = null }: { source: ComposerSour
               <Notice>{t('composer.spotify.later')}</Notice>
             ) : null}
           </div>
-          {shown ? <Notice kind="error">{shown}</Notice> : null}
+          {problem ? <Notice kind="error">{problem}</Notice> : <StartNotice start={action} error={refusedForSpotify === null ? undefined : null} />}
           {problem === null && action.upgrade ? <UpgradeLink /> : null}
-          <div ref={actions} tabIndex={-1} className="flex flex-wrap items-center gap-3">
+          <div ref={actions} tabIndex={-1} data-screen-only="" className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
               {t('composer.start')}
               <ArrowRight aria-hidden="true" size={16} />

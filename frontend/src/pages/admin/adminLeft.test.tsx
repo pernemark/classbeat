@@ -6,8 +6,11 @@ import {
   codes, detail, invites, mail, queue, request, settings,
 } from '../../test/adminNoAnswerData'
 import { json, reason, type Handler } from '../../test/fakeApi'
-import { later, lost, open, settle } from '../../test/openApp'
+import { firstThen, later, lost, open, pass, settle } from '../../test/openApp'
 import { ADMIN_TEXTS } from './noAnswerTexts'
+
+const reloadPage = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/reloadPage', () => ({ reloadPage }))
 
 // A press has to wait before its request goes out: for a look at an earlier one, for the admin's code, for
 // the session read before every write. A form that was closed, replaced or left meanwhile sends nothing
@@ -198,8 +201,9 @@ describe('a grant that looks for an earlier one first', () => {
   })
 
   it('is not sent once another admin is signed in', async () => {
+    reloadPage.mockClear()
     let who: object = ADMIN
-    const { api, answer, hold, sent } = await lostGrant({
+    const { answer, hold, sent } = await lostGrant({
       'GET /api/auth/session': () => who,
       [`POST ${USER_PATH}/disable`]: lost,
     })
@@ -209,9 +213,8 @@ describe('a grant that looks for an earlier one first', () => {
     who = { ...ADMIN, user: { ...ADMIN.user, id: 'u2', email: 'bo@example.test' } }
     let refused = 0
     answer(() => (refused++ < 2 ? reason(401, 'not_authenticated') : detail()))
-    const asked = api.to('GET', '/api/admin/whoami').length
     await click('Disable account')
-    expect(api.to('GET', '/api/admin/whoami')).toHaveLength(asked + 1)
+    expect(reloadPage).toHaveBeenCalledOnce()
     await look.give(detail())
     expect(sent()).toBe(1)
   })
@@ -289,5 +292,40 @@ describe('a code that looks for an earlier one first', () => {
     await leave()
     await held.give(none)
     expect(api.to('POST', write.slice(5))).toHaveLength(1)
+  })
+})
+
+describe('where the focus goes when the prompt for the code closes', () => {
+  const ask = async (then: Handler | object = {}) => {
+    const write = firstThen(reason(403, 'stepup_required'), then)
+    await open(PAGE, { ...BASE, ...GRANT.routes, 'POST /api/auth/mfa/stepup': { ok: true }, [GRANT.write]: write })
+    const button = named('Grant')
+    button.focus()
+    fireEvent.click(button)
+    button.blur() // a browser takes the focus from a button that is switched off; jsdom does not
+    await settle()
+    expect(screen.getByRole('dialog', { name: 'Enter a two-factor code' })).toBeInTheDocument()
+  }
+
+  it('Cancel: to the button that asked', async () => {
+    await ask()
+    await click('Cancel')
+    expect(named('Grant')).toHaveFocus()
+  })
+
+  it('the code was right, and the write still runs: not to the main region, so that its notice can take it', async () => {
+    const write = later()
+    await ask(write.handler)
+    await enterCode()
+    await pass(1200) // longer than after a cancel
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('main')).not.toHaveFocus()
+    await write.give(reason(409, 'stop'))
+  })
+
+  it('the page was left: to the main region', async () => {
+    await ask()
+    await leave()
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 })

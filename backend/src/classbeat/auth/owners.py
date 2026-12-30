@@ -66,8 +66,10 @@ async def stored_admins(db: AsyncSession, user_ids: Collection[UUID]) -> frozens
 
 async def lock_owner_row(db: AsyncSession, user_id: UUID) -> None:
     """Lock the user's row for the rest of the transaction without changing it, so one owner's
-    billing writes (ADR 0031 section 3) run one after the other. `FOR NO KEY UPDATE` does not
-    block the foreign keys of the owner's other rows. ``db`` is the maint role's session."""
+    billing writes (ADR 0031 section 3) run one after the other, and a class delete does not run
+    beside an account delete (ADR 0005 section 2, #1687). `FOR NO KEY UPDATE` does not block the
+    foreign keys of the owner's other rows. ``db`` is the maint role's session, or the owner's own
+    ``user_session`` (after the owner's advisory lock, before any other row)."""
     await db.execute(
         select(users.c.id).where(users.c.id == user_id).with_for_update(key_share=True)
     )

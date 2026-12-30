@@ -44,6 +44,7 @@ from classbeat.context import UserContext, require_context
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
 from classbeat.egress import OutboundBlocked
+from classbeat.jobs.user import lock_owner
 from classbeat.operations import OPERATION_KINDS, ReconcileInput
 from classbeat.operations.protocol import RESOLVE, operation_of, reconcile, succeeded
 from classbeat.operations.requests import NOT_ACTIONABLE_SQL
@@ -129,6 +130,7 @@ async def view(factory: Factory, ctx: UserContext, class_id: UUID) -> dict[str, 
 async def _row(
     db: AsyncSession, ctx: UserContext, class_id: UUID, revision_id: UUID, output: str
 ) -> OutputRow | str:
+    await lock_owner(db, ctx)  # before the row: its operation may be next (ADR 0005 section 2)
     if not await studio_on(db):
         return "feature_off"
     if not await _class(db, ctx, class_id):
@@ -181,6 +183,7 @@ async def _reconcile_steps(
             patch.setdefault("category", None)
         ids = {"id": found.id, "owner_id": ctx.user_id}
         async with user_session(factory, ctx) as db:
+            await lock_owner(db, ctx)
             moved = await db.execute(
                 RESOLVE,
                 {**ids, "state": outcome.outcome, "external_id": outcome.external_id,
@@ -243,11 +246,8 @@ async def check_again(
         named = [] if listed is None else mowl_match_policy.named(listed, row.detail["name"])
         if len(named) == 1:  # shown for the user's decision, never taken
             hit = named[0]
-            patch["candidate"] = {
-                "name": hit.name,
-                "url": hit.url,
-                "duration_sec": hit.duration_sec,
-            }
+            shown = {"name": hit.name, "url": hit.url, "duration_sec": hit.duration_sec}
+            patch["candidate"] = shown
     return await _store_state(factory, ctx, row, **patch)
 
 

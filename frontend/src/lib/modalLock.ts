@@ -9,6 +9,19 @@
 const SCROLL_LOCK_CLASS = 'overflow-hidden'
 
 let locks = 0
+const waiting = new Set<() => void>()
+
+/** Calls `now` when nothing locks the page, else `later` once the last lock has gone. Returns the way to call it off. */
+export function onPageFree(now: () => void, later: () => void): () => void {
+  if (locks === 0) {
+    now()
+    return () => undefined
+  }
+  waiting.add(later)
+  return () => {
+    waiting.delete(later)
+  }
+}
 
 /** Lock the page for `dialog` (an element inside a body-level portal); returns the undo. */
 export function lockPageBehind(dialog: HTMLElement): () => void {
@@ -24,7 +37,11 @@ export function lockPageBehind(dialog: HTMLElement): () => void {
   return () => {
     for (const child of inerted) child.removeAttribute('inert')
     locks -= 1
-    if (locks === 0) document.documentElement.classList.remove(SCROLL_LOCK_CLASS)
+    if (locks > 0) return
+    document.documentElement.classList.remove(SCROLL_LOCK_CLASS)
+    const calls = [...waiting]
+    waiting.clear()
+    for (const call of calls) call()
   }
 }
 

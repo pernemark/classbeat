@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { OutcomeUnknownError } from '../../api/deadline'
 import { MY_PLAYLISTS_INDEX } from '../../api/readingExtras'
 import { useComposerFlag, type ComposerFlagRead } from '../../hooks/composer/useComposerFlag'
 import type { ReadingQuestion } from '../../api/readingExtras'
@@ -20,6 +21,7 @@ import { optionLabel, questionText } from '../../lib/readingQuestionWords'
 import { rereadErrorText } from '../../lib/rereadError'
 import { Notice } from '../forms'
 import { ReadFailed } from '../ReadFailed'
+import { UnknownNotice } from '../UnknownNotice'
 import { TextInput } from '../newclass/inputs'
 import { Button } from '../ui/button'
 import { ReadingPlaylistPicker } from './ReadingPlaylistPicker'
@@ -128,21 +130,24 @@ export function ReadingQuestions({
   // music question says that an option could not be checked and offers another try.
   const composer = useComposerFlag(true)
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; unknown: boolean } | null>(null)
   const dirty = changed(questions, answers)
   const blocked = incomplete(questions, answers)
   const update = () => {
     setSending(true)
     setError(null)
-    void confirm.onReread(rereadBody(confirm.interpretJobId, questions, answers)).then((refused) => {
+    const say = (refused: unknown) => {
+      setError({ text: rereadErrorText(t, refused), unknown: refused instanceof OutcomeUnknownError })
+    }
+    void confirm.onReread(rereadBody(confirm.interpretJobId, questions, answers), say).then((refused) => {
       setSending(false)
-      if (refused !== null) setError(rereadErrorText(t, refused))
+      if (refused !== null) say(refused)
     })
   }
   const side = actionsTarget !== null
   const actions = (
     <>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
+      {error === null ? null : error.unknown ? <UnknownNotice>{[error.text]}</UnknownNotice> : <Notice kind="error">{error.text}</Notice>}
       <div className={side ? 'flex flex-col gap-2.5' : 'flex flex-wrap gap-2'}>
         <Button className={side ? 'min-h-14 text-[1.0625rem] font-bold' : undefined} disabled={sending || dirty || blocked} onClick={confirm.onDesign}>
           {t('interp.confirm.design')}

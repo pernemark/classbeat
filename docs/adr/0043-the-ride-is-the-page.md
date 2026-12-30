@@ -59,6 +59,8 @@ illustration beside the controls.
   timeline, editor): 3 px covers too much of a low drawing. One rule holds for every line on a part's sides (the chosen part's edge, the ink
   with its casing, the seam between neighbours of one zone): after them at least half of the part's width, and no less than 3 px, shows its
   colour. What does not fit is left out in that order; the cap on the part's top always stays. It is decided for each container width.
+  *2026-12-25 (#1660), an accepted exception:* the 3 px line of the ride's place (§4) may cover a very short part on a 320 px screen while the
+  place is on it, since it marks where the viewer is, moves away, and the light above the ride says the part's colour, zone, name and times.
 - **Type:** Archivo set narrow (`font-stretch` 68 %) at weight 800 for titles and large numbers, Inter for everything else. Both are
   already served by us.
 - **Theme:** a visitor with no stored choice gets the device's theme. A stored choice stays. A light first visit is
@@ -137,6 +139,16 @@ and that is the longest wait. So a mark lands when a chosen song has been **time
   an older page ignores it.
 - The page shows a mark on the ride and "5 of 11". Titles appear with the stored list. With no such event the page behaves as today.
 
+**Note, 2026-12-25 (the page, #1665): slots under the ride, not marks on it.** A mark on the ride's outline says that a song plays at that
+minute, which the page does not know: an event carries only the song's number in the list. The page shows a row of `of` equal slots under
+the ride and as wide as it; a song that is ready fills its slot. When the stage ends the empty slots fade away, so none looks failed.
+Motion (ADR 0013's amendments hold): a note falls a short way from the ride into its slot, at most 300 ms, one at a time when several
+arrive together; a kept song is full from the start; under `prefers-reduced-motion` nothing moves. A page never shows two rides: where the
+class's ride is already drawn, the job's card adds only the slots. On the composer's page a search is drawn at the class's own ride: its place,
+light, Rehearse and the controls of its parts go on, and the place stays when the list arrives. The light keeps the line of the song free
+meanwhile, so that the ride does not move. On a short phone (320 x 568 to 375 x 667) the slots and
+the status can be below the first screen, so the count is seen in that line of the light instead of in the status, which still reads it out.
+
 ## Alternatives
 
 - **Polish the violet look.** Rejected: the order of the page is the larger problem, and the accent competes with the effort colours.
@@ -176,6 +188,25 @@ Section 2 named colours, type and theme. These were settled when it was built.
   card's delete is a quiet icon in its top right corner.
 - **Mails and favicon.** The mail logo stands on a white plate and the ink button has its own edge, so that a client that forces dark
   mode keeps both. The favicon is a white mark on an ink square, which works on light and dark tabs without a media query.
+- **The sweep (the same day).** Signed out on a phone the header is one row and the language picker is at the foot of the page, with a
+  globe. The Landing's example keeps its songs and not a second drawing; the hero's ride has a text alternative. Below 360 px the
+  account tabs are two columns. In forced colours the chosen, current and filled things take the system's highlight. Paper gets the
+  light colours and no site chrome.
+
+## Notes of 2026-12-25 (the controls under the ride, #1661)
+
+- **The message with Undo** stands under the controls, in the page, and stays until the next press. When the bar at
+  the bottom of a phone covers it, the page moves just enough to show it, and the focus stays on the pressed button. A toast would lie over the controls
+  on a phone and go away by itself.
+- **Length** keeps the class's length: the time moves between the part and the next one, so later parts stay on their music. The prototype
+  made the class longer instead (ADR 0042, notes of #1661).
+- **The ride before a change** is part of `rideShape`: its dotted top is always drawn, and a side of it inside a part of the new ride only
+  where that part keeps its colour with every line on it counted (section 2's rule).
+- **A wish** is one sentence for each part, replaced where it stands by the next press. Once the instructor changes it by hand it is
+  theirs, and the next press adds a new sentence after it. While a wish is unsent, the next step and the approval sheet say that it would
+  be left out.
+- **Another song** is offered where the page has a swap: the song at the place on a waiting list, or the way to Change songs.
+- **No controls** on a running class, a class with no music and a draft the server does not edit: one sentence says why.
 
 ## Notes of 2026-12-25 (the front page's box, #1663)
 
@@ -189,7 +220,7 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   told from the visitor who wrote them. So: the front page says that words are kept, never which, and deletes them on one press; the box
   has no form memory of the browser's own; a page that the browser brings back, or that stayed open in another tab, is emptied when the words it kept have been used or removed; the start
   page says that they were written on the front page and clears them on one press; nothing starts by itself. Signing out and deleting the
-  account remove them.
+  account remove them. After a deletion with no answer they go as soon as the browser is found signed out, however that is found.
 - **Used** means that the start page has put them in its box and its button can be pressed. While MOWL or Spotify must be connected first,
   they stay for the way back.
 - **Order on the start page.** The instructor's own draft ("Try again"), then an example just asked for by its link, then the words, then
@@ -201,7 +232,8 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   - If the new page fails or takes more than a minute, the words wait like other kept words: 24 hours, and the page says so and deletes
     them on one press.
   - Words kept by an earlier sign-in press (sign-up may be open in another tab) travel in the same entry and are put back as they were, with
-    their old time. If the new page never comes, the newer words stand, as after a second press.
+    their old time. If the new page never comes, the newer words stand, as after a second press. The next page load after the minute
+    then removes the earlier ones from the entry.
 - **Age.** Every page load removes words that are more than a day old, that carry a time in the future or that are not what the box can hold.
 - **After sign-in** the start page opens when words wait and the link asked for no other page. `return_to` then holds `/classes/new` alone.
 - **Before the scripts run** the box can be written in. The takeover (ADR 0030 section 5) carries the text, the focus and the caret over. A
@@ -211,9 +243,13 @@ Section 6 said what the visitor's words may do. These were settled when it was b
 - **Loading.** The box, its state, the button and the drawing are in the first script. The reader with its word lists is a chunk of its own,
   asked for after the first paint, or at the first focus or key when that comes first; the start page uses the same chunk. Until it is there
   the box works and the example stands; when it arrives it reads what is in the box, and nothing is mounted anew. If it fails nothing is said,
-  it is tried once more at the next key, and the words are kept on the press all the same. A page with this box is not reloaded for a missing
-  chunk (`lib/chunkReload`), since that would lose what is being written. First load is 229.5 kB gzip, and the budget is now 237.5 kB
+  it is tried once more at the next key, and the words are kept on the press all the same. First load is 236 kB gzip (230 without this page), and the budget is now 237.5 kB
   (ADR 0013 section 11 allowed 250). The build fails when the reader is in the first load or in two chunks.
+- **Chunks that do not load.** The page reloads once by itself, as before; only the reader's own failure is no reason to (`ownChunk`, told by
+  the error itself). When a reload does not help, or is not allowed, `ChunkBoundary` says "This could not be loaded" with "Try again" in the
+  page's place and the frame stays: no page is blank. Words in the box go over such a reload as over a change of language.
+- **Signed in already.** The front page stands until the session is read. If the visitor is signed in, what was written meanwhile waits for the
+  start page like other kept words, whether Home then loads or not.
 - **No API client**, checked for the Landing on everything it imports, directly or not. The walk stops at the session that the router shares
   with the shell.
 
@@ -229,7 +265,7 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   barrier in front of every model call without being counted as one. So opening sign-up does not open model calls to everyone; that is
   the owner's decision. Credits, plan gates, the cost cap and the job, revise and chat limits do not depend on the connection.
 - **The allowlist** is `jobs.without_mowl_policy`, used by the input models and by the one check every create passes, and the database's
-  `jobs_mowl_connection` (migration 0086). The check also accepts a discarded first creation, whose input ADR 0039 empties.
+  `jobs_mowl_connection` (migration 0087). The check also accepts a discarded first creation, whose input ADR 0039 empties.
 - **The class waits.** A design that needs MOWL (no music, or running, which has no sketch) is refused `needs_mowl` after the confirmation.
   That is never stored. The hand-off then uses the user's current connection, only where the reading had none. A reading that named a
   connection that is gone keeps today's `not_connected`.
@@ -238,6 +274,7 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   on a wide screen, then "Find songs" (or "Design this class") in the same place. A missing Spotify connection uses the same place. The
   consent for the working playlist stays a card in the chat, since its text must be read. The dialog is the account page's own, opened
   on the class page, so nothing on the page is lost.
+  While a wish is unsent (#1661), "Find songs" says as the approval does that it would be left out.
 - **Never two next steps.** A list that waits for approval comes first. Then nothing is asked while a job runs, or while a message is being
   sent, waits or is not yet known: the message may change the sketch. Then the missing connection or the press, and else Save or Update.
 - **On the start page** a user with no MOWL is asked for nothing before the reading, running included: the server does not need it. One muted

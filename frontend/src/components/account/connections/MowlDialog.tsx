@@ -59,7 +59,7 @@ export function MowlDialog({
   onConnected: (connection: Connection) => void
 }) {
   const t = useT()
-  const guard = useGuard()
+  const guard = useGuard(open)
   const action = useCheckedWrite({ read: getConnectionsView, show: onSeen, sure: true })
   const again = before !== null
   const [email, setEmail] = useState('')
@@ -86,7 +86,8 @@ export function MowlDialog({
     const forget = () => {
       setPassword('') // the password is not kept on the page after the attempt
     }
-    void action.send((listener) => guard(() => connectMowl(sent.email, sent.password, listener)), {
+    const text = again ? 'mowl.connectAgainButton' : 'mowl.connectButton'
+    void action.send((listener) => guard({ text }, (mine) => connectMowl(sent.email, sent.password, mine), listener), {
       went: (seen) => madeSince(before, 'mowl', seen) !== null,
       done: (answer, seen) => {
         forget()

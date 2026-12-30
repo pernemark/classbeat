@@ -1,7 +1,5 @@
 import type { Page } from '@playwright/test'
 
-// The API of a signed-in instructor's start page, answered in the browser, for the specs that look at the page itself.
-
 const T = '2026-12-22T10:00:00Z'
 
 /** The signed-in instructor's start page; returns the bodies of what was sent. */

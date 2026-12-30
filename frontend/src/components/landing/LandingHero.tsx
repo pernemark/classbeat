@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useT } from '../../i18n/I18n'
+import { FRONT_BOX } from '../../lib/frontBox'
 import { MAX_REQUEST } from '../../lib/startRequest'
 import { Link } from '../../router/Router'
 import { TextArea } from '../newclass/inputs'
@@ -9,7 +10,7 @@ import { StartRide } from '../start/StartRide'
 import { useSketchWith } from '../start/useSketchWith'
 import { useWordsEditWith } from '../start/useWordsEditWith'
 import { Button } from '../ui/button'
-import { FRONT_BOX, useFrontBox } from './useFrontBox'
+import { useFrontBox } from './useFrontBox'
 import { useReader } from './useReader'
 
 /**
@@ -55,7 +56,7 @@ export function LandingHero() {
         <ReadWords sketch={sketch} edit={edit} maxMinutes={null} />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
           <Button asChild className="min-h-14 px-8 text-[1.0625rem] font-bold sm:shrink-0">
-            <Link to="/signup">{t('landing.box.join')}</Link>
+            <Link to="/signup" data-screen-only="">{t('landing.box.join')}</Link>
           </Button>
           <div className="flex max-w-prose flex-col gap-1 text-[0.875rem] text-muted">
             <p className="m-0">{t('landing.box.note')}</p>
@@ -64,8 +65,9 @@ export function LandingHero() {
                 {t('landing.box.waiting')}
                 <button
                   type="button"
+                  data-screen-only=""
                   onClick={forget}
-                  className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.875rem] font-semibold text-text underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 text-[0.875rem] font-semibold text-text underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   {t('landing.box.forget')}
                 </button>

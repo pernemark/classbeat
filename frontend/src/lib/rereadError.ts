@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client'
+import { OutcomeUnknownError } from '../api/deadline'
 import { errorMessage } from '../api/messages'
 import type { TFunction } from '../i18n/t'
 import { REFUSALS } from './handoffRefusal'
@@ -9,6 +10,7 @@ import { REFUSALS } from './handoffRefusal'
  * re-read adds has their own; anything else is the generic answer text.
  */
 export function rereadErrorText(t: TFunction, error: unknown): string {
+  if (error instanceof OutcomeUnknownError) return t('interp.confirm.unanswered', { button: t('interp.confirm.update') })
   if (error instanceof ApiError && error.reason !== null) {
     // The playlists the answer names are read with Spotify, so either connection can be the one that is missing.
     if (error.reason === 'not_connected') return t('interp.confirm.error.connection')

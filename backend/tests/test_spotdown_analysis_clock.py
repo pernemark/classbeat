@@ -173,17 +173,22 @@ async def test_a_request_past_the_attempt_cap_is_not_made(
 
 async def test_each_song_is_reported_once_as_it_ends(made: list[tuple[float, float]]) -> None:
     """#1665: the caller hears of each end at its time, a song with no source included, and the
-    stall clock does not count what the caller does then."""
+    stall clock does not count what the caller does then: it is read after ``ended`` returns. The
+    caller takes longer than the stall timeout and the second song ends a few polls later, so a
+    clock read before ``ended`` would end the round as stalled."""
     clock = Clock()
-    s = session(clock, Client(clock, [clock.now + 35.0, clock.now + 100.0], {}))
+    taken = clock_policy.STALL_SECONDS + 60.0
+    second = 35.0 + taken + 90.0
+    s = session(clock, Client(clock, [clock.now + 35.0, clock.now + second], {}))
     heard: list[tuple[int, float]] = []
 
     async def ended(position: int, got: Got) -> None:
         heard.append((position, clock.now - 1000.0))
-        clock.now += clock_policy.STALL_SECONDS - 60.0 if position == 0 else 0.0
+        clock.now += taken if position == 0 else 0.0
 
     got = await analyse_tracks(s, [*wants(2), Want(2, "x" * 22, ())], 0, ended)
     assert [p for p, _ in heard] == [2, 0, 1]
     assert (heard[0][1], got[2].reason) == (0.0, "no_source")
     assert 35.0 <= heard[1][1] < 100.0
+    assert heard[2][1] >= second
     assert set(got) == {0, 1, 2}

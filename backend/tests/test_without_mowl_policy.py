@@ -20,7 +20,7 @@ MIGRATION = (
     Path(__file__).resolve().parent.parent
     / "migrations"
     / "versions"
-    / "0086_jobs_mowl_connection.py"
+    / "0087_jobs_mowl_connection.py"
 )
 
 
@@ -114,7 +114,7 @@ def test_those_kinds_are_the_six_known_ones() -> None:
 def test_the_database_names_every_kind_that_has_the_field() -> None:
     """A new kind with a MOWL connection must be added to the check (a new migration): without it,
     an input that leaves the field out altogether would pass."""
-    spec = importlib.util.spec_from_file_location("m0086", MIGRATION)
+    spec = importlib.util.spec_from_file_location("m0087", MIGRATION)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)

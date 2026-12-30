@@ -80,7 +80,8 @@ function Asked({ why, done = null, onConnected, mowl, qr, onSeen }: Props & { mo
       tabIndex={-1}
       data-testid="connect-mowl"
       data-connected={connected}
-      className="flex flex-col items-start gap-3 rounded-lg border-2 border-solid border-text bg-surface p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      data-screen-only=""
+      className="flex flex-col items-start gap-3 rounded-lg border-2 border-solid border-text bg-surface p-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <p className="m-0 text-[0.9375rem]" role="status">
         {t(connected ? 'mowl.connected' : why)}

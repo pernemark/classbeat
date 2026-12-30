@@ -2,6 +2,7 @@ import { useT } from '../../i18n/I18n'
 import type { Outcome } from '../../hooks/editor/useClassEditor'
 import { Link } from '../../router/Router'
 import { Notice } from '../forms'
+import { UnknownNotice } from '../UnknownNotice'
 import { Button } from '../ui/button'
 import { reasonKey } from './reasons'
 
@@ -11,16 +12,38 @@ interface Props {
   busy: boolean
   onReapply: () => void
   onDismiss: () => void
+  onCheck: () => void
 }
 
 /**
  * What the last edit left to say. A stale answer (the class moved under the page) has reloaded the
- * page and kept the unsent edit; it is offered again only if it still means the same block.
+ * page and kept the unsent edit; it is offered again only if it still means the same block. With no answer
+ * it says what the class showed when it was read again.
  */
-export function EditOutcome({ classId, outcome, busy, onReapply, onDismiss }: Props) {
+export function EditOutcome({ classId, outcome, busy, onReapply, onDismiss, onCheck }: Props) {
   const t = useT()
   if (outcome === null) return null
   if (outcome.kind === 'failed') return <Notice kind="error">{t('editor.outcome.failed')}</Notice>
+  if (outcome.kind === 'unknown') {
+    if (outcome.seen === 'checking') return <UnknownNotice checking>{[t('unknown.write.checking')]}</UnknownNotice>
+    return (
+      <UnknownNotice
+        actions={
+          outcome.seen === 'unread' ? (
+            <Button variant="secondary" disabled={busy} onClick={onCheck}>
+              {t('unknown.check')}
+            </Button>
+          ) : outcome.seen === 'not' && outcome.pending !== null ? (
+            <Button disabled={busy} onClick={onReapply}>
+              {t('editor.stale.reapply')}
+            </Button>
+          ) : null
+        }
+      >
+        {[t(`editor.unknown.${outcome.seen}`, { check: t('unknown.check') })]}
+      </UnknownNotice>
+    )
+  }
   if (outcome.kind === 'refused') {
     return (
       <div className="flex flex-col gap-2">

@@ -1,7 +1,7 @@
 """jobs: a job without a MOWL connection is one of three (ADR 0043 section 6, #1664)
 
-Revision ID: 0086_jobs_mowl_connection
-Revises: 0085_song_timed_event
+Revision ID: 0087_jobs_mowl_connection
+Revises: 0086_replaced_tokens
 Create Date: 2026-12-25
 
 ``jobs_mowl_connection`` is the database's copy of ``classbeat.jobs.without_mowl_policy``. A row passes when
@@ -22,7 +22,7 @@ Every part is true or false, never null: a check that is null passes.
 committed. ``VALIDATE`` then reads the old rows under ``SHARE UPDATE EXCLUSIVE``, so jobs are read and
 written meanwhile. The migrations run in one transaction, hence the autocommit block. If a row
 breaks the rule, ``VALIDATE`` fails and the upgrade stops there: new rows are already checked, the version stays
-0085, and the upgrade can be run again (the check is dropped first if it exists).
+0086, and the upgrade can be run again (the check is dropped first if it exists).
 
 **Order of deployment:** this first (as always), then either process. An older web or worker writes
 and updates only rows that name a connection. An older **worker** that claims a job without one
@@ -34,8 +34,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0086_jobs_mowl_connection"
-down_revision: str | Sequence[str] | None = "0085_song_timed_event"
+revision: str = "0087_jobs_mowl_connection"
+down_revision: str | Sequence[str] | None = "0086_replaced_tokens"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

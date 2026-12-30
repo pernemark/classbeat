@@ -1,4 +1,4 @@
-import { ApiError, post } from './client'
+import { ApiError, postGivingUp } from './client'
 import { ANSWER_TIMEOUT_MS, NoAnswerError, withDeadline } from './deadline'
 import { isObject, text } from './decode'
 
@@ -70,11 +70,11 @@ export function isAbort(error: unknown): boolean {
 /** The failure code of anything the transport's service threw. */
 export const reasonOf = (error: unknown): PreviewFailure => (error instanceof PreviewError ? error.reason : 'failed')
 
-/** The Play gesture: a new listening session, `POST .../preview/sessions` with no body. */
+/** The Play gesture: a new listening session, `POST .../preview/sessions` with no body. One that is lost ends by itself unused. */
 export async function createPreviewSession(classId: string): Promise<string> {
   let body: unknown
   try {
-    body = await post(`${base(classId)}/sessions`)
+    body = await postGivingUp(`${base(classId)}/sessions`)
   } catch (error) {
     if (error instanceof ApiError) throw new PreviewError(failureOf(error.status, error.reason))
     throw new PreviewError('network')

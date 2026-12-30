@@ -52,7 +52,7 @@ describe('rideShape', () => {
   it('draws one path along the whole top, with a slanted shoulder across each boundary', () => {
     const shape = rideShape(steps([50, 0.25], [50, 1]), BOX)
     expect(shape.outlines).toEqual([
-      { from: 0, to: 4, d: 'M0 80H48L50 50L52 20H100', pieces: [{ step: 0, d: 'M0 80H48L50 50' }, { step: 1, d: 'M50 50L52 20H100' }], sides: [], seams: '', edge: '' },
+      { from: 0, to: 4, d: 'M0 80H48L50 50L52 20H100', pieces: [{ step: 0, d: 'M0 80H48L50 50' }, { step: 1, d: 'M50 50L52 20H100' }], sides: [], seams: '', edge: '', before: '' },
     ])
     expect(shape.bars.map((b) => b.d)).toEqual(['M0 100V80L0 80H48L50 50V100Z', 'M50 100V50L52 20H100L100 20V100Z'])
   })
@@ -147,5 +147,37 @@ describe('the outline in pieces', () => {
       expect(joined(outline.pieces)).toBe(outline.d)
       expect(outline.pieces.map((piece) => piece.step)).toEqual([0, 2, 3, 4])
     }
+  })
+})
+
+describe('the ride before the last change', () => {
+  const NOW = steps([40, 1], [6, 0.5], [54, 1])
+  const before = (earlier: RideStep[], now = NOW) => rideShape(now, { ...BOX, before: earlier }).outlines[0]!.before
+
+  it('is one dotted top with its sides where the part under them has room', () => {
+    // 20 stands inside the first part, 40 px wide.
+    expect(before(steps([20, 0.5], [80, 1]))).toBe('M0 60H20V20H100')
+  })
+
+  it('leaves out a side inside a part that would lose its colour, and keeps the tops', () => {
+    // 43 stands inside the second part, 6 px wide.
+    expect(before(steps([43, 0.5], [57, 1]))).toBe('M0 60H43M43 20H100')
+  })
+
+  it('counts every side inside one part together', () => {
+    // 40 px: 4 for its own ink and 4 for each side leave half of it for four of them, not for five.
+    const comb = (count: number) => before(steps(...Array.from({ length: count + 1 }, (_, i): [number, number] => [i < count ? 5 : 100 - 5 * count, i % 2 ? 1 : 0.5])))
+    expect(comb(4).match(/M/g)).toHaveLength(1)
+    expect(comb(5).match(/M/g)).toHaveLength(6)
+  })
+
+  it('goes under this ride’s own side where the two stand together, and not where that has none', () => {
+    expect(before(steps([40, 0.5], [60, 1]), steps([40, 1], [60, 0.5]))).toBe('M0 60H40V20H100')
+    expect(before(steps([40, 0.5], [60, 1]))).toBe('M0 60H40M40 20H100') // beside the part of 6 px
+  })
+
+  it('ends at the ride’s own end, and is not there without one', () => {
+    expect(before(steps([80, 0.5], [80, 1]))).toBe('M0 60H80M80 20H100'.replace('M80 20', 'V20'))
+    expect(before([])).toBe('')
   })
 })

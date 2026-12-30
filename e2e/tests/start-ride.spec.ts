@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CODES } from './lang-url-helpers'
-import { canned } from './start-canned'
+import { canned } from './start-page'
 
 // #1662, ADR 0043 section 5: the ride draws itself under the form of /classes/new. The API is answered by
 // the browser, as in class-ride.spec.ts: the page, its styles and its languages are the real ones. jsdom
@@ -16,7 +16,7 @@ const WORDS: Record<string, string> = {
 
 const box = (page: Page) => page.locator('form textarea')
 const start = (page: Page) => page.locator('form button[type="submit"]')
-const ride = (page: Page) => page.getByTestId('start-ride').locator('svg')
+const ride = (page: Page) => page.getByTestId('start-ride').locator('svg[role="img"]')
 
 async function open(page: Page, code: string): Promise<void> {
   await page.goto(`/${code}/classes/new`)
@@ -241,3 +241,65 @@ test('"Surprise me" is there only while the box is empty, and the page holds wit
     }
   }
 })
+
+// The chips are 36 px high so that the ride stays on the first screen, and answer a finger on 44 px: the size
+// and the places of their areas are measured, and points 1.5 px inside them are asked for what they hit.
+for (const composer of [true, false]) {
+  test(`${composer ? 'composer' : 'classic'}: every chip answers on 44 px, and none on another's, also when the rows wrap`, async ({ page }) => {
+    await canned(page, composer)
+    for (const code of CODES) {
+      for (const width of [320, 390, 1280]) {
+        await page.setViewportSize({ width, height: 1600 })
+        await open(page, code)
+        const answers = async (state: string) => {
+          const found = await page.evaluate(() => {
+            const chips = [...document.querySelectorAll('[data-testid="read-words"] button, [data-testid="music-ask"] button, [data-testid="over-plan"] button')]
+            const wrong = chips.flatMap((chip) => {
+              const box = chip.getBoundingClientRect()
+              const [x, y] = [box.left + box.width / 2, box.top + box.height / 2]
+              const [dx, dy] = [Math.max(box.width / 2, 22) - 1.5, Math.max(box.height / 2, 22) - 1.5]
+              const missed = [[x, y - dy], [x, y + dy], [x - dx, y], [x + dx, y], [box.left + 3, y - dy], [box.right - 3, y + dy]].filter(
+                ([px, py]) => document.elementFromPoint(px!, py!)?.closest('button') !== chip,
+              )
+              return missed.length > 0 ? [`${chip.textContent} ${JSON.stringify(missed)}`] : []
+            })
+            const areas = chips.map((chip) => {
+              const box = chip.getBoundingClientRect()
+              const after = getComputedStyle(chip, '::after')
+              const border = parseFloat(getComputedStyle(chip).borderTopWidth)
+              const [up, side] = [-parseFloat(after.top) - border, Math.max(-parseFloat(after.left) - border, 0)]
+              return { left: box.left - side, right: box.right + side, top: box.top - up, bottom: box.bottom + up }
+            })
+            const small = areas.filter((a) => a.right - a.left < 43.9 || a.bottom - a.top < 43.9).length
+            const overlaps = areas.filter((a, i) =>
+              areas.some((b, n) => n > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.1),
+            ).length
+            const highest = Math.max(...chips.map((chip) => chip.getBoundingClientRect().height))
+            // and no other control of the form loses its own edge to one of them
+            const lost = [...document.querySelectorAll('form button, form select, form textarea')].filter((one) => {
+              const { left, top, width: wide, height } = one.getBoundingClientRect()
+              return [top + 1.5, top + height - 1.5].some((py) => {
+                const hit = document.elementFromPoint(left + wide / 2, py)
+                const chip = hit?.closest('button') ?? null
+                return chip !== null && chip !== one && chips.includes(chip)
+              })
+            })
+            return { count: chips.length, small, overlaps, wrong, lost: lost.length, highest }
+          })
+          expect(found, `${code} ${String(width)} ${state}`).toMatchObject({ small: 0, overlaps: 0, wrong: [], lost: 0 })
+          expect(found.count).toBeGreaterThan(3)
+          expect(found.highest).toBeLessThanOrEqual(37)
+        }
+        await box(page).fill(WORDS[code]!.replace('45', '120'))
+        await expect(page.getByTestId('music-ask')).toBeVisible()
+        await expect(page.getByTestId('over-plan')).toBeVisible()
+        await answers('read')
+        await page.locator('[data-field="climbs"]').click()
+        await answers('values open')
+        await page.locator('[data-choice]').first().click()
+        await expect(page.getByTestId('words-said')).not.toBeEmpty()
+        await answers('changed')
+      }
+    }
+  })
+}

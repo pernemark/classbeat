@@ -5,30 +5,6 @@
 import type { CatalogueKey } from '../../i18n/en'
 import type { SlotId } from '../imagery/imageSlots'
 
-/** Intervals as [zone, seconds]: a warm-up, two climbs, a sprint set, a cool-down (about 30 min). */
-export const EXAMPLE_PROFILE: [number, number][] = [
-  [1, 120],
-  [2, 180],
-  [3, 150],
-  [4, 120],
-  [3, 60],
-  [5, 120],
-  [3, 60],
-  [5, 120],
-  [2, 60],
-  [6, 30],
-  [2, 30],
-  [6, 30],
-  [2, 30],
-  [7, 20],
-  [2, 60],
-  [3, 120],
-  [4, 180],
-  [3, 120],
-  [2, 70],
-  [1, 120],
-]
-
 export interface ExampleSong {
   title: string
   artist: string

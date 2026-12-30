@@ -1,15 +1,17 @@
-import { Undo2, X } from 'lucide-react'
+import { TriangleAlert, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { Field, Listed } from '../../lib/rideListed'
 import { choices, readLabel } from './readLabels'
 import type { Sketched } from './useSketch'
 import type { WordsEdit } from './useWordsEdit'
+import { TOUCH, TOUCH_WIDE } from './touch'
+import { WARNING } from './warning'
 
 const CHIP =
-  'inline-flex min-h-9 cursor-pointer items-center rounded-md border px-3 text-[0.9375rem] text-text hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
-const READ = `${CHIP} border-transparent bg-raised font-semibold`
-const CHOSEN = `${CHIP} border-line bg-transparent font-medium`
+  `${TOUCH} inline-flex min-h-9 cursor-pointer items-center edge-control rounded-md px-3 text-[0.9375rem] text-text hover:bg-raised focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus`
+const READ = `${CHIP} bg-raised font-semibold`
+const CHOSEN = `${CHIP} bg-transparent font-medium`
 
 /**
  * Under the box, in words: what was read and, apart from it, what classbeat chose (#1662). A tap on one
@@ -72,8 +74,9 @@ export function ReadWords({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
       ) : item !== undefined ? (
         <div
           role="group"
+          data-screen-only=""
           aria-label={t('start.read.to', { value: readLabel(t, item) })}
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-x-1.5 gap-y-2"
           onKeyDown={(e) => {
             if (e.key === 'Escape') close()
           }}
@@ -93,12 +96,12 @@ export function ReadWords({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
               {choice.label}
             </button>
           ))}
-          <button type="button" aria-label={t('common.cancel')} className={`${CHOSEN} min-w-9 justify-center`} onClick={close}>
+          <button type="button" aria-label={t('common.cancel')} className={`${CHOSEN} ${TOUCH_WIDE} min-w-9 justify-center`} onClick={close}>
             <X aria-hidden="true" size={14} />
           </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
           {sketch.read.length > 0 ? (
             <ul className="contents list-none" aria-label={t('start.read.label')}>
               <li aria-hidden="true" className="text-[0.875rem] text-muted">
@@ -119,11 +122,20 @@ export function ReadWords({ sketch, edit, maxMinutes }: { sketch: Sketched | nul
       )}
       {/* The live region stands empty from the start, so that what it is given is read; Undo is beside it. */}
       <div className={edit.undo === null && !edit.failed ? 'contents' : 'flex flex-wrap items-center gap-2'}>
-        <p className="m-0 text-[0.875rem] text-muted empty:sr-only" role="status" data-testid="words-said">
-          {edit.undo !== null ? t('start.read.changed') : edit.failed ? t('start.read.failed') : ''}
+        <p className={edit.undo === null && edit.failed ? WARNING : 'm-0 text-[0.875rem] text-muted empty:sr-only'} role="status" data-testid="words-said">
+          {edit.undo !== null ? (
+            t('start.read.changed')
+          ) : edit.failed ? (
+            <>
+              <TriangleAlert aria-hidden="true" size={18} className="shrink-0" />
+              <span className="min-w-0">{t('start.read.failed')}</span>
+            </>
+          ) : (
+            ''
+          )}
         </p>
         {edit.undo !== null ? (
-          <button type="button" onClick={edit.undo} className={`${CHOSEN} gap-1.5`}>
+          <button type="button" data-screen-only="" onClick={edit.undo} className={`${CHOSEN} gap-1.5`}>
             <Undo2 aria-hidden="true" size={14} />
             {t('start.read.undo')}
           </button>
