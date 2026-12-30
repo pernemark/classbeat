@@ -7,9 +7,10 @@ terminal transition (``classbeat.jobs.transitions``) and the user's cancel of a 
 
 1. reads the ending job; anything ``discard_policy.candidate`` does not name returns at once, with
    no class lock;
-2. locks the class row (``LOCK_CLASS``, as the class delete does): no job, revision, operation or
-   other row of the class can be inserted until the transaction ends (their foreign keys wait on
-   the lock), and the facts below are read after it, so they include what committed before;
+2. locks the class row (``LOCK_CLASS``) after the job, as the worker's fence and the class delete do
+   (the lock order of ADR 0005 section 2, #1687): no job, revision, operation or other row of the
+   class can be inserted until the transaction ends (their foreign keys wait on the lock), and the
+   facts below are read after it, so they include what committed before;
 3. reads the facts and asks ``discard_policy.may_discard`` (an allowlist);
 4. detaches the ending job (``class_id`` NULL, ``discarded_class_id`` the class, ``input`` emptied
    so no request text outlives the class, a fresh idempotency key so the same request starts a
