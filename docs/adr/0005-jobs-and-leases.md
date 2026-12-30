@@ -148,6 +148,36 @@ and its stage pipeline (ADR 0006 §3). M3a registers `design_draft`, input `{cla
 brief, music: {source: "mowl_spotify_playlist", spotify_playlist_id}, mowl_connection_id}`. Tests
 register a test-only kind whose fake stage ends with a song list, to exercise approval before M4.
 
+**Lock order (#1687).** The owner's advisory lock, then the user's row (`users`), then a job, then the
+class. A transaction takes only what it needs, in that order. Another row of the class (an operation, an
+output, a listening session, a pending message) may be locked before the class only under the advisory
+lock.
+
+- *The class delete* takes all of them. The advisory lock is its first statement, so no job of the class
+  can be inserted (every insert of one takes that lock) and it never meets another path that takes the
+  lock. The user's row (`FOR NO KEY UPDATE`, which no foreign key waits for) keeps it apart from the
+  account's row delete, whose cascade takes the classes before their jobs: every account delete locks
+  that row first of all rows, the operator's too, which may not take the advisory lock (guard 11). Then
+  it locks the class's jobs, its own and its clip renders (`preview_class_id`), before the class row,
+  because the cascade takes them.
+- *A user action that locks a row of the class and may then need the class, a second row of it or a new
+  job* takes the advisory lock before that row: job creation with its holds (a pending submit, a studio
+  song action), the approval, a clip request, Check again, and the actions on a studio output.
+- *Without the advisory lock*, job then class: the worker's fence (§3), which already holds the job when
+  it writes the class or a row of it (the open job itself makes the class delete refuse, `class_busy`; a
+  clip render is not seen by that check, so there the job lock keeps the two in order), and the cancel
+  with the discard of ADR 0039. Never lock an existing job of a class while holding the class row without
+  holding that job already.
+- *Several jobs in one transaction:* the class delete locks them newest first, because the discard holds
+  the first design when its cascade takes the older reading. The account's `end_jobs` cancels oldest
+  first; the advisory lock keeps the two apart.
+
+Open: a Disconnect changes rows of several classes in one transaction without the advisory lock, and its
+order against the class delete's cascade has not been checked beyond the MOWL operations and saved
+workouts (no deadlock there). The account's row delete is not kept apart from the paths without the
+advisory lock, so it can still deadlock with a repeated cancel or with a clip render that is still
+running (#1717).
+
 **Creating a job.** `POST /api/jobs` (signed in, CSRF) needs an `Idempotency-Key` header (16 to
 64 URL-safe characters, made by the browser per user action). In one transaction under
 `pg_advisory_xact_lock` on the owner: look up `(owner_id, idempotency_key)`; the same key with the
