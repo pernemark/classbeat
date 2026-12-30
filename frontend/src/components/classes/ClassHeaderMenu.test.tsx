@@ -66,7 +66,7 @@ describe("the class header's menu", () => {
 /** A menu with the send's real confirmation beside it, as the class pages have them. */
 function Sends({ composer }: { composer: boolean }) {
   const [confirming, setConfirming] = useState(false)
-  const player = flow({ confirming, setConfirming, action: { busy: false, error: null }, number: 1, lost: false, run: null, ended: null })
+  const player = flow({ summary, confirming, setConfirming, action: { busy: false, error: null, asked: { button: '', unknown: 'unknown.start' }, unknown: false, earlier: null }, number: 1, lost: false, run: null, ended: null })
   const none = () => undefined
   return (
     <RouterProvider>
