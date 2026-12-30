@@ -2,11 +2,10 @@ import { test, expect } from '@playwright/test'
 import { signInThroughUi, signUpThroughUi, uniqueEmail } from './helpers'
 import { THEMES, VIEWPORTS, setTheme, stackContext } from './mu-helpers'
 
-// #346: the MU audits read computed colours with axe. Under reduced motion the app gives every
-// element a 0.01 ms transition (tailwind.css), so for a frame or two after a theme switch the
-// colours are the previous theme's: axe once saw a label as #15161b on #17181e (ratio 1.02). The
-// audit must not sample until every finite transition and animation has finished, whatever the
-// machine's speed. This pins that the helper's theme switch returns only when the page is at rest.
+// #346: the MU audits read computed colours with axe, which once saw a label as #15161b on #17181e
+// (ratio 1.02): the previous theme's colour, still in transition. The audit must not sample until every
+// finite transition and animation has finished, whatever the machine's speed. This pins that the
+// helper's theme switch returns only when the page is at rest.
 test('after a theme switch nothing is still transitioning, so axe reads the settled colours', async ({
   browser,
   baseURL,
