@@ -20,7 +20,7 @@ const SEGMENTS = ROLES.map((role, i) => ({
   intervals: [interval(120, 2), interval(180, role === 'climb' ? 5 : role === 'sprint' ? 7 : 3)],
 }))
 const TOTAL = 300 * ROLES.length
-const CONTENT = { name: 'Thursday Hill Challenge', description: 'Three climbs.', segments: SEGMENTS }
+export const CONTENT = { name: 'Thursday Hill Challenge', description: 'Three climbs.', segments: SEGMENTS }
 const connection = (id: string, provider: string) => ({ id, provider, status: 'connected', last_error: null, connected_at: T, last_used_at: null })
 
 export interface Canned {

@@ -2,7 +2,7 @@
 // the path of each bar and of every line on it. Pure; components/ride only draws it, and no caller
 // draws a line of its own over the bars. What a part has room for is `rideInk`'s one rule.
 
-import { casingPx, spare, takes } from './rideInk'
+import { BEFORE_PX, casingPx, spare, takes } from './rideInk'
 
 export interface RideStep {
   /** How long, in any one unit (seconds, minutes). A step that is not a finite number above 0 is left out. */
@@ -33,6 +33,8 @@ export interface RideBox {
   line?: number
   /** The step that is chosen: it gets an edge. */
   chosen?: number | null
+  /** The ride before the last change, on this one's time scale: its outline is dotted behind (`RideOutline.before`). */
+  before?: readonly RideStep[]
 }
 
 /** The narrowest plot of each kind of drawing on a 320 px screen, in px (measured, rounded down). */
@@ -73,6 +75,11 @@ export interface RideOutline {
   seams: string
   /** The edge of the chosen step: its top and foot, and its sides where they have room; empty when none. */
   edge: string
+  /**
+   * The top of the ride before the last change; empty when none is given. Its sides stand inside parts of this
+   * ride, so each is there only where that part keeps its colour with every line on it counted.
+   */
+  before: string
 }
 
 export interface RideShape {
@@ -84,7 +91,7 @@ export interface RideShape {
 const n = (value: number): string => String(Math.round(value * 100) / 100)
 
 export function rideShape(steps: readonly RideStep[], box: RideBox): RideShape {
-  const { x = 0, width, view = width, base, rise, slant, narrowest = NARROWEST_PX.mini, line = 2, chosen = null } = box
+  const { x = 0, width, view = width, base, rise, slant, narrowest = NARROWEST_PX.mini, line = 2, chosen = null, before: earlier = [] } = box
   const given = steps.map((s, step) => ({ ...s, step })).filter((s) => Number.isFinite(s.length) && s.length > 0)
   const total = box.total ?? given.reduce((sum, s) => sum + s.length, 0)
   if (!(total > 0) || given.length === 0) return { bars: [], outlines: [] }
@@ -168,10 +175,49 @@ export function rideShape(steps: readonly RideStep[], box: RideBox): RideShape {
     const start = left ? `M${x0} ${n(base)}V${mid(own - 1)}L${from!} ${n(bar.top)}` : `M${from!} ${n(bar.top)}`
     return `${start}H${to!}${right ? `L${x1} ${mid(own + 1)}V${n(base)}` : ''}M${x0} ${n(base)}H${x1}`
   }
+  let then = 0
+  const old = earlier
+    .filter((s) => Number.isFinite(s.length) && s.length > 0 && then < total)
+    .map((s) => {
+      const x0 = x + (then / total) * width
+      then += s.length
+      return { x0, x1: x + (Math.min(then, total) / total) * width, top: base - (Number.isFinite(s.level) ? Math.min(Math.max(s.level, 0), 1) : 0) * rise }
+    })
+  /** The lines of `earlier` down its sides that a width has room for: by boundary, the first is 1. */
+  const oldSides = (tier: number): Set<number> => {
+    const under: Set<number> = new Set()
+    const inside = new Map<number, number[]>()
+    old.forEach((bar, i) => {
+      if (i === 0 || old[i - 1]!.top === bar.top) return
+      const shared = flat.findIndex((b, at) => at > 0 && Math.abs(b.x0 - bar.x0) < 0.01)
+      // On a boundary of this ride it lies under that side's own ink, or there is no room for either.
+      if (shared !== -1) {
+        if (inked(shared, tier)) under.add(i)
+        return
+      }
+      const at = flat.findIndex((b) => bar.x0 > b.x0 && bar.x0 < b.x1)
+      inside.set(at, [...(inside.get(at) ?? []), i])
+    })
+    for (const [at, sides] of inside) {
+      const own = room[tier]![at] === 'all' ? casingPx(line) : 0
+      if (flat[at] !== undefined && spare(flat[at].share * widths[tier]!, own + sides.length * casingPx(BEFORE_PX)) >= 0) for (const i of sides) under.add(i)
+    }
+    return under
+  }
+  const behind = (tier: number): string => {
+    if (old.length === 0) return ''
+    const sides = oldSides(tier)
+    return old
+      .map((bar, i) => {
+        const goesOn = i > 0 && (sides.has(i) || old[i - 1]!.top === bar.top)
+        return `${goesOn ? (old[i - 1]!.top === bar.top ? '' : `V${n(bar.top)}`) : `M${n(bar.x0)} ${n(bar.top)}`}H${n(bar.x1)}`
+      })
+      .join('')
+  }
   const outlines = widths.reduce<RideOutline[]>((found, _px, tier) => {
-    const drawn = { d: along(tier), sides: bare(tier), seams: seamed(tier), edge: edged(tier) }
+    const drawn = { d: along(tier), sides: bare(tier), seams: seamed(tier), edge: edged(tier), before: behind(tier) }
     const last = found.at(-1)
-    if (last?.d === drawn.d && last.seams === drawn.seams && last.edge === drawn.edge) last.to = tier + 1
+    if (last?.d === drawn.d && last.seams === drawn.seams && last.edge === drawn.edge && last.before === drawn.before) last.to = tier + 1
     else found.push({ from: tier, to: tier + 1, ...drawn, pieces: pieces(tier) })
     return found
   }, [])
