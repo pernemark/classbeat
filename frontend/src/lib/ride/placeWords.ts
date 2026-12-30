@@ -12,8 +12,7 @@ export interface Figure {
 }
 
 /** Turns a minute, or the incline of a run. */
-export function paceFigure(place: Place, running: boolean): Figure {
-  const { rpm, gradient } = place.bar
+export function paceFigure({ rpm, gradient }: Place['bar'], running: boolean): Figure {
   if (running) return { value: inclineText(gradient), label: t('place.incline') }
   if (rpm === null) return { value: '', label: '' }
   if (rpm === 'beat') return { value: t('place.onBeat'), label: t('place.turns') }
