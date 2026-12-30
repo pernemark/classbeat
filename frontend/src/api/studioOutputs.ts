@@ -1,7 +1,7 @@
-import { ApiError, get, post } from './client'
+import { ApiError, get } from './client'
 import type { Listener } from './deadline'
 import { count, flag, isObject, list, object, optionalCount, optionalFlag, optionalText, text } from './decode'
-import { decodeJob, decodeStartedJob, notEnded, type Job } from './jobs'
+import { decodeStartedJob, notEnded, startJob, type Job } from './jobs'
 import { keyedStart } from './keyedStart'
 
 // A studio class's timeline, its design start, its chat revise and its output choice (ADR 0036
@@ -202,8 +202,8 @@ export interface StudioReviseInput {
 }
 
 /** `studio_revise`: a chat change of a studio draft (no MOWL or Spotify connection). */
-export async function createStudioReviseJob(input: StudioReviseInput, idempotencyKey: string): Promise<Job> {
-  return decodeJob(await post('/api/jobs', { kind: 'studio_revise', input }, { 'Idempotency-Key': idempotencyKey }))
+export function createStudioReviseJob(input: StudioReviseInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('studio_revise', input, idempotencyKey, listener)
 }
 
 // The output choice (ADR 0036 section 6) ---------------------------------------------------------

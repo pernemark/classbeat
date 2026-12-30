@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UnknownNotice } from './UnknownNotice'
 
@@ -86,6 +86,25 @@ describe('what a form says about a write with no answer', () => {
     it('in the page frame, is brought into view for someone still on a button', () => {
       comes('another button', true)
       expect(scroll).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('behind an open dialog', () => {
+    const behind = (inert: boolean) => (
+      <div inert={inert}>
+        <UnknownNotice>{['Not known.']}</UnknownNotice>
+      </div>
+    )
+
+    it('is announced again and takes the free focus when the dialog closes', async () => {
+      const { rerender } = render(behind(true))
+      const hidden = screen.getByText('Not known.').closest('[role="alert"]')
+      expect(screen.getByTestId('unknown-outcome')).not.toHaveFocus()
+      rerender(behind(false))
+      await waitFor(() => {
+        expect(screen.getByTestId('unknown-outcome')).toHaveFocus()
+      })
+      expect(screen.getByRole('alert')).not.toBe(hidden)
     })
   })
 })

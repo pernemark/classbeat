@@ -351,6 +351,7 @@ export const en = {
   'class.version': 'Version {number}',
   'class.useThisVersion': 'Use this version',
   'class.useVersionAria': 'Use this version {number}',
+  'class.use.unknown': 'We got no answer. The version may have changed anyway, or still can. Press {button} again: it does no harm.',
   'class.view': 'View',
   'class.viewing': 'Viewing',
   'class.viewVersionAria': 'View version {number}',
@@ -503,6 +504,7 @@ export const en = {
   'class.notes.dismissAria': 'Dismiss: {note}',
   'class.notes.dismissFailed': 'The note could not be dismissed. Try again in a moment.',
   'class.notes.showAgainFailed': 'The note could not be shown again. Try again in a moment.',
+  'class.notes.unknown': 'We got no answer, so the note may have changed anyway. Press {button} again: it does no harm.',
   'class.notes.matches': 'Matches your brief',
   'class.notes.worth': 'Worth a look',
   'class.notes.good': 'Good to know',
@@ -589,6 +591,8 @@ export const en = {
   'class.delete.anyway': 'Delete anyway',
   'class.delete.confirm': 'Yes, delete',
   'class.delete.keep': 'Keep it',
+  'class.delete.late': 'We have no answer yet. When we looked, the class was still there, but it can still be deleted. Wait, then press {check}.',
+  'class.delete.lost': 'We got no answer. When we looked just now, the class was still there. You can delete it again.',
   'class.list.delete': 'Delete class {title}',
 
   // Duplicate a class.
@@ -600,6 +604,7 @@ export const en = {
   'class.duplicate.descriptionThis':
     'This version becomes version 1 of a new class, not saved to MOWL, without approved songs or conversation. It counts as one class this month.',
   'class.duplicate.name': 'Name of the copy',
+  'class.duplicate.ended': 'An earlier try did make a copy after all. This time nothing was copied.',
   'class.duplicate.sending': 'Duplicating…',
 
   // Words the class-page helpers return (lib/profile.ts, lib/classCards.ts, api/classHistory.ts, api/classDuplicate.ts; ML5e).
@@ -1002,6 +1007,7 @@ export const en = {
   'start.handoff.refused': 'classbeat could not start this design. Nothing was charged and your request is kept.',
   'start.handoff.failed': 'Your request could not be read.',
   'start.handoff.error': 'The design could not be started.',
+  'start.handoff.unanswered': 'We got no answer, so we cannot tell whether the design has started. Press {button}: if it has, it shows here, and nothing starts twice.',
   'start.handoff.tryAgain': 'Try again with the same request',
   'start.handoff.changeRequest': 'Change my request',
   'interp.title': 'How we read your request',
@@ -1075,6 +1081,7 @@ export const en = {
   'steer.failed': 'Could not be made',
   'steer.oneAtATime': 'One change can wait at a time. Add the next one when this one has started.',
   'interp.confirm.rereadFailed': 'The reading could not be updated. Your earlier reading is kept, so you can try again or design it as it is.',
+  'interp.confirm.unanswered': 'We got no answer. Your answers are kept here, but we may be reading them already. Press {button} again: the same answers are read only once.',
   'interp.confirm.error.full': 'This class has reached its limit of requests, so the reading cannot be updated.',
   'interp.confirm.error.answer': 'The answers could not be used. Check them and try again.',
   'interp.line': '{what}: {value}',
@@ -2311,6 +2318,7 @@ export const en = {
     'What we saved in Swedebeat (a playlist or a mix) cannot be deleted from here. It stays in Swedebeat.',
   'player.remove.run': 'Removing it from the player…',
   'player.remove.uncertain': 'We could not tell if the player removed it. Check your account page.',
+  'player.remove.unread': 'This class was on the player too. We got no answer about that, so check on the player that it is gone.',
   'player.reason.not_connected': 'classbeat-player is not connected. Connect it on your account page first.',
   'player.reason.unresolved_write': 'An earlier send to the player is still undecided. Decide it first.',
   'player.reason.no_songs': 'This class has music but no song list the player can play. Pick songs for it first.',

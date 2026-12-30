@@ -51,6 +51,12 @@ describe('a destructive confirmation', () => {
     expect(found.every((variant) => variant === 'danger'), found.join()).toBe(true)
   })
 
+  it('replacing what was changed in MOWL is a danger button', () => {
+    const source = (file: string) => readFileSync(join(srcDir, 'components/classes', file), 'utf8')
+    expect(source('SavePanel.tsx')).toMatch(/<ConfirmButtons\s+danger\s+label=\{t\('class\.save\.replace'\)\}/)
+    expect(source('SaveProgress.tsx')).toContain("variant={danger ? 'danger' : 'primary'}")
+  })
+
   it('the prompts have a danger button for an action that is marked destructive (which are: guardCallers.test.tsx)', () => {
     const source = (file: string) => readFileSync(join(srcDir, file), 'utf8')
     expect(source('auth/GuardPrompts.tsx')).toContain("variant={asked.destructive === true ? 'danger' : 'primary'}")

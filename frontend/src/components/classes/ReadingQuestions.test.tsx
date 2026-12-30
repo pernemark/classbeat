@@ -74,7 +74,7 @@ describe('the confirm screen', () => {
     await userEvent.click(screen.getByRole('radio', { name: /60 minutes/ }))
     expect(design()).toBeDisabled() // the unsaved change is not dropped silently
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 2 }] })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 2 }] }, expect.any(Function))
     expect(confirm.onDesign).not.toHaveBeenCalled()
   })
 
@@ -86,7 +86,7 @@ describe('the confirm screen', () => {
     expect(screen.queryByText(/which_sport|^cycling$|^running$/)).toBeNull()
     await userEvent.click(within(group).getByRole('radio', { name: /Cycling/ }))
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 0 }] })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 0 }] }, expect.any(Function))
   })
 
   it('drops a which_sport question that is not exactly the backend\'s', () => {
@@ -103,7 +103,7 @@ describe('the confirm screen', () => {
     const confirm = show(questionsOf(LENGTH))
     await userEvent.type(screen.getByLabelText('Anything to correct?'), 'Short climbs')
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [], note: 'Short climbs' })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [], note: 'Short climbs' }, expect.any(Function))
     expect(confirm.onDesign).not.toHaveBeenCalled()
   })
 
@@ -118,14 +118,14 @@ describe('the confirm screen', () => {
     expect(update()).toBeEnabled()
     expect(design()).toBeDisabled() // the answer is a change: the request is read again first
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 1 }] })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 1 }] }, expect.any(Function))
   })
 
   it('takes a typed style for the required music question', async () => {
     const confirm = show(questionsOf(MUSIC))
     await userEvent.type(screen.getByLabelText('Or type your own answer'), '80s rock')
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, text: '80s rock' }] })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, text: '80s rock' }] }, expect.any(Function))
   })
 
   it('uses the music question\'s own "No music" option and offers no second one', async () => {
@@ -133,7 +133,7 @@ describe('the confirm screen', () => {
     expect(screen.queryByRole('checkbox', { name: 'No music' })).toBeNull()
     await userEvent.click(screen.getByRole('radio', { name: 'No music' }))
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 2 }] })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [{ questionIndex: 0, optionIndex: 2 }] }, expect.any(Function))
   })
 
   it('offers "No music" on a reading with no music question and sends the closed field', async () => {
@@ -141,7 +141,7 @@ describe('the confirm screen', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'No music' }))
     expect(design()).toBeDisabled()
     await userEvent.click(update())
-    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [], noMusic: true })
+    expect(confirm.onReread).toHaveBeenCalledWith({ interpretJobId: READING, answers: [], noMusic: true }, expect.any(Function))
   })
 
   it('sends the picked playlists with the closed "Use one of my playlists" answer', async () => {
@@ -155,7 +155,7 @@ describe('the confirm screen', () => {
       interpretJobId: READING,
       answers: [{ questionIndex: 0, optionIndex: 0 }],
       musicSources: [PLAYLIST],
-    })
+    }, expect.any(Function))
   })
 
   it('offers "Use one of my playlists" and its picker in the composer flow', async () => {
