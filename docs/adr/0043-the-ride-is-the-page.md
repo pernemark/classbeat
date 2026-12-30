@@ -143,7 +143,8 @@ Motion (ADR 0013's amendments hold): a note falls a short way from the ride into
 arrive together; a kept song is full from the start; under `prefers-reduced-motion` nothing moves. A page never shows two rides: where the
 class's ride is already drawn, the job's card adds only the slots. On the composer's page a search is drawn at the class's own ride: its place,
 light, Rehearse and the controls of its parts go on, and the place stays when the list arrives. The light keeps the line of the song free
-meanwhile, so that the ride does not move. On a phone 568 px high the light and the ride fill the first screen and the slots are below it.
+meanwhile, so that the ride does not move. On a short phone (320 x 568 to 375 x 667) the slots and
+the status can be below the first screen, so the count is seen in that line of the light instead of in the status, which still reads it out.
 
 ## Alternatives
 

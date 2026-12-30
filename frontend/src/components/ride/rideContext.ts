@@ -8,8 +8,6 @@ import type { Ride } from '../../lib/ride/place_calc'
 export interface RideState {
   ride: Ride
   running: boolean
-  /** Songs are being found: the light keeps their line free, so that the ride does not move when they come. */
-  songsComing: boolean
   at: number
   /** Where rehearsing started; null while it is not running. */
   from: number | null
@@ -31,3 +29,9 @@ export const RideGhostContext = createContext<readonly DraftSegment[] | null>(nu
 
 /** What a chart lays over its plot to move the place; null where there is no ride to drive. */
 export const RideSeekContext = createContext<ReactNode>(null)
+
+/**
+ * Songs are being found: the light keeps their line free, so that the ride does not move when they come, and
+ * hands the line over, for the count on a short screen. Null when none are.
+ */
+export const RideSongLineContext = createContext<((line: HTMLElement | null) => void) | null>(null)

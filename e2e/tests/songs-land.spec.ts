@@ -234,7 +234,15 @@ for (const [width, height] of [[320, 568], [390, 844], [1024, 768], [1280, 800]]
       job.events.push(timed(2), timed(5))
       await expect(page.getByTestId('songs-ready')).toBeVisible({ timeout: 15_000 })
       await still('songs arriving')
-      // The light, the ride, its slots and the status are seen without scrolling. A phone 568 px high has room for the light and the ride only.
+      // The count is seen without scrolling, and once: in the status, or in the light on a screen too short for the status.
+      const [seen, other] = height === 568 ? ['light-songs', 'job-status'] as const : ['job-status', 'light-songs'] as const
+      await expect(page.getByTestId(seen)).toContainText(/^2 (of|av|af) 8 /)
+      if (width < 1024) expect(await clear(page, seen)).toBeGreaterThanOrEqual(0)
+      const twice = await page.getByTestId(other).evaluate((e) => [...e.querySelectorAll('*')].filter((one) => /\d (of|av|af) \d/.test(one.textContent!) && one.childElementCount === 0 && one.getBoundingClientRect().width > 1).length)
+      expect(twice).toBe(0)
+      // Read out once: the light's line is for the eye.
+      await expect(page.getByTestId('light-songs')).toHaveAttribute('aria-hidden', 'true')
+      await expect(page.getByTestId('songs-ready')).toHaveCount(1)
       if (height === 844) {
         expect(await clear(page, 'song-slots')).toBeGreaterThanOrEqual(0)
         expect(await clear(page, 'job-status')).toBeGreaterThanOrEqual(0)

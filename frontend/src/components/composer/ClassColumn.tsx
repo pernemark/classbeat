@@ -67,6 +67,7 @@ export function ClassColumn(p: ClassColumnProps) {
   // Where the running song search puts its slots and its status: beside the one ride of this column.
   const [slots, setSlots] = useState<HTMLElement | null>(null)
   const [status, setStatus] = useState<HTMLElement | null>(null)
+  const [light, setLight] = useState<HTMLElement | null>(null)
   const job = p.summary.openJob
   const seconds = p.segments === null ? 0 : totalSeconds(p.segments as DraftSegment[])
   // The running job is drawn as the ride (#1665): one ride, and nothing about saving a class that has none.
@@ -101,7 +102,7 @@ export function ClassColumn(p: ClassColumnProps) {
           job={job}
           phaseTwo={phaseTwo}
           currentOrigin={p.currentOrigin}
-          place={ride === 'songs' && p.segments !== null && p.segments.length > 0 ? { slots, status } : null}
+          place={ride === 'songs' && p.segments !== null && p.segments.length > 0 ? { slots, status, light } : null}
           onFinished={p.onFinished}
         />
       ) : null}
@@ -115,7 +116,7 @@ export function ClassColumn(p: ClassColumnProps) {
       ) : null}
       {p.actionError !== null ? <Notice kind="error">{p.actionError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
-        <RideProvider version={p.version} ghost={p.ghost} segments={p.segments as DraftSegment[]} songs={listless ? null : p.rideSongs} songsComing={ride === 'songs'} title={p.title}>
+        <RideProvider version={p.version} ghost={p.ghost} segments={p.segments as DraftSegment[]} songs={listless ? null : p.rideSongs} songsComing={ride === 'songs' ? setLight : null} title={p.title}>
           <RideStage tools={p.tools}>
             <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall under={ride === 'songs' ? <div ref={setSlots} /> : undefined} />
             {ride === 'songs' ? <div ref={setStatus} className="flex flex-col gap-3 text-[0.9375rem] text-muted" /> : null}

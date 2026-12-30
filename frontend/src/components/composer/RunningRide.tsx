@@ -20,6 +20,8 @@ import { BeatBars } from '../ui/beat-bars'
 export interface RidePlace {
   slots: HTMLElement | null
   status: HTMLElement | null
+  /** The light's line for a song, free while songs are found. */
+  light: HTMLElement | null
 }
 
 /**
@@ -70,14 +72,17 @@ export function RunningRide({
         : current !== null
           ? stageLabel(current)
           : fallback
+  const count = songs?.counted === true && songs.of !== null ? t('job.songs.ready', { ready: songs.positions.length, count: songs.of }) : null
+  // On a short screen the status is below the fold: the count is seen in the light, and only read out from the status.
+  const inLight = small && place !== null
   const status = (
     <div className="flex flex-col gap-3" data-testid="running-ride">
       <div role="status" aria-live="polite" aria-atomic="false" data-testid="job-status" className="flex flex-col gap-1">
         <p className="m-0 flex flex-wrap items-center gap-x-2">
           <BeatBars />
-          {songs?.counted === true && songs.of !== null ? (
-            <strong className="text-text tabular-nums" data-testid="songs-ready">
-              {t('job.songs.ready', { ready: songs.positions.length, count: songs.of })}
+          {count !== null ? (
+            <strong className={inLight ? 'sr-only' : 'text-text tabular-nums'} data-testid="songs-ready">
+              {count}
             </strong>
           ) : null}
           <span className="text-sm">{step}</span>
@@ -99,6 +104,7 @@ export function RunningRide({
       <>
         {place.slots !== null && songs !== null ? createPortal(<SongSlots songs={songs} />, place.slots) : null}
         {place.status !== null ? createPortal(status, place.status) : null}
+        {place.light !== null && inLight && count !== null ? createPortal(<span className="tabular-nums">{count}</span>, place.light) : null}
       </>
     )
   }
