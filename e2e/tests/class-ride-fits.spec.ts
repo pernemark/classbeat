@@ -65,7 +65,15 @@ const misfits = (page: Page) =>
     const cards = [...document.querySelectorAll('section[aria-labelledby="song-by-song-title"] h4')]
     const buttons = [...document.querySelectorAll('[data-testid="ride-controls"] button')]
     // The controls of a part (#1661): each by itself, what is written under them, and the note in the bottom bar.
-    const parts = [...document.querySelectorAll('[data-testid="part-controls"] :is(button, p, li), [data-testid="part-controls"], [data-testid="unsent-wish"]')]
+    // And a song search (#1665): its status, what is said under it, and Stop.
+    const parts = [
+      ...document.querySelectorAll('[data-testid="part-controls"] :is(button, p, li), [data-testid="part-controls"], [data-testid="unsent-wish"]'),
+      ...document.querySelectorAll('[data-testid="running-ride"], [data-testid="running-ride"] :is(button, p)'),
+    ]
+    for (const slot of document.querySelectorAll('[data-slot]')) {
+      const box = slot.getBoundingClientRect()
+      if (box.width < 2 || box.left < 0 || box.right > root.clientWidth) wrong.push(`slot ${slot.getAttribute('data-slot')!} is ${String(box.width)} px wide at ${String(box.left)}`)
+    }
     for (const one of parts) {
       const { overflowX, overflowY } = getComputedStyle(one)
       const cut = [one, ...one.querySelectorAll('*')].some((e) => getComputedStyle(e).overflowX === 'hidden' && e.scrollWidth > e.clientWidth && !e.matches('.sr-only'))
@@ -186,6 +194,54 @@ for (const px of [16, 24]) {
     })
   }
 }
+
+for (const px of [16, 24]) {
+  for (const code of CODES) {
+    test(`a song search with its slots and its status fits 320 px with ${String(px)} px text in ${code}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 })
+      await textSize(page, px)
+      const state = await cannedClass(page, { finding: { ready: 5, again: false }, segments: RIDE as unknown as Segments })
+      await page.goto(`/${code}/classes/${CLASS_ID}`)
+      await expect(page.locator('[data-filled="true"]')).toHaveCount(5)
+      await page.evaluate(() => document.fonts.ready)
+      expect(await misfits(page), 'five songs ready').toEqual([])
+      const stop = page.getByTestId('running-ride').getByRole('button').last()
+      expect((await stop.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      // The place moves on the plot and not on the slots, and the light has its line free for a song.
+      const plot = (await page.locator('.profile-plot').boundingBox())!
+      const seek = (await page.getByTestId('ride-seek').boundingBox())!
+      expect(seek.y + seek.height).toBeCloseTo(plot.y + plot.height, 0)
+      // The longest words: the count started again, and a stop that got no answer.
+      state.finding = { ready: 5, again: true }
+      await page.reload()
+      await expect(page.locator('[data-filled="true"]')).toHaveCount(1)
+      await page.route('**/cancel', (route) => route.abort())
+      await stop.click()
+      await expect(page.getByTestId('write-outcome')).toHaveText(/\S/)
+      await expect(stop).toBeEnabled()
+      expect(await misfits(page), 'started again, and a lost stop').toEqual([])
+    })
+  }
+}
+
+test('on paper a song search has the ride and no control', async ({ page }) => {
+  await cannedClass(page, { finding: { ready: 5, again: false }, segments: RIDE as unknown as Segments })
+  await page.goto(`/en/classes/${CLASS_ID}`)
+  await expect(page.locator('[data-filled="true"]')).toHaveCount(5)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.profile-plot')).toBeVisible()
+  const printed = await page.locator('button').evaluateAll((all) => all.filter((b) => b.getClientRects().length > 0).map((b) => (b as HTMLElement).innerText.trim()))
+  expect(printed).toEqual(NAMES)
+})
+
+test('in forced colours a full slot is told from an empty one', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await cannedClass(page, { finding: { ready: 5, again: false }, segments: RIDE as unknown as Segments })
+  await page.goto(`/en/classes/${CLASS_ID}`)
+  await expect(page.locator('[data-filled="true"]')).toHaveCount(5)
+  const ground = (slot: number) => page.locator(`[data-slot="${String(slot)}"]`).evaluate((e) => getComputedStyle(e.firstElementChild ?? e).backgroundColor)
+  expect(await ground(1)).not.toBe(await ground(8))
+})
 
 test('on paper there is no control of a part, no message and no note', async ({ page }) => {
   await editable(page)

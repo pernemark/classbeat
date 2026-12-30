@@ -223,7 +223,7 @@ export function ComposerScreen({ source, example = null }: { source: ReadySource
           </div>
           {problem ? <Notice kind="error">{problem}</Notice> : <StartNotice start={action} error={refusedForSpotify === null ? undefined : null} />}
           {problem === null && action.upgrade ? <UpgradeLink /> : null}
-          <div ref={actions} tabIndex={-1} className="flex flex-wrap items-center gap-3">
+          <div ref={actions} tabIndex={-1} data-screen-only="" className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={busy} className="min-h-14 px-8 text-[1.0625rem] font-bold">
               {t('composer.start')}
               <ArrowRight aria-hidden="true" size={16} />

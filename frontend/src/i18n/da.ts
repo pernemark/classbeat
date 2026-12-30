@@ -1099,6 +1099,8 @@ const da: Catalogue = {
   'job.mixStage': 'Henter og analyserer dit mix',
   'job.waitingForSlot': 'Venter på en ledig plads. Andre mix bliver analyseret før dit.',
   'job.waitingToStart': 'Venter på en ledig plads.',
+  'job.songs.ready': { one: '{ready} af {count} sang klar', other: '{ready} af {count} sange klar' },
+  'job.songs.restarted': 'Arbejdet startede forfra, så sangene tælles fra begyndelsen.',
   'job.youCanLeave':
     'Du kan forlade denne side. Dit hold fortsætter, og du kan vende tilbage til denne adresse eller finde holdet under Mine hold.',
   'job.use.changeSongs':
@@ -1258,7 +1260,6 @@ const da: Catalogue = {
   'job.expired.detail': 'Start et nyt.',
   'job.waitingForYou.title': 'Venter på dig',
   'job.waitingForYou.text': 'Dette design venter på et svar fra dig.',
-  'job.cancelError.finished': 'Dette design er lige blevet færdigt.',
   'job.yourClass': 'dit hold',
   'job.findingSongs': 'Finder sange til {name}…',
   'job.eyebrow': 'Designer',
@@ -1278,6 +1279,10 @@ const da: Catalogue = {
   'job.activity.check_song_list': { one: 'Prøvede 1 sangrækkefølge mod dit hold', other: 'Prøvede {count} sangrækkefølger mod dit hold' },
   'job.activity.get_music': { one: 'Læste musikkortet', other: 'Læste musikkortet {count} gange' },
   'job.activity.preview_draft': { one: 'Tjekkede 1 udkast af holdet mod musikken', other: 'Tjekkede {count} udkast af holdet mod musikken' },
+  'job.stopSongs': 'Stop sangsøgningen',
+  'job.stop.late': 'Vi har ikke fået svar endnu. Da vi kiggede for lidt siden, var arbejdet stadig i gang. Vent lidt, og tryk så på {check}.',
+  'job.stop.notTaken': 'Der kom intet svar, og arbejdet er stadig i gang. Du kan stoppe det igen.',
+  'job.stop.unsure': 'Der kom intet svar, og vi kunne heller ikke kigge. Vi ved ikke, om arbejdet stopper. Tjek din internetforbindelse, og tryk så på {check}.',
   'job.stop': 'Stop designet',
   'job.ready.title': 'Dit hold er klar',
   'job.ready.loadingDraft': 'Indlæser udkastet',

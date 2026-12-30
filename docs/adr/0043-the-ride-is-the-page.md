@@ -136,6 +136,16 @@ and that is the longest wait. So a mark lands when a chosen song has been **time
   an older page ignores it.
 - The page shows a mark on the ride and "5 of 11". Titles appear with the stored list. With no such event the page behaves as today.
 
+**Note, 2026-12-25 (the page, #1665): slots under the ride, not marks on it.** A mark on the ride's outline says that a song plays at that
+minute, which the page does not know: an event carries only the song's number in the list. The page shows a row of `of` equal slots under
+the ride and as wide as it; a song that is ready fills its slot. When the stage ends the empty slots fade away, so none looks failed.
+Motion (ADR 0013's amendments hold): a note falls a short way from the ride into its slot, at most 300 ms, one at a time when several
+arrive together; a kept song is full from the start; under `prefers-reduced-motion` nothing moves. A page never shows two rides: where the
+class's ride is already drawn, the job's card adds only the slots. On the composer's page a search is drawn at the class's own ride: its place,
+light, Rehearse and the controls of its parts go on, and the place stays when the list arrives. The light keeps the line of the song free
+meanwhile, so that the ride does not move. On a short phone (320 x 568 to 375 x 667) the slots and
+the status can be below the first screen, so the count is seen in that line of the light instead of in the status, which still reads it out.
+
 ## Alternatives
 
 - **Polish the violet look.** Rejected: the order of the page is the larger problem, and the accent competes with the effort colours.

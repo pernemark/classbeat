@@ -10,7 +10,8 @@ import { RideDrawing } from '../ride/RideDrawing'
 import { RideGhostContext, RideSeekContext } from '../ride/rideContext'
 import { TimeAxis, ZoneColumn, ZoneLines } from './ChartGrid'
 import { ChartMarkers, MarkerList } from './ChartMarkers'
-import { RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
+import { useSmallPhone } from '../../hooks/useSmallPhone'
+import { RIDE_PX, SHORT_RIDE_PX, TALL_RIDE_PX, chartShape } from './plotHeight_calc'
 import { SongStrip } from './SongStrip'
 import { isFaintZone, zoneFill } from './zoneClasses'
 
@@ -32,6 +33,7 @@ export function ProfileChart({
   title,
   songs,
   overlay = null,
+  under,
   tall = false,
 }: {
   segments: DraftSegment[]
@@ -39,6 +41,8 @@ export function ProfileChart({
   songs: Song[] | null
   /** A picture laid over the plot, and only the plot (the arriving placeholder of `ChartCard`). */
   overlay?: ReactNode
+  /** Under the drawing and as wide as it (the song slots, #1665). */
+  under?: ReactNode
   /** The class pages: a taller plot than every other chart. */
   tall?: boolean
 }) {
@@ -51,11 +55,12 @@ export function ProfileChart({
   const zones = Array.from({ length: zoneCount(running) }, (_, i) => i + 1)
   const total = bars.reduce((sum, bar) => sum + bar.sec, 0)
   const [selected, setSelected] = useState<number | null>(null)
+  const short = useSmallPhone() && tall
   const seek = useContext(RideSeekContext)
   const before = useContext(RideGhostContext)
   const driven = seek !== null
   if (total <= 0) return null
-  const geometry = chartShape(bars, zones.length, tall ? TALL_RIDE_PX : RIDE_PX)
+  const geometry = chartShape(bars, zones.length, short ? SHORT_RIDE_PX : tall ? TALL_RIDE_PX : RIDE_PX)
   const { plotH, axisY } = geometry
   const H = axisY + 28
   const top = (bar: Bar) => axisY - plotH * heightShare(bar.zone)
@@ -94,42 +99,46 @@ export function ProfileChart({
       >
         <div className="flex">
           <ZoneColumn zones={zones} shape={geometry} height={H} />
-          <div className="@container relative min-w-0 flex-1">
-            <svg className="profile-plot block w-full" height={H} role="img" aria-label={summary}>
-              <ZoneLines zones={zones} shape={geometry} />
-              <svg viewBox={`0 0 ${String(UNITS)} ${String(H)}`} preserveAspectRatio="none" width="100%" height={H} overflow="visible">
-                <RideDrawing
-                  shape={shape}
-                  line={3}
-                  faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
-                  fill={(i) => zoneFill(bars[i]?.zone ?? 1)}
-                  barProps={(i) => ({
-                    'data-bar': i,
-                    'data-zone': bars[i]?.zone,
-                    onMouseEnter: () => {
-                      setSelected(i)
-                    },
-                    onClick: () => {
-                      setSelected(i)
-                    },
-                  })}
-                />
+          <div className="min-w-0 flex-1">
+            {/* What lies over the plot (`seek`, `overlay`) covers this box, and never what stands `under` it. */}
+            <div className="@container relative">
+              <svg className="profile-plot block w-full" height={H} role="img" aria-label={summary}>
+                <ZoneLines zones={zones} shape={geometry} />
+                <svg viewBox={`0 0 ${String(UNITS)} ${String(H)}`} preserveAspectRatio="none" width="100%" height={H} overflow="visible">
+                  <RideDrawing
+                    shape={shape}
+                    line={3}
+                    faint={(i) => isFaintZone(bars[i]?.zone ?? 1)}
+                    fill={(i) => zoneFill(bars[i]?.zone ?? 1)}
+                    barProps={(i) => ({
+                      'data-bar': i,
+                      'data-zone': bars[i]?.zone,
+                      onMouseEnter: () => {
+                        setSelected(i)
+                      },
+                      onClick: () => {
+                        setSelected(i)
+                      },
+                    })}
+                  />
+                </svg>
+                <ChartMarkers bars={bars} total={total} top={top} />
+                <TimeAxis total={total} axisY={axisY} />
+                {chosen === undefined ? null : (
+                  // A dot under the chosen bar: the choice is told by a shape, not by colour alone.
+                  <circle
+                    data-testid="profile-chosen"
+                    cx={`${String(((chosen.start + chosen.sec / 2) / total) * 100)}%`}
+                    cy={axisY + 7}
+                    r="5"
+                    className="fill-ride-ink"
+                  />
+                )}
               </svg>
-              <ChartMarkers bars={bars} total={total} top={top} />
-              <TimeAxis total={total} axisY={axisY} />
-              {chosen === undefined ? null : (
-                // A dot under the chosen bar: the choice is told by a shape, not by colour alone.
-                <circle
-                  data-testid="profile-chosen"
-                  cx={`${String(((chosen.start + chosen.sec / 2) / total) * 100)}%`}
-                  cy={axisY + 7}
-                  r="5"
-                  className="fill-ride-ink"
-                />
-              )}
-            </svg>
-            {seek}
-            {overlay}
+              {seek}
+              {overlay}
+            </div>
+            {under}
           </div>
         </div>
         <MarkerList bars={bars} />

@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/client'
 import type { Listener } from '../../api/deadline'
-import { stopJob, type Job } from '../../api/jobs'
+import { cancelJob, type Job } from '../../api/jobs'
 import { startError } from '../../api/songMessages'
 import { createPickJob, type PickInput, type SongList } from '../../api/songs'
 import { useStart } from '../../hooks/useStart'
@@ -20,7 +20,7 @@ export function useNewPick(job: Job, list: SongList, onStarted?: () => void) {
 
   const stopAndRead = async (replace: number[] | null, note: string, listener: Listener): Promise<PickInput> => {
     try {
-      await stopJob(job.id, listener)
+      await cancelJob(job.id, listener)
     } catch (error) {
       // 409: the job ended on its own (expired, say), which a new pick accepts as well.
       if (!(error instanceof ApiError && error.status === 409)) throw error

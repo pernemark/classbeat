@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
-import { getJob, stopJob, type Job } from '../../api/jobs'
+import { getJob, cancelJob, type Job } from '../../api/jobs'
 import { approveSongs } from '../../api/songs'
 import { approveRefusal } from '../../api/songMessages'
 import { studioError } from '../../api/studioSongs'
@@ -40,7 +40,7 @@ export function useStudioDecisions(job: Job) {
   }
 
   const tryLater = () => {
-    void stop.send((listener) => stopJob(job.id, listener), {
+    void stop.send((listener) => cancelJob(job.id, listener), {
       went: (seen) => seen.cancelRequested || seen.state === 'cancelled',
       done: () => {
         setStopped(true)

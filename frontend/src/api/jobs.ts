@@ -1,4 +1,4 @@
-import { ApiError, get, post, postListening } from './client'
+import { ApiError, get, postListening } from './client'
 import { PROVIDER_READ_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
 import { EndedStartError, keyedStart } from './keyedStart'
 import { decodeSentence, type SentenceRef } from './sentences'
@@ -56,6 +56,11 @@ export interface Job {
 
 export function isTerminal(state: string): boolean {
   return TERMINAL_STATES.includes(state)
+}
+
+/** Work is going on, or will: not over, and not waiting for the instructor. */
+export function isWorking(job: Pick<Job, 'state'>): boolean {
+  return job.state === 'queued' || job.state === 'running'
 }
 
 /**
@@ -166,13 +171,18 @@ export async function getJob(id: string, signal?: AbortSignal): Promise<Job> {
   return decodeJob(await get(`/api/jobs/${encodeURIComponent(id)}`, signal))
 }
 
-export async function cancelJob(id: string): Promise<Job> {
-  return decodeJob(await post(`/api/jobs/${encodeURIComponent(id)}/cancel`))
+/** Ends the job whatever it is doing: a list that waits for approval is thrown away. */
+export async function cancelJob(id: string, listener: Listener): Promise<Job> {
+  return readAnswer(await postListening(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}, listener), decodeJob)
 }
 
-/** The same for a page that says so when no answer comes (`cancelJob` is what #1652 has still to replace). */
+/**
+ * Stops the job's work and never throws its result away (ADR 0005 section 2, `only_while_working`): a job
+ * that waits for approval, or is over, is refused with 409 and stays as it is. So one that is lost, late or
+ * sent again can only stop work that is still going on. Send it through `useStopJob`.
+ */
 export async function stopJob(id: string, listener: Listener): Promise<Job> {
-  return readAnswer(await postListening(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}, listener), decodeJob)
+  return readAnswer(await postListening(`/api/jobs/${encodeURIComponent(id)}/cancel`, { only_while_working: true }, listener), decodeJob)
 }
 
 // The draft summary: GET /api/jobs/{id}/revision answers the stored WorkoutDraft and the tracks

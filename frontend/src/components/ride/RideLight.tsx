@@ -1,5 +1,6 @@
 import { useContext, type ReactNode } from 'react'
 import type { Song } from '../../api/songs'
+import { useSmallPhone } from '../../hooks/useSmallPhone'
 import { useT } from '../../i18n/I18n'
 import { gameLabel } from '../../lib/games'
 import { zoneName } from '../../lib/profile'
@@ -7,7 +8,7 @@ import { knownBpm, placeAt, type Place } from '../../lib/ride/place_calc'
 import { paceFigure, positionWord, timesLine, type Figure } from '../../lib/ride/placeWords'
 import { clock } from '../../lib/workout'
 import { zoneBg } from '../classes/zoneClasses'
-import { RideStateContext } from './rideContext'
+import { RideSongLineContext, RideStateContext } from './rideContext'
 import { useHeldZone } from './useHeldZone'
 
 const longest = (texts: readonly string[]): string => texts.reduce((a, b) => (b.length > a.length ? b : a), '')
@@ -30,6 +31,8 @@ function Steady({ widest, className, children }: { widest: string; className: st
 /** Where a line has little room for the size of its text (a phone with large text), it is never cut. */
 const LARGE_TEXT =
   '@max-[15rem]:after:line-clamp-none @max-[15rem]:after:overflow-visible @max-[15rem]:after:whitespace-normal @max-[15rem]:*:line-clamp-none @max-[15rem]:*:overflow-visible @max-[15rem]:*:whitespace-normal'
+
+const SONG_LINE = `text-[0.9375rem] leading-snug font-semibold after:truncate *:truncate ${LARGE_TEXT}`
 
 const hasNumber = (text: string) => /\d/.test(text)
 /** The text with a number in it, held together: "70–90" and "Zone 5" are never broken in two. */
@@ -60,6 +63,16 @@ function Cell({ value, label, all }: { value: string; label: string; all: readon
       <FigureText text={label} all={all.map((one) => one.label)} className="text-[0.8125rem] leading-tight" />
     </div>
   )
+}
+
+/** The line of the song while songs are found. The search's status says the count, and puts it here on a short screen (`RunningRide`). */
+function FreeSongLine() {
+  const t = useT()
+  const short = useSmallPhone()
+  const take = useContext(RideSongLineContext)
+  if (take === null) return null
+  const widest = short ? t('job.songs.ready', { ready: 88, count: 88 }) : '\u00a0'
+  return <p ref={take} aria-hidden="true" data-testid="light-songs" data-widest={widest} className={`m-0 ${STEADY} ${SONG_LINE}`} />
 }
 
 /** The place's part, large, on the colour of its zone, above the ride. Not a live region. */
@@ -107,10 +120,12 @@ export function RideLight() {
       </div>
       {ride.songs.length > 0 ? (
         // One line, the tempo first so that a long title never cuts it.
-        <Steady widest={longest(ride.songs.map(aboutSong))} className={`text-[0.9375rem] leading-snug font-semibold after:truncate *:truncate ${LARGE_TEXT}`}>
+        <Steady widest={longest(ride.songs.map(aboutSong))} className={SONG_LINE}>
           {song === null ? '' : aboutSong(song)}
         </Steady>
-      ) : null}
+      ) : (
+        <FreeSongLine />
+      )}
     </div>
   )
 }

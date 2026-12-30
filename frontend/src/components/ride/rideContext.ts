@@ -29,3 +29,9 @@ export const RideGhostContext = createContext<readonly DraftSegment[] | null>(nu
 
 /** What a chart lays over its plot to move the place; null where there is no ride to drive. */
 export const RideSeekContext = createContext<ReactNode>(null)
+
+/**
+ * Songs are being found: the light keeps their line free, so that the ride does not move when they come, and
+ * hands the line over, for the count on a short screen. Null when none are.
+ */
+export const RideSongLineContext = createContext<((line: HTMLElement | null) => void) | null>(null)

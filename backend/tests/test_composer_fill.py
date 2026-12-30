@@ -128,6 +128,7 @@ async def test_the_class_answer_says_composer_and_the_fill_of_its_sketch(
         "sketch_revision_id": str(sketch),
         "attempt": 0,
         "failure": None,
+        "ended": None,
     }
     cenv.sql(
         "UPDATE jobs SET state = 'failed', error_category = 'pool_too_small', "
@@ -136,6 +137,7 @@ async def test_the_class_answer_says_composer_and_the_fill_of_its_sketch(
     )
     failed = (await rider.browser.get(f"/api/classes/{class_id}")).json()
     assert failed["fill_songs"]["failure"] == "pool_too_small"  # Find songs again is offered
+    assert failed["fill_songs"]["ended"] == {"work": "fill", "how": "failed"}
     cenv.sql(
         "UPDATE jobs SET input = jsonb_set(input, '{composer}', 'false') "
         "WHERE class_id = :c AND kind = 'interpret_request'",
@@ -227,6 +229,7 @@ async def test_a_refused_fill_is_stored_answered_again_and_retried_by_find_songs
         "sketch_revision_id": str(sketch),
         "attempt": 0,
         "failure": "pool_busy",
+        "ended": {"work": "fill", "how": "failed"},
     }
     cenv.sql(  # the cause is gone: the other fill ended
         "UPDATE jobs SET state = 'cancelled', finished_at = now() WHERE id = :j",

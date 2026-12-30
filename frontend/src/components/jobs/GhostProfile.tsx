@@ -13,7 +13,7 @@ const SHAPE = rideShape(
 )
 
 /** `onStage`: the same ride on the chart's own ground, opaque and still, to lie over a chart. */
-export function GhostProfile({ onStage = false }: { onStage?: boolean }) {
+export function GhostProfile({ onStage = false, className }: { onStage?: boolean; className?: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -23,6 +23,7 @@ export function GhostProfile({ onStage = false }: { onStage?: boolean }) {
         'ghost-bars block h-28 w-full rounded-md bg-raised motion-safe:animate-pulse',
         // No pulse: it is an opacity, and the chart underneath would show through.
         onStage && 'h-full rounded-none bg-ride-ground motion-safe:animate-none',
+        className,
       )}
     >
       <RideDrawing shape={SHAPE} dashed fill={() => 'fill-ride-bar'} />
