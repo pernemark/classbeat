@@ -68,6 +68,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference': 'again: it only says whether Swedebeat is offered',
   'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference (2)': 'again: it only says whether Swedebeat is offered',
   'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference (3)': 'again: it only says whether Swedebeat is offered',
+  'components/account/connections/SwedebeatDialog.tsx SwedebeatDialog: setSwedebeatPreference (4)': 'again: it only says whether Swedebeat is offered',
   'components/auth/AuthScreen.tsx AuthScreen: startOAuth': 'again: a flow row nobody uses is left behind',
   'components/auth/InviteRequestForm.tsx InviteRequestForm: requestInvite': 'unknown: unknown.invite',
   'components/auth/PasskeyReauth.tsx PasskeyReauth: passkeyForReauth': 'again: only a challenge is stored',

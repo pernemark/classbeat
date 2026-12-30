@@ -4,6 +4,7 @@ import {
   OutcomeUnknownError,
   withDeadline,
   type Listener,
+  type Still,
 } from './deadline'
 import { object, type JsonObject } from './decode'
 
@@ -156,6 +157,8 @@ export interface RequestOptions {
    * changes nothing, has the deadline.
    */
   listener?: Listener
+  /** `Listener.still` for a call without a listener. */
+  still?: Still
   /**
    * With `listener`: the reasons this route gives with a 5xx only when it has changed nothing (`busy`, or
    * "MOWL cannot be reached"). List one only after reading the route; any other 5xx is an unknown outcome.
@@ -202,6 +205,7 @@ async function send(
         : currentCsrfToken(options.signal))
       if (options.listener && pressedAt !== null && pressedAt !== userChanges) throw new ApiError(401, 'not_authenticated', null, null)
       options.listener?.still?.()
+      options.still?.()
     }
     const exchange = async () => {
       const answer = await fetch(path, {
@@ -291,8 +295,9 @@ export function postGivingUp(
   body: unknown = {},
   signal?: AbortSignal,
   timeoutMs: number = ANSWER_TIMEOUT_MS,
+  still?: Still,
 ): Promise<unknown> {
-  return request('POST', path, { body, signal, timeoutMs })
+  return request('POST', path, { body, signal, timeoutMs, still })
 }
 
 export function del(path: string): Promise<unknown> {
