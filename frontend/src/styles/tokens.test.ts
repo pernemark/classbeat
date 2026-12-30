@@ -223,7 +223,8 @@ describe('reduced motion', () => {
     expect(start).toBeGreaterThanOrEqual(0)
     const rule = tailwindCss.slice(start)
     expect(rule).toMatch(/animation-duration:\s*0\.01ms\s*!important/)
-    expect(rule).toMatch(/transition-duration:\s*0\.01ms\s*!important/)
+    // `none`, not a short duration: a new style is in the layout at once.
+    expect(rule).toMatch(/\stransition:\s*none\s*!important/)
   })
 
   it('the old teal and amber tokens are gone', () => {
