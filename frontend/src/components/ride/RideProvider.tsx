@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, type ReactNode } from 'react'
 import { isRunningDraft, type DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
 import { placeAt } from '../../lib/ride/place_calc'
-import { RideGhostContext, RidePartContext, RideSeekContext, RideStateContext } from './rideContext'
+import { RideGhostContext, RidePartContext, RideSeekContext, RideSongLineContext, RideStateContext } from './rideContext'
 import { reducedMotion } from './reducedMotion'
 import { RideSeek } from './RideSeek'
 import { useRide } from './useRide'
@@ -14,6 +14,7 @@ import { useRide } from './useRide'
 export function RideProvider({
   segments,
   songs,
+  songsComing = null,
   title,
   version,
   ghost = null,
@@ -22,6 +23,8 @@ export function RideProvider({
   segments: DraftSegment[]
   /** The songs of the version shown, or null. */
   songs: readonly Song[] | null
+  /** They are being found: gets the line of the light that is free meanwhile. */
+  songsComing?: ((line: HTMLElement | null) => void) | null
   title: string
   /** The version shown: another one stops the rehearsal. */
   version: string
@@ -49,7 +52,7 @@ export function RideProvider({
     <RideStateContext value={state}>
       <RidePartContext value={parts}>
         <RideGhostContext value={ghost}>
-          <RideSeekContext value={ride.total > 0 ? seek : null}>{children}</RideSeekContext>
+          <RideSeekContext value={ride.total > 0 ? seek : null}><RideSongLineContext value={songsComing}>{children}</RideSongLineContext></RideSeekContext>
         </RideGhostContext>
       </RidePartContext>
     </RideStateContext>

@@ -311,6 +311,36 @@ async def test_cancel_queued_running_and_ended_jobs(jenv: JobsEnv, browsers: Any
     assert (ended.status_code, ended.json()) == (409, {"detail": {"reason": "not_cancellable"}})
 
 
+async def test_a_stop_of_the_work_is_refused_once_the_job_waits(
+    jenv: JobsEnv, browsers: Any
+) -> None:
+    """#1665: ``{only_while_working: true}`` is 409 ``not_working`` for a waiting job, which stays;
+    with no body, or without the condition, the same job is cancelled as before."""
+    alice: Browser = await browsers()
+    only = {"only_while_working": True}
+    running = plant_running(jenv, alice.user_id)
+    path = f"/api/jobs/{running}/cancel"
+    stopped = await alice.post(path, only)
+    assert (stopped.status_code, stopped.json()["cancel_requested"]) == (200, True)
+    for ending in ({}, {"only_while_working": False}, None):
+        jenv.sql(
+            "UPDATE jobs SET state = 'waiting_for_approval', cancel_requested_at = NULL, "
+            "finished_at = NULL, leased_by = NULL, lease_expires_at = NULL, "
+            "approval_hash = decode(repeat('ab', 32), 'hex'), "
+            "expires_at = now() + interval '1 hour' WHERE id = :i",
+            i=running,
+        )
+        before = jenv.row(running)
+        refused = await alice.post(path, only)
+        assert (refused.status_code, refused.json()) == (409, {"detail": {"reason": "not_working"}})
+        assert jenv.row(running) == before
+        cancelled = await alice.post(path, ending)
+        assert (cancelled.status_code, cancelled.json()["state"]) == (200, "cancelled")
+    for wrong in ({"only_while_working": "perhaps"}, {"other": 1}, [1]):
+        answer = await alice.post(path, wrong)
+        assert (answer.status_code, answer.json()["detail"]["reason"]) == (422, "invalid_input")
+
+
 async def test_a_body_over_the_cap_is_refused_before_it_is_read(
     jenv: JobsEnv, browsers: Any
 ) -> None:

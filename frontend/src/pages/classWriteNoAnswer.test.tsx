@@ -351,14 +351,14 @@ describe('Stop with no answer', () => {
     await press('Stop')
     await pass(ANSWER_TIMEOUT_MS)
     await settle()
-    expect(screen.queryByText(/had not gone through/)).toBeNull()
+    expect(screen.queryByTestId('unknown-outcome')).toBeNull()
     expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled()
   })
 
   it('can be pressed again once no answer can come, when the job goes on', async () => {
     const api = await running(firstThen(lost, () => jobBody('running', { id: JOB, kind: 'save_workout', cancel_requested: true })), jobBody('running', { id: JOB, kind: 'save_workout' }))
     await press('Stop')
-    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('had not gone through')
+    expect(screen.getByTestId('unknown-outcome')).toHaveTextContent('the work is still going on')
     await press('Stop')
     expect(api.to('POST', `${JOB_PATH}/cancel`)).toHaveLength(2)
     expect(screen.getByRole('button', { name: 'Stop' })).toBeDisabled()

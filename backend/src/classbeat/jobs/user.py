@@ -241,15 +241,24 @@ async def create(
     return Created(job_id, created=True)
 
 
-async def cancel(db: AsyncSession, ctx: UserContext, job_id: UUID) -> str | None:
+async def cancel(
+    db: AsyncSession, ctx: UserContext, job_id: UUID, *, only_while_working: bool = False
+) -> str | None:
     """Cancel: ``queued`` and ``waiting_for_approval`` end ``cancelled`` at once; a ``running``
     job gets ``cancel_requested_at`` and stops at its next checkpoint. Returns the job's state
-    afterwards, or ``None`` if the user has no such job."""
+    afterwards, or ``None`` if the user has no such job.
+
+    ``only_while_working`` (#1665): stop the work, never throw its result away. A job that waits
+    for approval is then left as it is, and ``waiting_for_approval`` is returned (which happens in
+    no other case). It is decided under the row lock that the cancel holds, so a list that became
+    ready while the request was on its way is kept."""
     require_context(ctx)
     params = {"job_id": job_id, "owner_id": ctx.user_id}
     row = (await db.execute(LOCK_SQL, params)).first()
     if row is None:
         return None
+    if only_while_working and row.state == "waiting_for_approval":
+        return row.state
     if row.state in ("queued", "waiting_for_approval"):
         seq = (await db.execute(_CANCEL_NOW, params)).scalar_one()
         await user_event(db, ctx, job_id, seq, "cancelled")

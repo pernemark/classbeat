@@ -121,7 +121,10 @@ const CASES: Case[] = [
     read: JOB,
     to: `${JOB}/cancel`,
     button: 'Stop designing',
-    ...WRITE,
+    not: 'still going on',
+    unread: 'we cannot tell whether the work is stopping',
+    look: 'Check again',
+    sure: true,
     went: () => { expect(screen.getByTestId('progress')).toHaveTextContent('Stopping.') },
   },
   {

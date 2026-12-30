@@ -18,6 +18,14 @@ import type { AdminTextKey } from '../pages/admin/noAnswerTexts'
 export type WriteHandling = `unknown: ${CatalogueKey | AdminTextKey}` | `again: ${string}` | 'caller'
 
 export const WRITE_SITES: Record<string, WriteHandling> = {
+  // The server refuses one for a job that waits or is over (`only_while_working`), so a late or repeated stop never costs
+  // a list. After a lost one the job is read, and only then can another be sent.
+  'hooks/useStopJob.ts useStopJob: stopJob': 'unknown: job.stop.notTaken',
+  'components/classes/ChatRuns.tsx ReviseRun: useStopJob': 'unknown: job.stop.notTaken',
+  'components/classes/PlayerRun.tsx PlayerRun: useStopJob': 'unknown: job.stop.notTaken',
+  'components/classes/SaveProgress.tsx WriteRun: useStopJob': 'unknown: job.stop.notTaken',
+  'components/composer/RunningRide.tsx RunningRide: useStopJob': 'unknown: job.stop.notTaken',
+  'components/jobs/Designing.tsx Designing: useStopJob': 'unknown: job.stop.notTaken',
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithPassword': 'unknown: mfa.unknown.check',
   'auth/GuardPrompts.tsx ReauthPrompt: reauthWithTotp': 'unknown: mfa.unknown.check',
   'auth/GuardPrompts.tsx ReauthPrompt: startOAuth': 'again: a flow row nobody uses is left behind',
@@ -94,7 +102,6 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/classes/PatternNotes.tsx PatternNotes: setRuleDismissed': 'unknown: class.notes.unknown',
   // The message is stored once at most, under its own id. The panel keeps the text and reads the list again.
   'components/classes/SteerPanel.tsx SteerPanel: useSendMessage': 'again: the same message keeps its id, so it is stored once at most',
-  'components/classes/StopRun.tsx StopRun: stopJob': 'unknown: unknown.write.lost',
   'components/classes/UncertainAttach.tsx UncertainAttach: useDecision': 'unknown: unknown.decision.lost',
   'components/classes/UncertainWrite.tsx Panel: useDecision': 'unknown: unknown.decision.lost',
   'components/classes/useSaveFlow.ts useSaveFlow: startSave': 'caller',
@@ -114,7 +121,6 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/editor/spotify/SpotifyAudition.tsx SpotifyAudition: useSpotifyPreview': 'unknown: unknown.write.lost',
   'components/editor/useEditorPlayback.ts useEditorPlayback: useRenderedPreview': 'caller',
   'components/editor/useRenderedPreview.ts useRenderedPreview: httpClipService': 'caller',
-  'components/jobs/Designing.tsx Designing: stopJob': 'unknown: unknown.write.lost',
   'components/jobs/JobEnded.tsx Ended: useDesignAgain': 'unknown: unknown.start',
   'components/jobs/JobEnded.tsx FailedUncertain: useDesignAgain': 'unknown: unknown.start',
   'components/jobs/JobEnded.tsx useDesignAgain: createDesignJob': 'unknown: unknown.start',
@@ -134,7 +140,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/songs/SongsForApproval.tsx Approval: useNewPick': 'unknown: unknown.start.newPick',
   'components/songs/UncertainPlaylist.tsx Panel: useDecision': 'unknown: unknown.decision.lost',
   'components/songs/useNewPick.ts useNewPick: createPickJob': 'unknown: unknown.start.newPick',
-  'components/songs/useNewPick.ts useNewPick: stopJob': 'unknown: unknown.start.newPick',
+  'components/songs/useNewPick.ts useNewPick: cancelJob': 'unknown: unknown.start.newPick',
   'components/songs/useSongRestart.ts usePickAgain: createPickJob': 'unknown: unknown.start',
   'components/songs/useSongRestart.ts useResume: createPickJob': 'unknown: unknown.start',
   'components/songs/useSongRestart.ts useResume: createReviseSongsJob': 'unknown: unknown.start',
@@ -158,7 +164,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/studio/useOutputAction.ts SENT: createAnotherAnyway': 'caller',
   'components/studio/useOutputAction.ts useOutputAction: SENT': 'unknown: unknown.decision.lost',
   'components/studio/useStudioDecisions.ts useStudioDecisions: approveSongs': 'unknown: unknown.approve.lost',
-  'components/studio/useStudioDecisions.ts useStudioDecisions: stopJob': 'unknown: unknown.write.lost',
+  'components/studio/useStudioDecisions.ts useStudioDecisions: cancelJob': 'unknown: unknown.write.lost',
   'components/studio/useStudioDecisions.ts useStudioDecisions: useStudioDesign': 'unknown: unknown.start',
   'components/studio/useStudioDesign.ts useStudioDesign: startStudioDesign': 'unknown: unknown.start',
   'components/swedebeat/MatchCard.tsx MatchCard: approveSwedebeatMatch': 'unknown: unknown.write.lost',
@@ -244,7 +250,6 @@ export const COOKIE_WRITES = {
 export const PENDING: Record<`issue ${number}`, readonly string[]> = {
   // The composer.
   'issue 1652': [
-    'components/classes/ChatRuns.tsx ReviseRun: cancelJob',
     'components/classes/ClassReads.tsx ClassReads: useSubmitPending',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: fillSongs',
     'components/composer/ComposerWorkspace.tsx ComposerWorkspace: resumePlaylist',

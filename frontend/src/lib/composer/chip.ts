@@ -1,4 +1,5 @@
 import type { ClassSummary } from '../../api/classes'
+import { inPhaseTwo } from '../songRide_policy'
 import { SKETCH } from './workspaceKind'
 
 // The state of a composer class, derived from the current revision and the songs' state (ADR 0038
@@ -56,11 +57,13 @@ export function deriveChip(input: ChipInput): WorkspaceChip {
   // The fill belongs to this sketch only: a revise made a new sketch, which has none started.
   const forThis = composer.fill !== null && composer.fill.sketchRevisionId === input.currentRevisionId
   // After Approve, phase 2 creates the playlist and the draft: not "songs not in yet".
-  if (running && forThis && songs.state === 'approved') return { state: 'creating', ...none }
+  if (running && forThis && inPhaseTwo(input)) return { state: 'creating', ...none }
   if (!running && forThis && songs.state === 'approved' && composer.phase2 === 'failed') {
     return { state: 'playlistNotCreated', findAgain: false, createAgain: true }
   }
-  const ended = !running && forThis && songs.state !== 'approved' && songs.state !== 'waiting'
+  // An approved list of an older sketch says nothing of this one: `ended` tells that its own songs ended (#1665).
+  const approved = songs.state === 'approved' && composer.fill?.ended == null
+  const ended = !running && forThis && !approved && songs.state !== 'waiting'
   const expired = ended && songs.state === 'expired'
   return { state: expired ? 'expired' : 'rough', findAgain: ended, createAgain: false }
 }

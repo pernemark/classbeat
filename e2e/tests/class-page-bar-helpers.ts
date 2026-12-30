@@ -34,6 +34,8 @@ export interface Canned {
   player: boolean
   /** The classic class's songs are approved, so Change songs is offered. */
   songs: boolean
+  /** A song search runs, and this many of the eight songs are ready; the next one starts it again. */
+  finding?: { ready: number; again: boolean }
   /** The class's parts, instead of the usual eight. */
   segments?: { name: string; kind: string; intervals: ReturnType<typeof interval>[] }[]
 }
@@ -74,6 +76,8 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
       profile: parts.flatMap((s) => s.intervals.map((i) => [i.zone, i.sec])), sport: 'cycling', spotify: false, composer: state.composer,
       ...(state.asksMusic
         ? { open_job_id: null, open_job: null, fill_songs: null, music_decision: { state: 'undecided', choice: null, playlists: 0 } }
+        : state.composer && state.finding !== undefined
+        ? { fill_songs: { sketch_revision_id: SKETCH, attempt: 1, failure: null }, open_job_id: JOB, open_job: { id: JOB, kind: 'design_with_songs', state: 'running' } }
         : state.composer
         ? {
             fill_songs: { sketch_revision_id: SKETCH, attempt: 1, failure: null },
@@ -104,6 +108,21 @@ export async function cannedClass(page: Page, over: Partial<Canned> = {}): Promi
   const answer = async (route: Route) => {
     const request = route.request()
     const { pathname } = new URL(request.url())
+    if (state.finding !== undefined && pathname === `/api/jobs/${JOB}`) {
+      const job = { id: JOB, kind: 'design_with_songs', state: 'running', stage: 'choose', class_id: CLASS_ID, cancel_requested: false, approval_revision_id: null, expires_at: null, approved_at: null, error_category: null }
+      await route.fulfill({ json: job })
+      return
+    }
+    if (state.finding !== undefined && pathname === `/api/jobs/${JOB}/events`) {
+      const { ready, again } = state.finding
+      const songs = (n: number) => Array.from({ length: n }, (_, i) => ['song_timed', { position: i + 1, of: ROLES.length }] as const)
+      const run = [['claimed', { attempt: 1 }], ['stage_started', { stage: 'choose' }]] as const
+      const events = [...run, ...songs(ready), ...(again ? [...run, ...songs(1)] : [])]
+      const after = Number(request.headers()['last-event-id'] ?? 0)
+      const body = events.map(([kind, payload], i) => `id: ${String(i + 1)}\nevent: ${kind}\ndata: ${JSON.stringify(payload)}\n\n`).slice(after).join('')
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: `: keepalive\n\n${body}` })
+      return
+    }
     if (request.method() === 'POST') {
       if (pathname.endsWith('/approve')) state.approvals.push(request.postDataJSON())
       // No write goes on: the page shows the refusal and stays as it is.

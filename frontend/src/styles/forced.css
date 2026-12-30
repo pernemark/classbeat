@@ -15,7 +15,8 @@
     --cb-mark: CanvasText;
   }
 
-  /* Chosen: a tab, a chip, an option of a group, a block, a switch that is on. */
+  /* Chosen: a tab, a chip, an option of a group, a block, a switch that is on. Full: the slot of a song that is ready. */
+  [data-filled='true'] > span,
   button[aria-pressed='true'],
   [role='tab'][data-state='active'],
   [role='tab'][aria-selected='true'],
@@ -28,6 +29,7 @@
     background-color: Highlight;
     color: HighlightText;
   }
+  [data-filled='true'] > span *,
   button[aria-pressed='true'] *,
   [role='tab'][data-state='active'] *,
   [role='tab'][aria-selected='true'] *,

@@ -160,6 +160,10 @@ sketch use the confirmed reading, which the hand-off may name (`interpret_job_id
     refusal or failure increments `attempt`.
   - **A refusal or failure** is stored on the class (the ADR 0029 §5 pattern) and shown with **Find songs
     again**. No credit is used.
+  - **What ended (2026-12-25, #1665).** `fill_songs.failure` is `cancelled` both for a search the user stopped and for a fill that a swap or
+    change replaced, whatever became of that. The class answer therefore also has `fill_songs.ended` = `{work, how}`: the `fill`, `swap` or
+    `change` that ended last, and `stopped`, `failed`, `expired` or `discarded` (its own waiting list was cancelled). The page words these
+    apart; `failure` is unchanged for older pages.
 - **Credit.** `consumes_credit` is false in this mode, because the sketch took the class credit. The job
   counts toward the cost cap and the per-user job limit. It is **exempt from the class's revise limit**, so a
   user who used the limit on the sketch is never left with a spent credit and no way to get songs (§9).
