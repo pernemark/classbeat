@@ -313,34 +313,44 @@ describe('new recovery codes when the answer is late or lost', () => {
 describe('the code checks when the answer is late or lost', () => {
   const LABEL = 'Authenticator or recovery code'
 
+  const WAITING = { late: 'No answer yet.', lost: 'No answer.' }
+
   it('after sign-in: says so while listening, goes on with a late answer and without the session read', async () => {
     const onVerified = vi.fn()
     const answer = later()
-    const api = await show(<MfaPrompt onVerified={onVerified} />, {
+    const onLost = vi.fn()
+    const api = await show(<MfaPrompt onVerified={onVerified} onLost={onLost} waiting={WAITING} />, {
       'GET /api/auth/session': inTurn(SIGNED_IN, NEVER),
       'POST /api/auth/mfa/verify': answer.handler,
     })
     type(LABEL, '123456')
     await press('Verify')
     await pass(ANSWER_TIMEOUT_MS)
-    await expectUnknown(CHECK)
+    expect(screen.getByText(WAITING.late)).toBeInTheDocument()
     await enter(LABEL)
     expect(api.to('POST', '/api/auth/mfa/verify')).toHaveLength(1)
     await answer.give({})
-    expectKnown()
+    expect(screen.queryByText(WAITING.late)).toBeNull()
     await pass(ANSWER_TIMEOUT_MS)
     expect(onVerified).toHaveBeenCalledTimes(1)
+    expect(onLost).not.toHaveBeenCalled()
   })
 
   it.each([
     ['a lost connection', LOST],
     ['the 401 of a replaced session', anonymous],
     ['a "busy", which may be from after the code was spent', busy],
-  ])('after sign-in: says so after %s', async (_name, answer) => {
-    await show(<MfaPrompt onVerified={vi.fn()} />, { 'POST /api/auth/mfa/verify': answer })
+  ])('after sign-in: has the caller look after %s, and sends no code twice', async (_name, answer) => {
+    const onVerified = vi.fn()
+    const onLost = vi.fn()
+    const api = await show(<MfaPrompt onVerified={onVerified} onLost={onLost} waiting={WAITING} />, { 'POST /api/auth/mfa/verify': answer })
     type(LABEL, '123456')
     await press('Verify')
-    await expectUnknown(CHECK)
+    expect(screen.getByText(WAITING.lost)).toBeInTheDocument()
+    expect(onLost).toHaveBeenCalledTimes(1)
+    await enter(LABEL)
+    expect(api.to('POST', '/api/auth/mfa/verify')).toHaveLength(1)
+    expect(onVerified).not.toHaveBeenCalled()
   })
 
   it('step-up: cannot be closed while the answer may come in time, and a late one lets the action run', async () => {

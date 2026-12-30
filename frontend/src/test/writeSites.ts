@@ -55,7 +55,7 @@ export const WRITE_SITES: Record<string, WriteHandling> = {
   'components/account/Spotify.tsx SpotifyConnection: startSpotify': 'again: a flow row nobody uses is left behind',
   'components/account/TotpEnroll.tsx TotpEnroll: confirmTotp': 'unknown: mfa.unknown.on',
   'components/account/TotpEnroll.tsx TotpEnroll: startTotp': 'again: the server stores nothing at the start',
-  'components/account/TwoFactor.tsx MfaPrompt: verifyMfa': 'unknown: mfa.unknown.check',
+  'components/account/TwoFactor.tsx MfaPrompt: verifyMfa': 'unknown: unknown.admin.check.lost',
   'components/account/TwoFactor.tsx TwoFactor: regenerateRecoveryCodes': 'unknown: mfa.unknown.codes',
   'components/account/TwoFactor.tsx TwoFactor: removeTotp': 'unknown: mfa.unknown.off',
   'components/account/connections/ConnectionsList.tsx ConnectionsList: disconnectMowl': 'unknown: unknown.write.lost',
