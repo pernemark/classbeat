@@ -147,6 +147,16 @@ and its stage pipeline (ADR 0006 §3). M3a registers `design_draft`, input `{cla
 brief, music: {source: "mowl_spotify_playlist", spotify_playlist_id}, mowl_connection_id}`. Tests
 register a test-only kind whose fake stage ends with a song list, to exercise approval before M4.
 
+**Lock order (#1687).** A transaction that locks a job and its class takes the owner's advisory lock
+first (if it takes it), then the job, then the class. The worker's fence (§3) already holds the job
+when it writes the class, so the user's paths follow it: cancel with the discard of ADR 0039, a
+studio song action on an ended list, and the class delete. The delete's cascade takes the class's
+jobs, so it locks them itself before the class row: its own and its clip renders
+(`preview_class_id`), newest first, because a discard holds the first design when its cascade takes
+the older reading. It refuses `class_busy` for a job inserted between the two locks. Never lock an
+existing job of a class while holding the class row without holding that job already; inserting a new
+job under the class lock is fine, nobody else can see it.
+
 **Creating a job.** `POST /api/jobs` (signed in, CSRF) needs an `Idempotency-Key` header (16 to
 64 URL-safe characters, made by the browser per user action). In one transaction under
 `pg_advisory_xact_lock` on the owner: look up `(owner_id, idempotency_key)`; the same key with the

@@ -10,7 +10,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from classbeat.classes import seams, song_views
-from classbeat.classes.class_sql import DELETE_CLASS, LOCK_CLASS, OPEN_JOB_SQL
+from classbeat.classes.class_sql import (
+    DELETE_CLASS,
+    LOCK_CLASS,
+    LOCK_JOBS,
+    OPEN_JOB_SQL,
+    UNLOCKED_JOB_SQL,
+)
 from classbeat.classes.schemas import PlaylistNameOut
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
@@ -63,6 +69,22 @@ def _ids(ctx: UserContext, class_id: UUID) -> dict[str, Any]:
     return {"owner_id": ctx.user_id, "class_id": class_id}
 
 
+async def _lock(db: AsyncSession, ids: dict[str, Any]) -> str | None:
+    """Lock the class's jobs, then the class row (ADR 0005 section 2, #1687): the cascade takes the
+    jobs, and whoever holds one of them may be about to ask for the class. ``not_found``, or
+    ``class_busy``: an open job (asked first without a lock, so a busy class is refused at once), or
+    one inserted before the class row was locked, which this transaction does not hold."""
+    if (await db.execute(OPEN_JOB_SQL, ids)).first() is not None:
+        return "class_busy"
+    locked = list((await db.execute(LOCK_JOBS, ids)).scalars())
+    if (await db.execute(LOCK_CLASS, ids)).first() is None:
+        return "not_found"
+    if (await db.execute(OPEN_JOB_SQL, ids)).first() is not None:
+        return "class_busy"
+    late = await db.execute(UNLOCKED_JOB_SQL, {**ids, "locked": locked})
+    return "class_busy" if late.first() is not None else None
+
+
 async def delete(
     factory: async_sessionmaker[AsyncSession],
     ctx: UserContext,
@@ -70,8 +92,9 @@ async def delete(
     *,
     confirm_uncertain: bool,
 ) -> DeleteOutcome:
-    """Orphaned writes are resolved first; the class row is locked (no job or operation of the
-    class can be inserted meanwhile); then, in this order, ``class_busy`` (an open job),
+    """Orphaned writes are resolved first; the class's jobs and then the class row are locked
+    (``_lock``; no job or operation of the class can be inserted meanwhile); then, in this
+    order, ``class_busy`` (an open job, or one that came between the locks),
     ``call_may_be_running`` (a save or update row ``pending`` or ``uncertain`` and inside its
     bound), ``uncertain_write`` (an ``uncertain`` row, unless confirmed). A refusal returns
     normally, so what ``resolve_orphans`` marked stays marked.
@@ -83,10 +106,9 @@ async def delete(
     require_context(ctx)
     async with user_session(factory, ctx) as db:
         await seams.resolve_orphans(db, ctx)
-        if (await db.execute(LOCK_CLASS, _ids(ctx, class_id))).first() is None:
-            return DeleteOutcome("not_found")
-        if (await db.execute(OPEN_JOB_SQL, _ids(ctx, class_id))).first() is not None:
-            return DeleteOutcome("class_busy")
+        refused = await _lock(db, _ids(ctx, class_id))
+        if refused is not None:
+            return DeleteOutcome(refused)
         writes = (await db.execute(_WRITES, _ids(ctx, class_id))).all()
         if any(w.state == "pending" or w.inside_bound for w in writes):
             return DeleteOutcome("call_may_be_running")

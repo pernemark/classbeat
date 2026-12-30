@@ -49,9 +49,10 @@ and turn into a bare 404.
    exactly once and never by a stale lease) and the user's cancel of a queued job
    (`jobs.service.cancel`). It locks the class row (`LOCK_CLASS`, as the class delete does) before it
    reads the facts, so no job, revision or operation of the class can be inserted meanwhile (their
-   foreign keys wait on the lock) and what committed before is seen. The lock order is job, then class;
-   the class delete takes the class first but refuses `class_busy` while the job is still open, so it
-   never waits on the job row. A replay finds no class and does nothing.
+   foreign keys wait on the lock) and what committed before is seen. The lock order is job, then class,
+   as everywhere (ADR 0005 section 2, "Lock order"). *(#1687: this said that the class delete may take the
+   class first, since it refuses `class_busy` while the job is open. A repeated cancel locks a job that
+   has already ended, so the two deadlocked; the delete now locks the jobs first too.)* A replay finds no class and does nothing.
 3. **The ended job is kept, detached.** `jobs.discarded_class_id` (migration 0058) takes the class id,
    `class_id` becomes NULL (`jobs_class_id` allows it for such a job, `jobs_discarded` holds the shape),
    `input` is emptied (no request text outlives the class, ADR 0007 section 11) and the idempotency key
