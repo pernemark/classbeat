@@ -198,7 +198,7 @@ export function StartScreen({ source, example = null }: { source: ReadySource; e
           </div>
           {problem ? <Notice kind="error">{problem}</Notice> : <StartNotice start={action} error={refusedForSpotify === null ? undefined : null} />}
           {problem === null && action.upgrade ? <UpgradeLink /> : null}
-          <div>
+          <div data-screen-only="">
             <Button type="submit" disabled={action.busy || gate?.blocking === true} className="min-h-14 px-8 text-[1.0625rem] font-bold">
               {t('start.design')}
             </Button>

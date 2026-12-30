@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CODES } from './lang-url-helpers'
+import { canned } from './start-page'
 
 // ADR 0043, the sweep: a phone 320 px wide whose text is set to 24 px keeps the shells whole. The tab
 // bar shows every tab, no label runs into its neighbour, targets stay 44 px, and the header's brand
@@ -87,6 +88,60 @@ for (const px of [16, 24]) {
         expect(found[i]?.start ?? 0).toBeGreaterThanOrEqual(12)
       })
       await context.close()
+    })
+  }
+}
+
+// The start page (#1662): what was read and chosen, its other values, the music question, the notice above
+// the ride and the ride itself, in both flows.
+const LONG = {
+  en: 'A 120 minute ride with sprints and two climbs, progressive, hard, steady, with a sprint finish',
+  sv: 'Ett pass på 120 minuter med sprintar och två klättringar, stegrande, hårt, jämnt tempo, med slutspurt',
+  da: 'Et hold på 120 minutter med sprints og to stigninger, progressivt, hårdt, jævnt tempo, med slutspurt',
+}
+for (const composer of [true, false]) {
+  for (const code of CODES) {
+    test(`with 24 px text at 320 px the start page wraps and never scrolls sideways in ${code}, ${composer ? 'composer' : 'classic'}`, async ({ page }) => {
+      await canned(page, composer)
+      await page.setViewportSize({ width: 320, height: 640 })
+      await largeText(page)
+      await page.goto(`/${code}/classes/new`)
+      const box = page.locator('form textarea')
+      await expect(box).toBeVisible()
+      const whole = async (state: string) => {
+        const out = await page.evaluate(() => {
+          const width = document.documentElement.clientWidth
+          const over = Math.max(0, document.documentElement.scrollWidth - width)
+          const places = document.querySelectorAll('form button, form select, [data-testid="over-plan"], [data-testid="start-ride"] svg, [data-testid="music-ask"], [data-testid="words-said"]')
+          const outside = [...places].flatMap((at) => {
+            const { left, right, width: wide } = at.getBoundingClientRect()
+            const cut = at.matches('button') && at.scrollWidth > at.clientWidth + 1
+            return wide > 1 && (left < -0.5 || right > width + 0.5 || cut) ? [`${at.tagName} ${at.textContent.slice(0, 40)}`] : []
+          })
+          return { over, outside }
+        })
+        expect(out, state).toEqual({ over: 0, outside: [] })
+      }
+      await whole('empty')
+      await box.fill(LONG[code as keyof typeof LONG])
+      await expect(page.getByTestId('over-plan')).toBeVisible()
+      await expect(page.getByTestId('music-ask')).toBeVisible()
+      await whole('read')
+      expect((await page.getByTestId('start-ride').locator('svg[role="img"]').boundingBox())!.width).toBeGreaterThanOrEqual(300)
+      for (const field of ['length', 'climbs', 'finish']) {
+        await page.locator(`[data-testid="read-words"] [data-field="${field}"]`).click()
+        await whole(`${field} open`)
+        await page.keyboard.press('Escape')
+      }
+      await page.locator('[data-testid="read-words"] [data-field="climbs"]').click()
+      await page.locator('[data-choice]').first().click()
+      await expect(page.getByTestId('words-said')).not.toBeEmpty()
+      await whole('changed')
+      // a full box leaves no room for a sentence
+      await box.fill(`${LONG[code as keyof typeof LONG]} ${'x'.repeat(2000)}`.slice(0, 2000))
+      await page.locator('[data-testid="music-ask"] button').first().click()
+      await expect(page.getByTestId('words-said').locator('svg')).toBeVisible()
+      await whole('not changed')
     })
   }
 }
