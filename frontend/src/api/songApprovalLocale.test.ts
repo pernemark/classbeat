@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Listener } from './deadline'
 import { contentHash } from '../lib/canonical'
 import { DEFAULT_LOCALE, setActiveLocale } from '../i18n/locales'
 import { loadCatalogue, resetCatalogues, t } from '../i18n/t'
@@ -6,10 +7,10 @@ import { loadCatalogue, resetCatalogues, t } from '../i18n/t'
 // A made-up second locale, so the active locale can be switched to it (an unlisted code stays English).
 vi.mock('../i18n/locales.json', () => ({ default: ['en', 'xx'] }))
 
-const post = vi.fn((...args: [string, unknown]) => Promise.reject(new Error(`stopped ${args[0]}`)))
+const post = vi.fn((...args: [string, unknown, unknown]) => Promise.reject(new Error(`stopped ${args[0]}`)))
 vi.mock('./client', async (original) => ({
   ...(await original<typeof import('./client')>()),
-  post: (path: string, body: unknown) => post(path, body),
+  postListening: (path: string, body: unknown, listener: unknown) => post(path, body, listener),
 }))
 
 const { approveSongs, decodeSongList } = await import('./songs')
@@ -53,8 +54,8 @@ describe('approving a song list in another language', () => {
       // ... the list and its hash do not.
       const list = decodeSongList(payload)
       expect(list.contentHash).toBe(payload.content_hash)
-      await approveSongs('job-1', list.id, list.contentHash).catch(() => undefined)
-      bodies.push(post.mock.calls.at(-1))
+      await approveSongs('job-1', list.id, list.contentHash, vi.fn<Listener>()).catch(() => undefined)
+      bodies.push(post.mock.calls.at(-1)?.slice(0, 2))
     }
     expect(bodies[0]).toEqual(bodies[1])
     expect(bodies[0]).toEqual([

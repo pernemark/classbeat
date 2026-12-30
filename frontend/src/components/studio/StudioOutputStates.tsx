@@ -1,17 +1,13 @@
 import { useState } from 'react'
-import {
-  checkAgain,
-  confirmMix,
-  createAnotherAnyway,
-  type OutputStatus,
-} from '../../api/studioOutputStates'
+import type { OutputStatus } from '../../api/studioOutputStates'
 import type { Output } from '../../api/studioOutputs'
-import { studioError } from '../../api/studioSongs'
 import { useT } from '../../i18n/I18n'
 import type { CatalogueKey } from '../../i18n/en'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
+import { WriteUnknown } from '../WriteUnknown'
+import { useOutputAction } from './useOutputAction'
 
 const STATE_TEXT = {
   pending: 'studio.os.state.pending',
@@ -79,6 +75,8 @@ function minutes(sec: number): string {
   return `${String(Math.floor(whole / 60))}:${String(whole % 60).padStart(2, '0')}`
 }
 
+const UNKNOWN = { late: 'unknown.decision.late', lost: 'unknown.decision.lost', unread: 'unknown.decision.unread' } as const
+
 /**
  * One output's state in words and the actions that are safe for it. "Check again" and "It is my
  * mix" never create anything. "Create another anyway" first shows the duplicate risk (SwedeBeat
@@ -88,26 +86,22 @@ function OutputRow({
   classId,
   status,
   onChange,
+  onStale,
 }: {
   classId: string
   status: OutputStatus
   onChange: (next: OutputStatus) => void
+  onStale: () => void
 }) {
   const t = useT()
-  const action = useAction()
+  const { write: action, press } = useOutputAction(classId, status, onChange, onStale)
   const [asking, setAsking] = useState(false)
   const [accepted, setAccepted] = useState(false)
-  const scope = (name: string) => `studio-output.${status.revisionId}.${status.output}.${String(status.attempt)}.${name}`
   const has = (a: OutputStatus['actions'][number]) => status.actions.includes(a)
 
-  const run = (name: string, call: (key: string) => Promise<OutputStatus>) => {
-    void action.run(async () => {
-      const next = await call(actionKey(scope(name)))
-      dropActionKey(scope(name))
-      setAsking(false)
-      setAccepted(false)
-      onChange(next)
-    }, studioError)
+  const close = () => {
+    setAsking(false)
+    setAccepted(false)
   }
 
   const noteText =
@@ -120,7 +114,8 @@ function OutputRow({
   return (
     <li className="rounded-md border border-line bg-surface p-3" data-testid={`studio-output-state-${status.output}`}>
       <p className="m-0 font-medium text-text">{t(`studio.out.${status.output}`)}</p>
-      <p className="m-0 text-text">{status.superseded ? t('studio.os.superseded') : t(STATE_TEXT[status.state])}</p>
+      {/* Announced when it changes: after a late answer this line is what says what happened. */}
+      <p className="m-0 text-text" role="status">{status.superseded ? t('studio.os.superseded') : t(STATE_TEXT[status.state])}</p>
       {noteText !== null && !status.superseded ? <p className="m-0 text-muted">{noteText}</p> : null}
       {status.name !== null && status.state !== 'done' ? (
         <p className="m-0 text-muted">{t('studio.os.name', { name: status.name })}</p>
@@ -139,26 +134,30 @@ function OutputRow({
       ) : has('retry') && !(status.category !== null && NO_RETRY.includes(status.category)) ? (
         <p className="m-0 text-muted">{t('studio.os.retryHint')}</p>
       ) : null}
+      <WriteUnknown write={action} texts={UNKNOWN} check="unknown.look">
+        <></>
+      </WriteUnknown>
       {action.error ? <Notice kind="error">{action.error}</Notice> : null}
       <div className="mt-2 flex flex-wrap gap-2">
         {has('confirm') ? (
-          <Button disabled={action.busy} onClick={() => { run('confirm', (key) => confirmMix(classId, status.revisionId, key)) }}>
+          <Button disabled={action.busy} onClick={() => { press('confirm', close) }}>
             {t('studio.os.confirm')}
           </Button>
         ) : null}
         {has('check_again') ? (
-          <Button disabled={action.busy} onClick={() => { run('check', (key) => checkAgain(classId, status.revisionId, status.output, key)) }}>
+          <Button disabled={action.busy} onClick={() => { press('check_again', close) }}>
             {t('studio.os.checkAgain')}
           </Button>
         ) : null}
         {has('create_another') && !asking ? (
-          <Button disabled={action.busy} onClick={() => { setAsking(true) }}>
+          <Button variant="secondary" disabled={action.busy} onClick={() => { setAsking(true) }}>
             {t('studio.os.createAnother')}
           </Button>
         ) : null}
       </div>
       {asking ? (
-        <div className="mt-2 flex flex-col gap-2" data-testid="studio-duplicate-warning" role="group" aria-label={t('studio.os.createAnother')}>
+        <div className="notice notice--flush mt-2 flex flex-col gap-2" data-kind="warning" data-testid="studio-duplicate-warning" role="group" aria-label={t('studio.os.createAnother')}>
+          <NoticeIcon kind="warning" />
           <p className="m-0 text-text">{t(DUPLICATE_RISK[status.output])}</p>
           <label className="flex min-h-11 cursor-pointer items-start gap-3">
             <input
@@ -171,12 +170,13 @@ function OutputRow({
           </label>
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="danger"
               disabled={!accepted || action.busy}
-              onClick={() => { run('another', (key) => createAnotherAnyway(classId, status.revisionId, status.output, key)) }}
+              onClick={() => { press('create_another', close) }}
             >
               {t('studio.os.createAnotherConfirm')}
             </Button>
-            <Button disabled={action.busy} onClick={() => { setAsking(false); setAccepted(false) }}>
+            <Button variant="secondary" disabled={action.busy} onClick={close}>
               {t('studio.os.cancel')}
             </Button>
           </div>
@@ -191,10 +191,13 @@ export function StudioOutputStates({
   classId,
   outputs,
   onChange,
+  onStale,
 }: {
   classId: string
   outputs: readonly OutputStatus[]
   onChange: (next: OutputStatus) => void
+  /** An output is not as shown here: read them again. */
+  onStale: () => void
 }) {
   const t = useT()
   if (outputs.length === 0) return null
@@ -205,7 +208,7 @@ export function StudioOutputStates({
       </h3>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {outputs.map((status) => (
-          <OutputRow key={`${status.revisionId}.${status.output}`} classId={classId} status={status} onChange={onChange} />
+          <OutputRow key={`${status.revisionId}.${status.output}`} classId={classId} status={status} onChange={onChange} onStale={onStale} />
         ))}
       </ul>
     </section>

@@ -20,6 +20,7 @@ export function StudioMixTotal({
   changeSongs,
   busy,
   onReplan,
+  onRetry,
 }: {
   classId: string
   answer: PreviewAnswer
@@ -29,6 +30,8 @@ export function StudioMixTotal({
   changeSongs: boolean
   busy: boolean
   onReplan: () => void
+  /** Asks for the preview again. */
+  onRetry: () => void
 }) {
   const t = useT()
   if (answer.status === 'loading') {
@@ -52,7 +55,16 @@ export function StudioMixTotal({
   return (
     <div className="flex flex-col gap-2" data-testid="mix-total">
       {total !== null ? <p className="m-0 font-medium text-text">{total}</p> : null}
-      {answer.status === 'failed' && words === null ? <Notice kind="error">{answer.message}</Notice> : null}
+      {answer.status === 'failed' && words === null ? (
+        <>
+          <Notice kind="error">{answer.message}</Notice>
+          <div>
+            <Button variant="secondary" disabled={busy} onClick={onRetry}>
+              {t('common.tryAgain')}
+            </Button>
+          </div>
+        </>
+      ) : null}
       {words !== null ? <Notice kind="error">{words}</Notice> : null}
       {replan || changeSongs ? (
         <div className="flex flex-wrap gap-2">

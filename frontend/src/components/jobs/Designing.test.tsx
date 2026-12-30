@@ -1,8 +1,10 @@
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job } from '../../api/jobs'
+import { SessionProvider } from '../../auth/SessionContext'
 import type { Progress } from '../../hooks/useJobProgress'
 import { I18nProvider } from '../../i18n/I18n'
+import { fakeApi } from '../../test/fakeApi'
 import { Designing } from './Designing'
 
 // What the page says while a design runs (#1579): the elapsed time, about how long is left, each
@@ -49,12 +51,14 @@ function show(seconds: number, progress: Partial<Progress> = {}, job: Partial<Jo
     <I18nProvider initial="en">
       <Designing job={{ ...JOB, ...job }} progress={{ ...PROGRESS, ...progress }} onJob={vi.fn()} embedded />
     </I18nProvider>,
+    { wrapper: SessionProvider },
   )
 }
 const timing = () => screen.getByTestId('job-timing')
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
+  fakeApi({})
 })
 afterEach(() => {
   vi.useRealTimers()

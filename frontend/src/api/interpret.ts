@@ -1,6 +1,7 @@
 import { get, post } from './client'
 import { decodeInterpretationItems, type InterpretationItem } from './interpretationItems'
-import { decodeJob, getJob, type Job } from './jobs'
+import type { Listener } from './deadline'
+import { decodeJob, getJob, startJob, type Job } from './jobs'
 import { isObject, object, optionalText, text } from './decode'
 import { decodeReadingExtras, type ReadingExtras } from './readingExtras'
 
@@ -36,6 +37,11 @@ export interface InterpretInput {
 export async function createInterpretJob(input: InterpretInput, idempotencyKey: string): Promise<Job> {
   const body = { kind: 'interpret_request', input }
   return decodeJob(await post('/api/jobs', body, { 'Idempotency-Key': idempotencyKey }))
+}
+
+/** The same for a page that says so when no answer comes (`createInterpretJob` is what #1652 has still to replace). */
+export function startInterpretJob(input: InterpretInput, idempotencyKey: string, listener: Listener): Promise<Job> {
+  return startJob('interpret_request', input, idempotencyKey, listener)
 }
 
 export interface Interpretation {

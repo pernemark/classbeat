@@ -1,124 +1,21 @@
 import { useCallback, useState } from 'react'
-import { ApiError } from '../../api/client'
-import { getClass } from '../../api/classes'
 import { useT } from '../../i18n/I18n'
 import { failureText } from '../../api/jobMessages'
 import { listUncertainOperations, type Job, type Operation } from '../../api/jobs'
-import { startError } from '../../api/songMessages'
-import {
-  createPickJob,
-  createReviseSongsJob,
-  getSongList,
-  PICK_KIND,
-  type PickInput,
-  type ReviseSongsInput,
-} from '../../api/songs'
-import { classContext, currentConnectionIds, followUpBrief, isNotConnected } from '../../lib/songs'
-import { actionKey, dropActionKey, forgetInput, recallPick, rememberPick } from '../../lib/submittedInput'
-import { Link, useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { PICK_KIND } from '../../api/songs'
+import { Link } from '../../router/Router'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { UncertainAttach } from '../classes/UncertainAttach'
 import { PLAYLIST_OPERATIONS, UncertainPlaylist } from './UncertainPlaylist'
-import { startAgainPath } from '../../lib/startRequest'
+import { usePickAgain, useResume } from './useSongRestart'
 import { useRead } from '../../hooks/useRead'
 import { ReadFailed } from '../ReadFailed'
 
 const isPlaylistWrite = (operation: Operation) => PLAYLIST_OPERATIONS.includes(operation.kind)
 const isOtherWrite = (operation: Operation) => !isPlaylistWrite(operation)
-
-function describe(error: unknown): string {
-  if (isNotConnected(error)) return startError(new ApiError(409, 'not_connected', null, undefined))
-  return startError(error)
-}
-
-/**
- * "Create the playlist again" (ADR 0008 section 6): a resume job for a list the user already
- * approved. The approval is the receipt, so nothing is approved again.
- */
-function useResume(job: Job) {
-  const { navigate } = useRouter()
-  const action = useAction()
-  const create = () => {
-    const revisionId = job.approvalRevisionId
-    if (revisionId === null) return
-    const scope = `resume.${job.id}`
-    void action.run(async () => {
-      const ids = await currentConnectionIds()
-      const list = await getSongList(job.classId, revisionId)
-      let created: Job
-      if (job.kind === PICK_KIND) {
-        // The class's own brief; this tab's remembered form only when the class has none.
-        const context = await classContext(job.classId)
-        const kept = recallPick(job.id)
-        const input: PickInput = {
-          class_id: job.classId,
-          brief: followUpBrief(context.brief ?? kept?.brief ?? null, list.targetSec, ''),
-          mode: 'resume',
-          resume: { song_list_revision_id: revisionId },
-          mowl_connection_id: ids.mowl,
-          spotify_connection_id: ids.spotify,
-        }
-        created = await createPickJob(input, actionKey(scope))
-        rememberPick(created.id, input)
-      } else {
-        // ADR 0008 section 6: the class's current draft is the base; nothing to change is sent.
-        const base = await currentRevisionId(job.classId)
-        const input: ReviseSongsInput = {
-          class_id: job.classId,
-          base_revision_id: base,
-          mode: 'resume',
-          resume: { song_list_revision_id: revisionId },
-          mowl_connection_id: ids.mowl,
-          spotify_connection_id: ids.spotify,
-        }
-        created = await createReviseSongsJob(input, actionKey(scope))
-      }
-      dropActionKey(scope)
-      forgetInput(job.id)
-      navigate(`/jobs/${created.id}`)
-    }, describe)
-  }
-  return { create, action }
-}
-
-async function currentRevisionId(classId: string): Promise<string> {
-  const found = await getClass(classId)
-  if (found.currentRevisionId === null) throw new ApiError(409, 'stale_base', null, undefined)
-  return found.currentRevisionId
-}
-
-function usePickAgain(job: Job) {
-  const { navigate } = useRouter()
-  const action = useAction()
-  const again = () => {
-    const scope = `again.${job.id}`
-    void action.run(async () => {
-      const kept = recallPick(job.id)
-      if (kept === null) {
-        navigate(startAgainPath(job.classId))
-        return
-      }
-      const ids = await currentConnectionIds()
-      const input: PickInput = {
-        class_id: job.classId,
-        brief: kept.brief,
-        mode: 'pick',
-        // A list made from the user's own playlist (Amendment 26) is made from it again, not picked.
-        ...(kept.source === undefined ? {} : { source: kept.source }),
-        mowl_connection_id: ids.mowl,
-        spotify_connection_id: ids.spotify,
-      }
-      const created = await createPickJob(input, actionKey(scope))
-      dropActionKey(scope)
-      rememberPick(created.id, input)
-      forgetInput(job.id)
-      navigate(`/jobs/${created.id}`)
-    }, describe)
-  }
-  return { again, action, remembered: recallPick(job.id) !== null }
-}
 
 /** What a song job that ended without a class shows: failed, stopped or expired. */
 export function SongEnded({ job }: { job: Job }) {
@@ -163,7 +60,6 @@ export function SongEnded({ job }: { job: Job }) {
   // A resume is possible only for a list that was approved (the receipt); and not while a write
   // is still undecided.
   const canResume = approved && (!uncertain || decided)
-  const error = resume.action.error ?? pick.action.error
   return (
     <Card>
       {uncertain ? (
@@ -177,7 +73,7 @@ export function SongEnded({ job }: { job: Job }) {
             <UncertainPlaylist operations={playlistOps} onResolved={onPlaylistResolved} />
           ) : null}
           {otherOps.length > 0 ? (
-            <UncertainAttach jobId={job.id} accept={isOtherWrite} onResolved={onOtherResolved} />
+            <UncertainAttach jobId={job.id} found={otherOps} accept={isOtherWrite} onResolved={onOtherResolved} />
           ) : null}
           {operations !== null && operations.length === 0 ? (
             <Notice>{t('songs.ended.nothingLeft')}</Notice>
@@ -189,7 +85,8 @@ export function SongEnded({ job }: { job: Job }) {
           <p className="m-0 text-text">{detail}</p>
         </>
       )}
-      {error ? <Notice kind="error">{error}</Notice> : null}
+      <StartNotice start={resume.action} classId={job.classId} />
+      <StartNotice start={pick.action} classId={job.classId} />
       <div className="mt-4 flex flex-wrap gap-3">
         {account ? (
           <Button asChild>

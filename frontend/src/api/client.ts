@@ -32,6 +32,9 @@ const CSRF_HEADER = 'X-CSRF-Token'
 // session id, or the anonymous cookie's value. It changes whenever the session rotates, so it
 // is dropped after every successful unsafe request and fetched again on demand.
 let csrfToken: string | null = null
+/** Who the last session read was about (null: nobody), and how often that changed. */
+let signedInAs: unknown = null
+let userChanges = 0
 
 export function rememberCsrfToken(token: string | null): void {
   csrfToken = token
@@ -95,6 +98,8 @@ function tokenOf(session: JsonObject): string | null {
   return typeof session.csrf_token === 'string' ? session.csrf_token : null
 }
 
+const userOf = ({ user }: JsonObject) => (typeof user === 'object' && user !== null ? (user as JsonObject).id : null)
+
 /** GET /api/auth/session raw; also refreshes the remembered CSRF token. */
 export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject> {
   for (let attempt = 0; ; attempt += 1) {
@@ -106,6 +111,8 @@ export async function fetchSessionJson(signal?: AbortSignal): Promise<JsonObject
     if (response.ok) {
       const session = object(body, 'session')
       csrfToken = tokenOf(session)
+      if (userOf(session) !== signedInAs) userChanges += 1
+      signedInAs = userOf(session)
       return session
     }
     const why = reasonOf(body)
@@ -154,6 +161,8 @@ export interface RequestOptions {
    * "MOWL cannot be reached"). List one only after reading the route; any other 5xx is an unknown outcome.
    */
   refusals?: readonly string[]
+  /** The status of an answer that went through, for a route that says with it whether it made something new. */
+  answered?: (status: number) => void
 }
 
 /**
@@ -182,6 +191,8 @@ async function send(
   const unsafe = !SAFE_METHODS.has(method)
   let csrfRetried = false
   let sessionRetried = false
+  // What a user pressed is not sent once they signed out or somebody else is signed in. Not for signing in and out.
+  const pressedAt = signedInAs === null || path.startsWith('/api/auth/') ? null : userChanges
   for (;;) {
     const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -189,6 +200,7 @@ async function send(
       headers[CSRF_HEADER] = await (options.listener
         ? withDeadline(currentCsrfToken)
         : currentCsrfToken(options.signal))
+      if (options.listener && pressedAt !== null && pressedAt !== userChanges) throw new ApiError(401, 'not_authenticated', null, null)
       options.listener?.still?.()
     }
     const exchange = async () => {
@@ -203,6 +215,7 @@ async function send(
     const { response, body } = await (options.listener ? keepListening(exchange, options.listener) : exchange())
     if (response.ok) {
       if (unsafe) csrfToken = null
+      options.answered?.(response.status)
       return body
     }
     const reason = reasonOf(body)
@@ -267,9 +280,9 @@ export function listening(
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   listener: Listener,
-  { body, headers, refusals = [] }: Pick<RequestOptions, 'body' | 'headers' | 'refusals'> = {},
+  { body, headers, refusals = [], answered }: Pick<RequestOptions, 'body' | 'headers' | 'refusals' | 'answered'> = {},
 ): Promise<unknown> {
-  return request(method, path, { body, headers, listener, refusals: [...BUSY, ...refusals] })
+  return request(method, path, { body, headers, listener, answered, refusals: [...BUSY, ...refusals] })
 }
 
 /** A POST that changes nothing when it is lost: given up at the deadline, so it may be repeated. */

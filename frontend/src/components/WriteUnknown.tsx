@@ -29,6 +29,7 @@ export function WriteUnknown({
   texts,
   params,
   again,
+  check: checkKey = 'unknown.check',
   children,
 }: {
   write: CheckedWrite
@@ -36,12 +37,14 @@ export function WriteUnknown({
   params?: Record<string, string>
   /** Said once a new try is possible. */
   again?: CatalogueKey
+  /** The words on the button that looks again, where the card has a "Check again" of its own. */
+  check?: CatalogueKey
   children?: ReactNode
 }) {
   const t = useT()
   const { unknown, lost, verdict, wentLate, lookAgain } = write
   const words = { ...GENERAL, ...texts }
-  const check = t('unknown.check')
+  const check = t(checkKey)
   const say = (text: Words) => {
     const filled = { check, ...params }
     return typeof text === 'function' ? text(filled) : t(text, filled)

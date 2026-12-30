@@ -1,16 +1,17 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import { startError } from '../../api/songMessages'
 import { createReviseSongsJob, getSongList } from '../../api/songs'
 import { useT } from '../../i18n/I18n'
-import { currentConnectionIds, digest, isNotConnected } from '../../lib/songs'
-import { actionKey, dropActionKey } from '../../lib/submittedInput'
+import { currentConnectionIds, isNotConnected } from '../../lib/songs'
 import { useRouter } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { Button } from '../ui/button'
 import { Card, CardTitle } from '../ui/card'
 import { SongRows } from './SongRows'
 import { useRead } from '../../hooks/useRead'
+import { useStart } from '../../hooks/useStart'
 import { ReadFailed } from '../ReadFailed'
 
 const MAX_REQUEST = 2000
@@ -28,8 +29,7 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
   const [marks, setMarks] = useState<ReadonlySet<number>>(new Set())
   const [request, setRequest] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
-  const action = useAction()
-  const locked = useRef(false)
+  const action = useStart()
   const { navigate } = useRouter()
   // A soundless class has no songs to change (#530).
   const eligible = !summary.soundless && summary.songs.state === 'approved' && revisionId !== null
@@ -67,37 +67,31 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
       return
     }
     setProblem(null)
-    if (base === null || locked.current) return
-    locked.current = true
+    if (base === null) return
     const replace = all ? ('all' as const) : [...marks].sort((a, b) => a - b).map((p) => p - 1)
-    const scope = `songs.${summary.id}.${base}.${digest(`${JSON.stringify(replace)}|${text}`)}`
-    void action
-      .run(
-        async () => {
-          const ids = await currentConnectionIds()
-          const job = await createReviseSongsJob(
-            {
-              class_id: summary.id,
-              base_revision_id: base,
-              replace,
-              request: text,
-              mode: 'pick',
-              mowl_connection_id: ids.mowl,
-              spotify_connection_id: ids.spotify,
-            },
-            actionKey(scope),
-          )
-          dropActionKey(scope)
-          navigate(`/jobs/${job.id}`)
-        },
-        (error) =>
-          isNotConnected(error)
-            ? t('songs.change.notConnected')
-            : startError(error),
-      )
-      .finally(() => {
-        locked.current = false
-      })
+    void action.start({
+      scope: `songs.${summary.id}.${base}`,
+      button: all ? t('songs.change.all') : t('songs.change.marked'),
+      prepare: currentConnectionIds,
+      task: (key, listener, ids) =>
+        createReviseSongsJob(
+          {
+            class_id: summary.id,
+            base_revision_id: base,
+            replace,
+            request: text,
+            mode: 'pick',
+            mowl_connection_id: ids.mowl,
+            spotify_connection_id: ids.spotify,
+          },
+          key,
+          listener,
+        ),
+      done: (job) => {
+        navigate(`/jobs/${job.id}`)
+      },
+      describe: (error) => (isNotConnected(error) ? t('songs.change.notConnected') : startError(error)),
+    })
   }
 
   return (
@@ -132,8 +126,7 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
               setRequest(e.target.value)
             }}
           />
-          {problem !== null ? <Notice kind="error">{problem}</Notice> : null}
-          {action.error ? <Notice kind="error">{action.error}</Notice> : null}
+          {problem !== null ? <Notice kind="error">{problem}</Notice> : <StartNotice start={action} classId={summary.id} />}
           <div className="flex flex-wrap gap-3">
             <Button
               disabled={busy || action.busy}
