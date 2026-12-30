@@ -1,7 +1,6 @@
-import { MiniProfile } from '../components/classes/MiniProfile'
 import { HowItWorks } from '../components/landing/HowItWorks'
 import { LandingHero } from '../components/landing/LandingHero'
-import { EXAMPLE_PROFILE, EXAMPLE_SONGS, type ExampleSong } from '../components/landing/exampleClass'
+import { EXAMPLE_SONGS, type ExampleSong } from '../components/landing/exampleClass'
 import { useT } from '../i18n/I18n'
 import { ListRow } from '../components/ui/list-row'
 
@@ -24,7 +23,6 @@ export function LandingPage() {
           </h2>
           <p className="m-0 text-muted">{t('landing.example.note')}</p>
           <div className="glow-card flex flex-col gap-4 rounded-lg border border-line bg-surface p-4">
-            <MiniProfile profile={EXAMPLE_PROFILE} tall motion="play" />
             <ol
               className="m-0 flex list-none flex-col divide-y divide-line p-0"
               aria-label={t('landing.example.songs')}

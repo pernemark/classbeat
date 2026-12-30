@@ -1,4 +1,5 @@
 import { useT } from '../../../i18n/I18n'
+import { NoticeIcon } from '../../NoticeIcon'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../ui/dialog'
 
@@ -33,7 +34,10 @@ export function ConfirmDisconnect({
     >
       <DialogContent>
         <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{text}</DialogDescription>
+        <div className="notice" data-kind="warning">
+          <NoticeIcon kind="warning" />
+          <DialogDescription className="m-0 text-text">{text}</DialogDescription>
+        </div>
         <div className="flex flex-wrap gap-3">
           <Button variant="danger" disabled={busy} onClick={onYes}>
             {yes}

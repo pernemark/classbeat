@@ -51,10 +51,13 @@ export function SegmentList({
     >
       {rows.map((row) => (
         <li key={row.index} className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <span className="w-12 tabular-nums text-muted">{clock(row.startSec)}</span>
-            <span className="min-w-0 break-words font-semibold">{row.name}</span>
-            <span className="text-sm text-muted">{kindLabel(row.kind)}</span>
+          {/* A kind that does not fit goes under the name, not under the time. */}
+          <div className="flex items-baseline gap-x-3">
+            <span className="w-12 shrink-0 tabular-nums text-muted">{clock(row.startSec)}</span>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+              <span className="min-w-0 break-words font-semibold">{row.name}</span>
+              <span className="text-sm text-muted">{kindLabel(row.kind)}</span>
+            </div>
           </div>
           {row.songs.length === 0 ? (
             <p className="m-0 pl-15 text-[0.9375rem] text-muted">{t(hasList ? 'cw.row.continues' : 'cw.row.picks')}</p>

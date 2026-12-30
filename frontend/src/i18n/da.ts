@@ -93,6 +93,18 @@ const da: Catalogue = {
   'auth.checkInbox': 'Tjek din indbakke',
   'auth.backToSignIn': 'Tilbage til log ind',
   'signup.sent': 'Hvis vi kan bruge adressen, har vi sendt et link. Åbn det, og skriv din adgangskode igen. Det virker i 24 timer.',
+  // Request an invite (ADR 0033).
+  'inviteRequest.link': 'Ingen invitationskode? Bed om en invitation',
+  'inviteRequest.title': 'Bed om en invitation',
+  'inviteRequest.lead': 'classbeat er kun for inviterede foreløbig. Fortæl os, hvor vi skal sende den, så vender vi tilbage, hvis vi kan invitere dig.',
+  'inviteRequest.heardFrom': 'Hvor har du hørt om classbeat?',
+  'inviteRequest.instructor': 'Er du instruktør?',
+  'inviteRequest.yes': 'Ja',
+  'inviteRequest.no': 'Nej',
+  'inviteRequest.submit': 'Bed om en invitation',
+  'inviteRequest.sent': 'Tak. Hvis vi kan invitere dig, sender vi invitationskoden til denne adresse.',
+  'inviteRequest.chooseInstructor': 'Vælg Ja eller Nej.',
+  'inviteRequest.back': 'Tilbage til oprettelse af konto',
   'confirm.title': 'Bekræft din konto',
   'confirm.noLink':
     'Denne side kræver linket fra bekræftelsesmailen. Åbn linket igen, eller opret dig igen for at få et nyt.',

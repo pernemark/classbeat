@@ -95,6 +95,13 @@
     hyphens: auto;
     overflow-wrap: anywhere;
   }
+  /* The titles that are not `font-display` elements. */
+  .panel__title,
+  .card__title,
+  .dialog h2 {
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }
 
 /*

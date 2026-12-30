@@ -300,6 +300,9 @@ describe('the callback result in the query', () => {
     const hint = await sp.findByText(/Each class loses its playlist link/)
     expect(hint).toHaveTextContent('undecided playlist steps are deleted')
     expect(hint.closest('details')).toBeNull()
+    // The choice comes before the dashboard steps, which this user has done once.
+    const choice = sp.getByRole('button', { name: 'Switch account' })
+    expect(choice.compareDocumentPosition(sp.getByTestId('spotify-callback-url'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     fireEvent.change(await sp.findByLabelText('Spotify Client ID'), { target: { value: GOOD_ID } })
     fireEvent.click(sp.getByRole('button', { name: 'Switch account' }))
     await waitFor(() => {

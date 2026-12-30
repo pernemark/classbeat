@@ -156,7 +156,7 @@ function OutputRow({
         ) : null}
       </div>
       {asking ? (
-        <div className="notice notice--flush mt-2 flex flex-col gap-2" data-kind="warning" data-testid="studio-duplicate-warning" role="group" aria-label={t('studio.os.createAnother')}>
+        <div className="notice notice--flush mt-2! flex flex-col gap-2" data-kind="warning" data-testid="studio-duplicate-warning" role="group" aria-label={t('studio.os.createAnother')}>
           <NoticeIcon kind="warning" />
           <p className="m-0 text-text">{t(DUPLICATE_RISK[status.output])}</p>
           <label className="flex min-h-11 cursor-pointer items-start gap-3">
