@@ -17,7 +17,7 @@ export interface NewCode {
  */
 export function useNewCodes() {
   const { path } = useRouter()
-  const [held, setHeld] = useState<{ path: string; codes: NewCode[] }>({ path, codes: [] })
+  const [held, setHeld] = useState<{ path: string; codes: NewCode[]; dropped?: boolean }>({ path, codes: [] })
   if (held.path !== path) setHeld({ path, codes: [] })
 
   // Each one until it is closed: an answer that comes late must not take another code off the screen.
@@ -28,9 +28,10 @@ export function useNewCodes() {
     setHeld((now) => ({ ...now, codes: now.codes.filter((other) => other.code !== code) }))
   }, [])
   const drop = useCallback(() => {
-    setHeld((now) => ({ ...now, codes: [] }))
+    setHeld((now) => ({ ...now, codes: [], dropped: now.dropped || now.codes.length > 0 }))
   }, [])
-  return useMemo(() => ({ codes: held.codes, add, close, drop }), [held.codes, add, close, drop])
+  const { codes, dropped = false } = held
+  return useMemo(() => ({ codes, dropped, add, close, drop }), [codes, dropped, add, close, drop])
 }
 
 const NewCodesContext = createContext<Omit<ReturnType<typeof useNewCodes>, 'drop'> | null>(null)
@@ -45,12 +46,20 @@ function usePageCodes() {
 /** Shows a new code on this page, above the ones already there. */
 export const useAddCode = () => usePageCodes().add
 
+/** Said wherever the layout shows something else than the page while it holds codes. */
+export function KeptCodes() {
+  return <p>Your new codes are kept, and shown again when the admin area opens. Reloading or leaving this page loses them.</p>
+}
+
 export function NewCodes() {
   const { codes, close } = usePageCodes()
+  // There as soon as the page is: they come back after the layout's check. The first one takes the focus.
+  const [back] = useState(codes[0]?.code)
   return codes.map(({ what, code, note }) => (
     <OneTimeCode
       key={code}
       shown={{ what, code }}
+      back={code === back}
       onDone={() => {
         close(code)
       }}

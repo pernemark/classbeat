@@ -11,10 +11,24 @@ import { RecoveryCodes, TotpEnroll } from './TotpEnroll'
 import { UnknownOutcome } from './UnknownOutcome'
 import { useAccountChange } from './useAccountChange'
 import { NoticeIcon } from '../NoticeIcon'
+import { UnknownNotice } from '../UnknownNotice'
 import { Button } from '../ui/button'
 
-/** The admin second step after sign-in: a TOTP or recovery code. */
-export function MfaPrompt({ onVerified }: { onVerified: () => void }) {
+/**
+ * The admin second step after sign-in: a TOTP or recovery code. One code is sent, once. When its answer is
+ * lost, or late and the admin wants to know, `onLost` asks the server where the check stands, and the caller
+ * shows a new, empty prompt if a code is still needed.
+ */
+export function MfaPrompt({
+  onVerified,
+  onLost,
+  waiting,
+}: {
+  onVerified: () => void
+  onLost: () => void
+  /** What to say while the answer is late, and once none can come. */
+  waiting: { late: string; lost: string }
+}) {
   const t = useT()
   const { refresh } = useSession()
   const [code, setCode] = useState('')
@@ -25,12 +39,27 @@ export function MfaPrompt({ onVerified }: { onVerified: () => void }) {
       await verifyMfa(code.trim(), listener)
       await refresh() // the code was right: with no answer the page goes on as it is
       onVerified()
+    }).then((sent) => {
+      if (sent === 'unknown') onLost()
     })
   }
   return (
     <form onSubmit={submit}>
       {change.error ? <Notice kind="error">{change.error}</Notice> : null}
-      {change.unknown ? <UnknownOutcome of="check" /> : null}
+      {change.unknown ? (
+        <UnknownNotice
+          checking
+          actions={
+            change.lost ? null : (
+              <Button type="button" variant="secondary" onClick={onLost}>
+                {t('unknown.check')}
+              </Button>
+            )
+          }
+        >
+          {[change.lost ? waiting.lost : waiting.late]}
+        </UnknownNotice>
+      ) : null}
       <Field
         label={t('mfa.verifyLabel')}
         autoComplete="one-time-code"
