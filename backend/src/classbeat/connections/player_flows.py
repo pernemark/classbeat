@@ -19,7 +19,7 @@ from typing import NoReturn
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from classbeat.auth import hold_owner_row
+from classbeat.auth import lock_owner
 from classbeat.context import UserContext
 from classbeat.db import user_session
 
@@ -82,7 +82,7 @@ async def create_link_flow(
 ) -> None:
     owner = {"owner_id": ctx.user_id}
     async with user_session(factory, ctx) as db:
-        await hold_owner_row(db, ctx.user_id)  # before it locks a flow (ADR 0005 section 2)
+        await lock_owner(db, ctx)  # it deletes several flows (ADR 0005 section 2)
         await db.execute(_DROP_DEAD, owner)
         await db.execute(
             _INSERT,

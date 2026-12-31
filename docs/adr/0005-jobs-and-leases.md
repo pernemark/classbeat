@@ -155,15 +155,17 @@ takes the user's row before it, in one of three ways:
 
 | Takes | How | Who |
 |---|---|---|
-| **the owner's lock** | `auth.lock_owner`: the advisory lock, then the row `FOR NO KEY UPDATE` | what the user starts that deletes a class, changes rows of more than one class, ends a job or creates one, and each owner's step of the hourly purge |
+| **the owner's lock** | `auth.lock_owner`: the advisory lock, then the row `FOR NO KEY UPDATE` | what the user starts that deletes a class, changes rows of more than one class, ends a job or creates one, starts a Spotify or player link, and each owner's step of the hourly purge |
 | **the row alone** | `fenced_session(alone=True)`: `FOR NO KEY UPDATE`, no advisory lock | a worker's transaction that ends the job or changes rows of more than its own class |
 | **the row shared** | `auth.hold_owner_row`: `FOR KEY SHARE`, what a foreign key check takes too | every other fence, and a user action on one class |
 
-Every account delete locks the user's row `FOR UPDATE` before anything else, the operator's too, which may
-not take the advisory lock (guard 11). So it waits for all three, or they wait for it, before its cascade
-starts, whatever order that takes the tables in. The first two keep each other out; the third holds up only
-the account delete, so a heartbeat goes on beside a user action. A transaction that has the row shared
-(also through the insert of an owned row) must not ask for the owner's lock afterwards.
+Every account delete (`auth.delete_account`) takes the user's row `FOR NO KEY UPDATE` before anything else,
+the operator's too, which may not take the advisory lock (guard 11). That keeps it apart from the first two.
+Its `DELETE` of the row then needs the exclusive lock, and there it waits for the transactions that share
+the row. So all three end before its cascade starts, or wait for it, whatever order that takes the tables
+in. The first two keep each other out; the third holds up only the account delete, so a heartbeat goes on
+beside a user action. A transaction that has the row shared (also through the insert of an owned row) must
+not ask for the owner's lock afterwards.
 
 - *The class delete* takes the owner's lock, then the class's jobs, its own and its clip renders
   (`preview_class_id`), before the class row, because the cascade takes them and a clip render's attempt
@@ -181,13 +183,16 @@ the account delete, so a heartbeat goes on beside a user action. A transaction t
 - *The worker* never takes the advisory lock. The row alone is for the end of an attempt (`runner._record`:
   the discard, a render's stored clip and its size cap), the decide step of an external operation (it may
   supersede other pool writes), a Spotify pool playlist found gone (it deletes every pool operation, which
-  the delete of another class clears its jobs from) and the audition's cached sources. Every other fence
-  shares the row. After the row, a fence holds its job before it writes the class or a row of it. A job
-  need not name its class in `class_id`: a clip render and a `spotify_sync` do not, so `class_busy` does not
-  see them, and the job lock keeps the two in order.
+  the delete of another class clears its jobs from), the audition's cached sources and a stored track or mix
+  map (it deletes the owner's expired maps, which another job may be refreshing). Every other fence shares
+  the row. The daily windows (`tracklimit`, `mixlimit`, studio output starts) also delete the owner's old
+  rows, but under an advisory lock of their own that comes before any of those rows. After the row, a fence
+  holds its job before it writes the class or a row of it. A job need not name its class in `class_id`: a
+  clip render and a `spotify_sync` do not, so `class_busy` does not see them, and the job lock keeps the two
+  in order.
 - *The hourly purge* takes the owner's lock in a transaction of its own per owner and step, and per pass
-  over the audition's sources and clips. An owner whose lock wait times out is skipped until the next hour
-  and the purge goes on with the next.
+  over the audition's sources and clips. An owner's step that times out on a lock or loses a deadlock is
+  skipped until the next hour and the purge goes on with the next.
 - *The orphan rule* (`operations.orphans`) marks rows of several classes, also from a plain read that takes
   no other lock. It skips locked rows, so it never waits while it holds one.
 - *The audition's sources and clips:* a transaction that deletes both deletes its sources first. That is a

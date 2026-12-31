@@ -165,7 +165,8 @@ async def store(
     timing: Timing,
 ) -> None:
     record = json.dumps(analysis.provenance, separators=(",", ":"), allow_nan=False)
-    async with run.fenced() as fs:
+    # Alone: it deletes the owner's expired rows, not only its own (ADR 0005 section 2).
+    async with run.fenced(alone=True) as fs:
         await _store_row(fs, run, opened, analysis, connection_id, record)
         await run.release_spotdown_slot(fs)  # #574: the slot is free once this commits
         await mail_handoff.note_fresh_analysis(fs)  # ME5: the job ran a fresh analysis

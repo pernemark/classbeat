@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from classbeat.auth import securitylog
 from classbeat.auth.deps import purge_contexts
 from classbeat.auth.invite_request_purge import purge_invite_requests
-from classbeat.auth.limit_writes import is_lock_timeout
+from classbeat.auth.limit_writes import LOCK_NOT_AVAILABLE
 from classbeat.auth.oidc.upkeep import purge_oidc
 from classbeat.auth.owner_lock import lock_owner
 from classbeat.auth.replaced_tokens import purge_replaced
@@ -36,6 +36,9 @@ from classbeat.preview import storage as preview_storage
 from classbeat.swedebeat_handoff.purge import purge_owner
 
 logger = logging.getLogger("classbeat.auth.purge")
+
+# SQLSTATEs of an owner's step that lost to another transaction: a lock timeout, a deadlock.
+_BUSY = frozenset({LOCK_NOT_AVAILABLE, "40P01"})
 
 RETENTION_DAYS = 30
 DEVICE_RETENTION_DAYS = 90
@@ -139,14 +142,17 @@ async def purge_expired(
 
 @contextmanager
 def _busy_is_skipped(step: str) -> Iterator[None]:
-    """One owner's step whose lock wait timed out is left for the next hour, so the owners after
-    it are still purged (#1717). Logged by step only. Any other error ends the purge as before."""
+    """One owner's step whose lock wait timed out, or that Postgres rolled back to end a deadlock,
+    is left for the next hour, so the owners after it are still purged (#1717). Logged by step and
+    SQLSTATE only. Any other error ends the purge as before."""
     try:
         yield
     except DBAPIError as exc:
-        if not is_lock_timeout(exc):
+        state = getattr(exc.orig, "sqlstate", None)
+        if state not in _BUSY:
             raise
-        logger.warning("purge of an owner skipped: a lock is held", extra={"step": step})
+        extra = {"step": step, "sqlstate": state}
+        logger.warning("purge of an owner skipped: its rows are in use", extra=extra)
 
 
 async def _per_owner(

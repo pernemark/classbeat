@@ -178,7 +178,8 @@ async def store(
     owner = run.lease.owner_id
     payload = json.dumps(analysed.music_map, separators=(",", ":"), allow_nan=False)
     record = json.dumps(dict(analysed.provenance), allow_nan=False)
-    async with run.fenced() as fs:
+    # Alone: it deletes the owner's expired rows, not only its own (ADR 0005 section 2).
+    async with run.fenced(alone=True) as fs:
         if not await hold(fs.db, run.ctx, connection):
             raise JobFailure("not_connected")
         kept = await fs.db.scalar(

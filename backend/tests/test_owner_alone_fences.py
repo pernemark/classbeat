@@ -1,10 +1,12 @@
 """The worker's transactions that change rows of several classes, or end the job, have the owner's
 row to themselves (``fenced_session(alone=True)``, ADR 0005 section 2, #1717).
 
-Two pairs run for real and deadlocked before: the Spotify pool's operations against the delete of
-another class, and a render's size cap against a class delete whose cascade takes the clips first,
-as a restored dump may have it. Then every such transaction is checked to wait for the owner's row.
-The hourly purge goes on with the next owner after a lock timeout, and the orphan rule never waits.
+Pairs run for real and deadlocked before: the Spotify pool's operations against the delete of
+another class, a render's size cap against a class delete whose cascade takes the clips first, as a
+restored dump may have it, and two jobs that each refresh an expired map the other then deletes.
+Then every such transaction, and the start of a link flow, is checked to wait for the owner's row.
+The hourly purge goes on with the next owner after a lock timeout or a deadlock, and the orphan rule
+never waits.
 """
 
 import asyncio
@@ -15,13 +17,20 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from mowl import track
 from pydantic import BaseModel
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from classbeat.auth import purge as hourly
 from classbeat.connections import OpenConnection
+from classbeat.connections.player_flows import create_link_flow
+from classbeat.connections.spotify_flows import create_flow
 from classbeat.context import UserContext
+from classbeat.design import mix_cache, track_cache
+from classbeat.design.mix_cache import MixAnalysis, Timing
+from classbeat.design.track_cache import TrackMap
 from classbeat.jobs import JobFailure, JobRun, Lease, runner
 from classbeat.jobs.queue import Claimed
 from classbeat.operations import orphans, protocol
@@ -33,14 +42,19 @@ from fktools import created_last
 from jobapi import owner_lock_key
 from jobcore import JobsEnv
 from jobtools import digest, new_class, new_job
+from test_account_delete_lock_order import FLOW, SPOTIFY_FLOW
 from test_class_delete_lock_order import (  # pyright: ignore[reportPrivateUsage]
     BOUND,
+    Parked,
     _delete,
     _race,
     _render,
     _until_blocked,
 )
-from test_disconnect_lock_order import _parked_after  # pyright: ignore[reportPrivateUsage]
+from test_disconnect_lock_order import (  # pyright: ignore[reportPrivateUsage]
+    _connect,
+    _parked_after,
+)
 from test_jobs_discard import _exists  # pyright: ignore[reportPrivateUsage]
 
 PLAYLIST = "3" * 22
@@ -186,6 +200,93 @@ async def test_a_size_cap_and_a_class_delete_that_takes_the_clips_first_both_end
     assert not _exists(jenv, other)
 
 
+def _first_parks_before(monkeypatch: pytest.MonkeyPatch, statement: object) -> Parked:
+    """Park only the first transaction that comes to ``statement``, just before it."""
+    inside, release = asyncio.Event(), asyncio.Event()
+    original = AsyncSession.execute
+
+    async def execute(self: AsyncSession, ran: Any, *args: Any, **kwargs: Any) -> Any:
+        if ran is statement and not inside.is_set():
+            inside.set()
+            await release.wait()
+        return await original(self, ran, *args, **kwargs)
+
+    monkeypatch.setattr(AsyncSession, "execute", execute)
+    return inside, release
+
+
+def _opened(env: JobsEnv, owner: UUID, provider: str) -> OpenConnection:
+    _connect(env, owner, provider)
+    row = env.sql(
+        "SELECT id, generation FROM connections WHERE owner_id = :o AND provider = :p",
+        o=owner, p=provider,
+    ).one()  # fmt: skip
+    unused: Any = None  # ``hold`` reads the row, never the credentials
+    return OpenConnection(row.id, provider, unused, b"", row.generation)
+
+
+async def _two_stores(
+    env: JobsEnv, gate: Parked, owner: UUID, store: Callable[[JobRun, str], Awaitable[Any]]
+) -> None:
+    """Two jobs of one owner refresh the expired maps ``a`` and ``b``, one each."""
+    one = _run(env, owner, new_class(env.admin, owner))
+    env.sql(
+        "UPDATE jobs SET idempotency_key = 'the-first-job-0123' WHERE id = :j", j=one.lease.job_id
+    )
+    two = _run(env, owner, new_class(env.admin, owner))
+    await _race(env, gate, lambda: store(one, "a"), lambda: store(two, "b"))
+
+
+async def test_two_jobs_that_refresh_each_an_expired_track_map_both_end(
+    jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = jenv.user()
+    opened = _opened(jenv, owner, "swedebeat")
+    for name in "ab":
+        jenv.sql(
+            "INSERT INTO swedebeat_track_maps (owner_id, reference, analyser_version, sha256, "
+            "map, provenance, created_at) VALUES (:o, :r, :v, :h, '{}', '{}', "
+            "now() - interval '31 days')",
+            o=owner, r=name, v=track.TRACK_VERSION, h=digest(name),
+        )  # fmt: skip
+
+    async def store(run: JobRun, name: str) -> None:
+        analysed = TrackMap(name, digest("new").hex(), {}, cached=False, provenance={})
+        await track_cache.store(run, opened, analysed, release_slot=False)
+
+    gate = _first_parks_before(monkeypatch, track_cache._EXPIRE)  # pyright: ignore[reportPrivateUsage]
+    await _two_stores(jenv, gate, owner, store)
+    left = "SELECT reference FROM swedebeat_track_maps WHERE owner_id = :o ORDER BY 1"
+    assert list(jenv.sql(left, o=owner).scalars()) == ["a", "b"]
+
+
+async def test_two_jobs_that_refresh_each_an_expired_mix_map_both_end(
+    jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = jenv.user()
+    opened = _opened(jenv, owner, "mowl")
+    for name in "ab":
+        jenv.sql(
+            "INSERT INTO mowl_playlist_links (id, owner_id, source, source_id, playlist_id) "
+            "VALUES (gen_random_uuid(), :o, 'swedebeat', :m, 7)", o=owner, m=name,
+        )  # fmt: skip
+        jenv.sql(
+            "INSERT INTO swedebeat_mix_maps (owner_id, mix_id, mowl_connection_id, playlist_id, "
+            "name, duration, listed_duration, map, provenance, created_at) "
+            "VALUES (:o, :m, :c, 7, 'Mix', 60, 60, '{}', '{}', now() - interval '31 days')",
+            o=owner, m=name, c=opened.id,
+        )  # fmt: skip
+
+    async def store(run: JobRun, name: str) -> None:
+        fresh = MixAnalysis(name, 7, "Mix", 60.0, 60.0, {}, "", cached=False, provenance={})
+        await mix_cache.store(run, opened, fresh, opened.id, Timing(1.0, 1.0))
+
+    gate = _first_parks_before(monkeypatch, mix_cache._EXPIRE)  # pyright: ignore[reportPrivateUsage]
+    await _two_stores(jenv, gate, owner, store)
+    left = "SELECT mix_id FROM swedebeat_mix_maps WHERE owner_id = :o ORDER BY 1"
+    assert list(jenv.sql(left, o=owner).scalars()) == ["a", "b"]
+
+
 # --- every such transaction --------------------------------------------------------------------
 
 
@@ -219,6 +320,8 @@ ALONE: dict[str, Callable[[JobsEnv, JobRun, Path], Awaitable[Any]]] = {
     "an-operations-decision": lambda env, run, _: _decide(run),
     "a-stored-source": lambda env, run, root: _keep(run, root),
     "the-used-sources": lambda env, run, root: _touch(run, root),
+    "a-spotify-flow": lambda env, run, _: create_flow(env.factory, run.ctx, **SPOTIFY_FLOW),
+    "a-player-flow": lambda env, run, _: create_link_flow(env.factory, run.ctx, **FLOW),
 }
 
 
@@ -244,18 +347,28 @@ async def test_the_transaction_waits_for_the_owners_lock_before_its_job(
 # --- the purge and the orphan rule -------------------------------------------------------------
 
 
+def _purgeable(env: JobsEnv, owner: UUID) -> None:
+    _files(env, owner, new_class(env.admin, owner))
+    env.sql(
+        "INSERT INTO player_link_flows (owner_id, state_hash, session_hash, verifier, "
+        "redirect_uri, expires_at, used_at) VALUES (:o, :s, :s, :v, 'https://x.test/', "
+        "now() + interval '1 minute', now())",
+        o=owner, s=digest(str(owner)), v="v" * 43,
+    )  # fmt: skip
+
+
+def _only_the_first_owners_rows_are_left(env: JobsEnv, owners: list[UUID]) -> None:
+    for table in ("player_link_flows", "preview_sources", "preview_clips"):
+        left = env.sql(f"SELECT owner_id FROM {table} WHERE owner_id = ANY(:o)", o=owners)  # noqa: S608
+        assert list(left.scalars()) == [owners[0]], table
+
+
 async def test_the_purge_goes_on_with_the_next_owner_after_a_lock_timeout(
     jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     owners = [jenv.user(), jenv.user()]
     for owner in owners:
-        _files(jenv, owner, new_class(jenv.admin, owner))
-        jenv.sql(
-            "INSERT INTO player_link_flows (owner_id, state_hash, session_hash, verifier, "
-            "redirect_uri, expires_at, used_at) VALUES (:o, :s, :s, :v, 'https://x.test/', "
-            "now() + interval '1 minute', now())",
-            o=owner, s=digest(str(owner)), v="v" * 43,
-        )  # fmt: skip
+        _purgeable(jenv, owner)
     real = hourly.lock_owner
 
     async def impatient(db: AsyncSession, ctx: UserContext) -> None:
@@ -270,14 +383,39 @@ async def test_the_purge_goes_on_with_the_next_owner_after_a_lock_timeout(
         counts = await hourly.purge_expired(jenv.factory, jenv.settings)
         other.rollback()
     assert counts["player_link_flows"] == 1
-    for table in ("player_link_flows", "preview_sources", "preview_clips"):
-        left = jenv.sql(f"SELECT owner_id FROM {table} WHERE owner_id = ANY(:o)", o=owners)  # noqa: S608
-        assert list(left.scalars()) == [owners[0]], table
+    _only_the_first_owners_rows_are_left(jenv, owners)
 
 
-async def test_only_a_lock_timeout_is_skipped() -> None:
-    with pytest.raises(ValueError, match="other"), hourly._busy_is_skipped("x"):  # pyright: ignore[reportPrivateUsage]
-        raise ValueError("other")
+def _a_step_fails(monkeypatch: pytest.MonkeyPatch, owner: UUID, sqlstate: str) -> None:
+    """Every step of ``owner`` ends with ``sqlstate``, raised by Postgres, under the lock."""
+    real = hourly.lock_owner
+
+    async def lock(db: AsyncSession, ctx: UserContext) -> None:
+        await real(db, ctx)
+        if ctx.user_id == owner:
+            await db.execute(text(f"DO $$ BEGIN RAISE EXCEPTION SQLSTATE '{sqlstate}'; END $$"))
+
+    monkeypatch.setattr(hourly, "lock_owner", lock)
+
+
+async def test_the_purge_goes_on_with_the_next_owner_after_a_deadlock(
+    jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owners = [jenv.user(), jenv.user()]
+    for owner in owners:
+        _purgeable(jenv, owner)
+    _a_step_fails(monkeypatch, owners[0], "40P01")
+    counts = await hourly.purge_expired(jenv.factory, jenv.settings)
+    assert counts["player_link_flows"] == 1
+    _only_the_first_owners_rows_are_left(jenv, owners)
+
+
+async def test_another_database_error_ends_the_purge(
+    jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _a_step_fails(monkeypatch, jenv.user(), "53100")  # disk_full
+    with pytest.raises(DBAPIError):
+        await hourly.purge_expired(jenv.factory, jenv.settings)
 
 
 async def test_the_orphan_rule_leaves_a_locked_row_and_marks_the_rest(jenv: JobsEnv) -> None:

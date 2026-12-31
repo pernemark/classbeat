@@ -1,12 +1,13 @@
 """The account's row delete against every other transaction of the user (ADR 0005 section 2, #1717).
 
-Both deletes lock the user's row and then cascade: the user's own (``erase.delete_row``) and the
+Both deletes take the user's row ``FOR NO KEY UPDATE``, then exclusively at their ``DELETE``, and
+then cascade: the user's own (``erase.delete_row``) and the
 operator's (``auth.delete_account``, which may take no advisory lock, guard 11). Whoever locks a
 job, a class or another owned row takes the user's row first, so the delete waits for it before the
 cascade starts. The first part runs pairs for real, as ``test_class_delete_lock_order.py`` does
 (one side parked with its row locked until Postgres reports the other blocked); each deadlocked
-before. The second part checks every such path: with the user's row held as the delete holds it, the
-path waits with no job, class or connection locked.
+before. The second part checks every such path: with the user's row held as the ``DELETE`` holds it,
+the path waits with no job, class or connection locked.
 """
 
 import asyncio

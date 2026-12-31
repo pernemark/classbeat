@@ -15,12 +15,12 @@ row or an external-operation outcome, nor move the job. The fence's row lock is 
 commit, so the reaper (which skips locked rows) cannot bump the token in between.
 
 ``alone=True`` is for a transaction that changes several rows of the owner that are not all its
-own class's (the Spotify pool's operations, the audition's files) or ends the job (its result may
-do that, and an empty first creation is deleted with its class, ADR 0039). It takes the owner's
-row as ``lock_owner`` does (``FOR NO KEY UPDATE``) instead of sharing it, so a class delete, the
-end of a connection and the hourly purge wait for it or come first, whatever order each takes
-those rows in. The advisory lock is not taken: the row alone separates them. A heartbeat or
-another short fence of the owner is not held up.
+own class's (the Spotify pool's operations, the audition's files, the expired maps) or ends the job
+(its result may do that, and an empty first creation is deleted with its class, ADR 0039). It takes
+the owner's row as ``lock_owner`` does (``FOR NO KEY UPDATE``) instead of sharing it, so a class
+delete, the end of a connection, the hourly purge and another such fence wait for it or come first,
+whatever order each takes those rows in. The advisory lock is not taken: the row alone separates
+them. A heartbeat or another short fence of the owner is not held up.
 
 Only this module, ``classbeat.jobs.credits`` (the settle step), ``classbeat.jobs.service``
 (the jobs API, web only), ``classbeat.jobs.progress`` (the SSE stream's owner-scoped reads, web
