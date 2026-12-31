@@ -80,8 +80,8 @@ export function ChatColumn({
   confirm?: Confirmation | null
   /** The music question or the way on to the song search (`MusicSetup`), shown under the reading. */
   music?: React.ReactNode
-  /** The stored messages: the one that waits, and the newest if it was refused. */
-  stored: { pending: PendingMessage | null; failed: PendingMessage | null }
+  /** The stored messages: the one that waits, and the newest if it was refused; `held`: changes are paused, so none is sent now. */
+  stored: { pending: PendingMessage | null; failed: PendingMessage | null; held: boolean }
   send: { run: (text: string) => Promise<boolean>; busy: boolean; error: string | null }
   blocked: string | null
   /** The next step says it already: the message box does not say it again. */
@@ -91,7 +91,7 @@ export function ChatColumn({
   step?: React.ReactNode
 }) {
   const t = useT()
-  const { pending, failed } = stored
+  const { pending, failed, held } = stored
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ol aria-label={t('cw.chat.history')} className="m-0 flex list-none flex-col gap-3 p-0">
@@ -134,7 +134,7 @@ export function ChatColumn({
             <span className="whitespace-pre-wrap break-words">{pending.body}</span>
             <span className="flex flex-wrap items-center gap-2 text-sm" data-testid="pending-message">
               <Chip tone="warn">{t('cw.chat.pendingTag')}</Chip>
-              {t('cw.chat.pending')}
+              {t(held ? 'cw.chat.pendingHeld' : 'cw.chat.pending')}
             </span>
           </Bubble>
         ) : null}

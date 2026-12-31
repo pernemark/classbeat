@@ -9,7 +9,8 @@ message row locked and still pending, the class still in the planned state; ``su
 job in the same transaction) **and** the replace hold (``song_replace.ReplaceHold``: the waiting
 job cancelled first). A refusal of the create rolls the whole transaction back, the cancel
 included, so the list stays approvable; the caller then marks the message ``failed`` with the
-reason in a transaction of its own (``decided``).
+reason in a transaction of its own (``decided``). So it is with a plan that has lost the sketch's
+coverage (``soundless_not_evaluated``, ``songs.composer_admit``, #1683): no job, no model call.
 """
 
 import uuid

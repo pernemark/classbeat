@@ -51,7 +51,7 @@ export interface StoredMessages {
  * not is no proof: the server may still store it after the read. So only the user settles it then, by sending
  * it again or going on without it (`goOn`). If it turns up later it counts as any pending message.
  *
- * `enabled` is an allowlist: nothing is read unless the caller knows `composer_flow` is on (the API
+ * `enabled` is an allowlist: nothing is read unless the caller knows `composer_on` is true (the API
  * answers 409 `feature_off` otherwise, and the browser logs that as a console error). A caller whose
  * flag is still loading or unknown passes `false`.
  */

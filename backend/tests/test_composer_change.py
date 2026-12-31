@@ -131,6 +131,34 @@ async def test_a_refused_change_keeps_the_list_approvable(
     assert approved.status_code == 200, approved.text
 
 
+async def test_a_change_without_the_plans_coverage_keeps_the_list_and_fails_the_message(
+    cenv: ComposerEnv,
+) -> None:
+    """#1683: "Make it 40 minutes." would not fit the songs, and the sketch it then needs cannot be
+    designed for this plan. So nothing replaces the list: no job, no model call, and the list can
+    still be approved. The message says why, and one sent after the coverage is back is a change."""
+    rider = await cenv.songenv.rider()
+    class_id, sketch = await cenv.sketched(rider)
+    job_id, list_id, digest = await cenv.waiting(rider, class_id)
+    before = (cenv.songenv.kinds(job_id), cenv.songenv.counts())
+    music_kind.configure(None)
+    refused = await send(rider, class_id, "Make it 40 minutes.")
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"]["reason"] == "soundless_not_evaluated"
+    assert [(r.state, r.mode) for r in jobs(cenv, class_id)] == [("waiting_for_approval", "fill")]
+    assert (cenv.songenv.kinds(job_id), cenv.songenv.counts()) == before
+    assert await cenv.songenv.claim() is None
+    assert cenv.current(class_id) == sketch
+    told = (await rider.browser.get(f"/api/classes/{class_id}/pending-messages")).json()
+    assert [(m["status"], m["reason"]) for m in told["messages"]] == [
+        ("failed", "soundless_not_evaluated")
+    ]
+    music_kind.configure(music_kind.SoundlessGate(fake_covers=True))
+    assert (await send(rider, class_id)).status_code == 201  # rolled back, not used up
+    late = await rider.approve(job_id, list_id, digest)
+    assert late.json()["detail"]["reason"] == "superseded"
+
+
 async def test_a_change_that_fails_while_running_leaves_the_sketch_and_find_songs_again(
     cenv: ComposerEnv,
 ) -> None:

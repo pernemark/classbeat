@@ -10,8 +10,7 @@ const READY: StepInput = {
   currentOrigin: 'sketch',
   listWaits: true,
   listUnread: false,
-  paused: false,
-  unchecked: false,
+  flag: 'on',
   sending: false,
   lost: null,
   checkFailed: false,
@@ -31,11 +30,17 @@ const approve = (wait: Extract<ClassStep, { kind: 'approve' }>['wait']): ClassSt
 describe('the class’s next step', () => {
   it.each<[string, StepInput, ClassStep]>([
     ['a waiting list: Approve and save', READY, approve(null)],
-    ['the composer is paused', { ...READY, paused: true, messagePending: null }, approve('paused')],
-    ['paused after the messages were read', { ...READY, paused: true }, approve('paused')],
+    ['the composer is paused', { ...READY, flag: 'off', messagePending: null }, approve('paused')],
+    ['paused after the messages were read', { ...READY, flag: 'off' }, approve('paused')],
+    ['the plan lost the coverage: the list is approved as before', { ...READY, flag: 'uncovered' }, approve(null)],
+    ['the coverage is lost and a message is pending: it is not sent now, so it holds nothing', { ...READY, flag: 'uncovered', messagePending: true }, approve(null)],
+    ['the coverage is lost and a message is on its way', { ...READY, flag: 'uncovered', sending: true }, approve('sending')],
+    ['the coverage is lost and the messages are not read yet', { ...READY, flag: 'uncovered', messagePending: null }, approve('checking')],
+    ['the coverage is lost, a draft: Save', { ...DRAFT, flag: 'uncovered' }, { kind: 'save', wait: null }],
+    ['the coverage is lost, a saved class that changed: Update', { ...DRAFT, flag: 'uncovered', flow: CHANGED }, { kind: 'update', wait: null }],
     ['the stored messages are not read yet', { ...READY, messagePending: null }, approve('checking')],
     ['the read of the stored messages failed', { ...READY, messagePending: null, checkFailed: true }, approve('checkFailed')],
-    ['the composer flag could not be read', { ...READY, messagePending: null, unchecked: true }, approve('checkFailed')],
+    ['the composer flag could not be read', { ...READY, messagePending: null, flag: 'unknown' }, approve('checkFailed')],
     ['a later read failed, whatever earlier ones said', { ...READY, checkFailed: true }, approve('checkFailed')],
     ['a message is on its way', { ...READY, sending: true }, approve('sending')],
     ['a message is on its way while the reads fail', { ...READY, sending: true, checkFailed: true }, approve('sending')],
@@ -89,11 +94,16 @@ describe('a class that waits for a connection or a press (ADR 0043 section 6)', 
     ['a message is on its way', { sending: true }],
     ['a message is pending', { messagePending: true }],
     ['the messages are not read yet', { messagePending: null }],
-    ['the composer is paused', { paused: true }],
-    ['the composer flag could not be read', { unchecked: true }],
+    ['the composer is paused', { flag: 'off' }],
+    ['the composer flag could not be read', { flag: 'unknown' }],
     ['a list waits that could not be read', { listUnread: true }],
   ])('nothing is asked while %s: that comes first', (_, now) => {
     expect(classStep({ ...SKETCH, ...now })).toEqual(NONE)
+  })
+  it('is asked as before while the coverage is lost', () => {
+    expect(classStep({ ...SKETCH, flag: 'uncovered' })).toEqual({ kind: 'ask', ask: 'mowl', wait: null })
+    expect(classStep({ ...SKETCH, flag: 'uncovered', messagePending: true })).toEqual({ kind: 'ask', ask: 'mowl', wait: null })
+    expect(classStep({ ...SKETCH, flag: 'uncovered', messagePending: null })).toEqual(NONE)
   })
   it('gives way to an approval, whatever else is missing', () => {
     expect(classStep({ ...READY, ask: 'mowl' })).toEqual(approve(null))

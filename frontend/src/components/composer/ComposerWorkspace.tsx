@@ -49,7 +49,8 @@ type Props = {
   read: { failure: ReadFailure | null; reading: boolean; behind: boolean; changed: () => void }
   onDeleted: (deleted: Deleted) => void
   /**
-   * `composer_flow` for this user. `off`: a notice, no editing. `unknown` (the read failed): the
+   * `composer_flow` for this user. `off`: a notice, no editing. `uncovered`: only changes
+   * (messages, song swaps) are paused. `unknown` (the read failed): the
    * pending messages are not read, so nothing runs and nothing is sent until a retry says `on`.
    */
   flag: Exclude<ComposerFlag, 'loading'>
@@ -64,8 +65,6 @@ type Props = {
  */
 export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag, onRetryFlag }: Props) {
   const t = useT()
-  const paused = flag === 'off'
-  const unchecked = flag === 'unknown'
   const { summary, revisions } = data
   const [chosen, setChosen] = useState<string | null>(null)
   const [more, setMore] = useState<MoreSection | null>(null)
@@ -75,7 +74,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const canChange = summary.canChange ?? fromHistory
   const handoff = useHandoff(summary, reload)
   const reading = useReading(classId, summary.currentRevisionId)
-  const stored = usePendingMessages(classId, summary, flag === 'on')
+  const stored = usePendingMessages(classId, summary, flag === 'on' || flag === 'uncovered')
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
   const { list, read: songList } = useSongsOfClass(classId, summary.songs)
@@ -90,7 +89,8 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     reload,
     changed: read.changed,
     refreshMessages: stored.refresh,
-    paused,
+    paused: flag === 'off',
+    messagesHeld: flag === 'uncovered',
   })
   const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
   // The current version is read whatever is shown: what it does not do as asked is told before it is approved.
@@ -108,7 +108,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const newest = stored.messages?.at(-1) ?? null
   const failed = newest?.status === 'failed' ? newest : null
   const running = summary.openJob !== null && (summary.openJob.state === 'queued' || summary.openJob.state === 'running')
-  const blocked = chatBlocked({ paused, unchecked, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
+  const blocked = chatBlocked({ flag, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
 
   const edits = usePartEdits({
     summary,
@@ -144,6 +144,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     actions,
     save,
   })
+  const unsent = box.unsent || (flag === 'uncovered' && pending !== null && 'kept')
   const stepSaysCheck = step.kind === 'approve' && step.wait === 'checkFailed'
   const wide = useTwoColumns()
   const stepButton = useRef<HTMLButtonElement>(null)
@@ -154,7 +155,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       onPress={press}
       ways={ways}
       error={sheet.state === 'closed' ? actions.approveError : null}
-      unsent={box.unsent}
+      unsent={unsent}
       buttonRef={stepButton}
       answer={answer}
     />
@@ -215,7 +216,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         onReload={reload}
       />
       <MowlSignIn {...signIn} note={t('connect.mowl.waits')} back={stepButton} />
-      <ApproveSheet sheet={sheet} step={step} ways={ways} notAsked={notAsked} version={current} error={actions.approveError} unsent={box.unsent} opener={stepButton} />
+      <ApproveSheet sheet={sheet} step={step} ways={ways} notAsked={notAsked} version={current} error={actions.approveError} unsent={unsent} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
           <ClassColumn
@@ -233,7 +234,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
                 segments={column.segments ?? []}
                 edits={edits}
                 wish={{ wishes: box.wishes, written: box.written, blocked: blocked !== null || sender.busy ? t('part.wish.closed') : null, press: box.press }}
-                song={column.waiting === null ? null : { kind: 'one', busy: running || actions.asked !== null, press: actions.onSwap }}
+                song={column.waiting === null || flag === 'uncovered' ? null : { kind: 'one', busy: running || actions.asked !== null, press: actions.onSwap }}
                 behind={save.showUpdate}
                 fineTune={`/classes/${classId}/edit`}
                 onAsk={blocked === null ? box.press : null}
@@ -261,7 +262,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             }
             below={below}
             runningJob={running}
-            canSwap={column.waiting !== null && !running && actions.asked === null}
+            canSwap={column.waiting !== null && flag !== 'uncovered' && !running && actions.asked === null}
             swapping={actions.asked === 'swapping'}
             onSwap={actions.onSwap}
             onFinished={reload}
@@ -277,10 +278,10 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             handoff={handoff}
             reading={reading}
             music={searchOpen ? { gate, decision: summary.composer.musicDecision, setup: music, reload } : null}
-            stored={{ pending, failed }}
+            stored={{ pending, failed, held: flag === 'uncovered' }}
             sender={sender}
             blocked={blocked === null ? null : t(blocked)}
-            blockedSaid={saysBlocked(step)}
+            blockedSaid={saysBlocked(step) && blocked !== 'cw.uncovered'}
             step={wide ? null : action}
             box={box}
           />

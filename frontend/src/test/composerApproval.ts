@@ -14,7 +14,7 @@ export const LIST2 = '66666666-6666-4666-8666-666666666666'
 export const HASH2 = 'cd'.repeat(32)
 export const JOB2 = 'e1111111-1111-4111-8111-111111111111'
 export const DRAFT_ID = 'a9999999-9999-4999-8999-999999999999'
-const OK = { status: 'connected', last_error: null, connected_at: '2026-10-28T10:00:00Z', last_used_at: null }
+export const OK = { status: 'connected', last_error: null, connected_at: '2026-10-28T10:00:00Z', last_used_at: null }
 export const NAME = 'Approve and save'
 export const waiting = (list = LIST_ID, hash = HASH, job = JOB_ID) => ({
   songs: { state: 'waiting', job_id: job, revision_id: list, content_hash: hash, expires_at: null },

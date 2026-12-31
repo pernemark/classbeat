@@ -31,7 +31,7 @@ export function WorkspaceChat({
   reading: ReturnType<typeof useReading>
   /** The song search has not started for this sketch: what it waits for. */
   music: Pick<Parameters<typeof MusicSetup>[0], 'gate' | 'decision' | 'setup' | 'reload'> | null
-  stored: { pending: PendingMessage | null; failed: PendingMessage | null }
+  stored: { pending: PendingMessage | null; failed: PendingMessage | null; held: boolean }
   sender: ReturnType<typeof useSendMessage>
   blocked: string | null
   blockedSaid: boolean

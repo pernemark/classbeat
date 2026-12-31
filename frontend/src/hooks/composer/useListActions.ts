@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { approveAndSave } from '../../api/approveAndSave'
 import type { ClassSummary } from '../../api/classes'
+import { ApiError } from '../../api/client'
 import { OutcomeUnknownError, type Listener } from '../../api/deadline'
 import { fillSongs } from '../../api/fillSongs'
 import { resumePlaylist } from '../../api/resumePlaylist'
@@ -10,6 +11,9 @@ import { swapSong } from '../../api/swapSong'
 import { t } from '../../i18n/t'
 import type { Approval } from '../../lib/composer/approval_model'
 import { useStart } from '../useStart'
+
+/** A swap is refused while the plan does not cover the composer (#1683): the page may have read that before it was so. */
+const swapError = (error: unknown) => (error instanceof ApiError && error.reason === 'soundless_not_evaluated' ? t('cw.uncovered') : startError(error))
 
 /** What this page has asked of one list. `replaced` and `accepted` last: the server will take nothing more for it. */
 export type Asked = 'swapping' | 'replaced' | 'approving' | 'accepted'
@@ -106,7 +110,7 @@ export function useListActions(
     const { id, jobId } = list
     // When the server has made the swap it has cancelled that list's job: it is not approvable from here
     // on, however long the reads that show the new list take (#1521).
-    void ask(id, 'swapping', 'replaced', (late) => swapSong({ classId, listRevisionId: id, listJobId: jobId ?? summary.songs.jobId ?? id, slot: song.position - 1, late }), startError)
+    void ask(id, 'swapping', 'replaced', (late) => swapSong({ classId, listRevisionId: id, listJobId: jobId ?? summary.songs.jobId ?? id, slot: song.position - 1, late }), swapError)
   }
   const onApprove = ({ jobId, listId, contentHash }: Approval): Promise<boolean> =>
     ask(listId, 'approving', 'accepted', (late) => approveAndSave(jobId, listId, contentHash, late), (error) => approveRefusal(error).text)

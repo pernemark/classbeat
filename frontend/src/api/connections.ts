@@ -129,6 +129,8 @@ export interface ConnectionsAnswer {
   mowlQrEnabled: boolean
   /** The effective `composer_flow` flag (ADR 0038 section 2); an answer without it means off. */
   composerFlow: boolean
+  /** The operator has the composer on, whatever the user's plan covers (#1683); an answer without it means off. */
+  composerOn: boolean
   /** The user may write and sketch a class with no MOWL connection (ADR 0043 section 6); an answer without it means no. */
   sketchWithoutMowl: boolean
 }
@@ -141,6 +143,7 @@ export async function getConnectionsView(): Promise<ConnectionsAnswer> {
     connections: list(body, 'connections').map(decodeConnection),
     mowlQrEnabled: body.mowl_qr_enabled === true,
     composerFlow: body.composer_flow === true,
+    composerOn: body.composer_on === true,
     sketchWithoutMowl: body.sketch_without_mowl === true,
     swedebeat:
       access === null

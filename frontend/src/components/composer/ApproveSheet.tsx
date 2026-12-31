@@ -35,8 +35,8 @@ export function ApproveSheet({
   /** The class's current version, whose reading those items come from. */
   version: RevisionState
   error: string | null
-  /** A wish stands in the message box: the approval would leave it out. */
-  unsent?: boolean
+  /** A wish stands in the message box, or a stored message is `kept` for later: the approval would leave it out. */
+  unsent?: boolean | 'kept'
   /** The button that opened the sheet: focus goes back to it. */
   opener: RefObject<HTMLButtonElement | null>
 }) {
@@ -75,7 +75,7 @@ export function ApproveSheet({
         ) : (
           <NotAskedOfVersion version={version} items={notAsked} before="approve" />
         )}
-        {unsent && !changed ? <UnsentWish /> : null}
+        {unsent !== false && !changed ? <UnsentWish kept={unsent === 'kept'} /> : null}
         {changed ? null : <StepWaitNotice live step={step} ways={ways} />}
         {error !== null ? <Notice kind="error">{error}</Notice> : null}
         <div className="flex flex-col gap-2 sm:flex-row-reverse sm:justify-start">

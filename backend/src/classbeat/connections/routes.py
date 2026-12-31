@@ -108,6 +108,10 @@ class ConnectionsOut(BaseModel):
     # switch pair and the user's plan covering the sketch, #1484), so the web shows the composer
     # only when it would be admitted.
     composer_flow: bool = False
+    # The operator's switch pair alone (#1683): true while ``composer_flow`` is false says that only
+    # the plan's coverage is missing, so a ride in progress is still approved and saved (ADR 0038
+    # amendment of 2026-11-24, decision 3).
+    composer_on: bool = False
     # ADR 0043 section 6 (#1664): whether this user may write and sketch a class with no MOWL
     # connection (``design.without_mowl``, the same answer as the admission's).
     sketch_without_mowl: bool = False
@@ -147,6 +151,7 @@ async def get_connections(
 
     async with user_session(factory, ctx) as db:  # the plan is read under the user's own context
         composing = await composer.composer_available(db, ctx)
+        switched_on = composing or await composer.composer_on(db)
         alone = await without_mowl.available(db, ctx)
     return ConnectionsOut(
         connections=[
@@ -159,6 +164,7 @@ async def get_connections(
         ),
         mowl_qr_enabled=request.app.state.settings.mowl_qr_enabled,
         composer_flow=composing,
+        composer_on=switched_on,
         sketch_without_mowl=alone,
     )
 

@@ -27,12 +27,12 @@ const ASKS: Record<StepAsk, { said: CatalogueKey; label: CatalogueKey }> = {
  * Beside an approval, a save or the press that finds songs: the message box holds a wish that was not sent. It comes up where the
  * instructor's finger may still be, so it is words only: a tap on it does nothing.
  */
-export function UnsentWish() {
+export function UnsentWish({ kept = false }: { /** It is a stored message that is not sent now (#1683), not the box's text. */ kept?: boolean }) {
   const t = useT()
   return (
     <p role="alert" data-screen-only="" className="notice notice--flush text-sm" data-kind="warning" data-testid="unsent-wish">
       <NoticeIcon kind="warning" />
-      {t('part.wish.unsent')}
+      {t(kept ? 'cw.chat.pendingHeld' : 'part.wish.unsent')}
     </p>
   )
 }
@@ -60,7 +60,7 @@ export function StepAction({
   /** An approval that failed after its sheet was closed. */
   error: string | null
   /** A wish stands in the message box: this step (the search for songs, too) would leave it out. */
-  unsent?: boolean
+  unsent?: boolean | 'kept'
   buttonRef: Ref<HTMLButtonElement>
   /** How many times MOWL was connected from this button (`useFocusAnswer`). */
   answer?: number
@@ -81,7 +81,7 @@ export function StepAction({
           <p id={why} role="status" className="m-0 text-sm text-muted">
             {t(said)}
           </p>
-          {unsent && step.ask === 'find' ? <UnsentWish /> : null}
+          {unsent !== false && step.ask === 'find' ? <UnsentWish kept={unsent === 'kept'} /> : null}
           {spotify ? (
             <Button asChild aria-describedby={why}>
               <Link to="/account/spotify">{t(label)}</Link>
@@ -110,7 +110,7 @@ export function StepAction({
     >
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       <StepWaitNotice id={why} step={step} ways={ways} />
-      {unsent && step.wait === null ? <UnsentWish /> : null}
+      {unsent !== false && step.wait === null ? <UnsentWish kept={unsent === 'kept'} /> : null}
       <Button
         ref={buttonRef}
         disabled={step.wait !== null}
