@@ -10,7 +10,6 @@ import { DuplicateClass } from '../components/classes/DuplicateClass'
 import { EmptyPicture } from '../components/imagery/EmptyPicture'
 import { usePlanAllowance } from '../components/newclass/usePlanAllowance'
 import { ReadFailed } from '../components/ReadFailed'
-import { ReadStale } from '../components/ReadStale'
 import { RequireAuth } from '../components/RequireAuth'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardTitle } from '../components/ui/card'
@@ -50,7 +49,7 @@ function Classes() {
   const actions = (c: ClassSummary) => (
     <DuplicateClass classId={c.id} title={c.title} revisionId={c.currentRevisionId} versionNumber={c.currentRevisionNumber} />
   )
-  const corner = (c: ClassSummary) => <DeleteClassFromList summary={c} onDeleted={() => void list.reload()} />
+  const corner = (c: ClassSummary) => <DeleteClassFromList summary={c} onDeleted={list.deleted} onReload={list.changed} />
 
   return (
     <div className="flex flex-col gap-7">
@@ -68,10 +67,9 @@ function Classes() {
         }
       />
       {list.data === undefined && list.failure === null ? <p className="m-0 text-muted">{t('class.list.loading')}</p> : null}
-      {list.data === undefined && list.failure !== null ? (
-        <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} message={t('class.list.failed')} />
+      {list.failure !== null ? (
+        <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('class.list.failed')} />
       ) : null}
-      <ReadStale read={list} />
       {list.data !== undefined && all.length === 0 ? (
         <Card role="region" aria-labelledby="none-title">
           <CardTitle id="none-title">{t('class.list.none')}</CardTitle>

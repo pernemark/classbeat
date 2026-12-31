@@ -3,7 +3,6 @@ import { ClassCard } from '../components/classes/ClassCard'
 import { EmptyPicture } from '../components/imagery/EmptyPicture'
 import { SetupChecklist } from '../components/home/SetupChecklist'
 import { ReadFailed } from '../components/ReadFailed'
-import { ReadStale } from '../components/ReadStale'
 import { HomeHero } from '../components/home/HomeHero'
 import { Card, CardContent } from '../components/ui/card'
 import { PageHeading } from '../components/ui/page-heading'
@@ -36,10 +35,9 @@ export function HomePage() {
           }
         />
         {classes === undefined && list.failure === null ? <p className="m-0 text-muted">{t('home.loading')}</p> : null}
-        {classes === undefined && list.failure !== null ? (
-          <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} message={t('home.loadFailed')} />
+        {list.failure !== null ? (
+          <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('home.loadFailed')} />
         ) : null}
-        <ReadStale read={list} />
         {classes !== undefined && classes.length === 0 ? (
           <Card>
             <EmptyPicture slot="emptyHome">
@@ -54,7 +52,7 @@ export function HomePage() {
                 key={c.id}
                 cls={c}
                 // The confirmation says what stays in MOWL and in Swedebeat: classbeat deletes neither.
-                corner={<DeleteClassFromList summary={c} onDeleted={() => void list.reload()} />}
+                corner={<DeleteClassFromList summary={c} onDeleted={list.deleted} onReload={list.changed} />}
               />
             ))}
           </ul>
