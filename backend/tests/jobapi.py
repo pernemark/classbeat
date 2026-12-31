@@ -14,7 +14,7 @@ from uuid import UUID
 
 import httpx
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 from authtools import ORIGIN, Env, session_cookie
 from classbeat import connections
@@ -25,7 +25,7 @@ from classbeat.jobs.inputs import JobInput
 from classbeat.jobs.routes import job_kinds
 from ctx import make_context
 from jobcore import KIND, SONG_LIST, JobsEnv, content_hash, run_next, store_draft, store_list
-from jobtools import grant_plan
+from jobtools import engine_for, grant_plan
 
 FAKE_TOKEN = "fake-mowl-token-for-tests"  # a public test value
 UNKNOWN = "00000000-0000-4000-8000-000000000000"
@@ -200,3 +200,12 @@ def plant_running(jenv: JobsEnv, owner: UUID) -> UUID:
 
 def owner_lock_key(owner: UUID) -> str:
     return f"{OWNER_LOCK_NAMESPACE}{owner}"
+
+
+@contextlib.asynccontextmanager
+async def owner_lock_held(database_url: str, owner: UUID) -> AsyncIterator[Any]:
+    """The owner's advisory lock, held as another write of the user's would; yields the holder."""
+    with engine_for(database_url) as engine, engine.connect() as holder:
+        lock = text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))")
+        holder.execute(lock, {"k": owner_lock_key(owner)})
+        yield holder

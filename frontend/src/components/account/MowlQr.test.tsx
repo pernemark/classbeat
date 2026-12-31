@@ -48,11 +48,16 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
 describe('Scan with the MOWL app', () => {
   it('shows the code from our origin, polls, and shows the connection once scanned', async () => {
+    // The countdown reads `Date.now`, which real time moves too here (`shouldAdvanceTime`): on a loaded machine it
+    // read 14:59. So this test holds that clock and moves it itself.
+    let clock = Date.parse('2030-01-01T00:00:00Z')
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
     let polls = 0
     const api = fakeApi({
       ...ACCOUNT_ROUTES,
@@ -67,6 +72,7 @@ describe('Scan with the MOWL app', () => {
     expect(mowl.getByTestId('mowl-qr-countdown')).toHaveTextContent('15:00')
     // The password form stays as the other tab.
     expect(mowl.getByRole('tab', { name: 'Use password' })).toBeInTheDocument()
+    clock += POLL_MS
     await nextPoll()
     expect(mowl.getByTestId('mowl-qr-countdown')).toHaveTextContent('14:58')
     await nextPoll()

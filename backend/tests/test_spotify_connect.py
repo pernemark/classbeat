@@ -19,6 +19,7 @@ from sqlalchemy.engine import Connection
 
 from authtools import ORIGIN, Env, make_settings, session_cookie
 from classbeat.config import Settings
+from jobapi import owner_lock_held
 from mfatools import Actor
 from spotifycore import SCOPES, challenge_of
 from spotifyfake import CLIENT_A, CLIENT_B, USER_A, USER_B
@@ -37,6 +38,23 @@ async def snapshot(spot: Spot, ctx: Any) -> Any:
 
 
 # --- the happy path -----------------------------------------------------------------------------
+
+
+async def test_a_callback_that_waits_too_long_for_the_owner_lock_is_not_busy(
+    spot: Spot, database_url: str
+) -> None:
+    actor = await spot.actor("rider@example.com")
+    query = spot.approve(await spot.start(actor))
+    async with owner_lock_held(database_url, spot.user_id(actor)):
+        callback = actor.client.get(
+            "/oauth/spotify/callback", params=query, headers=session_cookie(actor.token)
+        )
+        answer = await asyncio.wait_for(callback, 30)  # the role's 5 s
+    actor.client.cookies.clear()
+    # Not ``busy``: the flow and the code are used up.
+    assert answer.status_code == 500
+    assert await spot.connection(spot.ctx(actor)) is None
+    assert (await spot.callback(actor, query))["result"] != "connected"
 
 
 async def test_happy_path_connects_and_stores_ciphertext_only(

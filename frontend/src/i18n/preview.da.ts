@@ -4,7 +4,7 @@ import type { Catalogue } from './en'
 export const previewDa: Catalogue = {
   'preview.title': 'Lyt på Spotify',
   'preview.intro':
-    'Afspil klassens sange i din egen Spotify-app, og følg med i hvor du er. Spotify afspiller én sang ad gangen, så en overgang høres ikke her. Intet afspilles, før du trykker på Afspil.',
+    'Afspil holdets sange i din egen Spotify-app, og følg med i hvor du er. Spotify afspiller én sang ad gangen, så en overgang høres ikke her. Intet afspilles, før du trykker på Afspil.',
   'preview.loading': 'Tjekker lytteforhåndsvisningen',
   'preview.loadFailed': 'Lytteforhåndsvisningen kunne ikke indlæses. Prøv igen om lidt.',
 

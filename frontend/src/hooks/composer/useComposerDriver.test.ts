@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClassSummary } from '../../api/classes'
 import { ANSWER_TIMEOUT_MS } from '../../api/deadline'
+import type { PendingMessage } from '../../api/pendingMessages'
 import { SIGNED_IN, fakeApi, reason } from '../../test/fakeApi'
 import { BUSY_WAIT_MS, useComposerDriver } from './useComposerDriver'
 
@@ -107,5 +108,25 @@ describe('a run refused because a job is at work', () => {
     unmount()
     await wait(BUSY_WAIT_MS)
     expect(reload).not.toHaveBeenCalled()
+  })
+})
+
+// The owner-lock timeout of a submit answers 503 busy: nothing changed, the message stays pending (#1688).
+describe('a submit refused as busy by the server', () => {
+  const SUBMIT = 'POST /api/classes/c1/pending-messages/m1/submit'
+  const message = { messageId: 'm1', body: 'Longer warm-up', status: 'pending', reason: null, jobId: null, createdAt: '2026-11-28T10:00:00Z' }
+
+  it('says so and sends the same message again when asked', async () => {
+    const api = fakeApi({ 'GET /api/auth/session': SIGNED_IN, [SUBMIT]: () => reason(503, 'busy') })
+    const messages = [message] as unknown as PendingMessage[]
+    const view = renderHook(() =>
+      useComposerDriver({ summary: summary(), currentOrigin: 'sketch', messages, music: 'ready', reload: () => undefined, refreshMessages: () => undefined }),
+    )
+    await wait()
+    expect(view.result.current.unread).toMatchObject({ reading: false, message: 'The server is busy. Try again in a few seconds.' })
+    expect(view.result.current.error).toBeNull()
+    act(() => { view.result.current.unread!.onRetry() })
+    await wait()
+    expect(api.to('POST', '/api/classes/c1/pending-messages/m1/submit')).toHaveLength(2)
   })
 })

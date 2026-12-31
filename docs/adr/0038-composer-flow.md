@@ -358,7 +358,8 @@ sketch use the confirmed reading, which the hand-off may name (`interpret_job_id
     no page submits it before.
   - **Other writes are not held.** Save, Update, Send to player and the studio outputs name one finished revision by
     id and hash, and a pending message becomes a newer revision after it. `save_pending` must go first (driver rules
-    2 and 3). A resume of a failed phase 2 runs an approval already given; any message pending then came after it.
+    2 and 3). A resume of a failed phase 2 runs an approval already given. A message pending then came after it, or is
+    older: with the plan's coverage lost the approval was not held for it (above).
 - **A refused submit** (`revision_limit`, `quota`, `chat_full`) marks the message `failed` with the reason
   and puts its text back in the message box. It never stays pending.
 
@@ -544,7 +545,8 @@ no Spotify connection could not start at all (Amendment 25).
      list stays approvable. A submitted message is `failed` with that reason, from whatever tab or client.
    - **The page** does not submit a stored message: it stays pending, the chat says that it is not in the class
      yet and that changes are paused, and the driver submits it once the coverage is back. No new message can
-     be sent and no swap is offered. The driver's fill and save go on.
+     be sent and no swap is offered. The driver's fill and save go on: on a bare sketch the song search starts
+     **ahead of** the pending message, for the sketch as it is (§8's first driver rule would submit it first).
    - **A pending message does not hold the approval then**, on the page or the server (§8, "it does not hold
      where nobody can submit it"): otherwise the list could only expire. The approval says that the message is left
      out; it follows later as a change of the class as it is then.

@@ -41,7 +41,9 @@ export function useSendMessage(classId: string, news: SendNews) {
       () => storePending(classId, id, text),
       (error) => {
         // Only an answer that refused it says it was not stored; one is pending already on `message_pending`.
-        const refused = error instanceof ApiError && error.status < 500 && error.status !== 408
+        // The server's 503 `busy` is such an answer too: it stored nothing (`classes/pending.py`).
+        const refused =
+          error instanceof ApiError && ((error.status < 500 && error.status !== 408) || error.reason === 'busy')
         if (!refused) {
           lost.current = { text, id }
           news.lost(id)

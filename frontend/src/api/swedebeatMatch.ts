@@ -265,6 +265,7 @@ export function needsReconnect(error: unknown): boolean {
 
 export function swedebeatError(error: unknown): string {
   if (error instanceof NoAnswerError) return errorMessage(error)
+  if (error instanceof ApiError && error.status === 503 && error.reason === 'busy') return errorMessage(error) // not the job limit's
   if (error instanceof ApiError && error.reason !== null && Object.hasOwn(REASONS, error.reason)) {
     return t(REASONS[error.reason]!)
   }

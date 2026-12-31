@@ -144,7 +144,8 @@ async def delete_row(factory: Factory, ctx: UserContext, scope_key: bytes | None
     ``scope_key`` the spotdown scope is recorded for deletion in the same transaction."""
     require_context(ctx)
     async with system_session(factory) as db:
-        await user.lock_owner(db, ctx)  # no job is created between the last cancel and the delete
+        # No job is created after the last cancel. Not ``busy``: the jobs are ended already.
+        await user.lock_owner(db, ctx, retryable=False)
         deleted = await auth.delete_account(db, ctx.user_id)
         if deleted:
             await auth.record_event(db, "account_deleted")

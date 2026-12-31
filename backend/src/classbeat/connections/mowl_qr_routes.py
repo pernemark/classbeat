@@ -120,6 +120,7 @@ async def _store(request: Request, ctx: UserContext, wait: mowl_qr.QrWait, token
             ctx,
             PROVIDER,
             {"token": token},
+            retryable=False,  # the scanned token is used up: the same poll cannot store it
         )
     except ConnectionFailure as error:
         failure = error

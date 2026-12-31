@@ -13,6 +13,9 @@ Only while ``composer_flow`` is on: 409 ``feature_off`` otherwise.
   running (the message stays pending); 409 ``{reason, ...counts}`` with the refusal it was
   ``failed`` with now.
 
+Both POSTs answer 503 ``busy`` with ``Retry-After`` when the wait for the user's other writes
+reached the lock timeout: nothing was changed, so the same request may be sent again.
+
 404 ``not_found`` for no such class or message of the user's. Errors carry a code and whole
 numbers only.
 """

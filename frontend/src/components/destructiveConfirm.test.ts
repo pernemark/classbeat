@@ -13,6 +13,7 @@ const CONFIRMS: [string, string[]][] = [
   ['components/account/Spotify.tsx', ['spot.continue', 'spot.disconnectYes']],
   ['components/account/SpotifyWizard.tsx', ['spot.confirmSwitch']],
   ['components/account/TwoFactor.tsx', ['mfa.yesRemove']],
+  ['components/account/ConfirmLoss.tsx', ['{yes}']],
   ['components/account/ConsentSwitch.tsx', ['consent.yesRevoke']],
   ['components/account/DeleteAccount.tsx', ['delete.button', 'delete.confirm']],
   ['components/account/connections/ConfirmDisconnect.tsx', ['{yes}']],

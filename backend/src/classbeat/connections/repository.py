@@ -35,7 +35,6 @@ import json
 import logging
 import uuid
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -54,6 +53,14 @@ from classbeat.connections.credentials import (
 )
 from classbeat.connections.errors import ConnectionFailure, run_library_call
 from classbeat.connections.forget import forget_mowl_account
+from classbeat.connections.listing import (  # re-exported: callers read them from here
+    ConnectionInfo as ConnectionInfo,
+)
+from classbeat.connections.listing import connection_refs as connection_refs
+from classbeat.connections.listing import find as find
+from classbeat.connections.listing import find_in as find_in
+from classbeat.connections.listing import list_connections as list_connections
+from classbeat.connections.listing import refs_in as refs_in
 from classbeat.connections.player_data import forget_player_operations
 from classbeat.connections.row_crypto import open_row, seal_row
 from classbeat.connections.spotify_data import forget_replaced_spotify
@@ -88,63 +95,6 @@ def _is_provider_conflict(error: IntegrityError) -> bool:
     )
 
 
-async def connection_refs(factory: Factory, ctx: UserContext) -> frozenset[tuple[str, UUID]]:
-    """The ``(provider, id)`` pairs of the user's rows, for ``UserContext.connections``."""
-    async with user_session(factory, ctx) as db:
-        return await refs_in(db, ctx)
-
-
-async def refs_in(db: AsyncSession, ctx: UserContext) -> frozenset[tuple[str, UUID]]:
-    rows = await db.execute(select(_C.provider, _C.id).where(_C.owner_id == ctx.user_id))
-    return frozenset((row.provider, row.id) for row in rows)
-
-
-@dataclass(frozen=True, slots=True)
-class ConnectionInfo:
-    """What the account page shows: never a secret, never ``public``."""
-
-    id: UUID
-    provider: str
-    status: str
-    last_error: str | None
-    connected_at: datetime
-    last_used_at: datetime | None
-    expires_at: datetime | None
-
-
-_INFO = (
-    _C.id,
-    _C.provider,
-    _C.status,
-    _C.last_error,
-    _C.connected_at,
-    _C.last_used_at,
-    _C.expires_at,
-)
-
-
-async def list_connections(factory: Factory, ctx: UserContext) -> list[ConnectionInfo]:
-    async with user_session(factory, ctx) as db:
-        rows = await db.execute(
-            select(*_INFO).where(_C.owner_id == ctx.user_id).order_by(_C.provider)
-        )
-        return [ConnectionInfo(*row) for row in rows]
-
-
-async def find(factory: Factory, ctx: UserContext, connection_id: UUID) -> ConnectionInfo | None:
-    """The user's connection with this id; another user's id is not found (a 404)."""
-    async with user_session(factory, ctx) as db:
-        return await find_in(db, ctx, connection_id)
-
-
-async def find_in(db: AsyncSession, ctx: UserContext, connection_id: UUID) -> ConnectionInfo | None:
-    """``find`` inside the caller's ``user_session`` (the jobs API's approve transaction)."""
-    row = (
-        await db.execute(select(*_INFO).where(_C.id == connection_id, _C.owner_id == ctx.user_id))
-    ).first()
-    return None if row is None else ConnectionInfo(*row)
-
-
 async def save(
     factory: Factory,
     ring: KeyRing,
@@ -157,6 +107,7 @@ async def save(
     confirm_account_change: bool = False,
     account_ref: str | None = None,
     granted_scopes: str | None = None,
+    retryable: bool = True,
 ) -> UUID:
     """Connect or reconnect: store ``secret`` (the provider's payload fields) encrypted.
     Returns the row id (kept across reconnects).
@@ -164,7 +115,10 @@ async def save(
     Spotify (ADR 0009 section 5 step 2): replacing a row of **another** Spotify account needs
     ``confirm_account_change``; without it ``ConnectionFailure("account_changed")`` is raised
     after the row lock and nothing is written. The comparison is made under the lock, against
-    the row as it is then, so a parallel connect cannot slip another account past it."""
+    the row as it is then, so a parallel connect cannot slip another account past it.
+
+    ``retryable=False``: the caller has used up or ended something (a one-time code or token, an
+    old link), so a wait for the owner's lock that timed out is not ``busy`` (``owner_lock``)."""
     _check_provider(provider)
     if set(secret) != PAYLOAD_FIELDS[provider]:
         raise ValueError("the payload does not have the provider's fields")
@@ -179,8 +133,9 @@ async def save(
     try:
         async with user_session(factory, ctx) as db:
             return await _write(
-                db, ring, ctx, provider, plaintext, public_values, expires_at, confirm, columns
-            )
+                db, ring, ctx, provider, plaintext, public_values, expires_at, confirm, columns,
+                retryable=retryable,
+            )  # fmt: skip
     except IntegrityError as error:
         if not _is_provider_conflict(error):
             raise
@@ -188,8 +143,9 @@ async def save(
     logger.info("parallel connect; retrying once", extra={"provider": provider})
     async with user_session(factory, ctx) as db:
         return await _write(
-            db, ring, ctx, provider, plaintext, public_values, expires_at, confirm, columns
-        )
+            db, ring, ctx, provider, plaintext, public_values, expires_at, confirm, columns,
+            retryable=retryable,
+        )  # fmt: skip
 
 
 async def _write(
@@ -202,8 +158,11 @@ async def _write(
     expires_at: datetime | None,
     confirm_account_change: bool,
     columns: Mapping[str, str | None],
+    *,
+    retryable: bool,
 ) -> UUID:
-    await lock_owner(db, ctx)  # a reconnect forgets rows of classes (ADR 0005 section 2, #1718)
+    # A reconnect forgets rows of classes (ADR 0005 section 2, #1718).
+    await lock_owner(db, ctx, retryable=retryable)
     found = (
         await db.execute(
             select(_C.id, _C.public)

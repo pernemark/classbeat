@@ -159,6 +159,20 @@ takes the user's row before it, in one of three ways:
 | **the row alone** | `fenced_session(alone=True)`: `FOR NO KEY UPDATE`, no advisory lock | a worker's transaction that ends the job or changes rows of more than its own class |
 | **the row shared** | `auth.hold_owner_row`: `FOR KEY SHARE`, what a foreign key check takes too | every other fence, and a user action on one class |
 
+A request whose wait for the owner's lock reaches `lock_timeout` is answered 503 `busy` with `Retry-After`
+(#1688, `auth.owner_lock`): its transaction changed nothing. `retryable=False` keeps the 500 where the
+request had already changed, used up or ended something:
+
+- the account delete, after its jobs are ended;
+- the player disconnect, after the player was told;
+- the player link's callback, the Spotify callback and the MOWL QR status, which have used up a one-time
+  code or token (and the player callback has ended the old link);
+- a studio output's Check again after its first read (a step may be resolved already).
+
+A password connect (MOWL, SwedeBeat) stores nothing before the lock and may be sent again. Check again and Do
+it anyway of an external operation stay retryable: what a Check again commits before the lock is the orphan
+mark, which a plain read makes too. The worker sees the error as before.
+
 Every account delete (`auth.delete_account`) takes the user's row `FOR NO KEY UPDATE` before anything else,
 the operator's too, which may not take the advisory lock (guard 11). That keeps it apart from the first two.
 Its `DELETE` of the row then needs the exclusive lock, and there it waits for the transactions that share

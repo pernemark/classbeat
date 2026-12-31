@@ -7,8 +7,6 @@ Against Postgres as ``classbeat_app``; never the network, a real account or a mo
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from typing import Any
 from uuid import UUID
 
@@ -19,8 +17,7 @@ from sqlalchemy import text
 from classbeat.design import limits
 from classbeat.jobs import approval
 from composertools import ComposerEnv, change_script, composer_flag, swap, swap_script
-from jobapi import owner_lock_key
-from jobtools import engine_for
+from jobapi import owner_lock_held
 from songtools import Rider
 
 pytestmark = pytest.mark.usefixtures("jenv")
@@ -196,16 +193,6 @@ async def follows(cenv: ComposerEnv, rider: Rider, class_id: UUID, job_id: UUID,
     assert job.input["base_revision_id"] == str(cenv.current(class_id))
 
 
-@asynccontextmanager
-async def owner_lock_held(database_url: str, owner: UUID) -> AsyncIterator[Any]:
-    with engine_for(database_url) as engine, engine.connect() as holder:
-        holder.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
-            {"k": owner_lock_key(owner)},
-        )
-        yield holder
-
-
 @pytest.mark.parametrize("first", ["message", "approval"])
 async def test_both_wait_for_one_lock_and_the_first_one_wins(
     cenv: ComposerEnv, database_url: str, first: str
@@ -232,6 +219,55 @@ async def test_both_wait_for_one_lock_and_the_first_one_wins(
         return
     assert approved.status_code == 200, approved.text
     await follows(cenv, rider, class_id, waiting[0], message)
+
+
+async def test_a_message_takes_the_owner_lock_before_the_class_row(
+    cenv: ComposerEnv, database_url: str
+) -> None:
+    """The order of every transaction of the user's (#1732): the other way round, a store that
+    waits for the owner lock holds the class row that the lock's holder may need: a deadlock."""
+    rider, class_id, _ = await ready(cenv)
+    async with owner_lock_held(database_url, rider.user_id) as holder:
+        storing = asyncio.create_task(store(rider, class_id, uuid.uuid4()))
+        await until_waiting(cenv, 1)
+        row = text("SELECT 1 FROM classes WHERE id = :c FOR UPDATE NOWAIT")
+        holder.execute(row, {"c": class_id})  # raises if the waiting store holds the row
+        holder.commit()
+        assert (await storing).status_code == 201
+
+
+async def test_a_message_that_waits_past_the_lock_timeout_is_busy_and_may_be_sent_again(
+    cenv: ComposerEnv, database_url: str
+) -> None:
+    rider, class_id, _ = await ready(cenv)
+    message = uuid.uuid4()
+    async with owner_lock_held(database_url, rider.user_id):
+        busy = await asyncio.wait_for(store(rider, class_id, message), 20)  # the role's 5 s
+        assert (busy.status_code, busy.json()) == (503, {"detail": {"reason": "busy"}})
+        assert int(busy.headers["Retry-After"]) > 0
+        assert status(cenv, message) is None
+    assert (await store(rider, class_id, message)).status_code == 201
+
+
+@pytest.mark.parametrize("waiting", [False, True], ids=["on a sketch", "with a list waiting"])
+async def test_a_submit_that_waits_past_the_lock_timeout_is_busy_and_changes_nothing(
+    cenv: ComposerEnv, database_url: str, waiting: bool
+) -> None:
+    rider = await cenv.songenv.rider()
+    class_id, _ = await cenv.sketched(rider)
+    if waiting:  # the message becomes a change that replaces the waiting job
+        await cenv.waiting(rider, class_id)
+    message = uuid.uuid4()
+    assert (await store(rider, class_id, message)).status_code == 201
+    jobs = "SELECT id, state FROM jobs WHERE class_id = :c ORDER BY id"
+    before = cenv.sql(jobs, c=class_id).all()
+    async with owner_lock_held(database_url, rider.user_id):
+        busy = await asyncio.wait_for(submit(rider, class_id, message), 20)  # the role's 5 s
+        assert (busy.status_code, busy.json()) == (503, {"detail": {"reason": "busy"}})
+        assert int(busy.headers["Retry-After"]) > 0
+        assert status(cenv, message) == "pending"
+        assert cenv.sql(jobs, c=class_id).all() == before
+    assert (await submit(rider, class_id, message)).status_code == 201
 
 
 async def test_a_message_sent_inside_an_open_approval_waits_for_its_commit(

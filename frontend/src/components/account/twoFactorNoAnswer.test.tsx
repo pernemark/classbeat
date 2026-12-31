@@ -44,6 +44,11 @@ async function press(name: string) {
   fireEvent.click(screen.getByRole('button', { name }))
   await pass(0)
 }
+/** New recovery codes asks first (#1688). */
+async function newCodes() {
+  await press('New recovery codes')
+  await press('Make new recovery codes')
+}
 /** An answer the test gives when it wants to. */
 function later() {
   let give!: (answer: unknown) => void
@@ -286,7 +291,7 @@ describe('new recovery codes when the answer is late or lost', () => {
   it('says the old ones may be dead while listening, and shows the codes of a late answer', async () => {
     const answer = later()
     await show(<TwoFactor />, { 'GET /api/auth/mfa': ON, [PATH]: answer.handler })
-    await press(NEW)
+    await newCodes()
     await pass(ANSWER_TIMEOUT_MS)
     await expectUnknown(OLD_CODES)
     await answer.give(CODES)
@@ -296,13 +301,13 @@ describe('new recovery codes when the answer is late or lost', () => {
 
   it('says so after a lost connection', async () => {
     await show(<TwoFactor />, { 'GET /api/auth/mfa': ON, [PATH]: LOST })
-    await press(NEW)
+    await newCodes()
     await expectUnknown(OLD_CODES)
   })
 
   it('shows them alone: no later read can fail over them, and no button makes others', async () => {
     const api = await show(<TwoFactor />, { 'GET /api/auth/mfa': inTurn(ON, LOST), [PATH]: CODES })
-    await press(NEW)
+    await newCodes()
     expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: NEW })).toBeNull()
     expect(screen.queryByText(/try again/i)).toBeNull()
@@ -360,7 +365,7 @@ describe('the code checks when the answer is late or lost', () => {
       'POST /api/auth/mfa/recovery-codes': inTurn(() => reason(403, 'stepup_required'), CODES),
       'POST /api/auth/mfa/stepup': answer.handler,
     })
-    await press('New recovery codes')
+    await newCodes()
     type(LABEL, '123456')
     await press('Make new recovery codes')
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
@@ -437,7 +442,7 @@ describe('the code checks when the answer is late or lost', () => {
       'POST /api/auth/mfa/recovery-codes': () => reason(403, 'stepup_required'),
       'POST /api/auth/mfa/stepup': answer.handler,
     })
-    await press('New recovery codes')
+    await newCodes()
     type(LABEL, '123456')
     await press('Make new recovery codes')
     await pass(ANSWER_TIMEOUT_MS)
@@ -539,10 +544,10 @@ describe('a server that is busy before it acts', () => {
       'POST /api/auth/mfa/recovery-codes': inTurn(busy, CODES),
       'DELETE /api/auth/mfa/totp': inTurn(busy, {}),
     })
-    await press('New recovery codes')
+    await newCodes()
     expectKnown()
     expect(screen.getByText(BUSY)).toBeInTheDocument()
-    await press('New recovery codes')
+    await newCodes()
     expect(screen.getByText('aaaa-1111')).toBeInTheDocument()
     for (const expected of [BUSY, null]) {
       await press('Remove two-factor')

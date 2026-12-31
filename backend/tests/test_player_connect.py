@@ -10,11 +10,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
-from authtools import Env
+from authtools import Env, session_cookie
 from classbeat.connections.player_account import read_player_link
 from classbeat.log import JsonFormatter
 from classbeat.player_link import connect
 from ctx import make_context
+from jobapi import owner_lock_held
 from playertools import CALLBACK, PLAYER, START, STATUS, Linker
 
 
@@ -163,6 +164,21 @@ async def test_a_failed_store_keeps_an_old_link_that_could_not_be_ended(
     with pytest.raises(RuntimeError):
         await linker.connect(alice)
     assert (await linker.connection(linker.user_id(alice))).status == "connected"
+
+
+async def test_a_reconnect_that_waits_too_long_for_the_owner_lock_is_not_busy(
+    linker: Linker, database_url: str
+) -> None:
+    alice = await linker.actor("alice@example.com")
+    await linker.connect(alice)
+    query = linker.fake.approve(await linker.start(alice))
+    async with owner_lock_held(database_url, linker.user_id(alice)):
+        callback = alice.client.get(CALLBACK, params=query, headers=session_cookie(alice.token))
+        answer = await asyncio.wait_for(callback, 30)  # the role's 5 s
+    # Not ``busy``: the code is spent, and the player has ended the old link and the new one.
+    assert answer.status_code == 500
+    assert linker.fake.ended == linker.fake.tokens
+    assert (await linker.connection(linker.user_id(alice))).status == "needs_reconnect"
 
 
 async def test_two_parallel_reconnects_of_one_user_leave_no_orphaned_link(linker: Linker) -> None:

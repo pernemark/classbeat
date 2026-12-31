@@ -7,6 +7,7 @@ import { useGuard } from '../../auth/prompts'
 import { useSession } from '../../auth/SessionContext'
 import { useT } from '../../i18n/I18n'
 import { Field, Notice, Section } from '../forms'
+import { ConfirmLoss } from './ConfirmLoss'
 import { RecoveryCodes, TotpEnroll } from './TotpEnroll'
 import { UnknownOutcome } from './UnknownOutcome'
 import { useAccountChange } from './useAccountChange'
@@ -172,9 +173,17 @@ export function TwoFactor() {
           {codes ? (
             <RecoveryCodes codes={codes} /> // no button for new ones under them: it would void these
           ) : (
-            <button className="button button--secondary" type="button" disabled={change.busy} onClick={regenerate}>
-              {t('mfa.newCodes')}
-            </button>
+            <ConfirmLoss
+              trigger={
+                <button className="button button--secondary" type="button" disabled={change.busy}>
+                  {t('mfa.newCodes')}
+                </button>
+              }
+              title={t('mfa.newCodes')}
+              warning={t('mfa.newCodesWarning')}
+              yes={t('guard.do.newCodes')}
+              onYes={regenerate}
+            />
           )}
           {confirmingRemove ? (
             <div className="notice" data-kind="warning" role="group" aria-label={t('mfa.confirmRemove')}>

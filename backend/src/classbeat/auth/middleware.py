@@ -32,6 +32,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
+from classbeat.auth import owner_lock
 from classbeat.auth.cookies import CSRF_COOKIE
 from classbeat.auth.deps import request_ip, resolve_request
 from classbeat.auth.keys import Keys, hmac_digest
@@ -121,7 +122,11 @@ def limit_busy_response() -> JSONResponse:
 
 def database_error_response(exc: DBAPIError) -> JSONResponse:
     """The 500 of a database error, logged by class and SQLSTATE only: the message carries row
-    values (emails, hashes). ``auth.setup``'s handler of ``DBAPIError`` answers the same."""
+    values (emails, hashes). ``auth.setup``'s handler of ``DBAPIError`` answers the same. A
+    retryable timeout of the owner's lock is 503 ``busy`` (``owner_lock``, #1688)."""
+    if owner_lock.timed_out(exc):
+        errors.warning("owner lock busy: %s", describe_database_error(exc))
+        return limit_busy_response()
     errors.error("database error: %s", describe_database_error(exc))
     return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 

@@ -22,15 +22,18 @@ fakes (the SwedeBeat gateway, Spotify), against Postgres as ``classbeat_app``; n
 - the generic operation views never offer an output's row (its Do it anyway is Create another).
 """
 
+import asyncio
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from classbeat.classes import studio_output_checks
 from classbeat.studio.output_choice_policy import OUTPUTS
 from classbeat.swedebeat_studio import config as studio_config
 from classbeat.swedebeat_studio import outputs_rows
 from gatewaycore import FakeGateway, Reply, Session
+from jobapi import owner_lock_held
 from studiooutputs import (
     act,
     choice,
@@ -237,6 +240,37 @@ async def test_check_again_lists_a_publish_only_with_the_approved_connection(
     assert len(sent(fake, "GET", SHARED)) == listed_before  # nothing read for it
     assert len(sent(fake, "POST", "publish")) == 1
     assert published(fake) == []
+
+
+@pytest.mark.parametrize("change", [None, "reconnected"], ids=["at the step", "at the state"])
+async def test_a_check_again_that_waits_too_long_after_its_read_is_not_busy(
+    studio: StudioEnv, monkeypatch: pytest.MonkeyPatch, database_url: str, change: str | None
+) -> None:
+    rider, class_id, _, current = await designed(studio, WHOLE_8)
+    fake = studio.gateway
+
+    def lost(real: Publish, pid: str, body: Any, session: Session) -> Reply:
+        fake.inject("status", SHARED, status=502)
+        return Reply(502, b'{"detail": "SwedeBeat failed"}')
+
+    on_publish(monkeypatch, fake, lost)
+    await produce(studio, rider, class_id, current, "swedebeat_playlist")
+    if change is not None:  # inconclusive: no step is written, so the wait is the output's state
+        studio.songs.sql(CHANGES[change], c=rider.swedebeat_connection_id)
+    holder = owner_lock_held(database_url, rider.user_id)
+    real = studio_output_checks.reconcile
+
+    async def then_locked(*args: Any) -> Any:
+        found = await real(*args)
+        await holder.__aenter__()  # another write of the user's starts after the read
+        return found
+
+    monkeypatch.setattr(studio_output_checks, "reconcile", then_locked)
+    body = {"revision_id": str(current.current_revision_id)}
+    checking = act(rider, class_id, "swedebeat_playlist", "check-again", body)
+    checked = await asyncio.wait_for(checking, 30)  # the role's 5 s
+    await holder.__aexit__(None, None, None)
+    assert checked.status_code == 500  # an earlier step may be resolved: not "nothing was done"
 
 
 @pytest.mark.parametrize("fault", ["status", "drop"])

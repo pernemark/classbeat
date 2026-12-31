@@ -11,6 +11,7 @@ import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { WriteUnknown } from '../WriteUnknown'
 import { Loading } from '../Loading'
+import { ConfirmLoss } from './ConfirmLoss'
 
 /** Linked providers and the password: link, unlink (recent auth and step-up as needed). */
 export function SignInMethods() {
@@ -69,16 +70,19 @@ export function SignInMethods() {
         {state.identities.map((item) => (
           <li key={item.id}>
             <span>{providerName(item.provider)}</span>
-            <button
-              type="button"
-              className="button button--secondary"
-              disabled={busy}
-              onClick={() => {
+            <ConfirmLoss
+              trigger={
+                <button type="button" className="button button--secondary" disabled={busy}>
+                  {t('signin.unlink', { provider: providerName(item.provider) })}
+                </button>
+              }
+              title={t('signin.unlink', { provider: providerName(item.provider) })}
+              warning={t('signin.unlinkWarning', { provider: providerName(item.provider) })}
+              yes={t('signin.unlink', { provider: providerName(item.provider) })}
+              onYes={() => {
                 unlink(item.id, item.provider)
               }}
-            >
-              {t('signin.unlink', { provider: providerName(item.provider) })}
-            </button>
+            />
           </li>
         ))}
       </ul>

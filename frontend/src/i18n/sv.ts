@@ -1672,6 +1672,7 @@ const sv: Catalogue = {
   'signin.passwordSet': 'Angett',
   'signin.passwordNotSet': 'Inte angett',
   'signin.unlink': 'Koppla bort {provider}',
+  'signin.unlinkWarning': 'Du kan inte längre logga in med {provider}.',
   'signin.link': 'Koppla {provider}',
   'mfa.recoveryTitle': 'Spara de här återställningskoderna nu.',
   'mfa.recoveryText': '{title} Var och en fungerar en gång i stället för en appkod. De visas inte igen.',
@@ -1768,6 +1769,7 @@ const sv: Catalogue = {
     other: 'En autentiseringsapp är konfigurerad. {count} återställningskoder finns kvar.',
   },
   'mfa.newCodes': 'Nya återställningskoder',
+  'mfa.newCodesWarning': 'Dina gamla återställningskoder slutar gälla direkt.',
   'mfa.confirmRemove': 'Bekräfta borttagning av tvåfaktorsautentisering',
   'mfa.removeWarning':
     'Utan tvåfaktorsautentisering räcker ett stulet lösenord för att ändra det här kontot. Dina återställningskoder slutar också fungera.',
@@ -2032,6 +2034,7 @@ const sv: Catalogue = {
   'passkey.save': 'Spara',
   'passkey.rename': 'Byt namn: {name}',
   'passkey.remove': 'Ta bort {name}',
+  'passkey.removeWarning': 'Du kan inte längre logga in med den.',
   'passkey.synced': 'Synkroniserad',
   'passkey.deviceOnly': 'Bara den här enheten',
   'passkey.neverUsed': 'Aldrig använd',

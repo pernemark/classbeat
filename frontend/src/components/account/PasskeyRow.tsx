@@ -3,6 +3,7 @@ import type { Passkey } from '../../api/passkeys'
 import { useT } from '../../i18n/I18n'
 import { date } from '../../i18n/format'
 import { Field } from '../forms'
+import { ConfirmLoss } from './ConfirmLoss'
 
 interface Props {
   passkey: Passkey
@@ -82,16 +83,19 @@ export function PasskeyRow({ passkey, busy, canRename, onRename, onRemove }: Pro
             {t('passkey.rename', { name: passkey.label })}
           </button>
         ) : null}{' '}
-        <button
-          type="button"
-          className="button button--secondary"
-          disabled={busy}
-          onClick={() => {
+        <ConfirmLoss
+          trigger={
+            <button type="button" className="button button--secondary" disabled={busy}>
+              {t('passkey.remove', { name: passkey.label })}
+            </button>
+          }
+          title={t('guard.do.passkeyRemove', { name: passkey.label })}
+          warning={t('passkey.removeWarning')}
+          yes={t('passkey.remove', { name: passkey.label })}
+          onYes={() => {
             onRemove(passkey.id)
           }}
-        >
-          {t('passkey.remove', { name: passkey.label })}
-        </button>
+        />
       </span>
     </li>
   )

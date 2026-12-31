@@ -1160,7 +1160,7 @@ const da: Catalogue = {
   'songs.approve.superseded': 'En nyere liste med sange har afløst disse, så de ikke kan godkendes mere.',
   'songs.approve.hash_mismatch': 'Sangene blev ændret, så intet blev godkendt. Genindlæs for at se den aktuelle liste.',
   'songs.approve.message_pending':
-    'Intet blev godkendt: din seneste besked er ikke med i sangene endnu. Åbn klassen igen, så sendes den.',
+    'Intet blev godkendt: din seneste besked er ikke med i sangene endnu. Åbn holdet igen, så sendes den.',
   'songs.approve.not_connected':
     'Spotify eller MOWL er ikke tilsluttet. Tilslut det på din kontoside, kom så tilbage, og godkend.',
   'songs.approve.account_changed':
@@ -1660,6 +1660,7 @@ const da: Catalogue = {
   'signin.passwordSet': 'Angivet',
   'signin.passwordNotSet': 'Ikke angivet',
   'signin.unlink': 'Fjern tilknytning til {provider}',
+  'signin.unlinkWarning': 'Du kan ikke længere logge ind med {provider}.',
   'signin.link': 'Tilknyt {provider}',
   'mfa.recoveryTitle': 'Gem disse gendannelseskoder nu.',
   'mfa.recoveryText': '{title} Hver af dem virker én gang i stedet for en appkode. De vises ikke igen.',
@@ -1756,6 +1757,7 @@ const da: Catalogue = {
     other: 'Der er opsat en godkendelsesapp. Der er {count} gendannelseskoder tilbage.',
   },
   'mfa.newCodes': 'Nye gendannelseskoder',
+  'mfa.newCodesWarning': 'Dine gamle gendannelseskoder holder op med at virke med det samme.',
   'mfa.confirmRemove': 'Bekræft fjernelse af tofaktorgodkendelse',
   'mfa.removeWarning':
     'Uden tofaktorgodkendelse er en stjålet adgangskode nok til at ændre denne konto. Dine gendannelseskoder holder også op med at virke.',
@@ -1842,11 +1844,11 @@ const da: Catalogue = {
   'conn.required': 'Påkrævet',
   'conn.notConnected': 'Ikke tilsluttet',
   'conn.oneStep.title': 'Ét trin tilbage: tilslut {name}',
-  'conn.oneStep.body': 'Dine klasser kan først gemmes på cyklen, når de påkrævede forbindelser er tilsluttet.',
+  'conn.oneStep.body': 'Dine hold kan først gemmes på cyklen, når de påkrævede forbindelser er tilsluttet.',
   'conn.oneStep.action': 'Tilslut {name}',
   'conn.oneStep.progress': '{count} af 2 påkrævede forbindelser tilsluttet',
   'account.eyebrow': 'Din konto',
-  'account.stat.classes': 'Klasser denne måned',
+  'account.stat.classes': 'Hold denne måned',
   'account.stat.plan': 'Plan',
   'account.stat.linked': 'Klar til at gemme',
   'account.stat.linkedValue': '{count} af 2 tilsluttet',
@@ -1854,7 +1856,7 @@ const da: Catalogue = {
   'mowlqr.step.choose': 'Vælg scan kode.',
   'mowlqr.step.point': 'Ret kameraet mod koden. Resten klarer vi.',
   'mowlqr.expiresIn': 'Koden udløber om',
-  'plan.usedRing': '{percent} % af månedens klasser brugt',
+  'plan.usedRing': '{percent} % af månedens hold brugt',
   'conn.connect': 'Tilslut',
   'conn.disconnect': 'Afbryd',
   'conn.manage': 'Administrer',
@@ -2019,6 +2021,7 @@ const da: Catalogue = {
   'passkey.save': 'Gem',
   'passkey.rename': 'Omdøb {name}',
   'passkey.remove': 'Fjern {name}',
+  'passkey.removeWarning': 'Du kan ikke længere logge ind med den.',
   'passkey.synced': 'Synkroniseret',
   'passkey.deviceOnly': 'Kun denne enhed',
   'passkey.neverUsed': 'Aldrig brugt',
@@ -2639,13 +2642,13 @@ const da: Catalogue = {
   'studio.reason.mowl_needs_mix':
     'Et MOWL-træningspas kræver mixet. Vælg også mixet.',
   'studio.reason.mix_not_chosen':
-    'Denne klasse er mixet (klip eller overgange), så SwedeBeat-playlisten alene ville ikke spille den, som den er lavet. Vælg også DJ-mix, eller brug hele sange først.',
+    'Dette hold er mixet (klip eller overgange), så SwedeBeat-playlisten alene ville ikke spille det, som det er lavet. Vælg også DJ-mix, eller brug hele sange først.',
   'studio.reason.mix_not_applied':
     'Denne version er ikke den form, du valgte for musikken. Anvend dine valg igen, og godkend så den nye version.',
   'studio.reason.pin_unconfirmed':
     'Musikken i en sang er ændret, efter du bekræftede et klip i den. Lyt til klippet igen og bekræft det, eller fjern det, og godkend så.',
   'studio.reason.playlist_has_repeats':
-    'Denne klasse gentager en sang, så den kan kun laves som et mix. Vælg mixet i stedet for SwedeBeat-playlisten.',
+    'Dette hold gentager en sang, så det kan kun laves som et mix. Vælg mixet i stedet for SwedeBeat-playlisten.',
   'studio.reason.output_off':
     'Et af de valgte resultater er slået fra lige nu. Vælg andre, eller prøv igen senere.',
   'studio.reason.connection_changed':
@@ -2719,7 +2722,7 @@ const da: Catalogue = {
   'studio.out.mowlNeedsMix':
     'Mixet er slået til, så længe MOWL er det, fordi mixet er knyttet til træningspasset.',
   'studio.out.playlistHasRepeats':
-    'Denne klasse gentager en sang, så den kan kun laves som et mix.',
+    'Dette hold gentager en sang, så det kan kun laves som et mix.',
   'studio.out.none':
     'Vælg mindst ét resultat.',
   'studio.out.noneEnabled':
@@ -2783,7 +2786,7 @@ const da: Catalogue = {
   'job.failure.render_not_reproducible.detail':
     'Mixet blev ikke ens to gange, så der blev ikke sendt mere. Lav et nyt valg.',
   'job.failure.playlist_has_repeats.title':
-    'Denne klasse kan kun blive et mix',
+    'Dette hold kan kun blive et mix',
   'job.failure.playlist_has_repeats.detail':
     'Den gentager en sang, så der blev ikke lavet en SwedeBeat-playliste. Godkend mixet i stedet.',
   'studio.os.limitReached':
@@ -2797,7 +2800,7 @@ const da: Catalogue = {
   'studio.os.category.render_not_reproducible':
     'Mixet blev anderledes ved en anden rendering, så der blev ikke sendt mere. Lav et nyt valg.',
   'studio.os.category.playlist_has_repeats':
-    'Denne klasse gentager en sang, så SwedeBeat-playlisten blev ikke lavet. Godkend mixet i stedet.',
+    'Dette hold gentager en sang, så SwedeBeat-playlisten blev ikke lavet. Godkend mixet i stedet.',
   'studio.os.category.music_changed':
     'Analysen af musikken er udløbet. Skift sange for at analysere igen; et nyt valg koster en holdkredit.',
   'studio.os.category.not_connected':
@@ -2955,7 +2958,7 @@ const da: Catalogue = {
   'studio.mix.checking':
     'Tjekker disse valg…',
   'studio.mix.total':
-    'Med disse valg bliver mixet {total}. Klassen er {target}; mixet skal være mellem {low} og {high}.',
+    'Med disse valg bliver mixet {total}. Holdet er {target}; mixet skal være mellem {low} og {high}.',
   'studio.mix.refusedOther':
     'Disse valg kan ikke blive til et mix. Ret dem og prøv igen.',
   'studio.mix.apply':
@@ -2973,15 +2976,15 @@ const da: Catalogue = {
   'studio.consent.mixChoices':
     'DJ-mix: sange forkortet {trimmed}, hårde klip {cuts}.',
   'studio.reason.class_length_out_of_tolerance':
-    'Med disse valg bliver mixet for langt eller for kort til klassen. Ret valgene, eller brug muligheden nedenfor.',
+    'Med disse valg bliver mixet for langt eller for kort til holdet. Ret valgene, eller brug muligheden nedenfor.',
   'studio.reason.no_proposal':
     'Der er endnu intet forslag at vælge imellem. Planlæg sangene om for at få et.',
   'studio.reason.apply_limit':
-    'Valg er anvendt så mange gange, som denne klasse tillader.',
+    'Valg er anvendt så mange gange, som dette hold tillader.',
   'studio.reason.workout_does_not_fit':
     'Passet passer ikke til musikken med disse valg. Planlæg de andre sange om, så designes passet igen.',
   'studio.reason.plan_class_too_long':
-    'Med disse valg bliver klassen længere, end din plan tillader. Ret valgene, eller brug muligheden nedenfor.',
+    'Med disse valg bliver holdet længere, end din plan tillader. Ret valgene, eller brug muligheden nedenfor.',
   'studio.reason.plan_not_allowed':
     'Din plan tillader ikke det, disse valg giver. Planlæg de andre sange om for at designe den igen.',
   'studio.reason.mix_too_long':

@@ -18,6 +18,7 @@ from classbeat import connections
 from classbeat.connections import mowl_qr
 from classbeat.db import user_session
 from ctx import make_context
+from jobapi import owner_lock_held
 from mowlfake import FakeMowl
 from mowlqrfake import KEY, MQTT_PASSWORD, PNG, QR_TOKEN, TICKET_ID, FakeBroker, FakeImageHost
 
@@ -107,6 +108,30 @@ async def test_scan_connects_and_stores_the_token_encrypted(
     assert await events(env) == [("connection_connected", {"provider": "mowl", "method": "qr"})]
     logged = caplog.text + "".join(repr(r.__dict__) for r in caplog.records)
     assert all(secret not in logged for secret in SECRETS)
+
+
+async def test_a_scanned_token_that_waits_too_long_for_the_owner_lock_is_not_busy(
+    qr_env: Env,
+    make_actor: Any,
+    image_host: FakeImageHost,
+    broker: FakeBroker,
+    database_url: str,
+) -> None:
+    user_id = await qr_env.user(USER)
+    actor = await make_actor(user_id)
+    ticket_id = (await actor.post(QR)).json()["ticket_id"]
+    await broker.subscribed()
+    async with owner_lock_held(database_url, user_id):
+        broker.scan()
+        answer = await actor.get(f"{QR}/{ticket_id}")
+        for _ in range(100):  # until the poll that takes the token
+            if answer.status_code != 200:
+                break
+            await asyncio.sleep(0.05)
+            answer = await asyncio.wait_for(actor.get(f"{QR}/{ticket_id}"), 30)
+    assert answer.status_code == 500  # not ``busy``: the token is used up, a repeat cannot store it
+    assert (await poll(actor, ticket_id, "waiting"))["connection"] is None
+    assert await owned(qr_env, "SELECT count(*) FROM connections") == 0
 
 
 async def test_the_switch_off_answers_feature_off(

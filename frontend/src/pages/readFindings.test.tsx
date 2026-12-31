@@ -37,6 +37,7 @@ describe('a session read with no answer, once a session is known', () => {
       'POST /api/auth/reauth': { status: 'ok' },
     })
     await press('New recovery codes')
+    await press('Make new recovery codes') // the confirmation (#1688)
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Current password'), { target: { value: 'correct horse battery' } })
     await press('Make new recovery codes')
@@ -102,6 +103,9 @@ describe('a change that worked, then a read with no answer', () => {
   ])('$name says the change went through', async ({ button, routes, tab }: { button: string; routes: object; tab?: string }) => {
     await open(`/en/account#${tab ?? 'security'}`, { ...ACCOUNT, ...routes })
     await press(button)
+    // Unlinking asks first (#1688).
+    if (button.startsWith('Unlink')) fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: button }))
+    await settle()
     await pass(ANSWER_TIMEOUT_MS)
     expect(screen.getByText(STALE)).toBeInTheDocument()
     expect(screen.queryByText(NO_ANSWER)).toBeNull()

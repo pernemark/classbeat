@@ -255,6 +255,7 @@ describe('account page', () => {
     })
     renderAt('/account#security')
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink GitHub' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Unlink GitHub' })).getByRole('button', { name: 'Unlink GitHub' }))
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'Unlink GitHub' })).toBeNull()
     })
@@ -266,6 +267,7 @@ describe('account page', () => {
     fakeApi({ ...base, 'DELETE /api/auth/identities/i1': reason(409, 'last_sign_in_method') })
     renderAt('/account#security')
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink GitHub' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Unlink GitHub' })).getByRole('button', { name: 'Unlink GitHub' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/only way to sign in/)
   })
 
