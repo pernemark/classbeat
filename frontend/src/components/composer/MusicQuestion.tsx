@@ -45,6 +45,7 @@ export function MusicQuestion({
   connected,
   canPick,
   canStartWithout,
+  onSend,
   onAnswered,
   onLater,
   onWithoutMusic,
@@ -60,6 +61,8 @@ export function MusicQuestion({
   canPick: boolean
   /** The request's words and a MOWL connection are known, so "Continue without music" can start. */
   canStartWithout: boolean
+  /** An answer is sent: a class without music, asked for before, is no longer waited for. */
+  onSend: () => void
   /** The answer was stored: read the class again. */
   onAnswered: () => void
   /** "Decide later" was stored: close the card for now. */
@@ -77,7 +80,8 @@ export function MusicQuestion({
   const [note, setNote] = useState('')
   const [tags, setTags] = useState(NO_TAGS)
 
-  const send = (answer: MusicAnswer) =>
+  const send = (answer: MusicAnswer) => {
+    onSend()
     void write.send((listener) => putMusicAnswer(classId, answer, listener), {
       about: JSON.stringify(musicAnswerBody(answer)),
       went: (seen) => holds(seen.composer.musicDecision, answer),
@@ -90,6 +94,7 @@ export function MusicQuestion({
       describe: (error) => musicAnswerError(t, error),
       whileShown: true, // back on the page, another answer may be given: a late one would replace it
     })
+  }
   const chosen = attachedPlaylists(tags)
   const busy = write.busy || without.busy
   return (

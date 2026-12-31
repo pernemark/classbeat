@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { classReasonText } from '../api/classMessages'
 import { OutcomeUnknownError } from '../api/deadline'
 import { listPending, submitPending } from '../api/pendingMessages'
+import { isClassBusy } from '../api/songMessages'
 import { nothingDone } from '../lib/nothingDone'
 import { failureOf, type ReadFailure } from '../lib/readState'
 import { useComposerFlag } from './composer/useComposerFlag'
@@ -25,9 +26,10 @@ const IDLE: Omit<QueuedChange, 'retry'> = { failure: null, reading: false, unans
  * 2026-11-28) once the class has a version and no running job: the server makes it a revision of the
  * current version (ADR 0038 section 8). One submit per message id from this page; the server is
  * idempotent anyway (the same id makes the same job). A submit that is refused is left alone: the
- * reload that follows shows what the message became. One with no answer (the reload shows whether it made
- * a job), one that could not be sent and a read of the queue that brings nothing are returned, so the page
- * can offer them again: nothing else would while the page stays open.
+ * reload that follows shows what the message became. One refused because a job is at work still waits: it is
+ * sent once that job has ended. That one, one with no answer (the reload shows whether it made a job), one that
+ * could not be sent and a read of the queue that brings nothing are returned, so the page can offer them
+ * again: nothing else would while the page stays open and shows no job.
  *
  * The pending-message API needs `composer_flow` (409 `feature_off` without it), so nothing is read
  * until the flag is known to be on. A flag that could not be read is not off: a change may be waiting,
@@ -87,8 +89,8 @@ export function useSubmitPending(classId: string, hasVersion: boolean, idle: boo
           },
           (error: unknown) => {
             if (error instanceof OutcomeUnknownError) doubt()
-            else if (nothingDone(error)) settle({ failure: failureOf(error), message: classReasonText(error) })
-            else settle() // refused or busy: the list says what it became
+            else if (nothingDone(error) || isClassBusy(error)) settle({ failure: failureOf(error), message: classReasonText(error) })
+            else settle() // refused: the list says what it became
           },
         )
       },

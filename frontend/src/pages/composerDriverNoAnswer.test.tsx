@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { COMPOSER_PAGE, FILL, FILLED, PENDING, composerRoutes, type Routes } from '../test/composerRoutes'
-import { CLASS_PATH, REV1 } from '../test/classFixtures'
+import { REV1 } from '../test/classFixtures'
 import { reason } from '../test/fakeApi'
 import { JOB_ID, jobBody, openStream } from '../test/jobFixtures'
 import { firstThen, later, lost, never, open, pass, press, settle } from '../test/openApp'
@@ -74,6 +74,7 @@ describe.each(steps)('$what with no answer', ({ cls, waiting, path, text, ok }) 
   it('offers it again when the server was too busy to take it', async () => {
     const { api } = await page({ [`POST ${path}`]: firstThen(() => reason(503, 'busy'), ok) })
     expect(notice()).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('The server is busy. Try again in a few seconds.')
     expect(api.to('POST', path)).toHaveLength(1)
     await press('Try again')
     expect(api.to('POST', path)).toHaveLength(2)
@@ -106,12 +107,46 @@ describe('a step that did start, though its answer was lost', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('reads the class when the server says that a job is at work', async () => {
-    const { routes } = composerRoutes()
-    const api = await open(COMPOSER_PAGE, { ...routes, [`POST ${FILL}`]: () => reason(409, 'class_busy') })
-    const reads = api.to('GET', CLASS_PATH).length
-    expect(reads).toBeGreaterThan(1)
-    await pass(1000)
-    expect(api.to('POST', FILL)).toHaveLength(1)
+})
+
+describe.each(steps)('$what refused because a job is at work', ({ cls, waiting, path, ok }) => {
+  const busy = () => reason(409, 'class_busy')
+  const setup = () => {
+    const made = composerRoutes(cls)
+    if (waiting) made.now.messages = [stored('pending')]
+    return made
+  }
+
+  it('is sent once more when the class shows no job any more', async () => {
+    const api = await open(COMPOSER_PAGE, { ...setup().routes, [`POST ${path}`]: firstThen(busy, ok) })
+    await settle()
+    expect(api.to('POST', path)).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('is left to the instructor after that, and never sent over and over', async () => {
+    const api = await open(COMPOSER_PAGE, { ...setup().routes, [`POST ${path}`]: firstThen(busy, busy, ok) })
+    await pass(60_000)
+    await settle()
+    expect(api.to('POST', path)).toHaveLength(2)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    await press('Try again')
+    expect(api.to('POST', path)).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('waits for the job that the class shows', async () => {
+    const { now, routes } = setup()
+    const api = await open(COMPOSER_PAGE, {
+      ...routes,
+      ...job('design_draft'),
+      [`POST ${path}`]: () => {
+        now.cls = { ...cls, ...running('design_draft') }
+        return busy()
+      },
+    })
+    await settle()
+    expect(api.to('POST', path)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

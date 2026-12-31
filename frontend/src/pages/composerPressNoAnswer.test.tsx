@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { APPROVED, COMPOSER_PAGE, FILL, FILLED, composerRoutes, type Routes } from '../test/composerRoutes'
 import { CLASS_PATH, REV1 } from '../test/classFixtures'
-import { json, reason } from '../test/fakeApi'
+import { goTo, heldSession } from '../test/adminLeaving'
+import { SIGNED_IN, json, reason } from '../test/fakeApi'
 import { CLASS_ID, JOB_ID, jobBody, openStream } from '../test/jobFixtures'
 import { firstThen, later, lost, never, open, pass, press, settle } from '../test/openApp'
 
@@ -97,6 +98,36 @@ describe('Find songs again', () => {
     expect(api.to('GET', CLASS_PATH).length).toBeGreaterThan(reads)
   })
 
+  it('has nothing more to say once the class shows a new job, also after that one failed', async () => {
+    const { now, routes } = composerRoutes(EXPIRED)
+    let state = 'running'
+    const api = await open(COMPOSER_PAGE, {
+      ...routes,
+      [`GET /api/jobs/${JOB2}`]: () => jobBody(state, { id: JOB2, kind: 'design_with_songs' }),
+      [`GET /api/jobs/${JOB2}/events`]: openStream,
+      [`POST ${FILL}`]: () => {
+        now.cls = { ...EXPIRED, open_job_id: JOB2, open_job: { id: JOB2, kind: 'design_with_songs', state: 'running' } }
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    await press(NAME)
+    await settle()
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull()
+    state = 'failed'
+    now.cls = EXPIRED
+    await pass(60_000)
+    await settle()
+    expect(screen.getByRole('button', { name: NAME })).toBeEnabled()
+    expect(notice()).toBeNull()
+    expect(api.to('POST', FILL)).toHaveLength(1)
+  })
+
+  it.each([NAME, 'Create the playlist again'])('says that the server is busy, not that the plan is full (%s)', async (name) => {
+    await page(name === NAME ? EXPIRED : FAILED, { [`POST ${FILL}`]: () => reason(503, 'busy'), [`POST ${RESUME}`]: () => reason(503, 'busy') })
+    await press(name)
+    expect(screen.getByRole('alert')).toHaveTextContent('The server is busy. Try again in a few seconds.')
+  })
+
   it('says why when the first press is refused as busy', async () => {
     await page(EXPIRED, { [`POST ${FILL}`]: () => reason(409, 'class_busy') })
     await press(NAME)
@@ -145,6 +176,18 @@ describe('the music question', () => {
     await pick()
     expect(api.to('PUT', MUSIC)).toHaveLength(2)
   })
+
+  it('is not sent any more when the page was left before it went out', async () => {
+    const { routes } = composerRoutes(UNDECIDED)
+    const session = heldSession(SIGNED_IN)
+    const api = await open(COMPOSER_PAGE, { ...routes, 'GET /api/auth/session': session.route, [`PUT ${MUSIC}`]: {} })
+    session.hold()
+    await pick()
+    await goTo('/en/nowhere')
+    await session.give()
+    await pass(1000)
+    expect(api.to('PUT', MUSIC)).toHaveLength(0)
+  })
 })
 
 describe('Continue without music', () => {
@@ -160,5 +203,23 @@ describe('Continue without music', () => {
     const [first, second] = api.to('POST', '/api/jobs')
     expect(second!.headers.get('Idempotency-Key')).toBe(first!.headers.get('Idempotency-Key'))
     expect(window.location.pathname).toContain(NEW)
+  })
+
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])('never takes someone away who gave another answer: the class is told of (%s that answer is stored)', async (_when, first) => {
+    const made = later()
+    const put = later()
+    const { routes } = composerRoutes(UNDECIDED)
+    await open(COMPOSER_PAGE, { ...routes, 'POST /api/jobs': made.handler, [`PUT ${MUSIC}`]: put.handler })
+    await press(NAME)
+    await late()
+    await press('Choose it for me')
+    if (first) await put.give({})
+    await made.give(json(jobBody('queued', { kind: 'interpret_request', class_id: NEW }), 201))
+    expect(window.location.pathname).toContain(CLASS_ID)
+    expect(notice()).toHaveTextContent('An earlier try did start after all, with what you had chosen then.')
+    expect(screen.getByRole('link', { name: 'Open the class' })).toHaveAttribute('href', `/en/classes/${NEW}`)
   })
 })

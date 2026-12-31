@@ -122,11 +122,11 @@ const ACCOUNT_REASONS: Record<string, CatalogueKey> = {
   trial_off: 'plan.reason.trial_off',
 }
 
-/** The sentence for a plan refusal, or null when the error is not one of them. */
+/** The sentence for a plan refusal, or null when the error is not one of them. A 503 `busy` is the server's own, not the plan's. */
 export function planRefusalText(error: unknown): string | null {
   if (!(error instanceof ApiError)) return null
   if (error.reason === 'quota') return quotaText(error)
-  if (error.reason === 'busy') return busyText(error)
+  if (error.reason === 'busy') return error.status === 503 ? t('error.reason.busy') : busyText(error)
   if (error.reason !== null && Object.hasOwn(ACCOUNT_REASONS, error.reason)) {
     return t(ACCOUNT_REASONS[error.reason]!)
   }

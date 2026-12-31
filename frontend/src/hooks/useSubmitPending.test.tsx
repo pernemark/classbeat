@@ -78,11 +78,11 @@ describe('useSubmitPending', () => {
     })
   })
 
-  it('tries each message id once from the page, and tells the page also when the submit is refused', async () => {
+  it('tries a refused message id once from the page, and tells the page', async () => {
     const api = fakeApi({
       ...ON,
       [`GET ${PENDING}`]: () => json({ messages: [message(ID, 'pending')] }),
-      [SUBMIT(ID)]: () => reason(409, 'class_busy'),
+      [SUBMIT(ID)]: () => reason(409, 'not_changeable'),
     })
     const done = vi.fn()
     const { rerender } = renderHook(
@@ -183,11 +183,27 @@ describe('useSubmitPending', () => {
     await sent(1)
     expect(result.current.unanswered).toBe(false)
     expect(result.current.failure).not.toBeNull()
+    expect(result.current.message).toBe('The server is busy. Try again in a few seconds.')
+    act(() => {
+      result.current.retry()
+    })
+    await sent(2)
+  })
+
+  it('sends a change refused as busy once that job has ended, or when asked', async () => {
+    const { result, rerender, done, sent } = hook(() => reason(409, 'class_busy'))
+    await sent(1)
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(result.current).toMatchObject({ failure: 'failed', unanswered: false })
     expect(result.current.message).not.toBeNull()
     act(() => {
       result.current.retry()
     })
     await sent(2)
+    rerender({ idle: false })
+    expect(result.current.failure).toBeNull()
+    rerender({ idle: true })
+    await sent(3)
   })
 
   it('says nothing more of it once a job runs', async () => {
