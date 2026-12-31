@@ -273,7 +273,7 @@ const da: Catalogue = {
   'error.network': 'Serveren kunne ikke nås. Tjek din forbindelse.',
   'read.failed': 'Det kunne ikke indlæses.',
   'read.stale': 'Din anmodning gik igennem, men siden kunne ikke opdateres.',
-  'error.noAnswer': 'Serveren svarede ikke i tide. Prøv igen.',
+  'error.noAnswer': 'Vi holdt op med at vente på serveren. Det er sikkert at prøve igen.',
   'error.generic': 'Det virkede ikke. Prøv igen.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.
@@ -1274,8 +1274,7 @@ const da: Catalogue = {
   'job.elapsed': 'Har kørt i {time}',
   'job.left.about': { one: 'Cirka 1 min tilbage', other: 'Cirka {count} min tilbage' },
   'job.left.underMinute': 'Under et minut tilbage',
-  'job.left.longer': 'Næsten færdig, det tager lidt længere tid end normalt',
-  'job.slowStep': 'Dette trin tager længere tid end normalt. Det arbejder stadig: intet sidder fast.',
+  'job.slowStep': 'Dette trin tager længere tid end normalt.',
   'job.activity.search_tracks': { one: 'Søgte i Spotify én gang', other: 'Søgte i Spotify {count} gange' },
   'job.activity.check_pool': { one: 'Tjekkede kandidatsangene én gang', other: 'Tjekkede kandidatsangene {count} gange' },
   'job.activity.get_pool': { one: 'Læste de analyserede sange', other: 'Læste de analyserede sange {count} gange' },

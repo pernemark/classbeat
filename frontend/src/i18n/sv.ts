@@ -271,7 +271,7 @@ const sv: Catalogue = {
   'error.network': 'Det gick inte att nå servern. Kontrollera din anslutning.',
   'read.failed': 'Det gick inte att läsa in.',
   'read.stale': 'Din begäran gick igenom, men sidan kunde inte uppdateras.',
-  'error.noAnswer': 'Servern svarade inte i tid. Försök igen.',
+  'error.noAnswer': 'Vi slutade vänta på servern. Det är säkert att försöka igen.',
   'error.generic': 'Det fungerade inte. Försök igen.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.
@@ -1286,8 +1286,7 @@ const sv: Catalogue = {
   'job.elapsed': 'Har pågått i {time}',
   'job.left.about': { one: 'Ungefär 1 min kvar', other: 'Ungefär {count} min kvar' },
   'job.left.underMinute': 'Mindre än en minut kvar',
-  'job.left.longer': 'Snart klart, det tar lite längre tid än vanligt',
-  'job.slowStep': 'Det här steget tar längre tid än vanligt. Det arbetar fortfarande: inget har fastnat.',
+  'job.slowStep': 'Det här steget tar längre tid än vanligt.',
   'job.activity.search_tracks': { one: 'Sökte i Spotify en gång', other: 'Sökte i Spotify {count} gånger' },
   'job.activity.check_pool': { one: 'Kontrollerade kandidatlåtarna en gång', other: 'Kontrollerade kandidatlåtarna {count} gånger' },
   'job.activity.get_pool': { one: 'Läste de analyserade låtarna', other: 'Läste de analyserade låtarna {count} gånger' },

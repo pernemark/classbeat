@@ -10,7 +10,7 @@ import { HASH, LIST_ID, LIST_PATH, SPOTIFY_ID, SPOTIFY_STATUS_OK, listBody } fro
 // What a read that brings nothing must not do (#1649): take a known page away, leave a page stuck
 // with nothing said, or make a change that worked look as if it had failed.
 
-const NO_ANSWER = 'The server did not answer in time. Try again.'
+const NO_ANSWER = 'We stopped waiting for the server. It is safe to try again.'
 const STALE = 'Your request went through, but the page could not be updated.'
 beforeEach(() => {
   vi.useFakeTimers()

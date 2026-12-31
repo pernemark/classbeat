@@ -1,7 +1,8 @@
 import type { ClassState } from '../../hooks/useClassData'
 import { useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
-import { Card, Notice } from '../forms'
+import { Card } from '../forms'
+import { ReadFailed } from '../ReadFailed'
 import { DiscardedClass } from './DiscardedClass'
 
 /** The class page while there is no class to show: loading, not found, discarded (ADR 0039) or not loaded. */
@@ -35,12 +36,7 @@ export function ClassUnavailable({
   }
   return (
     <Card title={t('class.page.failedTitle')}>
-      <Notice kind="error">{t('class.page.failed')}</Notice>
-      <p>
-        <button type="button" className="button" onClick={onRetry}>
-          {t('class.tryAgain')}
-        </button>
-      </p>
+      <ReadFailed failure={state.failure} reading={state.reading} onRetry={onRetry} message={t('class.page.failed')} />
     </Card>
   )
 }
