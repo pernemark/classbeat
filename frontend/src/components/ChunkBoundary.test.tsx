@@ -98,15 +98,13 @@ describe('a part of the page that does not load', () => {
 
 // Every dynamic import of the app, and what stands in its place when it does not load. A new one is decided here.
 const PAGE = 'the boundary in App.tsx, around every page'
+const OWN = 'a boundary of its own: the page stays around it (#1688)'
 const IMPORTS: Readonly<Record<string, string>> = {
   'App.tsx': PAGE,
   'pages/AccountPage.tsx': PAGE,
   'pages/ClassPage.tsx': PAGE,
   'components/account/connections/PlayerRow.tsx': PAGE,
-  'components/classes/ClassBody.tsx': PAGE,
-  'components/classes/ClassHeader.tsx': PAGE,
-  'components/composer/MoreMenu.tsx': PAGE,
-  'components/composer/WorkspaceTop.tsx': PAGE,
+  'components/player/playerParts.tsx': OWN,
   'components/connect/MowlSignIn.tsx': PAGE,
   'components/landing/loadReader.ts': 'the example ride (ownChunk, useReader)',
   'i18n/catalogues.ts': 'English (loadCatalogue)',
@@ -120,6 +118,12 @@ describe('the dynamic imports', () => {
       .filter((file) => /\.tsx?$/.test(file) && !/\.test\.|^test\/|^prerender\//.test(file))
       .filter((file) => /(?<!typeof )\bimport\(/.test(readFileSync(join(src, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')))
     expect(found.sort()).toEqual(Object.keys(IMPORTS).sort())
+  })
+
+  it('of the small parts have a boundary of their own', () => {
+    const parts = readFileSync(join(src, 'components/player/playerParts.tsx'), 'utf8')
+    expect(parts).toMatch(/<ChunkBoundary>\s*<Suspense fallback=\{null\}>\{children\}<\/Suspense>\s*<\/ChunkBoundary>/)
+    expect(parts.match(/<Part>/g)).toHaveLength(parts.match(/= lazy\(/g)!.length)
   })
 
   it('of the pages are inside the boundary', () => {

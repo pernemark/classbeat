@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import type { InterpretationItem } from '../../api/interpretationItems'
 import { classStatus } from '../../lib/classCards'
@@ -16,11 +16,7 @@ import { SendToPlayerActions } from './SendToPlayer'
 import type { SaveFlow } from './useSaveFlow'
 import type { PlayerFlow } from './useSendToPlayer'
 import { ClassStages, type ClassStage } from './ClassStages'
-
-// The confirmation, progress and outcome of a send load when a send has something to show.
-const SendToPlayerNotices = lazy(() => import('./SendToPlayerNotices'))
-// What the player holds of the class, for a user who has the player.
-const PlayerSentState = lazy(() => import('./SendToPlayerNotices').then((m) => ({ default: m.PlayerSentState })))
+import { SendNoticesPart, SentStatePart } from '../player/playerParts'
 
 /**
  * The header of the class page (ADR 0028 section 5: the primary action is not buried). The title has
@@ -155,17 +151,9 @@ export function ClassHeader({
         <>
           {saidByChip ? null : <SaveStatus flow={flow} />}
           <NotAskedBefore items={notAsked} before="save" />
-          {player.showsState ? (
-            <Suspense fallback={null}>
-              <PlayerSentState summary={summary} />
-            </Suspense>
-          ) : null}
+          {player.showsState ? <SentStatePart summary={summary} /> : null}
           <SaveNotices flow={flow} />
-          {player.active ? (
-            <Suspense fallback={null}>
-              <SendToPlayerNotices flow={player} />
-            </Suspense>
-          ) : null}
+          {player.active ? <SendNoticesPart flow={player} /> : null}
         </>
       )}
     </header>

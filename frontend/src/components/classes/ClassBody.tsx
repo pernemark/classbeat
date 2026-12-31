@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import type { Deleted } from '../../api/classes'
 import { classDesign } from '../../lib/classDesign'
 import { DeleteClass } from './DeleteClass'
@@ -38,6 +38,7 @@ import { UncertainWrite } from './UncertainWrite'
 import { useSaveFlow } from './useSaveFlow'
 import { useSendToPlayer } from './useSendToPlayer'
 import { sendOf } from '../player/operations'
+import { UncertainPlayerPart } from '../player/playerParts'
 import { BeatOnePanel } from './BeatOnePanel'
 import { RevisionView } from './RevisionView'
 import { SwedebeatSection } from '../swedebeat/SwedebeatSection'
@@ -47,11 +48,6 @@ import { useRevision, type ClassData } from '../../hooks/useClassData'
 import { Link } from '../../router/Router'
 import { useT } from '../../i18n/I18n'
 import { versionLine as versionLineOf } from './versionLine'
-
-// The undecided player sends load only for a user who has the player (`player.offered`).
-const UncertainPlayer = lazy(() =>
-  import('../player/UncertainPlayer').then((m) => ({ default: m.UncertainPlayer })),
-)
 
 export function ClassBody({
   classId,
@@ -133,16 +129,8 @@ export function ClassBody({
       />
       <ClassReads classId={classId} hasVersion={summary.currentRevisionId !== null} idle={job === null} reload={reload} kind={unread} />
       <UncertainWrite classId={summary.id} version={save.version} onDecided={save.decided} onChanged={reload} />
-      {player.offered ? (
-        <Suspense fallback={null}>
-          <UncertainPlayer
-            keep={sendOf(summary.id)}
-            version={player.version}
-            onDecided={player.onDecided}
-            onChanged={reload}
-          />
-        </Suspense>
-      ) : null}
+      {/* The undecided player sends load only for a user who has the player. */}
+      {player.offered ? <UncertainPlayerPart keep={sendOf(summary.id)} version={player.version} onDecided={player.onDecided} onChanged={reload} /> : null}
       <DeleteClass
         summary={summary}
         open={deleting}

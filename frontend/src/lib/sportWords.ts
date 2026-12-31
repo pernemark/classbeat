@@ -68,7 +68,9 @@ export function words(text: string): string[] {
 }
 
 /** Refuses the word it stands on. */
-const NOT = new Set('not no never without skip drop cancel hate cannot cant dont wont inte ej icke aldrig ingen inget inga utan skippa slopa ikke intet aldrig uden drop'.split(' '))
+const NOT = new Set('not no never without skip drop cancel scrap remove delete hate cannot cant dont wont inte ej icke aldrig ingen inget inga utan skippa slopa stryk bort ikke intet aldrig uden drop fjern'.split(' '))
+/** "a run instead of a ride": the sport after these is the one left. */
+const INSTEAD = new Set(['instead of', 'istället för', 'stället för', 'stedet for'])
 /** What may stand between: "don't want to run", "vill inte ha någon löpning". */
 const BETWEEN = new Set("a an the any to want wanna like have do be going go doing en ett et att ha göra någon något noget nogen at have vil vill skal ska".split(' '))
 /** What may follow: "not a running class today". "Not a run for beginners" and "not running too fast" are runs. */
@@ -82,6 +84,7 @@ const refusesAt = (said: string[], i: number) => NOT.has(said[i] ?? '') || (said
 function isRefused(said: string[], i: number): boolean {
   let at = i - 1
   while (BETWEEN.has(said[at] ?? '')) at -= 1
+  if (INSTEAD.has(`${said[at - 1] ?? ''} ${said[at] ?? ''}`)) return true
   // "never skip the run" wants it
   if (!refusesAt(said, at) || [at - 1, at - 2].some((n) => refusesAt(said, n))) return false
   return said.slice(i + 1).every((word) => AFTER.has(word))

@@ -1,4 +1,3 @@
-import { lazy, Suspense } from 'react'
 import type { ComposerFlag } from '../../hooks/composer/useComposerFlag'
 import { useT } from '../../i18n/I18n'
 import { UncertainWrite } from '../classes/UncertainWrite'
@@ -8,10 +7,8 @@ import type { ReadFailure } from '../../lib/readState'
 import { Notice } from '../forms'
 import { ReadFailed } from '../ReadFailed'
 import { sendOf } from '../player/operations'
+import { UncertainPlayerPart } from '../player/playerParts'
 import { Button } from '../ui/button'
-
-// The undecided player sends load only for a user who has the player (`player.offered`).
-const UncertainPlayer = lazy(() => import('../player/UncertainPlayer').then((m) => ({ default: m.UncertainPlayer })))
 
 /** What stands over the composer class: the paused or unread composer flag, and the writes with no known outcome. */
 export function WorkspaceTop({
@@ -49,11 +46,8 @@ export function WorkspaceTop({
         </div>
       ) : null}
       <UncertainWrite classId={classId} version={save.version} onDecided={save.decided} onChanged={onChanged} />
-      {player.offered ? (
-        <Suspense fallback={null}>
-          <UncertainPlayer keep={sendOf(classId)} version={player.version} onDecided={player.onDecided} onChanged={onChanged} />
-        </Suspense>
-      ) : null}
+      {/* The undecided player sends load only for a user who has the player. */}
+      {player.offered ? <UncertainPlayerPart keep={sendOf(classId)} version={player.version} onDecided={player.onDecided} onChanged={onChanged} /> : null}
     </>
   )
 }

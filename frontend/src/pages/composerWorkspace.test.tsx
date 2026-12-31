@@ -469,7 +469,8 @@ describe('the composer workspace page', () => {
     setup({ cls: { fill_songs: FILL, songs: approved, phase2: { state: 'failed' } } })
     const view = renderAt(PAGE)
     expect(await screen.findByText('The playlist was not created')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create the playlist again' })).toBeInTheDocument()
+    // It stands under the ride (#1688), so it comes with the ride.
+    expect(await screen.findByRole('button', { name: 'Create the playlist again' })).toBeInTheDocument()
     view.unmount()
     setup({ cls: { fill_songs: { ...FILL, sketch_revision_id: 'a0000000-0000-4000-8000-000000000000' }, songs: approved, phase2: { state: 'failed' } } })
     renderAt(PAGE)
