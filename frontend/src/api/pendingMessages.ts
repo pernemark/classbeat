@@ -1,5 +1,5 @@
-import { get, post, request } from './client'
-import { ANSWER_TIMEOUT_MS } from './deadline'
+import { get, postListening, request } from './client'
+import { ANSWER_TIMEOUT_MS, readAnswer, type Listener } from './deadline'
 import { list, object, optionalText, text } from './decode'
 
 // Pending chat messages (ADR 0038 section 8; backend `classes/pending_routes.py`, #1186). A
@@ -57,8 +57,9 @@ export async function storePending(classId: string, messageId: string, body: str
 /**
  * Submits the message by its id. The answer is the message as it is (`submitted` with its job, or
  * `failed`); a 409 `class_busy` leaves it pending (the page tries again after the job), any other
- * 409 means it was refused and is now `failed` with that reason: read the list again.
+ * 409 means it was refused and is now `failed` with that reason: read the list again. A message makes one
+ * job however often it is submitted, so one with no answer may be repeated.
  */
-export async function submitPending(classId: string, messageId: string): Promise<PendingMessage> {
-  return decodeMessage(await post(`${base(classId)}/${encodeURIComponent(messageId)}/submit`))
+export async function submitPending(classId: string, messageId: string, listener: Listener): Promise<PendingMessage> {
+  return readAnswer(await postListening(`${base(classId)}/${encodeURIComponent(messageId)}/submit`, {}, listener), decodeMessage)
 }

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { ClassSummary } from '../../api/classes'
 import type { DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
+import type { Start } from '../../hooks/useStart'
 import type { WorkspaceChip } from '../../lib/composer/chip'
 import { endedSongsKey } from '../../lib/composer/endedSongs'
 import { useT } from '../../i18n/I18n'
@@ -9,6 +10,7 @@ import { lengthLabel } from '../../lib/classCards'
 import { totalSeconds } from '../../lib/workout'
 import { inPhaseTwo, rideJob } from '../../lib/songRide_policy'
 import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
 import { ProfileChart } from '../classes/ProfileChart'
 import { ArrivingSongs } from '../ride/ArrivingSongs'
 import { RideProvider } from '../ride/RideProvider'
@@ -53,9 +55,9 @@ export interface ClassColumnProps {
   onFinished: () => void
   onFindAgain: () => void
   onCreateAgain: () => void
-  /** The error of the last Find songs again or Create the playlist again. */
-  actionError: string | null
-  actionBusy: boolean
+  /** Find songs again, or Create the playlist again. */
+  again: Start
+  swapError: string | null
 }
 
 /**
@@ -77,6 +79,7 @@ export function ClassColumn(p: ClassColumnProps) {
   // No list belongs to this sketch while its songs are found, or once that ended: an approved one is an older sketch's.
   const listless = ride !== null || p.chip.findAgain
   const ended = p.chip.findAgain ? endedSongsKey(p.summary.composer.fill) : null
+  const again = p.chip.createAgain ? t('cw.createAgain') : p.chip.findAgain ? t('cw.findAgain') : null
   return (
     <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
@@ -106,15 +109,17 @@ export function ClassColumn(p: ClassColumnProps) {
           onFinished={p.onFinished}
         />
       ) : null}
-      {p.chip.findAgain || p.chip.createAgain ? (
+      {again !== null ? (
         <div className="flex flex-wrap items-center gap-3">
           {ended !== null ? <p className="m-0 text-[0.9375rem] text-muted">{t(ended)}</p> : null}
-          <Button data-screen-only="" disabled={p.actionBusy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
-            {p.chip.createAgain ? t('cw.createAgain') : t('cw.findAgain')}
+          <Button data-screen-only="" disabled={p.again.busy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
+            {again}
           </Button>
         </div>
       ) : null}
-      {p.actionError !== null ? <Notice kind="error">{p.actionError}</Notice> : null}
+      {/* What to do about a lost press is to press again: with the button gone, the class says what came of it. */}
+      {again !== null || !p.again.unknown ? <StartNotice start={p.again} classId={p.summary.id} again={again} /> : null}
+      {p.swapError !== null ? <Notice kind="error">{p.swapError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
         <RideProvider version={p.version} ghost={p.ghost} segments={p.segments as DraftSegment[]} songs={listless ? null : p.rideSongs} songsComing={ride === 'songs' ? setLight : null} title={p.title}>
           <RideStage tools={p.tools}>

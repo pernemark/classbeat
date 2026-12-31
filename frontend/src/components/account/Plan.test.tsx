@@ -93,6 +93,11 @@ describe('the plan refusal sentences', () => {
     expect(quotaText(body({ quota: 'length', limit: 30 }), 'version')).toContain('Choose another version.')
   })
 
+  it('does not blame the plan when the server itself is busy', () => {
+    expect(planRefusalText(new ApiError(503, 'busy', null, undefined))).toBe('The server is busy. Try again in a few seconds.')
+    expect(planRefusalText(new ApiError(429, 'busy', null, undefined))).toContain('already have designs running')
+  })
+
   it('words busy with the plan limit', () => {
     const error = new ApiError(429, 'busy', null, { detail: { reason: 'busy', limit: 2 } })
     expect(busyText(error)).toContain('allows 2 designs at a time')

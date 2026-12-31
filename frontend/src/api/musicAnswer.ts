@@ -1,4 +1,5 @@
-import { request } from './client'
+import { listening } from './client'
+import type { Listener } from './deadline'
 
 // The answer to the composer's music question (ADR 0038 amendment of 2026-11-24, #1495):
 // `PUT /api/classes/{id}/music`. It stores the answer on the class; it makes no Spotify, MOWL or model
@@ -20,6 +21,11 @@ export function musicAnswerBody(answer: MusicAnswer): Record<string, unknown> {
   return { choice: answer.choice }
 }
 
-export async function putMusicAnswer(classId: string, answer: MusicAnswer): Promise<void> {
-  await request('PUT', `/api/classes/${encodeURIComponent(classId)}/music`, { body: musicAnswerBody(answer) })
+/**
+ * The last one to arrive is the answer, so another is sent only when an earlier one cannot arrive any more. Not so
+ * after "Decide later": the class looks the same before and after it, so a late one is taken for done at once. When
+ * it still arrives after another answer, and before the search has started, the question is only asked again.
+ */
+export async function putMusicAnswer(classId: string, answer: MusicAnswer, listener: Listener): Promise<void> {
+  await listening('PUT', `/api/classes/${encodeURIComponent(classId)}/music`, listener, { body: musicAnswerBody(answer) })
 }

@@ -107,6 +107,7 @@ export const READ_SITES: Record<string, Handling> = {
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useHandoff': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useClassAsk': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: usePartEdits': 'retry: the controls under the ride are off and say so, after a press too; Look again reads all that is missing',
+  'components/composer/MusicQuestion.tsx MusicQuestion: getClass': 'retry: after a lost answer; Check again reads the class, and nothing is sent before',
   'components/connect/ConnectMowl.tsx ConnectMowl: getConnectionsView': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: usePendingMessages': 'retry',
   'components/composer/ComposerWorkspace.tsx ComposerWorkspace: useReading': 'retry',

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ApiError } from '../../api/client'
 import type { ClassMessage } from '../../api/classes'
 import {
   retryLabel,
@@ -65,6 +66,11 @@ export function ReviseRun({ jobId, onFinished }: { jobId: string; onFinished: ()
   )
 }
 
+const goneIsNull = (error: unknown): null => {
+  if (error instanceof ApiError && error.status === 404) return null
+  throw error
+}
+
 /** What became of a request that got no answer: the job's failure, in plain words. */
 export function Unanswered({
   message,
@@ -87,7 +93,8 @@ export function Unanswered({
   const [resolved, setResolved] = useState(false)
   const jobId = message.jobId
   const reloaded = useRef(false)
-  const read = useRead((signal) => getJob(jobId ?? '', signal), jobId ?? '', latest && jobId !== null)
+  // A job that is not there any more (null) is an answer: reading it again would never bring another.
+  const read = useRead((signal) => getJob(jobId ?? '', signal).catch(goneIsNull), jobId ?? '', latest && jobId !== null)
   const job = read.data ?? null
   const completed = job?.state === 'completed'
   // A completed job has an answer: the list was read before it was written (#1519). Read it once more.
@@ -97,7 +104,7 @@ export function Unanswered({
     onReload()
   }, [completed, onReload])
 
-  if (!latest || jobId === null) {
+  if (!latest || jobId === null || read.data === null) {
     return <p className="chat__outcome muted">{t('class.chat.unfinished')}</p>
   }
   // Not read yet is not "did not finish": nothing is claimed about a job that gave no answer.

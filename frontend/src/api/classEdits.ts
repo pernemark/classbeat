@@ -1,5 +1,5 @@
-import { ApiError, get, post, postListening } from './client'
-import type { Listener } from './deadline'
+import { ApiError, get, postListening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { isObject, list, object, optionalText, text, type JsonObject } from './decode'
 
 // The instructor's own edits of the current draft (ADR 0042 sections 3 to 6; backend
@@ -167,34 +167,22 @@ function decodeEditResult(value: unknown): EditResult {
   }
 }
 
-const editBody = (baseRevisionId: string, edit: EditOp) => ({ base_revision_id: baseRevisionId, edit })
-
-export async function postEdit(classId: string, baseRevisionId: string, edit: EditOp): Promise<EditResult> {
-  return decodeEditResult(await post(`${base(classId)}/edits`, editBody(baseRevisionId, edit)))
+/**
+ * One edit, whose answer is waited for however long it takes. `editId` is the page's own id of it: the
+ * version it makes keeps it (`Revision.editId`), and the server never stores it twice.
+ */
+export async function postPartEdit(classId: string, baseRevisionId: string, edit: EditOp, editId: string, listener: Listener): Promise<EditResult> {
+  const body = { base_revision_id: baseRevisionId, edit, edit_id: editId }
+  return readAnswer(await postListening(`${base(classId)}/edits`, body, listener), decodeEditResult)
 }
 
 /**
- * The same edit from the class page, whose answer is waited for however long it takes. `editId` is the page's
- * own id of it: the version it makes keeps it (`Revision.editId`), and the server never stores it twice.
+ * An undo or redo: the pick of `step`, valid only while `expectedCurrentId` is still the current version. Its answer
+ * is waited for however long it takes.
  */
-export async function postPartEdit(classId: string, baseRevisionId: string, edit: EditOp, editId: string, listener: Listener): Promise<EditResult> {
-  return decodeEditResult(await postListening(`${base(classId)}/edits`, { ...editBody(baseRevisionId, edit), edit_id: editId }, listener))
-}
-
-const stepBody = (step: EditStep, expectedCurrentId: string) => ({
-  revision_id: step.revisionId,
-  content_hash: step.contentHash,
-  expected_current_id: expectedCurrentId,
-})
-
-/** `pickStep` from the class page, whose answer is waited for however long it takes. */
 export async function undoPartEdit(classId: string, step: EditStep, expectedCurrentId: string, listener: Listener): Promise<void> {
-  await postListening(`${base(classId)}/current`, stepBody(step, expectedCurrentId), listener)
-}
-
-/** An undo or redo: the pick of `step`, valid only while `expectedCurrentId` is still the current version. */
-export async function pickStep(classId: string, step: EditStep, expectedCurrentId: string): Promise<void> {
-  await post(`${base(classId)}/current`, stepBody(step, expectedCurrentId))
+  const body = { revision_id: step.revisionId, content_hash: step.contentHash, expected_current_id: expectedCurrentId }
+  await postListening(`${base(classId)}/current`, body, listener)
 }
 
 /** The refusal of an edit or pick: a 409 (or a 422 `invalid_input`) with its reason code, or null for anything else. */
