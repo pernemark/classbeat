@@ -2,7 +2,8 @@
 
 One ``user_session``:
 
-1. look the code up by its hash, ``FOR UPDATE`` (parallel redeems of one code queue here);
+1. share the user's row (an account delete waits or came first, ADR 0005 section 2), then look the
+   code up by its hash, ``FOR UPDATE`` (parallel redeems of one code queue here);
 2. to 4. ``classbeat.plans.redeem_steps.take``: the user's own earlier redemption is
    ``already_redeemed`` (nothing changes); the conditional count update; the entitlement
    (``source = 'code'``, the code's plan and features, ``ends_at = now() + grant_days``) and the
@@ -17,6 +18,7 @@ step 1 holds the row lock), the whole transaction rolls back, the count with it,
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat.auth import hold_owner_row
 from classbeat.context import UserContext
 from classbeat.db import user_session
 from classbeat.plans.codes import hash_typed
@@ -28,6 +30,7 @@ _LOOKUP = text("SELECT id FROM redeem_codes WHERE code_hash = :h FOR UPDATE")
 
 
 async def _redeem(db: AsyncSession, ctx: UserContext, digest: bytes) -> Redeemed | RedeemRefusal:
+    await hold_owner_row(db, ctx.user_id)
     code_id = (await db.execute(_LOOKUP, {"h": digest})).scalar_one_or_none()
     if code_id is None:
         return "code_invalid"

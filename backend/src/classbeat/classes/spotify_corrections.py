@@ -32,6 +32,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.classes import spotify_alignment_model as model
 from classbeat.classes.spotify_alignment_model import CorrectionState, Fact, SetAgainst
 from classbeat.context import UserContext, require_context
@@ -187,6 +188,7 @@ async def _writable(
     db: AsyncSession, ctx: UserContext, class_id: UUID, revision_id: UUID, song: int
 ) -> _Draft | str:
     """The draft a write applies to, after the checks every write makes (module docstring)."""
+    await auth.hold_owner_row(db, ctx.user_id)
     locked = (await db.execute(_LOCK, _ids(ctx, class_id))).first()
     if locked is None:
         return "not_found"

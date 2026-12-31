@@ -25,12 +25,12 @@ from dataclasses import dataclass
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat.auth import hold_owner_row, lock_owner
 from classbeat.connections.spotify_consent_policy import CONSENT_VERSION, consent_current
 from classbeat.connections.spotify_data import revoke_pool
 from classbeat.connections.tables import connections
 from classbeat.context import UserContext
 from classbeat.db import user_session
-from classbeat.db.owner_lock import lock_owner
 
 PROVIDER = "spotify"
 Factory = async_sessionmaker[AsyncSession]
@@ -85,6 +85,7 @@ async def give_pool_consent(factory: Factory, ctx: UserContext, version: int) ->
     """False (nothing written) when the user has no ``connected`` Spotify row, or when no
     consent row was inserted or updated for this connection's Spotify account."""
     async with user_session(factory, ctx) as db:
+        await hold_owner_row(db, ctx.user_id)  # before the row: the consent's insert shares it
         row = (
             await db.execute(
                 select(_C.status, _C.public)

@@ -16,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat.auth import hold_owner_row
 from classbeat.context import UserContext
 from classbeat.db import user_session
 from classbeat.jobs.issuer import owner_context
@@ -136,6 +137,7 @@ async def settle_one(
     """Settle one ended job; ``None`` when it was settled already (or is not ended)."""
     ctx = owner_context(owner_id)
     async with user_session(factory, ctx) as db:
+        await hold_owner_row(db, owner_id)  # before the job (ADR 0005 section 2, "Lock order")
         state = (
             await db.execute(_SETTLE, {"job_id": job_id, "owner_id": owner_id})
         ).scalar_one_or_none()

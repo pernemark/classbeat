@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
 from classbeat.design.rules.enums import RULE_IDS
@@ -53,6 +54,7 @@ async def set_dismissed(
     require_context(ctx)
     ids = {"owner_id": ctx.user_id, "class_id": class_id}
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         row = (await db.execute(_LOCK_DISMISSED, ids)).first()
         if row is None:
             return Dismissed("not_found")

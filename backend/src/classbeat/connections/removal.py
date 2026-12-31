@@ -10,11 +10,11 @@ across a request of this transaction.
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat.auth import lock_owner
 from classbeat.connections.forget import forget_account, forget_every_account
 from classbeat.connections.tables import PROVIDERS, connections
 from classbeat.context import UserContext
 from classbeat.db import user_session
-from classbeat.db.owner_lock import lock_owner
 
 Factory = async_sessionmaker[AsyncSession]
 _C = connections.c

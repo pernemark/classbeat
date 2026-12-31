@@ -45,6 +45,7 @@ from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
+from classbeat.auth import lock_owner
 from classbeat.connections.credentials import (
     PAYLOAD_FIELDS,
     Credentials,
@@ -61,7 +62,6 @@ from classbeat.context import UserContext
 from classbeat.crypto.envelope import canonical_json
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
-from classbeat.db.owner_lock import lock_owner
 
 logger = logging.getLogger(__name__)
 

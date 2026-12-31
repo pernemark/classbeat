@@ -18,8 +18,8 @@ OPEN_JOB_SQL = text(
     f"AND state IN {OPEN_JOB} LIMIT 1"
 )
 # Every job the class's cascade deletes: its own and its clip renders (``preview_class_id``, which
-# ``OPEN_JOB_SQL`` leaves out). Newest first: a cancel takes no owner lock, and its discard holds
-# the first design when its cascade takes the older reading.
+# ``OPEN_JOB_SQL`` leaves out). Newest first, as a discard: it holds the first design when its
+# cascade takes the older reading.
 LOCK_JOBS = text(
     "SELECT id FROM jobs WHERE owner_id = :owner_id "
     "AND (class_id = :class_id OR preview_class_id = :class_id) "

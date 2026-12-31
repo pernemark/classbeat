@@ -18,11 +18,11 @@ from sqlalchemy import create_engine
 
 from authtools import ORIGIN, Env, session_cookie
 from classbeat import connections
+from classbeat.auth.owner_lock import OWNER_LOCK_NAMESPACE
 from classbeat.jobs import AwaitApproval, Complete, JobKind, JobRun, KindRegistry, Outcome
 from classbeat.jobs.credits import UnmeteredLedger
 from classbeat.jobs.inputs import JobInput
 from classbeat.jobs.routes import job_kinds
-from classbeat.jobs.user import OWNER_LOCK_NAMESPACE
 from ctx import make_context
 from jobcore import KIND, SONG_LIST, JobsEnv, content_hash, run_next, store_draft, store_list
 from jobtools import grant_plan

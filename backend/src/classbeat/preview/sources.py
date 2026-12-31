@@ -81,7 +81,7 @@ async def _store(
         return []  # the volume refused: the render still has its download, nothing is cached
     ids = {"owner_id": owner_id, "class_id": class_id, "reference": reference}
     try:
-        async with run.fenced() as fs:
+        async with run.fenced(alone=True) as fs:
             gone = [r[0] for r in (await fs.db.execute(_DROP, ids)).all()]
             size = placed.stat().st_size
             await fs.db.execute(
@@ -118,7 +118,7 @@ async def gather(
                 hits.append(found.id)
                 continue
         misses.append(reference)
-    async with run.fenced() as fs:
+    async with run.fenced(alone=True) as fs:  # several sources: no purge or Disconnect beside it
         if hits:
             await fs.db.execute(_TOUCH, {"owner_id": owner_id, "ids": hits})
         if misses:

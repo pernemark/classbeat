@@ -195,8 +195,10 @@ async def cancel(
 ) -> JobView | None:
     """``user.cancel`` in its own transaction, and the job as it is afterwards. A queued job
     cancelled now ends here, so the discard of an empty first creation (ADR 0039) runs in this
-    transaction, under the job's row lock; a running one ends in the worker's."""
+    transaction, under the owner's lock and then the job's row lock (it deletes a class: ADR 0005
+    section 2, #1717); a running one ends in the worker's."""
     async with user_session(factory, ctx) as db:
+        await user.lock_owner(db, ctx)
         state = await user.cancel(db, ctx, job_id, only_while_working=only_while_working)
         if state is None:
             return None

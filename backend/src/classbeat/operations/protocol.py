@@ -234,7 +234,7 @@ async def _decide(
     run: JobRun, request: OperationRequest, kind: OperationKind
 ) -> Done | _Call | _Uncertain:
     lease = run.lease
-    async with run.fenced() as fs:
+    async with run.fenced(alone=True) as fs:  # the guard may supersede other pool writes
         if request.guard is not None and not await request.guard(fs.db):
             raise JobFailure("not_connected")
         keyed = {"owner_id": lease.owner_id, "kind": request.kind, "key": request.idempotency_key}

@@ -93,7 +93,7 @@ async def _record(execution: Execution, factory: Factory, write: Any) -> None:
     run = execution.run
     used = None if run is None else run.unsaved_calls()
     try:
-        async with fenced_session(factory, execution.lease) as fs:
+        async with fenced_session(factory, execution.lease, alone=True) as fs:
             if used is not None:
                 await transitions.save_spotify_calls(fs, used)
             execution.result = await write(fs)

@@ -1,8 +1,9 @@
 """The fence (ADR 0005 section 3): every write a worker makes for a job goes through
 ``fenced_session``.
 
-``fenced_session(factory, lease)`` is a ``user_session`` as the job's owner whose first statement
-is the fence::
+``fenced_session(factory, lease)`` is a ``user_session`` as the job's owner that shares the owner's
+row (``auth.hold_owner_row``: an account delete waits for it, ADR 0005 section 2 "Lock order") and
+then runs the fence::
 
     UPDATE jobs SET updated_at = now()
      WHERE id = :job_id AND owner_id = :owner_id AND lease_version = :v AND state = 'running'
@@ -12,6 +13,14 @@ is the fence::
 reaper bumped the token) or was handed back cannot add an event, a revision, an ``agent_runs``
 row or an external-operation outcome, nor move the job. The fence's row lock is held until the
 commit, so the reaper (which skips locked rows) cannot bump the token in between.
+
+``alone=True`` is for a transaction that changes several rows of the owner that are not all its
+own class's (the Spotify pool's operations, the audition's files, the expired maps) or ends the job
+(its result may do that, and an empty first creation is deleted with its class, ADR 0039). It takes
+the owner's row as ``lock_owner`` does (``FOR NO KEY UPDATE``) instead of sharing it, so a class
+delete, the end of a connection, the hourly purge and another such fence wait for it or come first,
+whatever order each takes those rows in. The advisory lock is not taken: the row alone separates
+them. A heartbeat or another short fence of the owner is not held up.
 
 Only this module, ``classbeat.jobs.credits`` (the settle step), ``classbeat.jobs.service``
 (the jobs API, web only), ``classbeat.jobs.progress`` (the SSE stream's owner-scoped reads, web
@@ -33,6 +42,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat.auth import hold_owner_row, lock_owner_row
 from classbeat.context import UserContext
 from classbeat.db import user_session
 from classbeat.jobs.errors import LeaseLost
@@ -149,9 +159,13 @@ class FencedSession:
 
 
 @asynccontextmanager
-async def fenced_session(factory: Factory, lease: Lease) -> AsyncIterator[FencedSession]:
-    """One transaction as the job's owner, fenced on ``lease``; ``LeaseLost`` if it is gone."""
+async def fenced_session(
+    factory: Factory, lease: Lease, *, alone: bool = False
+) -> AsyncIterator[FencedSession]:
+    """One transaction as the job's owner, fenced on ``lease``; ``LeaseLost`` if it is gone.
+    ``alone``: see the module docstring."""
     async with user_session(factory, lease.ctx) as db:
+        await (lock_owner_row if alone else hold_owner_row)(db, lease.owner_id)
         row = (await db.execute(FENCE, lease.params())).first()
         if row is None:
             raise LeaseLost

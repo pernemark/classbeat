@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
 from classbeat.songs.song_list import load as load_song_list
@@ -130,6 +131,7 @@ async def record(
     require_context(ctx)
     owner = ctx.user_id
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         current = (await db.execute(_LOCK, {"owner_id": owner, "class_id": class_id})).first()
         if current is None or current.current_revision_id is None:
             return SelectionResult(None, "not_found" if current is None else "stale_match")
@@ -162,9 +164,11 @@ async def stored_approval(
 ) -> tuple[StoredApproval | None, str | None]:
     """The stored match if it belongs to the current draft's song list.
 
-    Locks the class row. ``not_found`` when the class is not the owner's; ``stale_match`` when
-    the column is empty or the match is not that song list (same owner is not enough).
+    Shares the user's row, then locks the class row (ADR 0005 section 2). ``not_found`` when the
+    class is not the owner's; ``stale_match`` when the column is empty or the match is not that
+    song list (same owner is not enough).
     """
+    await auth.hold_owner_row(db, owner_id)
     row = (await db.execute(_LOCK_APPROVED, {"owner_id": owner_id, "class_id": class_id})).first()
     if row is None:
         return None, "not_found"

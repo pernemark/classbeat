@@ -112,11 +112,11 @@ class JobRun:
         self._on_lost = callback
 
     @asynccontextmanager
-    async def fenced(self) -> AsyncIterator[FencedSession]:
+    async def fenced(self, *, alone: bool = False) -> AsyncIterator[FencedSession]:
         if self.lost:
             raise LeaseLost
         try:
-            async with fenced_session(self.factory, self.lease) as fs:
+            async with fenced_session(self.factory, self.lease, alone=alone) as fs:
                 yield fs
                 if fs.cancel_requested:
                     self.cancel_requested = True

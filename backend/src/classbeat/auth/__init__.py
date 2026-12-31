@@ -1,14 +1,11 @@
 """Accounts, sessions and sign-in (ADR 0003).
 
 ``classbeat.auth`` is the web issuer of ``UserContext`` and the only package that touches the
-account tables (``classbeat.auth.tables``; guard 8 in ``tests/test_auth_tables_guard.py``). The
-worker's purge task and the CLI call the functions exported here.
+account tables (``classbeat.auth.tables``; guard 8 in ``tests/test_auth_tables_guard.py``).
 
-The package is lazy (PEP 562): importing ``classbeat.auth`` or one of its modules loads only
-that module (and ``classbeat.auth.lazy``, the export table, which imports nothing else of the
-package), and a name below is imported on first use. So the worker, which needs only
-``purge``, never loads the web-only sign-in and mail modules (``oauth_client``, ``mail``) that
-the outbound-allowlist guard exempts (ADR 0006 section 9; ``tests/test_egress_guard.py``).
+The package is lazy (PEP 562, ``classbeat.auth.lazy``): a name below is imported on first use. So
+the worker never loads the web-only sign-in and mail modules (``oauth_client``, ``mail``) that the
+outbound-allowlist guard exempts (ADR 0006 section 9; ``tests/test_egress_guard.py``).
 """
 
 from typing import TYPE_CHECKING, Any
@@ -95,8 +92,10 @@ if TYPE_CHECKING:
         wipe_mail,
         wipe_user,
     )
+    from classbeat.auth.owner_lock import lock_owner
     from classbeat.auth.owners import (
         active_email,
+        hold_owner_row,
         lock_owner_row,
         owner_active,
         stored_admin,
@@ -156,8 +155,7 @@ if TYPE_CHECKING:
     )
     from classbeat.auth.unsubscribe_token import UNSUBSCRIBE_ALL, issue_unsubscribe_token
 
-# A name not loaded yet is resolved on first access (``lazy.resolve``); an exported one is then
-# cached in this module's globals. ``lazy.EXPORTS`` (exported name -> its module) must match the
+# A name is resolved on first access and then cached here. ``lazy.EXPORTS`` must match the
 # ``TYPE_CHECKING`` imports above and ``__all__``: ``tests/test_egress_runtime.py`` checks it.
 
 
@@ -238,6 +236,7 @@ __all__ = [
     "grant_admin",
     "grant_admin_if_listed",
     "hmac_digest",
+    "hold_owner_row",
     "install",
     "invite_states",
     "is_known_device",
@@ -245,6 +244,7 @@ __all__ = [
     "list_invites",
     "list_sessions",
     "load_event_signer",
+    "lock_owner",
     "lock_owner_row",
     "mail_handoff_context",
     "mail_prefs_for_email",

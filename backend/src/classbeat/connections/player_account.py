@@ -37,6 +37,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat.auth import lock_owner
 from classbeat.connections.player_data import forget_player_operations
 from classbeat.connections.repository import save
 from classbeat.connections.row_crypto import open_row
@@ -44,7 +45,6 @@ from classbeat.connections.tables import connections
 from classbeat.context import UserContext
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
-from classbeat.db.owner_lock import lock_owner
 
 PROVIDER = "player"
 Factory = async_sessionmaker[AsyncSession]

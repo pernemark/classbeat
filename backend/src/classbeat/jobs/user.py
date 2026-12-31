@@ -41,9 +41,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from classbeat.auth import lock_owner as lock_owner
 from classbeat.context import UserContext, require_context
-from classbeat.db.owner_lock import OWNER_LOCK_NAMESPACE as OWNER_LOCK_NAMESPACE
-from classbeat.db.owner_lock import lock_owner as lock_owner
 from classbeat.jobs.class_rows import insert_class
 from classbeat.jobs.credits import CreditLedger
 from classbeat.jobs.events import notify_event, validated_payload
