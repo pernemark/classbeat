@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
 import { APPROVED, COMPOSER_PAGE, FILL, FILLED, composerRoutes, type Routes } from '../test/composerRoutes'
@@ -31,6 +31,18 @@ const late = async () => {
   await settle()
 }
 
+/** Taken before any test fakes the timers. */
+const realTimeout = globalThis.setTimeout
+
+/** The first press of a button that stands under the ride (#1688): it is there once the ride's read answered, however late. */
+const pressUnderRide = async (name: string) => {
+  for (let i = 0; i < 100 && screen.queryByRole('button', { name }) === null; i += 1) {
+    await act(() => new Promise<void>((done) => realTimeout(done, 10)))
+    await settle()
+  }
+  await press(name)
+}
+
 beforeEach(() => {
   vi.useFakeTimers()
   sessionStorage.clear()
@@ -44,7 +56,7 @@ describe('Create the playlist again', () => {
 
   it('can be pressed again after a late answer, and then asks for the same job', async () => {
     const { api } = await page(FAILED, { [`POST ${RESUME}`]: firstThen(never, () => json(jobTwo('queued'), 200)) })
-    await press(NAME)
+    await pressUnderRide(NAME)
     expect(screen.getByRole('button', { name: NAME })).toBeDisabled()
     await late()
     expect(notice()).toHaveTextContent('Press Create the playlist again once more')
@@ -56,7 +68,7 @@ describe('Create the playlist again', () => {
 
   it('says that an earlier one is over, instead of nothing, and then starts another', async () => {
     const { api } = await page(FAILED, { [`POST ${RESUME}`]: firstThen(lost, () => json(jobTwo('failed'), 200), () => json(jobTwo('queued'), 201)) })
-    await press(NAME)
+    await pressUnderRide(NAME)
     await press(NAME)
     expect(notice()).toHaveTextContent('An earlier try did start after all, but it stopped.')
     expect(notice()).toHaveTextContent(`To start a new one, press ${NAME}.`)
@@ -77,7 +89,7 @@ describe('Create the playlist again', () => {
         throw new TypeError('Failed to fetch')
       },
     })
-    await press(NAME)
+    await pressUnderRide(NAME)
     await settle()
     expect(screen.queryByRole('button', { name: NAME })).toBeNull()
     expect(notice()).toBeNull()
@@ -89,7 +101,7 @@ describe('Find songs again', () => {
 
   it('can be pressed again after a lost answer, and a search that is at work is no error', async () => {
     const { api } = await page(EXPIRED, { [`POST ${FILL}`]: firstThen(lost, () => reason(409, 'class_busy')) })
-    await press(NAME)
+    await pressUnderRide(NAME)
     expect(notice()).toHaveTextContent('Press Find songs again once more')
     const reads = api.to('GET', CLASS_PATH).length
     await press(NAME)
@@ -110,7 +122,7 @@ describe('Find songs again', () => {
         throw new TypeError('Failed to fetch')
       },
     })
-    await press(NAME)
+    await pressUnderRide(NAME)
     await settle()
     expect(screen.queryByRole('button', { name: NAME })).toBeNull()
     state = 'failed'
@@ -124,13 +136,13 @@ describe('Find songs again', () => {
 
   it.each([NAME, 'Create the playlist again'])('says that the server is busy, not that the plan is full (%s)', async (name) => {
     await page(name === NAME ? EXPIRED : FAILED, { [`POST ${FILL}`]: () => reason(503, 'busy'), [`POST ${RESUME}`]: () => reason(503, 'busy') })
-    await press(name)
+    await pressUnderRide(name)
     expect(screen.getByRole('alert')).toHaveTextContent('The server is busy. Try again in a few seconds.')
   })
 
   it('says why when the first press is refused as busy', async () => {
     await page(EXPIRED, { [`POST ${FILL}`]: () => reason(409, 'class_busy') })
-    await press(NAME)
+    await pressUnderRide(NAME)
     expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

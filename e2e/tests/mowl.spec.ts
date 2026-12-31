@@ -34,8 +34,16 @@ test('connect MOWL, see the status, disconnect', async ({ page }) => {
   await page.reload()
   await expect(row.getByTestId('mowl-status')).toHaveText('Connected')
 
-  await row.getByRole('button', { name: 'Disconnect MOWL' }).click()
+  // A dialog opened without a trigger of its own gives the focus back to what opened it (#1688).
+  const disconnect = row.getByRole('button', { name: 'Disconnect MOWL' })
   const confirm = page.getByRole('dialog', { name: 'Disconnect MOWL?' })
+  await disconnect.click()
+  await expect(confirm).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(confirm).toHaveCount(0)
+  await expect(disconnect).toBeFocused()
+
+  await disconnect.click()
   await expect(confirm.getByText(/two copies/)).toBeVisible() // the warning of ADR 0006 section 3
   await confirm.getByRole('button', { name: 'Yes, disconnect MOWL' }).click()
   await expect(page.getByText(/MOWL is disconnected/)).toBeVisible()

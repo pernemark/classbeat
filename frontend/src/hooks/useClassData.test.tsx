@@ -111,6 +111,19 @@ describe('useClassData turned away for now', () => {
     expect(read()).toHaveBeenCalledTimes(1)
   })
 
+  it('drops the wait when the user reads again first', async () => {
+    read().mockRejectedValueOnce(turnedAway(429, 5)).mockResolvedValue({ id: 'c1' } as classes.ClassSummary)
+    const { result } = renderHook(() => useClassData('c1'))
+    await pass(1000)
+    act(() => {
+      result.current.reload()
+    })
+    await pass(0)
+    expect(result.current.state.status).toBe('ready')
+    await pass(60_000)
+    expect(read()).toHaveBeenCalledTimes(2)
+  })
+
   it('asks for nothing more once the page is left', async () => {
     read().mockRejectedValue(turnedAway(429, 5))
     const { unmount } = renderHook(() => useClassData('c1'))
