@@ -185,7 +185,7 @@ describe('the Swedebeat verify poll', () => {
     await pass(ANSWER_TIMEOUT_MS + timing.pollMs)
     // The check was accepted: only the read after it brought nothing, and that is what is said.
     expect(screen.getByText('Your request went through, but the page could not be updated.')).toBeInTheDocument()
-    expect(screen.queryByText('The server did not answer in time. Try again.')).toBeNull()
+    expect(screen.queryByText('We stopped waiting for the server. It is safe to try again.')).toBeNull()
     expect(api.to('GET', `/api/jobs/${JOB_ID}`)).toHaveLength(2)
   })
 })

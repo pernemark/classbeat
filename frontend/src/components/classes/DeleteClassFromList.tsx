@@ -12,7 +12,17 @@ import { DeleteClass } from './DeleteClass'
  * without opening it. It is the same confirmation and the same `DELETE /api/classes/{id}` as the
  * class page's menu; the server removes only the signed-in user's own class.
  */
-export function DeleteClassFromList({ summary, onDeleted }: { summary: ClassSummary; onDeleted: () => void }) {
+export function DeleteClassFromList({
+  summary,
+  onDeleted,
+  onReload,
+}: {
+  summary: ClassSummary
+  /** The delete went through. */
+  onDeleted: (id: string) => void
+  /** It was refused, or nobody knows: the list should be read again. */
+  onReload: () => void
+}) {
   const t = useT()
   const [open, setOpen] = useState(false)
   return (
@@ -38,9 +48,9 @@ export function DeleteClassFromList({ summary, onDeleted }: { summary: ClassSumm
           }}
           onDeleted={() => {
             setOpen(false)
-            onDeleted()
+            onDeleted(summary.id)
           }}
-          onReload={onDeleted}
+          onReload={onReload}
         />
       </DialogContent>
     </Dialog>

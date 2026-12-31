@@ -4,11 +4,15 @@ import { sendEdit, sendStep } from '../../api/classEditWrites'
 import type { Listener } from '../../api/deadline'
 import { pieceLabels } from '../../lib/editor/clips'
 import { pendingOf, stillApplies, type PendingEdit } from '../../lib/editor/pendingEdit'
+import { failureOf, type ReadFailure } from '../../lib/readState'
 import { useWrite } from '../useWrite'
 import { loadEditor, type EditorData, type EditorLoad } from './loadEditor'
 
 /** `round` counts the reads: a state of round n is the answer to the n-th read. */
-export type EditorState = { status: 'loading' } | { status: 'failed' } | ({ status: 'done'; round: number } & EditorLoad)
+export type EditorState =
+  | { status: 'loading' }
+  | { status: 'failed'; failure: ReadFailure; reading: boolean }
+  | ({ status: 'done'; round: number } & EditorLoad)
 
 /** What the last edit, undo or redo left for the page to say. */
 type Held =
@@ -77,10 +81,10 @@ export function useClassEditor(classId: string): ClassEditor {
         loadedRound.current = round
         setState({ status: 'done', round, ...found })
       },
-      () => {
+      (error: unknown) => {
         if (abort.signal.aborted) return
         if (gentle.current !== round || current.current === null) {
-          setState({ status: 'failed' })
+          setState({ status: 'failed', failure: failureOf(error), reading: false })
           return
         }
         loadedRound.current = round
@@ -95,6 +99,7 @@ export function useClassEditor(classId: string): ClassEditor {
 
   const reload = useCallback(() => {
     roundRef.current += 1
+    setState((was) => (was.status === 'failed' ? { ...was, reading: true } : was))
     setRound(roundRef.current)
   }, [])
 

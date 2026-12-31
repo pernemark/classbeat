@@ -93,9 +93,7 @@ export function Designing({
         <p className="m-0 flex flex-wrap gap-x-3 text-muted tabular-nums" data-testid="job-timing">
           {step !== null ? <span>{t('job.stepOf', { step, total: steps.length })}</span> : null}
           {elapsed !== null ? <span>{t('job.elapsed', { time: clock(elapsed) })}</span> : null}
-          {waiting || stopping ? null : left.secondsLeft === null ? (
-            <span>{t('job.left.longer')}</span>
-          ) : left.secondsLeft < 60 ? (
+          {waiting || stopping || left.secondsLeft === null ? null : left.secondsLeft < 60 ? (
             <span>{t('job.left.underMinute')}</span>
           ) : (
             <span>{t('job.left.about', { count: Math.round(left.secondsLeft / 60) })}</span>

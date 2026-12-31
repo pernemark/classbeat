@@ -8,8 +8,8 @@ import { ClassesStats } from '../components/classes/ClassesStats'
 import { DeleteClassFromList } from '../components/classes/DeleteClassFromList'
 import { DuplicateClass } from '../components/classes/DuplicateClass'
 import { EmptyPicture } from '../components/imagery/EmptyPicture'
-import { Notice } from '../components/forms'
 import { usePlanAllowance } from '../components/newclass/usePlanAllowance'
+import { ReadFailed } from '../components/ReadFailed'
 import { RequireAuth } from '../components/RequireAuth'
 import { Button } from '../components/ui/button'
 import { Card, CardContent, CardTitle } from '../components/ui/card'
@@ -30,12 +30,12 @@ export function ClassesPage() {
 
 function Classes() {
   const t = useT()
-  const { listing, retry } = useClassList()
+  const list = useClassList()
   const { classesLeft } = usePlanAllowance()
   const [filter, setFilter] = useState<ClassFilter>('all')
   const [query, setQuery] = useState('')
 
-  const all = listing.status === 'ready' ? listing.classes : []
+  const all = list.data ?? []
   const needle = query.trim().toLowerCase()
   const shown = all.filter((c) => matchesFilter(c, filter) && c.title.toLowerCase().includes(needle))
   const feature = featureClass(shown)
@@ -49,7 +49,7 @@ function Classes() {
   const actions = (c: ClassSummary) => (
     <DuplicateClass classId={c.id} title={c.title} revisionId={c.currentRevisionId} versionNumber={c.currentRevisionNumber} />
   )
-  const corner = (c: ClassSummary) => <DeleteClassFromList summary={c} onDeleted={retry} />
+  const corner = (c: ClassSummary) => <DeleteClassFromList summary={c} onDeleted={list.deleted} onReload={list.changed} />
 
   return (
     <div className="flex flex-col gap-7">
@@ -66,18 +66,11 @@ function Classes() {
           </Button>
         }
       />
-      {listing.status === 'loading' ? <p className="m-0 text-muted">{t('class.list.loading')}</p> : null}
-      {listing.status === 'failed' ? (
-        <>
-          <Notice kind="error">{t('class.list.failed')}</Notice>
-          <p className="m-0">
-            <Button variant="secondary" onClick={retry}>
-              {t('class.tryAgain')}
-            </Button>
-          </p>
-        </>
+      {list.data === undefined && list.failure === null ? <p className="m-0 text-muted">{t('class.list.loading')}</p> : null}
+      {list.failure !== null ? (
+        <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('class.list.failed')} />
       ) : null}
-      {listing.status === 'ready' && listing.classes.length === 0 ? (
+      {list.data !== undefined && all.length === 0 ? (
         <Card role="region" aria-labelledby="none-title">
           <CardTitle id="none-title">{t('class.list.none')}</CardTitle>
           <EmptyPicture slot="emptyClasses">
@@ -85,7 +78,7 @@ function Classes() {
           </EmptyPicture>
         </Card>
       ) : null}
-      {listing.status === 'ready' && listing.classes.length > 0 ? (
+      {list.data !== undefined && all.length > 0 ? (
         <>
           <ClassesStats total={stats.total} saved={stats.saved} left={classesLeft} />
           <ClassesFilters filter={filter} onFilter={setFilter} counts={counts} query={query} onQuery={setQuery} />

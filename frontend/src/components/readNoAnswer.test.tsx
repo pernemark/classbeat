@@ -41,7 +41,7 @@ import { SwedebeatSection } from './swedebeat/SwedebeatSection'
 // Every read on opening, with no answer and with a failed one (#1649): the page says which, offers a
 // retry and reads again only when the user asks.
 
-const NO_ANSWER = 'The server did not answer in time. Try again.'
+const NO_ANSWER = 'We stopped waiting for the server. It is safe to try again.'
 const FAILED = 'This could not be loaded.'
 
 const summary = {

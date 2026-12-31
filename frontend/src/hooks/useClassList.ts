@@ -1,34 +1,35 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { listClasses, type ClassSummary } from '../api/classes'
+import { useRead, type Read } from './useRead'
 
-export type Listing =
-  | { status: 'loading' }
-  | { status: 'failed' }
-  | { status: 'ready'; classes: ClassSummary[] }
+export interface ClassList extends Read<ClassSummary[]> {
+  /** The last re-read was asked for by a deletion that went through: only then may a failed one say so. */
+  went: boolean
+  /** A class was deleted: its row is dropped at once, whatever the re-read brings. */
+  deleted: (id: string) => void
+  /** A deletion that was refused, or whose outcome is not known: reads again and claims nothing. */
+  changed: () => void
+}
 
-/** The class list from the existing API, with a retry. */
-export function useClassList(): { listing: Listing; retry: () => void } {
-  const [listing, setListing] = useState<Listing>({ status: 'loading' })
-  const [round, setRound] = useState(0)
-  useEffect(() => {
-    const abort = new AbortController()
-    listClasses(abort.signal).then(
-      (classes) => {
-        if (!abort.signal.aborted) setListing({ status: 'ready', classes })
-      },
-      () => {
-        if (!abort.signal.aborted) setListing({ status: 'failed' })
-      },
-    )
-    return () => {
-      abort.abort()
-    }
-  }, [round])
+/** The user's classes. A re-read keeps the rows meanwhile, and when it brings nothing. */
+export function useClassList(): ClassList {
+  const read = useRead(listClasses)
+  const [gone, setGone] = useState<string[]>([])
+  const [went, setWent] = useState(false)
+  const again = (success: boolean) => {
+    setWent(success)
+    void read.reload()
+  }
   return {
-    listing,
-    retry: () => {
-      setListing({ status: 'loading' })
-      setRound((n) => n + 1)
+    ...read,
+    data: read.data?.filter((c) => !gone.includes(c.id)),
+    went,
+    deleted: (id) => {
+      setGone((was) => [...was, id])
+      again(true)
+    },
+    changed: () => {
+      again(false)
     },
   }
 }
