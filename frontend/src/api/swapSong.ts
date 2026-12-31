@@ -1,5 +1,5 @@
-import { ApiError, request } from './client'
-import type { Listener } from './deadline'
+import { ApiError, listening } from './client'
+import { readAnswer, type Listener } from './deadline'
 import { object, text } from './decode'
 import { actionKey, dropActionKey } from '../lib/submittedInput'
 
@@ -24,9 +24,10 @@ export async function swapSong(args: {
   const path = `/api/classes/${encodeURIComponent(args.classId)}/swap-songs`
   try {
     const body = { song_list_revision_id: args.listRevisionId, replace: [args.slot] }
-    const answer = object(await request('POST', path, { body, headers: { 'Idempotency-Key': actionKey(scope) }, listener: args.late }), 'swap job')
+    const answer = await listening('POST', path, args.late, { body, headers: { 'Idempotency-Key': actionKey(scope) } })
+    const jobId = readAnswer(answer, (raw) => text(object(raw, 'swap job'), 'job_id'))
     dropActionKey(scope)
-    return text(answer, 'job_id')
+    return jobId
   } catch (error) {
     if (error instanceof ApiError && error.status !== 409) dropActionKey(scope)
     throw error

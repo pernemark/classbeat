@@ -1,8 +1,15 @@
 import { useState } from 'react'
-import { putMusicAnswer, type MusicAnswer } from '../../api/musicAnswer'
+import { getClass } from '../../api/classes'
+import { ApiError } from '../../api/client'
+import type { MusicDecision } from '../../api/composerState'
+import { musicAnswerBody, putMusicAnswer, type MusicAnswer } from '../../api/musicAnswer'
+import { useCheckedWrite } from '../../hooks/useCheckedWrite'
+import type { Start } from '../../hooks/useStart'
 import { Trans, useT } from '../../i18n/I18n'
 import { Link } from '../../router/Router'
-import { Notice, useAction } from '../forms'
+import { Notice } from '../forms'
+import { StartNotice } from '../StartNotice'
+import { WriteUnknown } from '../WriteUnknown'
 import { MusicTagRow } from '../start/MusicTagRow'
 import { NO_TAGS, attachedPlaylists, togglePlaylist, type PlaylistTag } from '../start/musicTags'
 import { TextInput } from '../newclass/inputs'
@@ -15,6 +22,10 @@ import { musicAnswerError } from './musicAnswerError'
 const MAX_NOTE = 200
 
 type Mode = 'describe' | 'playlists' | null
+
+/** The class holds this answer. "Decide later" leaves it undecided. */
+const holds = (decision: MusicDecision | null, { choice }: MusicAnswer) =>
+  choice === 'later' ? decision?.state === 'undecided' : decision?.state === 'decided' && decision.choice === choice
 
 /**
  * The music question beside the sketch (ADR 0038 amendment of 2026-11-24, decision 5), shown while the class's
@@ -34,11 +45,11 @@ export function MusicQuestion({
   connected,
   canPick,
   canStartWithout,
+  onSend,
   onAnswered,
   onLater,
   onWithoutMusic,
-  withoutError,
-  withoutBusy,
+  without,
   mowlMissing = false,
   onMowl,
 }: {
@@ -50,35 +61,42 @@ export function MusicQuestion({
   canPick: boolean
   /** The request's words and a MOWL connection are known, so "Continue without music" can start. */
   canStartWithout: boolean
+  /** An answer is sent: a class without music, asked for before, is no longer waited for. */
+  onSend: () => void
   /** The answer was stored: read the class again. */
   onAnswered: () => void
   /** "Decide later" was stored: close the card for now. */
   onLater: () => void
   onWithoutMusic: () => void
-  withoutError: string | null
-  withoutBusy: boolean
+  /** The start of the class without music. */
+  without: Start
   /** No MOWL connection: the playlists are listed through it, so that answer asks for it first. */
   mowlMissing?: boolean
   onMowl?: () => void
 }) {
   const t = useT()
-  const action = useAction()
+  const write = useCheckedWrite({ read: () => getClass(classId) })
   const [mode, setMode] = useState<Mode>(null)
   const [note, setNote] = useState('')
   const [tags, setTags] = useState(NO_TAGS)
 
-  const send = (answer: MusicAnswer) =>
-    void action.run(
-      async () => {
-        await putMusicAnswer(classId, answer)
+  const send = (answer: MusicAnswer) => {
+    onSend()
+    void write.send((listener) => putMusicAnswer(classId, answer, listener), {
+      about: JSON.stringify(musicAnswerBody(answer)),
+      went: (seen) => holds(seen.composer.musicDecision, answer),
+      // The search has started: with the answer that got no reply, since nothing starts without one.
+      already: (error, doubt) => doubt && error instanceof ApiError && error.reason === 'music_fixed',
+      done: () => {
         if (answer.choice === 'later') onLater()
         else onAnswered()
       },
-      (error) => musicAnswerError(t, error),
-    )
+      describe: (error) => musicAnswerError(t, error),
+      whileShown: true, // back on the page, another answer may be given: a late one would replace it
+    })
+  }
   const chosen = attachedPlaylists(tags)
-  const busy = action.busy || withoutBusy
-  const shown = action.error ?? withoutError
+  const busy = write.busy || without.busy
   return (
     <section aria-label={t('cw.music.title')} data-testid="music-question" className="flex flex-col gap-3 rounded-2xl border border-line bg-raised p-4">
       <p className="m-0 text-[0.9375rem]">{t('cw.music.question')}</p>
@@ -180,7 +198,9 @@ export function MusicQuestion({
           {t('cw.music.none')}
         </Button>
       </div>
-      {shown !== null ? <Notice kind="error">{shown}</Notice> : null}
+      <WriteUnknown write={write} />
+      {write.error !== null ? <Notice kind="error">{write.error}</Notice> : null}
+      <StartNotice start={without} />
     </section>
   )
 }

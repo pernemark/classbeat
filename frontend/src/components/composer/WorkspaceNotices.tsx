@@ -1,6 +1,6 @@
 import type { RevisionSummary } from '../../api/classes'
 import type { SongList } from '../../api/songs'
-import type { UnreadStep } from '../../hooks/composer/useComposerDriver'
+import type { UnansweredStep, UnreadStep } from '../../hooks/composer/useComposerDriver'
 import type { StoredMessages } from '../../hooks/composer/usePendingMessages'
 import type { RevisionState } from '../../hooks/useClassData'
 import type { useHandoff } from '../../hooks/useHandoff'
@@ -9,6 +9,7 @@ import { useT } from '../../i18n/I18n'
 import { HandoffStatus } from '../classes/HandoffStatus'
 import { NotCurrent } from '../classes/ClassNotes'
 import { ReadFailed } from '../ReadFailed'
+import { TryAgain } from '../TryAgain'
 import { NoticeIcon } from '../NoticeIcon'
 
 function Failure({ children }: { children: string }) {
@@ -24,7 +25,7 @@ function Failure({ children }: { children: string }) {
 export function WorkspaceNotices(p: {
   classId: string
   handoff: ReturnType<typeof useHandoff>
-  driver: { error: string | null; unread: UnreadStep | null }
+  driver: { error: string | null; unread: UnreadStep | null; unanswered: UnansweredStep | null }
   viewing: RevisionSummary | undefined
   current: number | null
   /** The class has an open job. */
@@ -48,6 +49,11 @@ export function WorkspaceNotices(p: {
       {p.stepAsks ? null : <HandoffStatus classId={p.classId} handoff={p.handoff} />}
       {p.driver.error !== null ? <Failure>{p.driver.error}</Failure> : null}
       {p.driver.unread !== null ? <ReadFailed {...p.driver.unread} /> : null}
+      {p.driver.unanswered !== null ? (
+        <TryAgain sending={p.driver.unanswered.sending} onRetry={p.driver.unanswered.onRetry}>
+          {t(`cw.lost.${p.driver.unanswered.kind}`)}
+        </TryAgain>
+      ) : null}
       {viewing !== undefined && !viewing.isCurrent ? (
         <NotCurrent
           viewing={viewing.number}
