@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from classbeat import auth
 from classbeat.classes import seams, song_views
 from classbeat.classes.class_sql import DELETE_CLASS, LOCK_CLASS, LOCK_JOBS, OPEN_JOB_SQL
 from classbeat.classes.schemas import PlaylistNameOut
@@ -65,20 +64,11 @@ def _ids(ctx: UserContext, class_id: UUID) -> dict[str, Any]:
     return {"owner_id": ctx.user_id, "class_id": class_id}
 
 
-async def _lock_owner(db: AsyncSession, ctx: UserContext) -> None:
-    """The delete's first locks (ADR 0005 section 2, #1687). The owner's advisory lock: no job of
-    the class can be inserted, and nobody else who takes it holds a row of the class. The user's
-    row: the first row every account delete locks, the operator's too, which cannot take the
-    advisory lock (guard 11); their cascade takes the classes before their jobs."""
-    await lock_owner(db, ctx)
-    await auth.lock_owner_row(db, ctx.user_id)
-
-
 async def _lock(db: AsyncSession, ids: dict[str, Any]) -> str | None:
-    """Under ``_lock_owner``: the class's jobs, then the class row, because the cascade takes the
-    jobs and whoever holds one without the owner's lock (a clip render's fence, a repeated cancel)
-    may be about to ask for the class. ``class_busy`` with an open job, asked once: no job can be
-    inserted meanwhile and an ended one never opens again. Else ``not_found`` or ``None``."""
+    """Under ``lock_owner``: the class's jobs, then the class row, because the cascade takes the
+    jobs and a clip render's fence, which holds one without the owner's lock, may be about to ask
+    for the class. ``class_busy`` with an open job, asked once: no job can be inserted meanwhile
+    and an ended one never opens again. Else ``not_found`` or ``None``."""
     if (await db.execute(OPEN_JOB_SQL, ids)).first() is not None:
         return "class_busy"
     await db.execute(LOCK_JOBS, ids)
@@ -92,7 +82,7 @@ async def delete(
     *,
     confirm_uncertain: bool,
 ) -> DeleteOutcome:
-    """The owner is locked before any other row (``_lock_owner``); orphaned writes are resolved;
+    """The owner is locked before any other row (``lock_owner``); orphaned writes are resolved;
     the class's jobs and then the class row are locked (``_lock``; no job or operation of the
     class can be inserted meanwhile); then, in this order, ``class_busy`` (an open job),
     ``call_may_be_running`` (a save or update row ``pending`` or ``uncertain`` and inside its
@@ -105,7 +95,7 @@ async def delete(
     removed once the delete committed (their rows went with the cascade, migration 0072)."""
     require_context(ctx)
     async with user_session(factory, ctx) as db:
-        await _lock_owner(db, ctx)
+        await lock_owner(db, ctx)
         await seams.resolve_orphans(db, ctx)
         refused = await _lock(db, _ids(ctx, class_id))
         if refused is not None:

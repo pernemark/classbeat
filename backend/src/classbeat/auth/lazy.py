@@ -88,6 +88,8 @@ EXPORTS: dict[str, str] = {
     "stored_admin": "owners",
     "stored_admins": "owners",
     "lock_owner_row": "owners",
+    "hold_owner_row": "owners",
+    "lock_owner": "owner_lock",
     "WipeEvent": "operator",
     "mark_wipe_mailed": "operator",
     "pending_wipe_mails": "operator",

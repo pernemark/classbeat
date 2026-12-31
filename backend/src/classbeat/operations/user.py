@@ -226,6 +226,7 @@ async def do_it_anyway(factory: Factory, ctx: UserContext, operation_id: UUID) -
     require_context(ctx)
     ids = {"id": operation_id, "owner_id": ctx.user_id}
     async with user_session(factory, ctx) as db:
+        await lock_owner(db, ctx)  # before the row, as ``check_again``
         await orphans.resolve(db, ctx)
         row = (await db.execute(_LOCK_ONE, ids)).first()
         if row is None:

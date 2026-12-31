@@ -22,6 +22,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.agent.beat_one import MAX_PER_CLASS, Correction
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
@@ -194,6 +195,7 @@ async def change(
     music of ``revision_id``, which must be the class's current revision. Idempotent."""
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         locked = (await db.execute(_LOCK, _ids(ctx, class_id))).first()
         if locked is None:
             return Changed("not_found")
@@ -237,6 +239,7 @@ async def clear_row(factory: Factory, ctx: UserContext, class_id: UUID, row_id: 
     class, or another user's, deletes nothing and is ``not_found``."""
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         if (await db.execute(_LOCK, _ids(ctx, class_id))).first() is None:
             return Changed("not_found")
         gone = (await db.execute(_DELETE_ROW, _ids(ctx, class_id, row_id=row_id))).first()
@@ -250,6 +253,7 @@ async def clear_all(factory: Factory, ctx: UserContext, class_id: UUID) -> Chang
     """Clear every row of the class. Idempotent."""
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         if (await db.execute(_LOCK, _ids(ctx, class_id))).first() is None:
             return Changed("not_found")
         await db.execute(_DELETE_ALL, _ids(ctx, class_id))

@@ -38,6 +38,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.agent.brief import Brief
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
@@ -86,6 +87,7 @@ async def answer(
     require_context(ctx)
     ids: dict[str, Any] = {"owner_id": ctx.user_id, "class_id": class_id}
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         if (await db.execute(_EXISTS, ids)).first() is None:
             return "not_found"
         if not await composer.composer_on(db):

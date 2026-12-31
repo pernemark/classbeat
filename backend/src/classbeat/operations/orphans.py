@@ -54,10 +54,15 @@ TERMINAL_JOB_STATES: Final = ("completed", "failed", "cancelled", "expired")
 
 # A deleted job leaves ``job_id`` NULL (migration 0004: ``ON DELETE SET NULL (job_id)``), so "the
 # job is gone" is ``o.job_id IS NULL``; a row can't name a job that does not exist.
+# It marks rows of several classes, also in a plain read of the user's, which takes no other lock:
+# ``SKIP LOCKED``, so it never waits for one row while it holds another (a class or account delete
+# or a Disconnect takes the same rows in its own order; ADR 0005 section 2, #1717). A row somebody
+# holds is theirs to settle; until then it reads as ``pending``, which every caller refuses on.
 _RESOLVE = text(
     "UPDATE external_operations AS o SET state = 'uncertain', "
     "error_category = coalesce((SELECT j.error_category FROM jobs j "
     "WHERE j.owner_id = o.owner_id AND j.id = o.job_id), o.error_category), updated_at = now() "
+    "WHERE o.id IN (SELECT o.id FROM external_operations o "
     "WHERE o.owner_id = :owner_id AND o.state = 'pending' "
     "AND (o.kind IN ('mowl_save_workout', 'mowl_update_workout', 'player_send', 'player_remove') "
     "OR (o.kind IN ('spotify_create_playlist', 'spotify_replace_items') "
@@ -65,7 +70,7 @@ _RESOLVE = text(
     "AND (o.job_id IS NULL "
     "OR EXISTS (SELECT 1 FROM jobs j WHERE j.owner_id = o.owner_id AND j.id = o.job_id "
     "AND j.state IN ('completed', 'failed', 'cancelled', 'expired'))) "
-    "RETURNING o.id"
+    "FOR UPDATE SKIP LOCKED) RETURNING o.id"
 )
 _UNRESOLVED = text(
     "SELECT 1 FROM external_operations "

@@ -1,15 +1,21 @@
 """The hourly purge (ADR 0003 section 1). The worker calls ``purge_expired``."""
 
+import logging
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import and_, delete, func, or_, text, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from classbeat.auth import securitylog
 from classbeat.auth.deps import purge_contexts
 from classbeat.auth.invite_request_purge import purge_invite_requests
+from classbeat.auth.limit_writes import is_lock_timeout
 from classbeat.auth.oidc.upkeep import purge_oidc
+from classbeat.auth.owner_lock import lock_owner
 from classbeat.auth.replaced_tokens import purge_replaced
 from classbeat.auth.tables import (
     auth_events,
@@ -25,10 +31,11 @@ from classbeat.auth.tables import (
 from classbeat.config import Settings
 from classbeat.context import UserContext
 from classbeat.db import system_session, user_session
-from classbeat.db.owner_lock import lock_owner
 from classbeat.preview import purge as preview_purge
 from classbeat.preview import storage as preview_storage
 from classbeat.swedebeat_handoff.purge import purge_owner
+
+logger = logging.getLogger("classbeat.auth.purge")
 
 RETENTION_DAYS = 30
 DEVICE_RETENTION_DAYS = 90
@@ -116,8 +123,12 @@ async def purge_expired(
         counts.update(await purge_oidc(db))  # ADR 0034 section 1
         contexts = await purge_contexts(db)
     counts["invite_requests"] = await purge_invite_requests(factory)
-    counts["spotify_oauth_flows"] = await _purge_flows(factory, contexts, _SPOTIFY_FLOWS)
-    counts["player_link_flows"] = await _purge_flows(factory, contexts, _PLAYER_FLOWS)
+    counts["spotify_oauth_flows"] = await _purge_flows(
+        factory, contexts, "spotify_oauth_flows", _SPOTIFY_FLOWS
+    )
+    counts["player_link_flows"] = await _purge_flows(
+        factory, contexts, "player_link_flows", _PLAYER_FLOWS
+    )
     counts["swedebeat_handoffs"] = await _purge_handoffs(factory, contexts)
     counts["security_log"] = await _purge_security_log(
         factory, contexts, settings.security_log_days
@@ -126,26 +137,56 @@ async def purge_expired(
     return counts
 
 
-async def _purge_flows(
-    factory: async_sessionmaker[AsyncSession], contexts: list[UserContext], statement: Any
+@contextmanager
+def _busy_is_skipped(step: str) -> Iterator[None]:
+    """One owner's step whose lock wait timed out is left for the next hour, so the owners after
+    it are still purged (#1717). Logged by step only. Any other error ends the purge as before."""
+    try:
+        yield
+    except DBAPIError as exc:
+        if not is_lock_timeout(exc):
+            raise
+        logger.warning("purge of an owner skipped: a lock is held", extra={"step": step})
+
+
+async def _per_owner(
+    factory: async_sessionmaker[AsyncSession],
+    contexts: list[UserContext],
+    step: str,
+    purge: Callable[[AsyncSession, UserContext], Awaitable[int]],
 ) -> int:
+    """``purge`` for each user in their own session, under the owner's lock (ADR 0005 section 2:
+    it deletes several rows, which a class or account delete takes too); the rows removed."""
     removed = 0
     for ctx in contexts:
-        async with user_session(factory, ctx) as db:
-            result = await db.execute(statement, {"owner_id": ctx.user_id})
-            removed += int(result.rowcount or 0)  # pyright: ignore[reportAttributeAccessIssue]
+        with _busy_is_skipped(step):
+            async with user_session(factory, ctx) as db:
+                await lock_owner(db, ctx)
+                count = await purge(db, ctx)
+            removed += count
     return removed
+
+
+async def _purge_flows(
+    factory: async_sessionmaker[AsyncSession],
+    contexts: list[UserContext],
+    step: str,
+    statement: Any,
+) -> int:
+    async def purge(db: AsyncSession, ctx: UserContext) -> int:
+        result = await db.execute(statement, {"owner_id": ctx.user_id})
+        return int(result.rowcount or 0)  # pyright: ignore[reportAttributeAccessIssue]
+
+    return await _per_owner(factory, contexts, step, purge)
 
 
 async def _purge_handoffs(
     factory: async_sessionmaker[AsyncSession], contexts: list[UserContext]
 ) -> int:
     """Hand-off rows expired for 7 days (ADR 0016 section 7), in each user's own session."""
-    removed = 0
-    for ctx in contexts:
-        async with user_session(factory, ctx) as db:
-            removed += await purge_owner(db, ctx.user_id)
-    return removed
+    return await _per_owner(
+        factory, contexts, "swedebeat_handoffs", lambda db, ctx: purge_owner(db, ctx.user_id)
+    )
 
 
 async def _purge_security_log(
@@ -153,11 +194,12 @@ async def _purge_security_log(
 ) -> int:
     """Security log rows older than ``days`` (ADR 0003 amendment "security log", #632), in each
     user's own session."""
-    removed = 0
-    for ctx in contexts:
-        async with user_session(factory, ctx) as db:
-            removed += await securitylog.purge_owner(db, ctx.user_id, days)
-    return removed
+    return await _per_owner(
+        factory,
+        contexts,
+        "security_log",
+        lambda db, ctx: securitylog.purge_owner(db, ctx.user_id, days),
+    )
 
 
 async def _purge_preview(
@@ -170,13 +212,14 @@ async def _purge_preview(
     counts: dict[str, int] = {}
     for ctx in contexts:
         for run_pass in preview_purge.PASSES:
-            async with user_session(factory, ctx) as db:
-                await lock_owner(db, ctx)
-                done = await run_pass(db, root, ctx.user_id)
-            for path in done.files:
-                preview_storage.remove(path)
-            for name, count in done.counts.items():
-                counts[name] = counts.get(name, 0) + count
+            with _busy_is_skipped("preview"):
+                async with user_session(factory, ctx) as db:
+                    await lock_owner(db, ctx)
+                    done = await run_pass(db, root, ctx.user_id)
+                for path in done.files:
+                    preview_storage.remove(path)
+                for name, count in done.counts.items():
+                    counts[name] = counts.get(name, 0) + count
     stray = preview_purge.stray_owner_dirs(root, (ctx.user_id for ctx in contexts))
     for directory in stray:
         preview_storage.remove_dir(directory)

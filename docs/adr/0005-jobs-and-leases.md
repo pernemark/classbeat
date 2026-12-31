@@ -148,51 +148,61 @@ and its stage pipeline (ADR 0006 §3). M3a registers `design_draft`, input `{cla
 brief, music: {source: "mowl_spotify_playlist", spotify_playlist_id}, mowl_connection_id}`. Tests
 register a test-only kind whose fake stage ends with a song list, to exercise approval before M4.
 
-**Lock order (#1687).** The owner's advisory lock, then the user's row (`users`), then a job, then the
-class. A transaction takes only what it needs, in that order. Another row of the class (an operation, an
-output, a listening session, a pending message) may be locked before the class only under the advisory
-lock.
+**Lock order (#1687, #1717).** One rule: **the owner first**. The owner's advisory lock, then the user's
+row (`users`), then a job, then the class, then any other row of the owner. A transaction takes only what
+it needs, in that order, and one that locks a job, a class or another owned row that a delete may want
+takes the user's row before it, in one of three ways:
 
-- *The class delete* takes all of them. The advisory lock is its first statement, so no job of the class
-  can be inserted (every insert of one takes that lock) and it never meets another path that takes the
-  lock. The user's row (`FOR NO KEY UPDATE`, which no foreign key waits for) keeps it apart from the
-  account's row delete, whose cascade takes the classes before their jobs: every account delete locks
-  that row first of all rows, the operator's too, which may not take the advisory lock (guard 11). Then
-  it locks the class's jobs, its own and its clip renders (`preview_class_id`), before the class row,
-  because the cascade takes them.
-- *A user action that locks a row of the class and may then need the class, a second row of it or a new
-  job* takes the advisory lock before that row: job creation with its holds (a pending submit, a studio
-  song action), the approval, a clip request, Check again, and the actions on a studio output.
-- *The end of a connection* (#1718) takes the advisory lock before the connection row: a Disconnect of any
-  provider, a connect or reconnect, `keys wipe` and the revoke of the Spotify pool consent. They delete or
-  change rows of several classes in one transaction (operations, outputs, saved workouts, playlists,
-  hand-offs, the audition's sources and clips), and the class delete's cascade takes the same rows in the
-  schema's order: a SwedeBeat Disconnect (clips, then sources) and a MOWL Disconnect (outputs, then saved
-  workouts) deadlocked with it. The provider is asked before the transaction, never inside it. The connection
-  row may still be held by a Spotify token refresh during its request, so the advisory lock can be held
-  while waiting for that row, for the role's 5 s `lock_timeout` at most, as job creation already can.
-- *The audition's sources and clips:* a transaction that deletes both deletes all its sources before any
-  clip: the class's and the account's cascade, a SwedeBeat Disconnect and `keys wipe`, the hourly purge and
-  a render's size cap. The purge has three passes over both tables (idle, over the cap, file missing), so
-  each is its own transaction; it takes the advisory lock first in each. The render cannot (it holds its
-  job), so there only this order keeps it apart from the others.
-- *Without the advisory lock*, job then class: the worker's fence (§3), which already holds the job when
-  it writes the class or a row of it (the open job itself makes the class delete refuse, `class_busy`; a
-  clip render is not seen by that check, so there the job lock keeps the two in order), and the cancel
-  with the discard of ADR 0039. Never lock an existing job of a class while holding the class row without
-  holding that job already.
-- *Several jobs in one transaction:* the class delete locks them newest first, because the discard holds
-  the first design when its cascade takes the older reading. The account's `end_jobs` cancels oldest
-  first; the advisory lock keeps the two apart.
+| Takes | How | Who |
+|---|---|---|
+| **the owner's lock** | `auth.lock_owner`: the advisory lock, then the row `FOR NO KEY UPDATE` | what the user starts that deletes a class, changes rows of more than one class, ends a job or creates one, and each owner's step of the hourly purge |
+| **the row alone** | `fenced_session(alone=True)`: `FOR NO KEY UPDATE`, no advisory lock | a worker's transaction that ends the job or changes rows of more than its own class |
+| **the row shared** | `auth.hold_owner_row`: `FOR KEY SHARE`, what a foreign key check takes too | every other fence, and a user action on one class |
 
-Open, all in #1717: the account's row delete is not kept apart from the paths without the advisory lock,
-so it can still deadlock with a repeated cancel or with a clip render that is still running. The operator's
-row delete takes no advisory lock, so it is not kept apart from the end of a connection either. A worker
-that finds the Spotify pool playlist gone deletes several pool operations under its fence, without the
-advisory lock, and the delete of another class clears its jobs from such operations. A render's size cap
-can delete several sources, or several clips, of another class in another row order than a Disconnect, the
-purge or that class's delete does; and a cascade takes the two tables in the order their foreign keys were
-created, which a restored dump may change. All but the first were found by reading, not run.
+Every account delete locks the user's row `FOR UPDATE` before anything else, the operator's too, which may
+not take the advisory lock (guard 11). So it waits for all three, or they wait for it, before its cascade
+starts, whatever order that takes the tables in. The first two keep each other out; the third holds up only
+the account delete, so a heartbeat goes on beside a user action. A transaction that has the row shared
+(also through the insert of an owned row) must not ask for the owner's lock afterwards.
+
+- *The class delete* takes the owner's lock, then the class's jobs, its own and its clip renders
+  (`preview_class_id`), before the class row, because the cascade takes them and a clip render's attempt
+  asks for the class while it holds its job. No job of the class can be inserted meanwhile (every insert of
+  one takes the owner's lock).
+- *Creating a job and acting on one:* job creation with its holds (a pending submit, a studio song action),
+  the approval, the cancel (its discard deletes a class, ADR 0039), a clip request, Check again, Do it
+  anyway, and the actions on a studio output take the owner's lock.
+- *The end of a connection* (#1718): a Disconnect of any provider, a connect or reconnect, `keys wipe` and
+  the revoke of the Spotify pool consent take the owner's lock before the connection row. They delete or
+  change rows of several classes in one transaction. The provider is asked before the transaction, never
+  inside it. The connection row may still be held by a Spotify token refresh during its request, so the
+  owner's lock can be held while waiting for that row, for the role's 5 s `lock_timeout` at most, as job
+  creation and an operation's decide step can.
+- *The worker* never takes the advisory lock. The row alone is for the end of an attempt (`runner._record`:
+  the discard, a render's stored clip and its size cap), the decide step of an external operation (it may
+  supersede other pool writes), a Spotify pool playlist found gone (it deletes every pool operation, which
+  the delete of another class clears its jobs from) and the audition's cached sources. Every other fence
+  shares the row. After the row, a fence holds its job before it writes the class or a row of it. A job
+  need not name its class in `class_id`: a clip render and a `spotify_sync` do not, so `class_busy` does not
+  see them, and the job lock keeps the two in order.
+- *The hourly purge* takes the owner's lock in a transaction of its own per owner and step, and per pass
+  over the audition's sources and clips. An owner whose lock wait times out is skipped until the next hour
+  and the purge goes on with the next.
+- *The orphan rule* (`operations.orphans`) marks rows of several classes, also from a plain read that takes
+  no other lock. It skips locked rows, so it never waits while it holds one.
+- *The audition's sources and clips:* a transaction that deletes both deletes its sources first. That is a
+  habit, no longer what keeps two of them apart: a cascade takes the two tables in the order their foreign
+  keys were created, which a restored dump may change.
+- *Several jobs in one transaction:* the class delete locks them newest first, the account's `end_jobs`
+  cancels oldest first; the owner's lock keeps the two apart. Never lock an existing job of a class while
+  holding the class row without holding that job already.
+
+*One exception, accepted.* The queue functions (`queue_claim`, `queue_reap`, `queue_expire`, §3) lock a job
+and then insert its event, whose foreign key asks for the user's row. They belong to a role with no right on
+`users` and their text is checked by its digest, so they cannot take the row first. An account delete that
+starts within those milliseconds can deadlock with one of them: one of the two is rolled back whole. The
+worker logs it and polls again; a delete answers an error, has deleted nothing of its last step and can be
+repeated.
 
 **Creating a job.** `POST /api/jobs` (signed in, CSRF) needs an `Idempotency-Key` header (16 to
 64 URL-safe characters, made by the browser per user action). In one transaction under

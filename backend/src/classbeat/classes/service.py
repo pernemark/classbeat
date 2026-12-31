@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.agent.brief import Brief
 from classbeat.classes import change_view, match_view, seams, song_views
 from classbeat.classes.class_list_sql import CLASSES
@@ -251,6 +252,7 @@ async def pick(
     """
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         locked = (await db.execute(LOCK_CLASS, _ids(ctx, class_id))).first()
         if locked is None:
             return Outcome("not_found")

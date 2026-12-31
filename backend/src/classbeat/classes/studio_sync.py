@@ -24,6 +24,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.classes.class_sql import LOCK_CLASS
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
@@ -115,6 +116,7 @@ async def sync_again(
 ) -> Again:
     require_context(ctx)
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         if not await studio_on(db):
             return Again("feature_off")
         ids = {"class_id": class_id, "owner_id": ctx.user_id}

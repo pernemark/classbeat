@@ -305,11 +305,11 @@ async def test_a_database_blip_inside_the_pipeline_retries_the_attempt(
     calls = {"n": 0}
 
     @contextlib.asynccontextmanager
-    async def blinking(factory, lease):
+    async def blinking(factory, lease, **alone):
         calls["n"] += 1
         if calls["n"] == (2 if where == "stage" else 1):  # a stage is a checkpoint, then its write
             raise OperationalError("UPDATE jobs", {}, ConnectionError())
-        async with real(factory, lease) as fs:
+        async with real(factory, lease, **alone) as fs:
             yield fs
 
     async def run(job_run: JobRun) -> Complete:

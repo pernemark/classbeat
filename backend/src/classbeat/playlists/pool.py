@@ -236,7 +236,7 @@ async def replace_pool(
         await replace.replace(run, keyring, opened, request, track_ids)
     except JobFailure as failure:
         if failure.category == "pool_missing":
-            async with run.fenced() as fs:
+            async with run.fenced(alone=True) as fs:  # several operations, of no one class
                 await pool_missing(fs.db, run.lease.owner_id, pool.id, playlist_id)
         raise
     return key

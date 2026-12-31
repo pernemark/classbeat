@@ -28,6 +28,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from classbeat import auth
 from classbeat.classes import spotify_edit
 from classbeat.classes.class_sql import LOCK_CLASS, OPEN_JOB_SQL
 from classbeat.classes.user_edit_model import EditIn
@@ -83,6 +84,7 @@ async def edit(factory: Factory, ctx: UserContext, class_id: UUID, body: EditIn)
     owner_id = ctx.user_id
     ids = {"owner_id": owner_id, "class_id": class_id}
     async with user_session(factory, ctx) as db:
+        await auth.hold_owner_row(db, ctx.user_id)
         locked = (await db.execute(LOCK_CLASS, ids)).first()
         if locked is None:
             return Outcome("not_found")

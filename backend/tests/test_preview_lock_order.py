@@ -1,5 +1,6 @@
-"""The order of the audition's sources and clips (ADR 0005 section 2, #1718): every transaction that
-deletes both deletes its sources first, and the hourly purge takes the owner's lock in each pass.
+"""The audition's sources and clips (ADR 0005 section 2, #1718): every transaction that deletes both
+deletes its sources first and has the owner's row alone, and the hourly purge takes the owner's lock
+in each pass. (The size cap against a cascade in another order: ``test_owner_alone_fences.py``.)
 
 Each pair is run for real (``_race``): one side parked with a row locked until Postgres reports the
 other one blocked. With the purge's passes in one transaction it held a clip and then asked for a
@@ -92,7 +93,7 @@ def _store(env: JobsEnv, owner: UUID, root: Path) -> Callable[[], Awaitable[int]
     store = render_kind._store(given, clip, digest("mp3").hex(), kept)  # pyright: ignore[reportPrivateUsage]
 
     async def run() -> int:
-        async with fenced_session(env.factory, lease) as fs:
+        async with fenced_session(env.factory, lease, alone=True) as fs:
             await store(fs)
         return len(kept.evicted)
 
@@ -127,7 +128,7 @@ async def test_the_purge_and_a_renders_size_cap_both_end(
 async def test_a_disconnect_and_a_renders_size_cap_both_end(
     jenv: JobsEnv, monkeypatch: pytest.MonkeyPatch, root: Path
 ) -> None:
-    """The render takes no owner's lock: only the order of the two tables keeps them apart."""
+    """The render takes no advisory lock: its last transaction is ``alone`` (``jobs.runner``)."""
     storage.configure(root, FULL)
     owner, _ = _audition(jenv)
     end, store = _end(jenv, owner), _store(jenv, owner, root)

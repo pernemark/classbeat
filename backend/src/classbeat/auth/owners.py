@@ -66,10 +66,22 @@ async def stored_admins(db: AsyncSession, user_ids: Collection[UUID]) -> frozens
 
 async def lock_owner_row(db: AsyncSession, user_id: UUID) -> None:
     """Lock the user's row for the rest of the transaction without changing it, so one owner's
-    billing writes (ADR 0031 section 3) run one after the other, and a class delete does not run
+    billing writes (ADR 0031 section 3) run one after the other, and nothing that takes it runs
     beside an account delete (ADR 0005 section 2, #1687). `FOR NO KEY UPDATE` does not block the
     foreign keys of the owner's other rows. ``db`` is the maint role's session, or the owner's own
-    ``user_session`` (after the owner's advisory lock, before any other row)."""
+    (``lock_owner``, after the advisory lock; a fence that is ``alone``), before any other row."""
     await db.execute(
         select(users.c.id).where(users.c.id == user_id).with_for_update(key_share=True)
+    )
+
+
+async def hold_owner_row(db: AsyncSession, user_id: UUID) -> None:
+    """Share the user's row (``FOR KEY SHARE``) for the rest of the transaction: the first
+    statement of one that locks a job, a class or another row of the owner without ``lock_owner``
+    (ADR 0005 section 2, #1717). An account delete then waits for the transaction before its
+    cascade starts, or comes first and the transaction finds nothing. It waits for nothing but
+    that delete, and it is the lock the foreign key check of any insert of an owned row takes
+    anyway, only too late. Never followed by ``lock_owner``. ``db`` is a ``user_session``."""
+    await db.execute(
+        select(users.c.id).where(users.c.id == user_id).with_for_update(read=True, key_share=True)
     )
