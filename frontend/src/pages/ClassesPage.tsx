@@ -69,7 +69,14 @@ function Classes() {
       />
       {list.data === undefined && list.failure === null ? <Loading className="m-0 text-muted">{t('class.list.loading')}</Loading> : null}
       {list.failure !== null ? (
-        <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('class.list.failed')} />
+        <ReadFailed
+          failure={list.failure}
+          reading={list.reading}
+          onRetry={list.retry}
+          stale={list.went}
+          // Over rows that are still shown, it says that they may be old (#1688).
+          message={t(list.data === undefined ? 'class.list.failed' : 'class.page.newestFailed')}
+        />
       ) : null}
       {list.data !== undefined && all.length === 0 ? (
         <Card role="region" aria-labelledby="none-title">

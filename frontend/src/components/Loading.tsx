@@ -30,7 +30,7 @@ export function SlowUnder({ children }: { children: ReactNode }) {
   return (
     <div data-frame-top className={slow ? 'sticky top-0 z-20' : 'contents'}>
       {children}
-      <SlowWrite className="pointer-events-none absolute inset-x-0 top-full border-b border-line bg-bg px-4 py-1 text-center text-sm" />
+      <SlowWrite className="pointer-events-none absolute inset-x-0 top-full border-b border-line bg-bg px-4 py-px text-center text-sm" />
     </div>
   )
 }
