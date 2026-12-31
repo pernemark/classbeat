@@ -17,8 +17,10 @@ shared modules and kept them out of the sketch modules. The owner retired the sw
 The sketch's own gate, ``sketch_gate.admit_sketch``, is called only at the pinned sites too
 (``ADMIT_SKETCH``): the first sketch's design admit under ``soundless and sketch`` (a direct
 ``design_draft`` in mode ``sketch``; its database test is
-``test_composer_sketch_gate``), a sketch edit's admit and ``can_change``, and the composer's
-availability. A sketch revise's base gate is ``revise_sketch.admit_base``."""
+``test_composer_sketch_gate``), a sketch edit's admit and ``can_change``, the composer's
+availability, and the admit of a swap or change that replaces a waiting list, never of a fill
+(``replacing``, #1683; its database tests are in ``test_composer_swap``, ``test_composer_change``
+and ``test_composer_fill``). A sketch revise's base gate is ``revise_sketch.admit_base``."""
 
 import ast
 from pathlib import Path
@@ -130,6 +132,7 @@ ADMIT_SKETCH: dict[str, list[list[tuple[str, str]]]] = {
                                 [("current is not None and await is_sketch(db, ctx.user_id, "
                                   "class_id, current)", "body")]],
     "design/composer.py": [[]],
+    "songs/composer_admit.py": [[("replacing", "body")]],
 }  # fmt: skip
 
 
@@ -220,6 +223,10 @@ def test_the_sketch_admit_pin_can_fail() -> None:
         != (ADMIT_SKETCH["design/kind_music.py"])
     )
     assert admit_sketch_sites("if soundless and sketch:\n    pass\n") == []
+    replaces = "if replacing:\n    uncovered = await sketch_gate.admit_sketch(db, ctx)\n"
+    assert admit_sketch_sites(replaces) == ADMIT_SKETCH["songs/composer_admit.py"]
+    for mutant in (replaces.replace("replacing", "not replacing"), "if replacing:\n    pass\n"):
+        assert admit_sketch_sites(mutant) != ADMIT_SKETCH["songs/composer_admit.py"]
 
 
 def test_the_guard_reads_the_whole_tree() -> None:
