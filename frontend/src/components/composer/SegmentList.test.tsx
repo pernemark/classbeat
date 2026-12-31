@@ -53,3 +53,23 @@ describe('the composer segment list', () => {
     expect(screen.getAllByTestId('song-timing-approximate')).toHaveLength(1)
   })
 })
+
+// #1688: the composer's list showed no cues, so a cue cut in the ride's light could not be read.
+describe('the cues of a part', () => {
+  const list = (segments: DraftSegment[]) =>
+    render(<SegmentList segments={segments} songs={null} hasList={false} attached={0} canSwap={false} swapping={false} onSwap={() => undefined} />)
+  const interval = (sec: number, zone: number, cue: string) => ({ sec, zone, rpm: [85, 95] as [number, number], standing: false, cue })
+
+  it('are behind "Cue", each with its time in the class and its zone', () => {
+    list([segment('One', 90), { name: 'Two', kind: 'main', intervals: [interval(30, 3, 'Settle in'), interval(60, 6, '<b>Go</b>')] }])
+    const cues = screen.getByRole('group')
+    expect(cues).not.toHaveAttribute('open')
+    expect(cues.querySelector('summary')).toHaveTextContent('Cue')
+    expect([...cues.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['1:30 · Zone 3Settle in', '2:00 · Zone 6<b>Go</b>'])
+  })
+
+  it('are not offered for a part with none', () => {
+    list([segment('One', 90)])
+    expect(screen.queryByRole('group')).toBeNull()
+  })
+})

@@ -59,11 +59,11 @@ describe('a dialog opened by state', () => {
     })
   })
 
-  it('gives it to the main region when that has gone meanwhile', async () => {
+  // The page's own way back then has a free focus to take (`MowlSignIn`).
+  it('takes no focus when that has gone meanwhile', async () => {
     render(<Opened goes />)
     await openAndClose(true)
-    await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole('main'))
-    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(document.activeElement).toBe(document.body)
   })
 })

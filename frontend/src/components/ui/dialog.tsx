@@ -94,17 +94,15 @@ export function DialogContent({
           if (node && !event.defaultPrevented) keepTabInside(event, node)
         }}
         // Non-modal Radix skips trigger focus after an outside dismiss; restore it ourselves. A dialog
-        // opened by state goes back to what opened it, else to the main region: never to nowhere.
+        // opened by state goes back to what opened it, while that is still there.
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
           if (event.defaultPrevented) return
           const trigger = openers?.trigger.current
           const opener = openers?.opener.current
-          const back =
-            trigger ??
-            (opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : opener && document.getElementById('main-content'))
+          const back = trigger ?? (opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : null)
           if (back) {
-            back.focus({ preventScroll: back !== trigger })
+            back.focus()
             event.preventDefault()
           }
         }}

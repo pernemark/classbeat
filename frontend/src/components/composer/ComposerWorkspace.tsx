@@ -224,6 +224,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             title={column.title}
             chip={chip}
             segments={column.segments}
+            rideComing={shown.status === 'loading'}
             songs={list?.songs ?? null}
             version={column.version}
             rideSongs={column.rideSongs}
