@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18n'
 import type { ReadFailure } from '../lib/readState'
 import { Notice } from './forms'
 import { Button } from './ui/button'
+import { SlowRead } from './Loading'
 
 interface Props {
   /** For what this describes (`aria-describedby`). */
@@ -37,6 +38,7 @@ export function ReadFailed({ id, failure, reading = false, onRetry, message, sta
           {stale ? t('read.stale') : failure === 'unanswered' ? t('error.noAnswer') : (message ?? t('read.failed'))}
         </Notice>
       )}
+      {reading ? <SlowRead /> : null}
       <Button
         variant="secondary"
         aria-disabled={reading}

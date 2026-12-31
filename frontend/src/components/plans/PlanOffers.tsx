@@ -30,6 +30,7 @@ import { OfferConfirm } from './OfferConfirm'
 import { PlanCard } from './PlanCard'
 import { ReadFailed } from '../ReadFailed'
 import { WriteUnknown } from '../WriteUnknown'
+import { Loading } from '../Loading'
 
 /**
  * The three plans on Account, Plan (M7a-5). Everyone sees what each plan includes. Only a tester or an
@@ -150,7 +151,7 @@ export function PlanOffers({ plan, onChanged }: { plan: Plan; onChanged: () => v
   return (
     <div className="flex flex-col gap-3" data-testid="plan-options">
       <h3 className="m-0 font-display text-lg font-bold">{t('plan.options.title')}</h3>
-      {loading ? <p className="m-0">{t('common.loading')}</p> : null}
+      {loading ? <Loading className="m-0" /> : null}
       {catalogueFailed && options.failure !== null ? (
         <ReadFailed failure={options.failure} reading={options.reading} onRetry={options.retry} message={t('plan.billing.loadFailed')} />
       ) : null}

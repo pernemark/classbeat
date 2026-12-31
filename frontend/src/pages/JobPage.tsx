@@ -21,6 +21,7 @@ import { useJobProgress, type Progress } from '../hooks/useJobProgress'
 import { forgetInput } from '../lib/submittedInput'
 import { Link } from '../router/Router'
 import { Ended, Failed } from '../components/jobs/JobEnded'
+import { Loading } from '../components/Loading'
 
 export function JobPage({ jobId }: { jobId: string }) {
   return (
@@ -61,7 +62,7 @@ function JobView({ jobId }: { jobId: string }) {
         {problem === 'failed' ? (
           <Notice kind="error">{t('job.moment.unreachable')}</Notice>
         ) : (
-          <p>{t('job.moment.loading')}</p>
+          <Loading>{t('job.moment.loading')}</Loading>
         )}
       </Card>
     )
@@ -164,7 +165,7 @@ function Completed({ job }: { job: Job }) {
   return (
     <div className="stack">
       <h1>{t('job.ready.title')}</h1>
-      {state === 'loading' ? <p>{t('job.ready.loadingDraft')}</p> : null}
+      {state === 'loading' ? <Loading>{t('job.ready.loadingDraft')}</Loading> : null}
       {state === 'none' ? <Notice>{t('job.ready.noDraft')}</Notice> : null}
       {state === 'failed' ? (
         <Notice kind="error">

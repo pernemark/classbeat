@@ -7,6 +7,7 @@ import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 import { MowlSignIn } from './MowlSignIn'
+import { Loading } from '../Loading'
 
 interface Props {
   why: CatalogueKey
@@ -23,7 +24,6 @@ interface Props {
  * the focus goes to it.
  */
 export function ConnectMowl(props: Props) {
-  const t = useT()
   const { data, failure, reading, retry, reload, replace } = useRead(() => getConnectionsView())
   // Connected in another tab, or on the account page: seen on coming back.
   useEffect(() => {
@@ -37,9 +37,7 @@ export function ConnectMowl(props: Props) {
   }, [reload])
   if (data === undefined) {
     return failure === null ? (
-      <p className="m-0 text-muted" role="status" aria-busy="true">
-        {t('common.loading')}
-      </p>
+      <Loading className="m-0 text-muted" role="status" aria-busy="true" />
     ) : (
       <ReadFailed failure={failure} reading={reading} onRetry={retry} />
     )

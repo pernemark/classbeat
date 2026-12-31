@@ -3,6 +3,7 @@ import { getUsage, type Usage as UsageData } from '../../api/usage'
 import { useT } from '../../i18n/I18n'
 import { integer, month as formatMonth } from '../../i18n/format'
 import { Notice, Section } from '../forms'
+import { Loading } from '../Loading'
 
 /**
  * Plan and usage (roadmap section 8, ADR 0007 section 10): this month's classes designed and
@@ -48,7 +49,7 @@ export function Usage() {
             </button>
           </>
         ) : (
-          <p>{t('common.loading')}</p>
+          <Loading />
         )}
       </Section>
     )

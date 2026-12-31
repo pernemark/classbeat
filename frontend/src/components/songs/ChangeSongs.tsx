@@ -13,6 +13,7 @@ import { SongRows } from './SongRows'
 import { useRead } from '../../hooks/useRead'
 import { useStart } from '../../hooks/useStart'
 import { ReadFailed } from '../ReadFailed'
+import { Loading } from '../Loading'
 
 const MAX_REQUEST = 2000
 /** The id of the panel: "Change songs" in the chat's answer to a songs-only request scrolls here. */
@@ -107,7 +108,7 @@ export function ChangeSongs({ summary }: { summary: ClassSummary }) {
       {list === null && read.failure !== null ? (
         <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('songs.change.loadFailed')} />
       ) : null}
-      {list === null && read.failure === null ? <p className="m-0 text-muted">{t('songs.change.loading')}</p> : null}
+      {list === null && read.failure === null ? <Loading className="m-0 text-muted">{t('songs.change.loading')}</Loading> : null}
       {list !== null ? (
         <>
           <p className="m-0 text-muted">

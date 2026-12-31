@@ -5,6 +5,7 @@ import { useT } from '../../i18n/I18n'
 import { minutes } from '../../lib/songs'
 import { ReadFailed } from '../ReadFailed'
 import { Chip } from '../ui/chip'
+import { Loading } from '../Loading'
 
 /** "Which mix did you make?" (ADR 0016 section 7): the user's mixes, the likely ones first. */
 export function MixPicker({
@@ -22,7 +23,7 @@ export function MixPicker({
   const mixes = data
   if (mixes === undefined) {
     return failure === null ? (
-      <p className="m-0 text-muted">{t('swnext.mixesLoading')}</p>
+      <Loading className="m-0 text-muted">{t('swnext.mixesLoading')}</Loading>
     ) : (
       <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('swnext.mixesFailed')} />
     )

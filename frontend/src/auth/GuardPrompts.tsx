@@ -15,6 +15,7 @@ import { Trans, useLocale, useT } from '../i18n/I18n'
 import { goToProvider } from '../lib/navigation'
 import { reauthReturnTo, type Asked } from './prompts'
 import { useSession } from './SessionContext'
+import { Loading } from '../components/Loading'
 
 // The two prompts the guard shows (ADR 0003 section 5): confirm it is you, and the TOTP step-up.
 
@@ -125,7 +126,7 @@ export function ReauthPrompt({ asked, onDone }: PromptProps) {
       {unread !== null ? (
         <ReadFailed failure={unread} reading={ways.reading || (passkey.failure !== null && passkey.reading)} onRetry={retryWays} />
       ) : state === undefined ? (
-        <p>{t('common.loading')}</p>
+        <Loading />
       ) : null}
       {state?.hasPassword ? (
         <form aria-label={t('guard.confirmPassword')} onSubmit={submitPassword}>

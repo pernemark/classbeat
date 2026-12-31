@@ -9,6 +9,7 @@ import { Button } from '../ui/button'
 import { ReadFailed } from '../ReadFailed'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 import { useRead } from '../../hooks/useRead'
+import { Loading } from '../Loading'
 
 const LABELS: Record<ActivityKind, CatalogueKey> = {
   sign_in: 'activity.kind.sign_in',
@@ -106,7 +107,7 @@ export function SecurityActivity() {
       {events === null && first.failure !== null ? (
         <ReadFailed failure={first.failure} reading={first.reading} onRetry={first.retry} message={t('activity.loadFailed')} />
       ) : null}
-      {events === null && first.failure === null ? <p>{t('common.loading')}</p> : null}
+      {events === null && first.failure === null ? <Loading /> : null}
       {events !== null && events.length === 0 ? <p>{t('activity.empty')}</p> : null}
       {events !== null && events.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="security-activity">

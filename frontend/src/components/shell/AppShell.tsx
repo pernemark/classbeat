@@ -18,6 +18,7 @@ import { SignOutNotice } from './SignOutNotice'
 import { TabBar } from './TabBar'
 import { TopBar } from './TopBar'
 import { isFocusRoute } from './navItems'
+import { SlowUnder } from '../Loading'
 
 interface FrameProps {
   top: ReactNode
@@ -44,7 +45,7 @@ function Frame({ top, mainClass, alert, bottom, language, children }: FrameProps
       >
         {t('shell.skip')}
       </a>
-      {top}
+      <SlowUnder>{top}</SlowUnder>
       <main id="main-content" tabIndex={-1} className={mainClass}>
         <div className="mx-auto max-w-5xl">
           {alert}

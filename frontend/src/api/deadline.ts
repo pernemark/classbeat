@@ -1,3 +1,5 @@
+import { countSlow, SLOW_AFTER_MS } from './slow'
+
 // A request the server never answers (a dropped connection, a stopped container) leaves `fetch`
 // pending for minutes: the button that sent it stays disabled and the page says nothing (#1608).
 // What the page may do about it depends on the call, so there are two ways, and a call that chooses
@@ -110,8 +112,18 @@ export async function keepListening<T>(
   ms: number = ANSWER_TIMEOUT_MS,
 ): Promise<T> {
   let late = false
+  // The page's own line while it waits (#1727): until the listener's late state takes over, or the answer.
+  let uncount: (() => void) | undefined
+  const slow = setTimeout(() => {
+    uncount = countSlow()
+  }, SLOW_AFTER_MS)
+  const settled = () => {
+    clearTimeout(slow)
+    uncount?.()
+  }
   const timer = setTimeout(() => {
     late = true
+    settled()
     listener(true)
   }, ms)
   let answer: T
@@ -121,6 +133,7 @@ export async function keepListening<T>(
     throw new OutcomeUnknownError()
   } finally {
     clearTimeout(timer)
+    settled()
   }
   if (late) listener(false)
   return answer

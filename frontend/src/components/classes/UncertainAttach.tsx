@@ -10,6 +10,7 @@ import { isDecided, outcomeOf, type OperationOutcome } from '../../lib/operation
 import { DecisionNotice } from '../DecisionNotice'
 import { Notice } from '../forms'
 import { NoticeIcon } from '../NoticeIcon'
+import { Loading } from '../Loading'
 
 type Listing =
   | { status: 'loading' }
@@ -145,7 +146,7 @@ export function UncertainAttach({
           )
         }
       />
-      {listing.status === 'loading' ? <p>{t('common.loading')}</p> : null}
+      {listing.status === 'loading' ? <Loading /> : null}
       {listing.status === 'error' ? (
         <>
           <Notice kind="error">{t('class.attach.loadFailed')}</Notice>

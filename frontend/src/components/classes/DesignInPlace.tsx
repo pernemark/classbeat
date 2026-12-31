@@ -8,6 +8,7 @@ import { Notice } from '../forms'
 import { ReadFailed } from '../ReadFailed'
 import { Designing } from '../jobs/Designing'
 import { SongsForApproval } from '../songs/SongsForApproval'
+import { Loading } from '../Loading'
 
 /**
  * The designing state of a class with a design job and no version yet (MA3): the job's steps and
@@ -61,7 +62,7 @@ export function DesignInPlace({
     )
   }
   if (job === null) {
-    return <Notice>{problem === 'failed' ? t('job.moment.unreachable') : t('job.moment.loading')}</Notice>
+    return problem === 'failed' ? <Notice>{t('job.moment.unreachable')}</Notice> : <Loading>{t('job.moment.loading')}</Loading>
   }
   if (job.state === 'queued' || job.state === 'running') {
     return (

@@ -19,6 +19,7 @@ import { matchesFilter, type ClassFilter } from '../lib/classCards'
 import { classesStats, featureClass } from '../lib/classesView'
 import { Link } from '../router/Router'
 import { useT } from '../i18n/I18n'
+import { Loading } from '../components/Loading'
 
 export function ClassesPage() {
   return (
@@ -66,7 +67,7 @@ function Classes() {
           </Button>
         }
       />
-      {list.data === undefined && list.failure === null ? <p className="m-0 text-muted">{t('class.list.loading')}</p> : null}
+      {list.data === undefined && list.failure === null ? <Loading className="m-0 text-muted">{t('class.list.loading')}</Loading> : null}
       {list.failure !== null ? (
         <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('class.list.failed')} />
       ) : null}

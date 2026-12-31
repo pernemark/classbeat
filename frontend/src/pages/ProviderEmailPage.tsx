@@ -11,6 +11,7 @@ import { Button } from '../components/ui/button'
 import { useRead } from '../hooks/useRead'
 import { useWrite } from '../hooks/useWrite'
 import { ReadFailed } from '../components/ReadFailed'
+import { Loading } from '../components/Loading'
 
 /**
  * The hand-off for a provider sign-in whose email is missing or unverified (ADR 0003 section
@@ -46,7 +47,7 @@ export function ProviderEmailPage() {
     return (
       <Card title={t('providerEmail.loadingTitle')}>
         {read.failure === null ? (
-          <p>{t('common.loading')}</p>
+          <Loading />
         ) : (
           <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} />
         )}

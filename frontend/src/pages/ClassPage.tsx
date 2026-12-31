@@ -9,6 +9,7 @@ import { useComposerFlag } from '../hooks/composer/useComposerFlag'
 import { useClassData } from '../hooks/useClassData'
 import { useT } from '../i18n/I18n'
 import { isComposerClass } from '../lib/composer/workspaceKind'
+import { Loading } from '../components/Loading'
 
 // The page after a deletion loads when a class is deleted.
 const DeletedClass = lazy(() => import('../components/classes/DeletedClass'))
@@ -43,7 +44,7 @@ function ClassView({ classId }: { classId: string }) {
   }
   if (state.status !== 'ready') return <ClassUnavailable classId={classId} state={state} onRetry={reload} />
   const isComposer = isComposerClass(state.data.summary)
-  if (isComposer && flag === 'loading') return <p className="m-0">{t('common.loading')}</p>
+  if (isComposer && flag === 'loading') return <Loading className="m-0" />
   return (
     <>
       {state.failure !== null && !isComposer ? (

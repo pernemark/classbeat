@@ -1,9 +1,9 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
-import { useT } from '../i18n/I18n'
 import { isChunkFailure, isReloading } from '../lib/chunkReload'
 import { reloadPage } from '../lib/reloadPage'
 import { useRouter } from '../router/Router'
 import { ReadFailed } from './ReadFailed'
+import { Loading } from './Loading'
 
 /**
  * Takes the place of a page part whose chunk did not load, so that the page is never blank (#1663). The page
@@ -39,7 +39,6 @@ class Boundary extends Component<Props, { error: unknown; failed: boolean }> {
 }
 
 function NotLoaded() {
-  const t = useT()
   // Whether the page reloads by itself is decided right after the failure: until then only "Loading".
   const [stays, setStays] = useState(false)
   useEffect(() => {
@@ -50,5 +49,5 @@ function NotLoaded() {
       clearTimeout(timer)
     }
   }, [])
-  return stays ? <ReadFailed failure="failed" onRetry={reloadPage} /> : <p className="m-0 text-muted">{t('common.loading')}</p>
+  return stays ? <ReadFailed failure="failed" onRetry={reloadPage} /> : <Loading className="m-0 text-muted" />
 }

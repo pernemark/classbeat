@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { keepTabInside, lockPageBehind } from '../lib/modalLock'
 import { focusedControl, returnFocus } from '../lib/returnFocus'
+import { SlowWrite } from '../components/Loading'
 
 const giveBack = (before: HTMLElement | null) => {
   returnFocus(before, true)
@@ -53,6 +54,7 @@ export function PromptLayer({
         }}
       >
         {children}
+        <SlowWrite className="mt-3" />
       </div>
     </div>,
     document.body,
