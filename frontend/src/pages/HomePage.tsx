@@ -37,7 +37,14 @@ export function HomePage() {
         />
         {classes === undefined && list.failure === null ? <Loading className="m-0 text-muted">{t('home.loading')}</Loading> : null}
         {list.failure !== null ? (
-          <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('home.loadFailed')} />
+          <ReadFailed
+            failure={list.failure}
+            reading={list.reading}
+            onRetry={list.retry}
+            stale={list.went}
+            // Over rows that are still shown, it says that they may be old (#1688).
+            message={t(classes === undefined ? 'home.loadFailed' : 'class.page.newestFailed')}
+          />
         ) : null}
         {classes !== undefined && classes.length === 0 ? (
           <Card>

@@ -1,3 +1,4 @@
+import { TriangleAlert } from 'lucide-react'
 import type { StudioSong } from '../../api/studioSongs'
 import { useT } from '../../i18n/I18n'
 import { minutes, roleLabel } from '../../lib/songs'
@@ -41,7 +42,12 @@ export function StudioSongRow({
             {t('studio.facts', { duration: minutes(swedebeat.durationSec), bpm: Math.round(swedebeat.bpm) })}
           </p>
         ) : null}
-        {song.gap ? <p className="m-0 text-[0.9375rem] font-bold">{t('studio.gapText')}</p> : null}
+        {song.gap ? (
+          <p className="m-0 flex items-start gap-1.5 text-[0.9375rem] font-bold">
+            <TriangleAlert aria-hidden="true" size={18} strokeWidth={2.25} className="mt-0.5 shrink-0" />
+            {t('studio.gapText')}
+          </p>
+        ) : null}
         {swap !== null ? (
           <div className="mt-1" data-testid="studio-swap">
             <p className="m-0 break-words text-[0.9375rem] text-text">

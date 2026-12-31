@@ -3,6 +3,7 @@ import type { ApproveInput, InviteRequest } from '../../api/adminInviteRequests'
 import type { Plan } from '../../api/adminSettings'
 import { SelectField } from '../../components/classes/fields'
 import { Field, Notice, Section } from '../../components/forms'
+import { ReadFailed } from '../../components/ReadFailed'
 import { Button } from '../../components/ui/button'
 
 /**
@@ -15,6 +16,7 @@ export function ApproveRequest({
   request,
   plans,
   plansError,
+  onRetryPlans,
   mailConfigured,
   busy,
   error,
@@ -26,6 +28,7 @@ export function ApproveRequest({
   /** Lowest rank first; null while loading. */
   plans: Plan[] | null
   plansError: string | null
+  onRetryPlans: () => void
   mailConfigured: boolean | null
   busy: boolean
   /** Why the last try was refused. */
@@ -62,7 +65,7 @@ export function ApproveRequest({
 
   return (
     <Section title={`Approve ${request.email}`}>
-      {plansError !== null ? <Notice kind="error">{plansError}</Notice> : null}
+      {plansError !== null ? <ReadFailed failure="failed" onRetry={onRetryPlans} message={plansError} /> : null}
       {error !== null ? <Notice kind="error">{error}</Notice> : null}
       <form onSubmit={submit} className="flex flex-col gap-2" aria-label="Approve this request">
         <SelectField

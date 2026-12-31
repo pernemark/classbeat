@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DraftSegment } from '../../api/draftTypes'
 import type { Song } from '../../api/songs'
 import { clampAt, keptPlace, rideOf } from '../../lib/ride/place_calc'
-import { STEP_MS, TICK_MS, advance, startFrom, stepOn } from '../../lib/ride/rehearse_calc'
+import { TICK_MS, advance, startFrom, stepMs, stepOn } from '../../lib/ride/rehearse_calc'
 import { reducedMotion } from './reducedMotion'
 
 /**
@@ -35,7 +35,7 @@ export function useRide(segments: DraftSegment[], songs: readonly Song[] | null,
           return { at: next.at, from: next.done ? null : s.from }
         })
       },
-      stepped ? STEP_MS : TICK_MS,
+      stepped ? stepMs(bars.length) : TICK_MS,
     )
     return () => {
       window.clearInterval(id)

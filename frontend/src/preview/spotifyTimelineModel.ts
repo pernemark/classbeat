@@ -51,6 +51,20 @@ export function layoutOf(model: SpotifyModel): Layout {
   return { totalMs, bars, overlaps }
 }
 
+/**
+ * The target of an overlap's button, in CSS: WCAG's 24 px where the strip has room for it, but never more
+ * than half of the shorter of its two songs, which stay songs. `pad` on both sides keeps what is drawn at
+ * the overlap's own width. Every percentage is of the strip.
+ */
+export function overlapTarget(layout: Layout, overlap: OverlapBar): { left: string; width: string; paddingInline: string } {
+  const drawn = Math.max(overlap.widthPct, 0.8)
+  const songs = layout.bars.filter((bar) => bar.piece === overlap.outgoing || bar.piece === overlap.incoming)
+  const room = Math.max(drawn, Math.min(...songs.map((bar) => bar.widthPct)) / 2)
+  const width = `max(${String(drawn)}%, min(24px, ${String(room)}%))`
+  const pad = `calc((${width} - ${String(drawn)}%) / 2)`
+  return { left: `calc(${String(overlap.leftPct)}% - ${pad})`, width, paddingInline: pad }
+}
+
 /** Where the cursor sits on the strip, in percent; null: no cursor. */
 export function cursorPct(layout: Layout, classMs: number | null): number | null {
   return classMs === null ? null : Math.min(100, Math.max(0, pct(classMs, layout.totalMs)))

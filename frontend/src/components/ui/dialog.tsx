@@ -1,12 +1,20 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ComponentProps, type Ref } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type Ref } from 'react'
 import { SlowWrite } from '../Loading'
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
 import { keepTabInside, lockPageBehind } from '../../lib/modalLock'
 
-const DialogTriggerRefContext = createContext<React.RefObject<HTMLElement | null> | null>(null)
+interface Openers {
+  /** The dialog's own `DialogTrigger`. */
+  trigger: React.RefObject<HTMLElement | null>
+  keepTrigger: (node: HTMLElement | null) => void
+  /** What had the focus when the dialog opened: for one opened by state, which has no trigger. */
+  opener: React.RefObject<Element | null>
+}
+
+const OpenersContext = createContext<Openers | null>(null)
 
 function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
   if (typeof ref === 'function') ref(value)
@@ -21,11 +29,23 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
  * closes), a Tab loop, and a taller-than-the-window dialog scrolls inside itself.
  */
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
-  const triggerRef = useRef<HTMLElement | null>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const opener = useRef<Element | null>(null)
+  const [openers] = useState<Openers>(() => ({
+    trigger,
+    keepTrigger: (node) => {
+      trigger.current = node
+    },
+    opener,
+  }))
+  // Before the content mounts, so before anything in it can take the focus.
+  useLayoutEffect(() => {
+    if (props.open === true) opener.current = document.activeElement
+  }, [props.open])
   return (
-    <DialogTriggerRefContext.Provider value={triggerRef}>
+    <OpenersContext.Provider value={openers}>
       <DialogPrimitive.Root {...props} modal={false} />
-    </DialogTriggerRefContext.Provider>
+    </OpenersContext.Provider>
   )
 }
 
@@ -33,12 +53,12 @@ export const DialogTrigger = forwardRef<
   HTMLButtonElement,
   ComponentProps<typeof DialogPrimitive.Trigger>
 >(function DialogTrigger(props, forwardedRef) {
-  const triggerRef = useContext(DialogTriggerRefContext)
+  const openers = useContext(OpenersContext)
   return (
     <DialogPrimitive.Trigger
       {...props}
       ref={(node) => {
-        if (triggerRef) triggerRef.current = node
+        openers?.keepTrigger(node)
         assignRef(forwardedRef, node)
       }}
     />
@@ -62,7 +82,7 @@ export function DialogContent({
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content>) {
   const t = useT()
-  const triggerRef = useContext(DialogTriggerRefContext)
+  const openers = useContext(OpenersContext)
   // The portal renders after the first commit, so the element arrives through state.
   const [node, setNode] = useState<HTMLDivElement | null>(null)
   useEffect(() => (node ? lockPageBehind(node) : undefined), [node])
@@ -80,13 +100,16 @@ export function DialogContent({
           onKeyDown?.(event)
           if (node && !event.defaultPrevented) keepTabInside(event, node)
         }}
-        // Non-modal Radix skips trigger focus after an outside dismiss; restore it ourselves.
+        // Non-modal Radix skips trigger focus after an outside dismiss; restore it ourselves. A dialog
+        // opened by state goes back to what opened it, while that is still there.
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
           if (event.defaultPrevented) return
-          const trigger = triggerRef?.current
-          if (trigger) {
-            trigger.focus()
+          const trigger = openers?.trigger.current
+          const opener = openers?.opener.current
+          const back = trigger ?? (opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : null)
+          if (back) {
+            back.focus()
             event.preventDefault()
           }
         }}

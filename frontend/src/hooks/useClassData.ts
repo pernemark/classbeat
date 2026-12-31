@@ -34,6 +34,18 @@ export type RevisionState =
   | { status: 'failed'; failure: ReadFailure; reading: boolean; retry: () => void }
   | { status: 'ready'; revision: Revision }
 
+// A read the server turned away for now (429, 503 `busy`) is asked again by itself, after the wait it names:
+// otherwise a job's end leaves the page at "Try again", and the automatic save waits for that press.
+const RETRIES = 3
+const LONGEST_WAIT_SECONDS = 120
+
+/** Milliseconds to wait before reading again by itself, or null: then only the user's "Try again" does. */
+function retryInMs(error: unknown): number | null {
+  if (!(error instanceof ApiError) || (error.status !== 429 && error.status !== 503)) return null
+  const seconds = error.retryAfter
+  return seconds === null || seconds > LONGEST_WAIT_SECONDS ? null : seconds * 1000
+}
+
 /** The ended job of a class its failed first creation discarded (a 404 `class_discarded`), or null. */
 export function discardedJobId(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.status !== 404 || error.reason !== 'class_discarded') return null
@@ -46,7 +58,8 @@ export function discardedJobId(error: unknown): string | null {
  * showing the old data meanwhile and, with `failure`, when it brings nothing: a job may have ended, and
  * then nothing else would read the class. Only the newest read may set the state, so a slow answer never
  * replaces a newer one. A foreign or unknown id is the same `not_found`; the user's own class that a
- * failed first creation removed is `discarded`, with that job.
+ * failed first creation removed is `discarded`, with that job. A read that was turned away for now is
+ * repeated by itself (`retryInMs`), at most `RETRIES` times in a row.
  *
  * `changed` is a reload after something may have changed the class on the server; `behind` is true from
  * then until a read that started after it has answered, so nobody acts on the class as it was before.
@@ -55,6 +68,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
   const [state, setState] = useState<ClassState>({ status: 'loading' })
   const [round, setRound] = useState(0)
   const reads = useRef(0)
+  const retried = useRef(0)
   const [needed, setNeeded] = useState(0)
   const reload = useCallback(() => {
     setState((was) => (was.status === 'failed' || (was.status === 'ready' && was.failure !== null) ? { ...was, reading: true } : was))
@@ -69,6 +83,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
     const abort = new AbortController()
     const asOf = ++reads.current
     const { signal } = abort
+    let again: ReturnType<typeof setTimeout> | undefined
     void (async () => {
       try {
         // The class's own answer first, so its 404 is the one seen, and the revisions and
@@ -80,10 +95,17 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
           listRevisions(classId, signal),
           listMessages(classId, signal),
         ])
-        if (!signal.aborted) setState({ status: 'ready', data: { summary, revisions, messages }, asOf, failure: null, reading: false })
+        if (signal.aborted) return
+        retried.current = 0
+        setState({ status: 'ready', data: { summary, revisions, messages }, asOf, failure: null, reading: false })
       } catch (error) {
         if (signal.aborted) return
         const jobId = discardedJobId(error)
+        const wait = retryInMs(error)
+        if (wait !== null && retried.current < RETRIES) {
+          retried.current += 1
+          again = setTimeout(reload, wait)
+        }
         setState(
           jobId !== null
             ? { status: 'discarded', jobId }
@@ -96,8 +118,9 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
     })()
     return () => {
       abort.abort()
+      clearTimeout(again)
     }
-  }, [classId, round])
+  }, [classId, round, reload])
 
   return { state, reload, changed, behind: state.status === 'ready' && state.asOf <= needed }
 }

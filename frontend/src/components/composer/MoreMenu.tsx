@@ -1,5 +1,4 @@
 import { Ellipsis } from 'lucide-react'
-import { lazy, Suspense } from 'react'
 import type { ClassSummary, RevisionSummary } from '../../api/classes'
 import { PLAYER_PATH } from '../../api/player'
 import { Notice } from '../forms'
@@ -9,12 +8,10 @@ import { Link } from '../../router/Router'
 import { BeatOnePanel } from '../classes/BeatOnePanel'
 import { HistoryPanel } from '../classes/HistoryPanel'
 import type { PlayerFlow } from '../classes/useSendToPlayer'
+import { SendNoticesPart } from '../player/playerParts'
 import { SwedebeatSection } from '../swedebeat/SwedebeatSection'
 import { Button } from '../ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu'
-
-// The player's confirmation, progress and outcome load only when a send has something to show.
-const SendToPlayerNotices = lazy(() => import('../classes/SendToPlayerNotices'))
 
 export type MoreSection = 'beatOne' | 'swedebeat' | 'versions'
 
@@ -132,11 +129,7 @@ export function MorePanel({
   const using = useUseRevision(summary.id, onReload, onClose)
   return (
     <>
-      {player.active ? (
-        <Suspense fallback={null}>
-          <SendToPlayerNotices flow={player} />
-        </Suspense>
-      ) : null}
+      {player.active ? <SendNoticesPart flow={player} /> : null}
       {using.error !== null ? <Notice kind="error">{using.error}</Notice> : null}
       {section === null ? null : (
         <section data-testid="more-panel" className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">

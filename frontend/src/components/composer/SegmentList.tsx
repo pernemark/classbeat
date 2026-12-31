@@ -8,6 +8,7 @@ import { useT } from '../../i18n/I18n'
 import { songRows } from '../../lib/composer/songRows'
 import { clock } from '../../lib/workout'
 import { Button } from '../ui/button'
+import { PartCues } from './PartCues'
 
 // The server stores no playlist names: an attached playlist is "your playlist", numbered when more
 // than one is attached (the position in the request).
@@ -97,6 +98,7 @@ export function SegmentList({
               )
             })
           )}
+          <PartCues startSec={row.startSec} intervals={segments[row.index]?.intervals ?? []} />
         </li>
       ))}
     </ol>

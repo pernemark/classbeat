@@ -20,7 +20,8 @@ export const REASONS = {
 /** A disabled control's reason, tied to it with `aria-describedby`. */
 export function Reason({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="m-0 text-[0.9375rem] text-muted">
+    // The variables' names are longer than a phone at large text: they may break anywhere.
+    <p id={id} className="m-0 min-w-0 text-[0.9375rem] text-muted [overflow-wrap:anywhere]">
       {children}
     </p>
   )

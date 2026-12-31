@@ -103,6 +103,8 @@ describe('the place on the ride', () => {
     press('Climb')
     expect(screen.getByTestId('ride-head')).toHaveAttribute('x', '25%')
     expect(screen.getByTestId('profile').querySelectorAll('[style]')).toHaveLength(0)
+    // #1688: the chart is in px, so the room for the minute labels under the place line is too.
+    expect(screen.getByTestId('ride-head').closest('svg')).toHaveClass('h-[calc(100%-28px)]')
   })
 
   it('is one slider with the whole text of the place', () => {

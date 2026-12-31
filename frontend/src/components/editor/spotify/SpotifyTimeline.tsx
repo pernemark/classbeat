@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import { useT } from '../../../i18n/I18n'
-import { classMsAt, cursorPct, layoutOf, type Bar } from '../../../preview/spotifyTimelineModel'
+import { classMsAt, cursorPct, layoutOf, overlapTarget, type Bar } from '../../../preview/spotifyTimelineModel'
 import type { SpotifyView } from '../../../preview/spotifyConnectTransport'
 import type { SpotifyModel } from '../../../preview/timeModel'
 
@@ -16,9 +16,9 @@ interface Props {
   onOverlap: (classMs: number) => void
 }
 
-/** The fraction across `bar` a click landed at; the bar's start when the box has no width (a keyboard press). */
-function fractionOf(event: MouseEvent<HTMLElement>): number {
-  const box = event.currentTarget.getBoundingClientRect()
+/** The fraction across `drawn` (the bar) a click landed at; its start when it has no width (a keyboard press). */
+function fractionOf(event: MouseEvent<HTMLElement>, drawn: Element | null = event.currentTarget): number {
+  const box = (drawn ?? event.currentTarget).getBoundingClientRect()
   return box.width > 0 && event.detail > 0 ? (event.clientX - box.left) / box.width : 0
 }
 
@@ -35,7 +35,7 @@ export function SpotifyTimeline({ model, view, onPlayAt, onOverlap }: Props) {
   const number = (piece: number): number => piece + 1
   const press = (bar: Bar, event: MouseEvent<HTMLElement>) => onPlayAt(classMsAt(bar, fractionOf(event)))
   return (
-    <div role="group" aria-label={t('preview.timeline.label')} className="relative w-full" style={{ height: ROW_PX * 2 + 4 }} data-testid="spotify-timeline">
+    <div role="group" aria-label={t('preview.timeline.label')} className="relative isolate w-full" style={{ height: ROW_PX * 2 + 4 }} data-testid="spotify-timeline">
       {layout.bars.map((bar) => (
         <button
           key={bar.piece}
@@ -46,31 +46,36 @@ export function SpotifyTimeline({ model, view, onPlayAt, onOverlap }: Props) {
           data-testid={`spotify-song-${String(bar.piece)}`}
           onClick={(event) => press(bar, event)}
         >
-          {number(bar.piece)}. {bar.label}
+          {/* Over the playback band, which would wash a title out; a press goes through to the box under it. */}
+          <span className="pointer-events-none relative z-10">
+            {number(bar.piece)}. {bar.label}
+          </span>
         </button>
       ))}
       {layout.overlaps.map((o) => (
         <button
           key={`${String(o.outgoing)}-${String(o.incoming)}`}
           type="button"
-          className="absolute top-0 h-full cursor-pointer rounded-sm border border-dashed border-text bg-transparent p-0"
-          style={{ left: `${String(o.leftPct)}%`, width: `${String(Math.max(o.widthPct, 0.8))}%`, backgroundImage: HATCH }}
+          className="absolute top-0 h-full cursor-pointer border-0 bg-transparent py-0"
+          style={overlapTarget(layout, o)}
           aria-label={t('preview.timeline.overlap', { a: number(o.outgoing), b: number(o.incoming) })}
           data-testid={`spotify-overlap-${String(o.outgoing)}`}
-          onClick={(event) => onOverlap(classMsAt(o, fractionOf(event)))}
-        />
+          onClick={(event) => onOverlap(classMsAt(o, fractionOf(event, event.currentTarget.firstElementChild)))}
+        >
+          <span aria-hidden="true" className="block h-full rounded-sm border border-dashed border-text" style={{ backgroundImage: HATCH }} />
+        </button>
       ))}
       {band === null ? null : (
         <div
           aria-hidden="true"
-          className={view.inOverlap ? 'pointer-events-none absolute top-0 h-full bg-meter/40' : 'pointer-events-none absolute top-0 h-full bg-meter/25'}
+          className={view.inOverlap ? 'pointer-events-none absolute top-0 h-full bg-meter/25' : 'pointer-events-none absolute top-0 h-full bg-meter/15'}
           style={{ left: `${String(band.from)}%`, width: `${String(Math.max(band.to - band.from, 0.2))}%` }}
           data-testid="spotify-band"
           data-overlap={view.inOverlap ? 'true' : 'false'}
         />
       )}
       {at === null ? null : (
-        <div aria-hidden="true" className="pointer-events-none absolute top-0 h-full w-0.5 bg-meter" style={{ left: `${String(at)}%` }} data-testid="spotify-cursor-line" />
+        <div aria-hidden="true" className="pointer-events-none absolute top-0 z-20 h-full w-0.5 bg-meter" style={{ left: `${String(at)}%` }} data-testid="spotify-cursor-line" />
       )}
     </div>
   )

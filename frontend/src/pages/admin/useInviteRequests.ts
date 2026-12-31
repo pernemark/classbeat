@@ -42,11 +42,14 @@ export interface Facts {
   /** null while loading or after an error: neither "on" nor "not set up". */
   mailConfigured: boolean | null
   error: string | null
+  /** Reads them again after an error. */
+  retry: () => void
 }
 
 export function useSettingsFacts(): Facts {
   const onMfaRequired = useMfaRequired()
-  const [facts, setFacts] = useState<Facts>({ plans: null, mailConfigured: null, error: null })
+  const [facts, setFacts] = useState<Omit<Facts, 'retry'>>({ plans: null, mailConfigured: null, error: null })
+  const [tries, setTries] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -64,6 +67,12 @@ export function useSettingsFacts(): Facts {
     return () => {
       controller.abort()
     }
-  }, [onMfaRequired])
-  return facts
+  }, [onMfaRequired, tries])
+  return {
+    ...facts,
+    retry: () => {
+      setFacts((was) => ({ ...was, error: null }))
+      setTries((n) => n + 1)
+    },
+  }
 }

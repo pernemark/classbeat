@@ -113,6 +113,7 @@ export function InviteRequests() {
           request={approving}
           plans={facts.plans}
           plansError={facts.error}
+          onRetryPlans={facts.retry}
           mailConfigured={facts.mailConfigured}
           onCancel={() => {
             setApproving(null)
@@ -165,6 +166,7 @@ export function InviteRequests() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
+                variant="danger"
                 disabled={declining.busy}
                 onClick={() => {
                   decline(confirming)

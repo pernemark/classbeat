@@ -147,6 +147,8 @@ describe('a message the instructor has sent', () => {
       const { api, sent } = await lost()
       expect(bar()).toBeDisabled()
       expect(bar()).toHaveAccessibleDescription('We did not find your message. Send it again, or go on without it.')
+      // At 320 x 568 the choice, the button and the box's error filled the bar (#1688): the choice says it.
+      expect(within(screen.getByTestId('message-box')).queryByRole('alert')).toBeNull()
       // A swap that is refused reads the class and the messages again; that chooses nothing.
       const reads = api.to('GET', PENDING).length
       fireEvent.click(screen.getByRole('button', { name: /^Swap Hills/ }))

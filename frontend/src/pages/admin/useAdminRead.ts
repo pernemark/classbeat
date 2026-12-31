@@ -9,6 +9,8 @@ export interface AdminRead<T> {
   /** What the newest failed read threw: the words for a refusal. */
   error: unknown
   reading: boolean
+  /** `data` is what another key of the group brought: what is asked for is not here yet. */
+  other: boolean
   retry: () => void
   /** Reads what is asked for now, also when called by an answer that comes after the page moved on. */
   reload: () => void
@@ -53,6 +55,7 @@ export function useAdminRead<T>(read: (signal: AbortSignal) => Promise<T>, key =
     failure: got.failure,
     error,
     reading: got.reading,
+    other: got.data === undefined && kept !== undefined,
     retry: got.retry,
     reload,
     replace: got.replace,

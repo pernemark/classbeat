@@ -120,8 +120,8 @@ export async function setTheme(page: Page, theme: (typeof THEMES)[number]): Prom
  */
 export async function audit(page: Page, name: string, primary: Locator, scope?: string): Promise<Findings> {
   const problems: string[] = []
-  // Reduced motion shortens the colour transitions to 0.01 ms (tailwind.css); `settle` then waits
-  // for those to finish, so axe never reads a colour from before the theme or the tab changed.
+  // Reduced motion takes the colour transitions away (tailwind.css), and `settle` waits for what is left,
+  // so axe never reads a colour from before the theme or the tab changed.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })

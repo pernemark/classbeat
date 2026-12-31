@@ -81,7 +81,8 @@ function WaitRow({ id, wait, actions, live }: { id: string | undefined; wait: St
       data-kind={problem ? 'warning' : undefined}
     >
       {problem ? <NoticeIcon kind="warning" /> : null}
-      <p id={id} role={live ? 'status' : undefined} className={problem ? 'm-0 text-sm font-semibold' : 'm-0 text-sm text-muted'} data-testid="step-wait" data-wait={wait}>
+      {/* A wait that went wrong is said wherever it stands: in the bar and the title line too, not only in the sheet. */}
+      <p id={id} role={problem ? 'alert' : live ? 'status' : undefined} className={problem ? 'm-0 text-sm font-semibold' : 'm-0 text-sm text-muted'} data-testid="step-wait" data-wait={wait}>
         {t(WAITS[wait])}
       </p>
       {actions.map(([label, onClick]) => (

@@ -20,7 +20,7 @@ for (const code of CODES) {
         await tab.goto(path)
         await expect(tab.locator('html')).toHaveAttribute('lang', code)
         await expect(tab.getByRole('main')).toBeVisible()
-        // reduced motion shortens the colour transitions, so axe never reads a colour mid-fade
+        // reduced motion takes the colour transitions away, so axe never reads a colour mid-fade
         await tab.emulateMedia({ reducedMotion: 'reduce' })
 
         const result = await new AxeBuilder({ page: tab })

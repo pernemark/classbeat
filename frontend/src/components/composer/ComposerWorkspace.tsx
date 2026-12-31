@@ -224,6 +224,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             title={column.title}
             chip={chip}
             segments={column.segments}
+            rideComing={shown.status === 'loading'}
             songs={list?.songs ?? null}
             version={column.version}
             rideSongs={column.rideSongs}
@@ -279,7 +280,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             reading={reading}
             music={searchOpen ? { gate, decision: summary.composer.musicDecision, setup: music, reload } : null}
             stored={{ pending, failed, held: flag === 'uncovered' }}
-            sender={sender}
+            sender={step.kind !== 'none' && step.wait === 'notFound' ? { ...sender, error: null } : sender /* the choice says it */}
             blocked={blocked === null ? null : t(blocked)}
             blockedSaid={saysBlocked(step) && blocked !== 'cw.uncovered'}
             step={wide ? null : action}

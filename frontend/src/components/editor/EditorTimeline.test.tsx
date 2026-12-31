@@ -65,3 +65,24 @@ describe('a drag on the editor’s timeline', () => {
     expect(onDrag.mock.calls.map(([index]) => index as number)).toEqual([1])
   })
 })
+
+// #1688: the number of the hovered or focused song was 4.25:1 in the light theme and 2.72:1 in the dark.
+it('turns the focused song over: ground text on a whole fill (rideContrast.test.ts measures the pair)', () => {
+  const clips = [{ piece: 0, label: 'One', startMs: 0, endMs: 200_000 }] as unknown as Parameters<typeof EditorTimeline>[0]['clips']
+  const drawn = (focusPiece: number | null) => {
+    const { container, unmount } = render(
+      <EditorTimeline blocks={BLOCKS} totalMs={1_800_000} marks={BLOCKS.map(() => ({ lock: null, overrides: {}, anchors: {} }))} clips={clips} selected={null} onSelect={noop} onDrag={noop} cursorMs={null} onAudition={noop} focusPiece={focusPiece} onFocusPiece={noop} disabled={false} />,
+    )
+    const song = container.querySelector('[data-piece="0"]') as SVGElement
+    const seen = { box: song.getAttribute('class') ?? '', opacity: song.getAttribute('fill-opacity'), number: song.nextElementSibling?.getAttribute('class') ?? '' }
+    unmount()
+    return seen
+  }
+  const focused = drawn(0)
+  expect(focused.opacity).toBe('1')
+  expect(focused.box).toContain('fill-ride-label')
+  expect(focused.number).toContain('fill-ride-ground')
+  const plain = drawn(null)
+  expect(plain.box).toContain('fill-ride-grid')
+  expect(plain.number).toContain('fill-ride-ink')
+})

@@ -72,7 +72,10 @@ function* edits(text: string, before: Read, field: Field, value: Value, locale: 
     // the words are read in order: ours is moved below what was written about the field after it
     yield own.answered ? appended(without(text, own.at), sentence) : replaced(text, own.at, sentence)
   }
-  if (sentence !== null) yield appended(text, sentence)
+  if (sentence === null) return
+  yield appended(text, sentence)
+  // "a run, no" takes the run back only while nothing is wished after it: then the ride is said too.
+  if (field !== 'sport' && before.reading.sport === 'cycling') yield appended(appended(text, sentence), sentenceFor(locale, 'sport', 'cycling')!)
 }
 
 /** The text with the field read as `value` (null: not read at all, or none), or null when no edit does it. */

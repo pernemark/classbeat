@@ -43,5 +43,7 @@ describe('StepWaitNotice', () => {
     expect(box?.classList.contains('notice')).toBe(warned)
     expect(box?.getAttribute('data-kind')).toBe(warned ? 'warning' : null)
     expect(box?.querySelector('svg.notice__icon') !== null).toBe(warned)
+    // #1688: what went wrong is said in the bar and the title line too, not only in the open sheet.
+    expect(screen.queryByRole('alert') !== null).toBe(warned)
   })
 })

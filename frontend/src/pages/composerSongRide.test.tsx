@@ -124,7 +124,10 @@ describe('a song search on the class page', () => {
     setup({ stopped: true })
     renderAt(PAGE)
     expect(await screen.findByText('The song search was stopped. The ride is kept, and nothing was used up.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Find songs again' })).toBeInTheDocument()
+    // Under the ride, where the slots and Stop were, so that the ride keeps its place (#1688).
+    const again = screen.getByRole('button', { name: 'Find songs again' })
+    expect(screen.getByTestId('profile').compareDocumentPosition(again) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('segment-list').compareDocumentPosition(again) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
     expect(screen.getByTestId('save-area')).toBeInTheDocument()
     expect(screen.queryByTestId('running-ride')).toBeNull()
   })

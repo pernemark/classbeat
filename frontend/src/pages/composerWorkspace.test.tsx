@@ -457,7 +457,8 @@ describe('the composer workspace page', () => {
     const { api } = setup({ cls: { fill_songs: FILL, songs: { state: 'expired', job_id: JOB_ID, revision_id: LIST_ID, content_hash: HASH, expires_at: null } } })
     renderAt(PAGE)
     expect(await screen.findByText('Songs expired')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Find songs again' }))
+    // It stands under the ride (#1688), so it comes with the ride.
+    await user.click(await screen.findByRole('button', { name: 'Find songs again' }))
     await waitFor(() => {
       expect(fills(api)).toHaveLength(1)
     })
@@ -469,11 +470,14 @@ describe('the composer workspace page', () => {
     setup({ cls: { fill_songs: FILL, songs: approved, phase2: { state: 'failed' } } })
     const view = renderAt(PAGE)
     expect(await screen.findByText('The playlist was not created')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create the playlist again' })).toBeInTheDocument()
+    // It stands under the ride (#1688), so it comes with the ride.
+    expect(await screen.findByRole('button', { name: 'Create the playlist again' })).toBeInTheDocument()
     view.unmount()
     setup({ cls: { fill_songs: { ...FILL, sketch_revision_id: 'a0000000-0000-4000-8000-000000000000' }, songs: approved, phase2: { state: 'failed' } } })
     renderAt(PAGE)
     expect(await screen.findByText('Rough: songs not in yet')).toBeInTheDocument()
+    // With the ride there, so that its absence is not only that nothing under the ride is there yet.
+    expect(await screen.findByTestId('segment-list')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create the playlist again' })).toBeNull()
   })
 

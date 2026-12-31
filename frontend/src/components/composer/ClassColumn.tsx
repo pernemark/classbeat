@@ -27,6 +27,8 @@ export interface ClassColumnProps {
   title: string
   chip: WorkspaceChip & { state: Parameters<typeof StateChip>[0]['state'] }
   segments: readonly DraftSegment[] | null
+  /** The version's parts are being read, so the ride is about to be drawn. */
+  rideComing: boolean
   songs: readonly Song[] | null
   /** The version shown: another one stops a rehearsal. */
   version: string
@@ -80,6 +82,21 @@ export function ClassColumn(p: ClassColumnProps) {
   const listless = ride !== null || p.chip.findAgain
   const ended = p.chip.findAgain ? endedSongsKey(p.summary.composer.fill) : null
   const again = p.chip.createAgain ? t('cw.createAgain') : p.chip.findAgain ? t('cw.findAgain') : null
+  const drawn = p.segments !== null && p.segments.length > 0
+  const retry = (
+    <>
+      {again !== null ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {ended !== null ? <p className="m-0 text-[0.9375rem] text-muted">{t(ended)}</p> : null}
+          <Button data-screen-only="" disabled={p.again.busy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
+            {again}
+          </Button>
+        </div>
+      ) : null}
+      {/* What to do about a lost press is to press again: with the button gone, the class says what came of it. */}
+      {again !== null || !p.again.unknown ? <StartNotice start={p.again} classId={p.summary.id} again={again} /> : null}
+    </>
+  )
   return (
     <div className="flex min-w-0 flex-col gap-2 lg:gap-4">
       {/* The title has the column's width to itself; the state and the actions are the line under it. */}
@@ -109,22 +126,15 @@ export function ClassColumn(p: ClassColumnProps) {
           onFinished={p.onFinished}
         />
       ) : null}
-      {again !== null ? (
-        <div className="flex flex-wrap items-center gap-3">
-          {ended !== null ? <p className="m-0 text-[0.9375rem] text-muted">{t(ended)}</p> : null}
-          <Button data-screen-only="" disabled={p.again.busy} onClick={p.chip.createAgain ? p.onCreateAgain : p.onFindAgain}>
-            {again}
-          </Button>
-        </div>
-      ) : null}
-      {/* What to do about a lost press is to press again: with the button gone, the class says what came of it. */}
-      {again !== null || !p.again.unknown ? <StartNotice start={p.again} classId={p.summary.id} again={again} /> : null}
+      {/* Under the ride, where the slots and Stop were, so that the ride keeps its place; here only when none comes. */}
+      {drawn || p.rideComing ? null : retry}
       {p.swapError !== null ? <Notice kind="error">{p.swapError}</Notice> : null}
       {p.segments !== null && p.segments.length > 0 ? (
         <RideProvider version={p.version} ghost={p.ghost} segments={p.segments as DraftSegment[]} songs={listless ? null : p.rideSongs} songsComing={ride === 'songs' ? setLight : null} title={p.title}>
           <RideStage tools={p.tools}>
             <ProfileChart segments={p.segments as DraftSegment[]} title={p.title} songs={null} tall under={ride === 'songs' ? <div ref={setSlots} /> : undefined} />
             {ride === 'songs' ? <div ref={setStatus} className="flex flex-col gap-3 text-[0.9375rem] text-muted" /> : null}
+            {retry}
           </RideStage>
           <ArrivingSongs working={ride === 'songs'}>
             <SegmentList
