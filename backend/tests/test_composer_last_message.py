@@ -262,6 +262,27 @@ async def test_a_message_that_waits_past_the_lock_timeout_is_busy_and_may_be_sen
     assert (await store(rider, class_id, message)).status_code == 201
 
 
+@pytest.mark.parametrize("waiting", [False, True], ids=["on a sketch", "with a list waiting"])
+async def test_a_submit_that_waits_past_the_lock_timeout_is_busy_and_changes_nothing(
+    cenv: ComposerEnv, database_url: str, waiting: bool
+) -> None:
+    rider = await cenv.songenv.rider()
+    class_id, _ = await cenv.sketched(rider)
+    if waiting:  # the message becomes a change that replaces the waiting job
+        await cenv.waiting(rider, class_id)
+    message = uuid.uuid4()
+    assert (await store(rider, class_id, message)).status_code == 201
+    jobs = "SELECT id, state FROM jobs WHERE class_id = :c ORDER BY id"
+    before = cenv.sql(jobs, c=class_id).all()
+    async with owner_lock_held(database_url, rider.user_id):
+        busy = await asyncio.wait_for(submit(rider, class_id, message), 20)  # the role's 5 s
+        assert (busy.status_code, busy.json()) == (503, {"detail": {"reason": "busy"}})
+        assert int(busy.headers["Retry-After"]) > 0
+        assert status(cenv, message) == "pending"
+        assert cenv.sql(jobs, c=class_id).all() == before
+    assert (await submit(rider, class_id, message)).status_code == 201
+
+
 async def test_a_message_sent_inside_an_open_approval_waits_for_its_commit(
     cenv: ComposerEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:

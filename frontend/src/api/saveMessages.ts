@@ -1,5 +1,6 @@
 import { ApiError } from './client'
 import { classReasonText } from './classMessages'
+import { errorMessage } from './messages'
 import { quotaText } from './planMessages'
 import { t } from '../i18n/t'
 
@@ -40,6 +41,7 @@ export function saveReasonText(error: unknown): string {
   // A plan-limit refusal (409 `quota`: classes, cost, length, feature) says which limit it was.
   // The version is already made, so a length or feature refusal cannot ask for a shorter length.
   if (error instanceof ApiError && error.reason === 'quota') return quotaText(error, 'save')
+  if (error instanceof ApiError && error.status === 503) return errorMessage(error) // its `busy` is not the job limit's
   if (error instanceof ApiError && error.reason !== null && isSaveReason(error.reason)) {
     return t(`class.saveReason.${error.reason}`)
   }

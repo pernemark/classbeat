@@ -6,14 +6,15 @@ Only while ``composer_flow`` is on: 409 ``feature_off`` otherwise.
 - ``POST .../pending-messages`` ``{message_id, body}``: 201 with the stored ``pending`` message,
   200 with the same one for the same id and body; 409 ``idempotency_mismatch`` for the same id with
   another body, 409 ``message_pending`` while another message of the class is pending, 409
-  ``pending_full`` (``limit``, ``count``) once the class holds ``pending.MAX_STORED`` messages;
-  503 ``busy`` with ``Retry-After`` when the wait for the user's other writes reached the lock
-  timeout: nothing was stored, so the same request may be sent again.
+  ``pending_full`` (``limit``, ``count``) once the class holds ``pending.MAX_STORED`` messages.
 - ``POST .../pending-messages/{message_id}/submit``: 201 when it became a job now, 200 with the
   message as it is (``submitted`` with its ``job_id``, or ``failed`` with its ``reason``) for a
   message submitted or refused earlier; 409 ``class_busy`` while a job of the class is queued or
   running (the message stays pending); 409 ``{reason, ...counts}`` with the refusal it was
   ``failed`` with now.
+
+Both POSTs answer 503 ``busy`` with ``Retry-After`` when the wait for the user's other writes
+reached the lock timeout: nothing was changed, so the same request may be sent again.
 
 404 ``not_found`` for no such class or message of the user's. Errors carry a code and whole
 numbers only.
@@ -37,7 +38,6 @@ from classbeat.jobs.http import credit_ledger, job_limit
 from classbeat.jobs.user import JobLimitPolicy
 
 router = APIRouter(prefix="/api/classes", tags=["classes"])
-RETRY_AFTER = 2  # seconds: the lock is another write of this user, over in a moment
 
 
 class PendingIn(BaseModel):
@@ -111,7 +111,7 @@ async def list_pending(
     "/{class_id}/pending-messages",
     status_code=201,
     response_model=PendingOut,
-    responses={200: {"model": PendingOut}, 404: {}, 409: {}, 422: {}, 503: {}},
+    responses={200: {"model": PendingOut}, 404: {}, 409: {}, 422: {}},
 )
 async def store_pending(
     class_id: str, request: Request, ctx: Annotated[UserContext, Depends(auth.require_user)]
@@ -124,11 +124,7 @@ async def store_pending(
     except ValidationError:
         return JSONResponse({"detail": {"reason": "invalid_input"}}, status_code=422)
     factory = request.app.state.session_factory
-    done = await pending.store(factory, ctx, wanted, body.message_id, body.body)
-    if done.reason == pending.BUSY:  # only here: a submit's ``busy`` is the user's job limit (409)
-        headers = {"Retry-After": str(RETRY_AFTER)}
-        return JSONResponse({"detail": {"reason": pending.BUSY}}, status_code=503, headers=headers)
-    return _answer(done)
+    return _answer(await pending.store(factory, ctx, wanted, body.message_id, body.body))
 
 
 @router.post(

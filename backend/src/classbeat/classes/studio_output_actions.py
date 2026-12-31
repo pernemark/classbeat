@@ -35,19 +35,20 @@ Only codes are returned; nothing is logged but categories.
 from typing import Any, Final
 from uuid import UUID
 
-from mowl import api as mowl_api
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from classbeat.connections import ConnectionFailure, call_opened, open_connection
+from classbeat.classes.studio_output_checks import (
+    ORPHAN,
+    STEP_ROWS,
+    mowl_listing,
+    reconcile_steps,
+)
 from classbeat.context import UserContext, require_context
 from classbeat.crypto.keks import KeyRing
 from classbeat.db import user_session
-from classbeat.egress import OutboundBlocked
 from classbeat.jobs.user import lock_owner
-from classbeat.operations import OPERATION_KINDS, ReconcileInput
-from classbeat.operations.protocol import RESOLVE, operation_of, reconcile, succeeded
-from classbeat.operations.requests import NOT_ACTIONABLE_SQL
+from classbeat.operations.protocol import RESOLVE
 from classbeat.studio import mowl_match_policy
 from classbeat.studio.output_choice_policy import OUTPUTS
 from classbeat.studio.output_state_policy import actions, derived, note
@@ -55,7 +56,7 @@ from classbeat.swedebeat_gateway.write_policy import is_mix_url
 from classbeat.swedebeat_studio import outputs_rows
 from classbeat.swedebeat_studio.admit import studio_on
 from classbeat.swedebeat_studio.outputs_admit import enabled
-from classbeat.swedebeat_studio.outputs_ops import CONNECTION_CHANGED, url_digest
+from classbeat.swedebeat_studio.outputs_ops import url_digest
 from classbeat.swedebeat_studio.outputs_rows import OutputRow
 
 Factory = Any
@@ -64,22 +65,6 @@ _CLASS = text("SELECT 1 FROM classes WHERE owner_id = :owner_id AND id = :class_
 _OPEN_JOB = text(
     "SELECT 1 FROM jobs WHERE owner_id = :owner_id AND class_id = :class_id "
     "AND kind = 'produce_outputs' AND state IN ('queued', 'running') LIMIT 1"
-)
-_COLUMNS = (
-    "id, kind, idempotency_key, state, external_id, result, job_id, lease_version, class_id, "
-    f"request_context, pending_at, call_ended_at, {NOT_ACTIONABLE_SQL} AS waiting"
-)
-_STEP_ROWS = text(
-    f"SELECT {_COLUMNS} FROM external_operations "  # noqa: S608 - constant column list
-    "WHERE owner_id = :owner_id AND class_id = :class_id AND idempotency_key = :key"
-)
-# An orphaned write intent (its holder is no longer running under that token) may have been
-# sent: it becomes ``uncertain``, as ``operations.orphans`` does for the class writes.
-_ORPHAN = text(
-    "UPDATE external_operations o SET state = 'uncertain', updated_at = now() "
-    "WHERE o.owner_id = :owner_id AND o.class_id = :class_id AND o.idempotency_key = :key "
-    "AND o.state = 'pending' AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.owner_id = o.owner_id "
-    "AND j.id = o.job_id AND j.state = 'running' AND j.lease_version = o.lease_version)"
 )
 
 
@@ -128,9 +113,11 @@ async def view(factory: Factory, ctx: UserContext, class_id: UUID) -> dict[str, 
 
 
 async def _row(
-    db: AsyncSession, ctx: UserContext, class_id: UUID, revision_id: UUID, output: str
-) -> OutputRow | str:
-    await lock_owner(db, ctx)  # before the row: its operation may be next (ADR 0005 section 2)
+    db: AsyncSession, ctx: UserContext, class_id: UUID, revision_id: UUID, output: str,
+    *, retryable: bool = True,
+) -> OutputRow | str:  # fmt: skip
+    # before the row: its operation may be next (ADR 0005 section 2)
+    await lock_owner(db, ctx, retryable=retryable)
     if not await studio_on(db):
         return "feature_off"
     if not await _class(db, ctx, class_id):
@@ -139,67 +126,11 @@ async def _row(
     return "not_found" if found is None else found
 
 
-async def _mowl_listing(
-    factory: Factory, keyring: KeyRing | None, ctx: UserContext
-) -> list[mowl_match_policy.Listed] | None:
-    if keyring is None or ctx.connection("mowl") is None:
-        return None
-    try:
-        opened = await open_connection(factory, keyring, ctx, "mowl")
-        answer = await call_opened(
-            factory, ctx, opened, lambda creds: mowl_api.swedebeat_mixes(creds)
-        )
-    except (ConnectionFailure, OutboundBlocked):
-        return None
-    return mowl_match_policy.entries(answer)
-
-
-async def _reconcile_steps(
-    factory: Factory, keyring: KeyRing | None, ctx: UserContext, row: OutputRow
-) -> dict[str, Any]:
-    """Each step in doubt through its reconciler; the ``detail`` patch for the view: an
-    inconclusive one's reason (``connection_changed``) as ``check_reason``, never over the
-    failure's ``category``, and cleared by a check that does not give it. A ``category`` of
-    ``connection_changed`` that an earlier Check again wrote over (before #1117) is cleared
-    once a check settles the step."""
-    patch: dict[str, Any] = {}
-    if row.detail.get("check_reason") is not None:
-        patch["check_reason"] = None
-    for step, key in outputs_rows.step_keys(row).items():
-        params = {"owner_id": ctx.user_id, "class_id": row.class_id, "key": key}
-        async with user_session(factory, ctx) as db:
-            await db.execute(_ORPHAN, params)
-            found = (await db.execute(_STEP_ROWS, params)).first()
-        if found is None or found.state != "uncertain" or found.waiting or step == "merge":
-            continue
-        kind = OPERATION_KINDS.require(found.kind)
-        read = operation_of(found)
-        outcome = await reconcile(kind, ReconcileInput(factory, keyring, ctx, read))
-        if outcome.outcome == "inconclusive":
-            if outcome.reason is not None:
-                patch["check_reason"] = outcome.reason
-            continue
-        if row.detail.get("category") == CONNECTION_CHANGED.reason:
-            patch.setdefault("category", None)
-        ids = {"id": found.id, "owner_id": ctx.user_id}
-        async with user_session(factory, ctx) as db:
-            await lock_owner(db, ctx)
-            moved = await db.execute(
-                RESOLVE,
-                {**ids, "state": outcome.outcome, "external_id": outcome.external_id,
-                 "by": "user", "pending_at": read.pending_at},
-            )  # fmt: skip
-            if moved.first() is not None and outcome.outcome == "succeeded":
-                now = (await db.execute(_STEP_ROWS, params)).one()
-                await succeeded(db, kind, ctx.user_id, operation_of(now))
-    return patch
-
-
 async def _store_state(
     factory: Factory, ctx: UserContext, row: OutputRow, **patch: Any
 ) -> dict[str, Any] | str:
     async with user_session(factory, ctx) as db:
-        now = await _row(db, ctx, row.class_id, row.revision_id, row.output)
+        now = await _row(db, ctx, row.class_id, row.revision_id, row.output, retryable=False)
         if isinstance(now, str):
             return now
         steps = await outputs_rows.operations(db, ctx.user_id, now)
@@ -230,7 +161,7 @@ async def check_again(
     if isinstance(row, str):
         return row
     if row.state == "published_not_listed":
-        listed = await _mowl_listing(factory, keyring, ctx)
+        listed = await mowl_listing(factory, keyring, ctx)
         url, duration = row.detail.get("mix_url"), row.detail.get("duration_sec")
         found = None
         if listed is not None and isinstance(url, str) and isinstance(duration, int | float):
@@ -240,9 +171,9 @@ async def check_again(
         async with user_session(factory, ctx) as db:
             await outputs_rows.update(db, ctx.user_id, row.id, state="pending")
         return await _store_state(factory, ctx, row)
-    patch = await _reconcile_steps(factory, keyring, ctx, row)
+    patch = await reconcile_steps(factory, keyring, ctx, row)
     if output == "swedebeat_mix" and isinstance(row.detail.get("name"), str):
-        listed = await _mowl_listing(factory, keyring, ctx)
+        listed = await mowl_listing(factory, keyring, ctx)
         named = [] if listed is None else mowl_match_policy.named(listed, row.detail["name"])
         if len(named) == 1:  # shown for the user's decision, never taken
             hit = named[0]
@@ -263,7 +194,7 @@ async def confirm(
         url = candidate.get("url") if isinstance(candidate, dict) else None
         params = {"owner_id": ctx.user_id, "class_id": class_id,
                   "key": outputs_rows.step_keys(row)["merge"]}  # fmt: skip
-        found = (await db.execute(_STEP_ROWS, params)).first()
+        found = (await db.execute(STEP_ROWS, params)).first()
         # Only a URL the merge could have returned (``is_mix_url``) is stored as the mix's: a
         # listing entry that is not one (empty, ``http:``, a query) is never confirmed.
         if not is_mix_url(url) or found is None or found.state != "uncertain":
@@ -292,7 +223,7 @@ async def create_another(
         if isinstance(row, str):
             return row
         for key in outputs_rows.step_keys(row).values():
-            await db.execute(_ORPHAN, {"owner_id": ctx.user_id, "class_id": class_id, "key": key})
+            await db.execute(ORPHAN, {"owner_id": ctx.user_id, "class_id": class_id, "key": key})
         if row.detail.get("superseded") is not True:
             steps = await outputs_rows.operations(db, ctx.user_id, row)
             if derived(row.output, steps, row.state, job_open=False) != "in_doubt":

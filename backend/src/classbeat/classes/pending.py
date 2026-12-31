@@ -13,12 +13,10 @@ that is not the user's). Every statement filters on
   (``message_pending`` for a second one; the partial unique index of migration 0060 backs it),
   and at most ``MAX_STORED`` messages of any status (``pending_full`` with ``limit`` and
   ``count``), so store, a refused submit and store again cannot grow without bound; the list
-  answers all of them. The store waits for the user's other approvals; a wait past the role's
-  ``lock_timeout`` is ``busy`` with nothing stored, so the same id may be sent again (#1688).
+  answers all of them.
 - ``submit`` (``classbeat.classes.pending_submit``): the class's state decides what it becomes.
 """
 
-import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -26,24 +24,18 @@ from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
-from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from classbeat.context import UserContext, require_context
 from classbeat.db import user_session
 from classbeat.design import composer
 from classbeat.jobs.user import lock_owner
-from classbeat.log import describe_database_error
 from classbeat.songs.last_message import PENDING_SQL
 
 Factory = async_sessionmaker[AsyncSession]
 MAX_STORED: Final = 50  # a class's stored messages, of any status
 MAX_LISTED: Final = MAX_STORED
 MISMATCH: Final = "idempotency_mismatch"
-BUSY: Final = "busy"  # the store's own lock timeout: nothing was stored
-_LOCK_NOT_AVAILABLE: Final = "55P03"  # its SQLSTATE
-
-logger = logging.getLogger("classbeat.classes.pending")
 
 _COLUMNS = "message_id, body, status, reason, job_id, created_at"
 CLASS_SQL = text("SELECT 1 FROM classes WHERE owner_id = :owner_id AND id = :class_id")
@@ -100,18 +92,6 @@ async def store(
 ) -> Answer:
     """Store the message as pending (``created``), or answer the one stored with this id."""
     require_context(ctx)
-    try:
-        return await _store(factory, ctx, class_id, message_id, body)
-    except DBAPIError as exc:
-        if getattr(exc.orig, "sqlstate", None) != _LOCK_NOT_AVAILABLE:
-            raise
-        logger.warning("pending message busy: %s", describe_database_error(exc))
-        return Answer(reason=BUSY)
-
-
-async def _store(
-    factory: Factory, ctx: UserContext, class_id: UUID, message_id: UUID, body: str
-) -> Answer:
     async with user_session(factory, ctx) as db:
         await lock_owner(db, ctx)  # shared with the approval (#1680), before any row lock
         if (await db.execute(_EXISTS, ids_of(ctx, class_id))).first() is None:
