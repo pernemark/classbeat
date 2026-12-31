@@ -18,7 +18,7 @@ import { SignOutNotice } from './SignOutNotice'
 import { TabBar } from './TabBar'
 import { TopBar } from './TopBar'
 import { isFocusRoute } from './navItems'
-import { SlowWrite } from '../Loading'
+import { SlowUnder } from '../Loading'
 
 interface FrameProps {
   top: ReactNode
@@ -45,7 +45,7 @@ function Frame({ top, mainClass, alert, bottom, language, children }: FrameProps
       >
         {t('shell.skip')}
       </a>
-      {top}
+      <SlowUnder>{top}</SlowUnder>
       <main id="main-content" tabIndex={-1} className={mainClass}>
         <div className="mx-auto max-w-5xl">
           {alert}
@@ -54,7 +54,6 @@ function Frame({ top, mainClass, alert, bottom, language, children }: FrameProps
         </div>
       </main>
       {bottom}
-      <SlowWrite className="pointer-events-none fixed inset-x-0 top-0 z-30 border-b border-line bg-bg px-4 py-1 text-center text-sm" />
     </div>
   )
 }

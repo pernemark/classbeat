@@ -4,7 +4,7 @@
    The colours are the light theme's (tokens.css). */
 
 @media print {
-  header:has(+ #main-content),
+  [data-frame-top],
   #main-content footer,
   [data-tab-bar],
   [data-action-bar],
