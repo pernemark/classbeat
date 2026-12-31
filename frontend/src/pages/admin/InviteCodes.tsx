@@ -8,6 +8,7 @@ import { CELL, findRow, newestIds, person, stateTone, useList } from './codesLis
 import { dayOf } from './format'
 import { OneTimeUnknown, type TraceTexts } from './OneTimeUnknown'
 import { Pager } from './Pager'
+import { ReadState } from './ReadState'
 import { isReason } from './StepUp'
 import { useAdminChange } from './useAdminChange'
 import { useOneTimeWrite } from './useOneTimeWrite'
@@ -86,8 +87,7 @@ export function InviteCodes({ onCreated }: { onCreated: (code: string) => void }
           Create invite
         </Button>
       </form>
-      {list.error !== null ? <Notice kind="error">{list.error}</Notice> : null}
-      {list.items === null && list.error === null ? <p>Loading</p> : null}
+      <ReadState read={list.read} />
       {list.items !== null && list.items.length === 0 ? <p className="text-muted">No invites yet.</p> : null}
       {list.items !== null && list.items.length > 0 ? (
         <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Invites">

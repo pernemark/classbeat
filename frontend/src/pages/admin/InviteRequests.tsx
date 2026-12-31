@@ -15,6 +15,7 @@ import { ApproveRequest } from './ApproveRequest'
 import { NewCodes, useAddCode } from './newCodes'
 import { OneTimeUnknown } from './OneTimeUnknown'
 import { Pager } from './Pager'
+import { ReadState } from './ReadState'
 import { RequestTable } from './RequestTable'
 import { APPROVAL_TEXTS, useApproval } from './useApproval'
 import { useDecline, type DeclineNote } from './useDecline'
@@ -153,7 +154,6 @@ export function InviteRequests() {
           {/* The note above says what became of it. */}
           <></>
         </WriteUnknown>
-        {list.error !== null ? <Notice kind="error">{list.error}</Notice> : null}
         {confirming !== null ? (
           <div className="notice mb-3" data-kind="warning" role="group" aria-label="Confirm the decline">
             <NoticeIcon kind="warning" />
@@ -196,7 +196,7 @@ export function InviteRequests() {
             </Button>
           </div>
         ) : null}
-        {rows === null && list.error === null ? <p>Loading</p> : null}
+        <ReadState read={list.read} />
         {rows !== null && rows.length === 0 ? <p className="text-muted">No {state} requests.</p> : null}
         {rows !== null && rows.length > 0 ? (
           <RequestTable

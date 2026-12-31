@@ -5,6 +5,7 @@ import { useSession } from '../../auth/SessionContext'
 import { TotpEnroll } from '../../components/account/TotpEnroll'
 import { MfaPrompt } from '../../components/account/TwoFactor'
 import { Card, Notice } from '../../components/forms'
+import { Loading } from '../../components/Loading'
 import { PageHeading } from '../../components/ui/page-heading'
 import { Button } from '../../components/ui/button'
 import { UnknownNotice } from '../../components/UnknownNotice'
@@ -163,7 +164,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     case 'loading':
       return (
         <Card title="Admin">
-          <p>Loading</p>
+          <Loading />
         </Card>
       )
     case 'forbidden':

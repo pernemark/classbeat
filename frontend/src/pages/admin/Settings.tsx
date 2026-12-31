@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { adminError, dollars } from '../../api/admin'
+import { useState, type FormEvent } from 'react'
+import { dollars } from '../../api/admin'
 import {
   asBanner,
   asText,
@@ -23,11 +23,13 @@ import { BannerForm } from './BannerForm'
 import { FlagSwitch } from './FlagSwitch'
 import { SignupForm, SongForm, SwedebeatForm } from './FlagForms'
 import { PlanLimits } from './PlanLimits'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
+import { isReason } from './StepUp'
 import { SectionTitle, when } from './Table'
 import { REASONS, Reason } from './settingsReasons'
 import { sameStored } from './storedMatch'
 import { useAdminChange } from './useAdminChange'
+import { useAdminRead } from './useAdminRead'
 
 export { REASONS } from './settingsReasons'
 
@@ -53,32 +55,9 @@ function describe(key: string, value: unknown): string {
  * reason in words. Every write goes through the step-up.
  */
 export function Settings() {
-  const onMfaRequired = useMfaRequired()
-  const [view, setView] = useState<SettingsView | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getSettings(controller.signal).then(
-      (found) => {
-        setError(null)
-        setView(found)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [round, onMfaRequired])
-
-  const reload = useCallback(() => {
-    setRound((n) => n + 1)
-  }, [])
+  const read = useAdminRead(getSettings)
+  const view = read.data
+  const reload = read.reload
 
   return (
     <section aria-labelledby="admin-settings-title">
@@ -86,9 +65,8 @@ export function Settings() {
       <p className="m-0 mb-4 text-muted">
         The server&apos;s environment sets the defaults. A setting here can make them stricter, never looser.
       </p>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {view === null && error === null ? <p>Loading</p> : null}
-      {view !== null ? (
+      <ReadState read={read} />
+      {view !== undefined ? (
         <div className="flex flex-col gap-4">
           {view.flags.map((item) => (
             <FlagCard key={item.key} item={item} view={view} onChanged={reload} />

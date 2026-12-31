@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { adminError } from '../../api/admin'
+import { useState } from 'react'
 import type { Person } from '../../api/adminCodes'
-import { isReason, useMfaRequired } from './StepUp'
+import { useAdminRead } from './useAdminRead'
 
 // What the two lists of the Codes screen share.
 
@@ -19,37 +18,22 @@ export function stateTone(state: string): 'ok' | 'neutral' | 'bad' {
 }
 
 export function useList<T>(load: (offset: number, signal?: AbortSignal) => Promise<{ items: T[]; nextOffset: number | null }>) {
-  const onMfaRequired = useMfaRequired()
-  // With the offset the server answered for: while another page loads, they are still of the old one.
-  const [page, setPage] = useState<{ items: T[] | null; offset: number }>({ items: null, offset: 0 })
-  const [nextOffset, setNextOffset] = useState<number | null>(null)
   const [offset, setOffset] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    load(offset, controller.signal).then(
-      (found) => {
-        setError(null)
-        setPage({ items: found.items, offset })
-        setNextOffset(found.nextOffset)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [load, offset, round, onMfaRequired])
-
-  const reload = useCallback(() => {
-    setRound((n) => n + 1)
-  }, [])
-  return { items: page.items, shown: page.offset, nextOffset, offset, setOffset, error, reload }
+  // With the offset the server answered for: while another page loads, the rows are still of the old one.
+  const read = useAdminRead(
+    (signal) => load(offset, signal).then((found) => ({ ...found, offset })),
+    String(offset),
+    'list',
+  )
+  return {
+    read,
+    items: read.data?.items ?? null,
+    shown: read.data?.offset ?? 0,
+    nextOffset: read.data?.nextOffset ?? null,
+    offset,
+    setOffset,
+    reload: read.reload,
+  }
 }
 
 /** The ids a new row is told apart from: the newest page as the server answered it, and those made here. */

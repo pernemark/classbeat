@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { adminError } from '../../api/admin'
 import {
   clearMailSetting,
@@ -20,9 +20,11 @@ import { UnknownNotice } from '../../components/UnknownNotice'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { useWrite } from '../../hooks/useWrite'
 import { adminText } from './noAnswerTexts'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
+import { isReason } from './StepUp'
 import { sameStored, sameSet } from './storedMatch'
 import { useAdminChange } from './useAdminChange'
+import { useAdminRead } from './useAdminRead'
 import { useAdminSend } from './useAdminSend'
 import { SectionTitle } from './Table'
 
@@ -39,32 +41,9 @@ const BRANDING: { key: MailKey; title: string; label: string; hint: string; max:
  * this page.
  */
 export function Mail() {
-  const onMfaRequired = useMfaRequired()
-  const [view, setView] = useState<MailView | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getMail(controller.signal).then(
-      (found) => {
-        setError(null)
-        setView(found)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [round, onMfaRequired])
-
-  const reload = useCallback(() => {
-    setRound((n) => n + 1)
-  }, [])
+  const read = useAdminRead(getMail)
+  const view = read.data
+  const reload = read.reload
 
   return (
     <section aria-labelledby="admin-mail-title">
@@ -73,9 +52,8 @@ export function Mail() {
         How classbeat&apos;s mail looks and which optional mails are sent. Mails people need to sign in or keep their
         account safe are always sent.
       </p>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {view === null && error === null ? <p>Loading</p> : null}
-      {view !== null ? (
+      <ReadState read={read} />
+      {view !== undefined ? (
         <div className="flex flex-col gap-4">
           {BRANDING.map((spec) => {
             const item = view.settings.find((s) => s.key === spec.key)

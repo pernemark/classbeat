@@ -1,5 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { adminError } from '../../api/admin'
+import { useState, type FormEvent } from 'react'
 import {
   filterFromSearch,
   filterSearch,
@@ -7,13 +6,14 @@ import {
   type AuditFilter,
   type AuditRow,
 } from '../../api/adminViews'
-import { Field, Notice } from '../../components/forms'
+import { Field } from '../../components/forms'
 import { SelectField } from '../../components/classes/fields'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
 import { Link, useRouter } from '../../router/Router'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
 import { DataTable, SectionTitle, when } from './Table'
+import { useAdminRead } from './useAdminRead'
 
 const OUTCOMES = [
   { id: '', name: 'Any' },
@@ -105,8 +105,6 @@ function AuditFilters({
   )
 }
 
-type Page = { rows: AuditRow[]; nextBefore: string | null }
-
 /**
  * The audit log (ADR 0011 section 6), newest first. The filters live in the page's address
  * (`?action=user.&outcome=refused&since=2026-10-01`), so a filtered view can be reloaded or
@@ -114,7 +112,6 @@ type Page = { rows: AuditRow[]; nextBefore: string | null }
  * only in the API request. Paging is the API's cursor, kept in this page's state.
  */
 export function Audit() {
-  const onMfaRequired = useMfaRequired()
   const { path: pathname, search, navigate } = useRouter()
   const applied = filterFromSearch(new URLSearchParams(search))
   const appliedKey = filterSearch(applied)
@@ -128,32 +125,12 @@ export function Audit() {
   const [paging, setPaging] = useState<{ key: string; cursors: (string | null)[] }>({ key: '', cursors: [null] })
   const cursors = paging.key === pagingKey ? paging.cursors : [null]
   const before = cursors[cursors.length - 1] ?? null
-  // What was loaded, for the request it answers: another request shows "Loading" until its answer.
-  const loadKey = `${pagingKey}\n${before ?? ''}`
-  const [loaded, setLoaded] = useState<{ key: string; page: Page | null; error: string | null }>({
-    key: '\u0000',
-    page: null,
-    error: null,
-  })
-  const page = loaded.key === loadKey ? loaded.page : null
-  const error = loaded.key === loadKey ? loaded.error : null
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listAudit(filterFromSearch(new URLSearchParams(appliedKey)), email, before, controller.signal).then(
-      (found) => {
-        setLoaded({ key: loadKey, page: found, error: null })
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setLoaded({ key: loadKey, page: null, error: adminError(caught) })
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [appliedKey, email, before, loadKey, onMfaRequired])
+  // Another request shows "Loading" until its answer.
+  const read = useAdminRead(
+    (signal) => listAudit(filterFromSearch(new URLSearchParams(appliedKey)), email, before, signal),
+    `${pagingKey}\n${before ?? ''}`,
+  )
+  const page = read.data
 
   return (
     <section aria-labelledby="admin-audit-title">
@@ -171,9 +148,8 @@ export function Audit() {
           navigate(pathname)
         }}
       />
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {page === null && error === null ? <p>Loading</p> : null}
-      {page !== null ? (
+      <ReadState read={read} />
+      {page !== undefined ? (
         <>
           <DataTable
             caption="Audit log entries"

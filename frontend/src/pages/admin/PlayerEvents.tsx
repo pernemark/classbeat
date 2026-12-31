@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react'
-import { adminError } from '../../api/admin'
-import { getPlayerEvents, type PlayerEvents } from '../../api/adminJobs'
-import { Notice } from '../../components/forms'
-import { isReason, useMfaRequired } from './StepUp'
+import { getPlayerEvents } from '../../api/adminJobs'
+import { ReadState } from './ReadState'
 import { DataTable, SubTitle, when } from './Table'
+import { useAdminRead } from './useAdminRead'
 
 /**
  * The player events classbeat-player never accepted (ADR 0034 section 2), on the Jobs page. Each
@@ -12,21 +10,8 @@ import { DataTable, SubTitle, when } from './Table'
  * own route, whose every read is an admin audit row; failed rows only, never the event's `jti`.
  */
 export function PlayerEventsSection() {
-  const onMfaRequired = useMfaRequired()
-  const [data, setData] = useState<PlayerEvents | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getPlayerEvents(controller.signal).then(setData, (caught: unknown) => {
-      if (controller.signal.aborted) return
-      if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-      else setError(adminError(caught))
-    })
-    return () => {
-      controller.abort()
-    }
-  }, [onMfaRequired])
+  const read = useAdminRead(getPlayerEvents)
+  const data = read.data
 
   return (
     <>
@@ -35,9 +20,8 @@ export function PlayerEventsSection() {
         Account events the class player never accepted. Give the subject to the player’s operator.
         Each is removed 30 days after delivery gave up.
       </p>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {data === null && error === null ? <p>Loading</p> : null}
-      {data !== null ? (
+      <ReadState read={read} />
+      {data !== undefined ? (
         <>
           <DataTable
             caption="Undelivered player events"

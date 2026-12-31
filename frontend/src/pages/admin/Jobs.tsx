@@ -1,12 +1,10 @@
-import { useEffect, useState } from 'react'
-import { adminError } from '../../api/admin'
-import { getJobs, JOB_WINDOWS, type Jobs as JobsData } from '../../api/adminJobs'
-import { Notice } from '../../components/forms'
+import { getJobs, JOB_WINDOWS } from '../../api/adminJobs'
 import { SelectField } from '../../components/classes/fields'
 import { Link, useQuery, useRouter } from '../../router/Router'
 import { PlayerEventsSection } from './PlayerEvents'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
 import { DataTable, SectionTitle, SubTitle, when } from './Table'
+import { useAdminRead } from './useAdminRead'
 
 function windowOf(value: string | null): number {
   const days = Number(value)
@@ -30,34 +28,11 @@ function owner(userId: string, email: string | null) {
  * not listed (ADR 0006 amendment of 2026-12-22).
  */
 export function Jobs() {
-  const onMfaRequired = useMfaRequired()
   const { path: pathname, navigate } = useRouter()
   const days = windowOf(useQuery().get('days'))
-  // What was loaded, for the window it belongs to: another window shows "Loading" until its answer.
-  const [loaded, setLoaded] = useState<{ days: number; data: JobsData | null; error: string | null }>({
-    days: 0,
-    data: null,
-    error: null,
-  })
-  const data = loaded.days === days ? loaded.data : null
-  const error = loaded.days === days ? loaded.error : null
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getJobs(days, controller.signal).then(
-      (found) => {
-        setLoaded({ days, data: found, error: null })
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setLoaded({ days, data: null, error: adminError(caught) })
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [days, onMfaRequired])
+  // Another window shows "Loading" until its answer.
+  const read = useAdminRead((signal) => getJobs(days, signal), String(days))
+  const data = read.data
 
   return (
     <section aria-labelledby="admin-jobs-title">
@@ -78,9 +53,8 @@ export function Jobs() {
           ))}
         </SelectField>
       </form>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {data === null && error === null ? <p>Loading</p> : null}
-      {data !== null ? (
+      <ReadState read={read} />
+      {data !== undefined ? (
         <>
           <SubTitle>Jobs by state</SubTitle>
           <DataTable
