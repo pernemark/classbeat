@@ -18,6 +18,7 @@ import { CoverMosaic } from './CoverArt'
 import { MusicNotAsked } from './MusicNotAsked'
 import { SongRows } from './SongRows'
 import { SpotifyAttribution } from './SpotifyAttribution'
+import { UnsentMessage } from './UnsentMessage'
 import { useNewPick } from './useNewPick'
 import { useSongList } from './useSongList'
 import { Loading } from '../Loading'
@@ -166,6 +167,8 @@ function Approval({
       data-testid={embedded ? 'inline-songs' : undefined}
     >
       <div className="flex min-w-0 flex-col gap-4">
+        {/* The class page says it itself, beside its Approve. */}
+        {isPick && classId !== null && !final ? <UnsentMessage classId={classId} /> : null}
         <WriteUnknown write={approval} texts={{ late: 'unknown.approve.late', lost: 'unknown.approve.lost' }} params={{ button: t('songs.approval.approve') }} />
         <div ref={notices} className="flex flex-col gap-4 empty:hidden">
           {approval.error ? <Notice kind="error">{approval.error}</Notice> : null}

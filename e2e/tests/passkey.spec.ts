@@ -50,6 +50,7 @@ test('re-authentication with the passkey, then rename and remove', async ({ page
   // The session is no longer recent: removing asks who it is, and the passkey answers (no password).
   ageReauth(email)
   await page.getByRole('button', { name: 'Remove Desk' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove Desk' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Confirm it is you' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Remove the passkey Desk with your passkey' }).click()
@@ -75,6 +76,7 @@ test('a removed passkey no longer signs in, and the password still does', async 
   const email = await userOnSecurityTab(page, 'pk-removed')
   await addPasskey(page, 'Short lived')
   await page.getByRole('button', { name: 'Remove Short lived' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove Short lived' }).click()
   await expect(page.getByText('You have no passkeys yet.')).toBeVisible()
   // the device still holds its half; the server no longer knows it
   expect(await heldCredentials(authenticator)).toBe(1)

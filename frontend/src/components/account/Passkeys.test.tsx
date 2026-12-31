@@ -63,6 +63,7 @@ describe('Passkeys card', () => {
     expect(screen.queryByRole('button', { name: 'Add a passkey' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Rename/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Work laptop' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove Work laptop' }))
     await waitFor(() => {
       expect(api.to('DELETE', '/api/auth/passkeys/p1')).toHaveLength(1)
     })

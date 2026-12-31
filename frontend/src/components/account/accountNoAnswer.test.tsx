@@ -63,6 +63,11 @@ const click = async (name: string) => {
   fireEvent.click(named(name))
   await settle()
 }
+/** A button that asks first (#1688), and its yes: the dialog's button has the same name and is the last. */
+const confirmed = async (name: string) => {
+  await click(name)
+  await click(name)
+}
 const type = (label: string, value: string) => {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
@@ -76,7 +81,7 @@ const CARDS: Card[] = [
   {
     name: 'remove a passkey', url: '#security', write: 'DELETE /api/auth/passkeys/p1',
     read: 'GET /api/auth/passkeys', before: keys(WORK), after: keys(),
-    act: () => click('Remove Work laptop'), button: () => named('Remove Work laptop'),
+    act: () => confirmed('Remove Work laptop'), button: () => named('Remove Work laptop'),
   },
   {
     name: 'rename a passkey', url: '#security', write: 'PATCH /api/auth/passkeys/p1',
@@ -99,7 +104,7 @@ const CARDS: Card[] = [
   {
     name: 'unlink a sign-in method', url: '#security', write: 'DELETE /api/auth/identities/i1',
     read: 'GET /api/auth/identities', before: ways(GOOGLE), after: ways(),
-    act: () => click('Unlink Google'), button: () => named('Unlink Google'),
+    act: () => confirmed('Unlink Google'), button: () => named('Unlink Google'),
   },
   {
     name: 'change the mail preferences', url: '#data', write: 'PUT /api/mail/preferences',

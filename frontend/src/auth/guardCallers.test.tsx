@@ -190,7 +190,10 @@ const CALLERS: Record<string, Caller> = {
     write: 'DELETE /api/auth/passkeys/p1',
     words: 'Remove the passkey Desk',
     routes: PASSKEYS,
-    act: () => press('Remove Desk'),
+    act: async () => {
+      await press('Remove Desk')
+      await pressIn('Remove the passkey Desk', 'Remove Desk')
+    },
   },
   'unlink a provider': {
     destroys: true,
@@ -199,7 +202,10 @@ const CALLERS: Record<string, Caller> = {
     write: 'DELETE /api/auth/identities/i1',
     words: 'Unlink Google',
     routes: google(true),
-    act: () => press('Unlink Google'),
+    act: async () => {
+      await press('Unlink Google')
+      await pressIn('Unlink Google', 'Unlink Google')
+    },
   },
   'link a provider': {
     file: 'components/account/SignInMethods.tsx',
@@ -236,7 +242,10 @@ const CALLERS: Record<string, Caller> = {
     asks: 'code',
     words: 'Make new recovery codes',
     routes: MFA_ON,
-    act: () => press('New recovery codes'),
+    act: async () => {
+      await press('New recovery codes')
+      await pressIn('New recovery codes', 'Make new recovery codes')
+    },
   },
   'turn two-factor off': {
     destroys: true,

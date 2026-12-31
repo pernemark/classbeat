@@ -92,6 +92,7 @@ test('sign up and sign in with Google through the fake provider', async ({ page 
   await expect(page.getByRole('button', { name: 'Unlink Google' })).toBeVisible()
   // The only sign-in method cannot be unlinked.
   await page.getByRole('button', { name: 'Unlink Google' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Unlink Google' }).click()
   await expect(page.getByRole('alert')).toContainText('only way to sign in')
 })
 

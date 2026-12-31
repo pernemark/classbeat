@@ -234,6 +234,34 @@ async def test_both_wait_for_one_lock_and_the_first_one_wins(
     await follows(cenv, rider, class_id, waiting[0], message)
 
 
+async def test_a_message_takes_the_owner_lock_before_the_class_row(
+    cenv: ComposerEnv, database_url: str
+) -> None:
+    """The order of every transaction of the user's (#1732): the other way round, a store that
+    waits for the owner lock holds the class row that the lock's holder may need: a deadlock."""
+    rider, class_id, _ = await ready(cenv)
+    async with owner_lock_held(database_url, rider.user_id) as holder:
+        storing = asyncio.create_task(store(rider, class_id, uuid.uuid4()))
+        await until_waiting(cenv, 1)
+        row = text("SELECT 1 FROM classes WHERE id = :c FOR UPDATE NOWAIT")
+        holder.execute(row, {"c": class_id})  # raises if the waiting store holds the row
+        holder.commit()
+        assert (await storing).status_code == 201
+
+
+async def test_a_message_that_waits_past_the_lock_timeout_is_busy_and_may_be_sent_again(
+    cenv: ComposerEnv, database_url: str
+) -> None:
+    rider, class_id, _ = await ready(cenv)
+    message = uuid.uuid4()
+    async with owner_lock_held(database_url, rider.user_id):
+        busy = await asyncio.wait_for(store(rider, class_id, message), 20)  # the role's 5 s
+        assert (busy.status_code, busy.json()) == (503, {"detail": {"reason": "busy"}})
+        assert int(busy.headers["Retry-After"]) > 0
+        assert status(cenv, message) is None
+    assert (await store(rider, class_id, message)).status_code == 201
+
+
 async def test_a_message_sent_inside_an_open_approval_waits_for_its_commit(
     cenv: ComposerEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:

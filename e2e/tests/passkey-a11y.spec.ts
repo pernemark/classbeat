@@ -39,6 +39,7 @@ test('the passkey pages pass axe and break no CSP rule', async ({ page }) => {
   ageReauth(email)
   await page.getByRole('button', { name: 'Remove Work laptop' }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Remove Work laptop' }).click()
   await expect(dialog.getByRole('button', { name: 'Remove the passkey Work laptop with your passkey' })).toBeVisible()
   await check('re-auth prompt', dialog.getByRole('button', { name: 'Remove the passkey Work laptop with your passkey' }), '[role="dialog"]')
   await dialog.getByRole('button', { name: 'Cancel' }).click()

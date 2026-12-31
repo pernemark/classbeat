@@ -157,6 +157,8 @@ export const READ_SITES: Record<string, Handling> = {
   'components/songs/SongsForApproval.tsx SongsForApproval: useSongList': 'retry',
   'components/songs/UncertainPlaylist.tsx Panel: getOperation': 'action: not read, the buttons stay and work again',
   'components/songs/UncertainPlaylist.tsx Panel: useDecision': 'retry',
+  'components/songs/UnsentMessage.tsx UnsentMessage: useComposerFlag': 'optional: the sentence that a stored message is not in the list; the class page says it, and the message stays stored',
+  'components/songs/UnsentMessage.tsx UnsentMessage: usePendingMessages': 'optional: the sentence that a stored message is not in the list; the class page says it, and the message stays stored',
   'components/songs/useNewPick.ts useNewPick: classContext': 'action',
   'components/songs/useNewPick.ts useNewPick: currentConnectionIds': 'action',
   'components/songs/useSongList.ts useSongList: getSongList': 'caller',
