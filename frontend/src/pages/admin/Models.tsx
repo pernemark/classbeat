@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { adminError } from '../../api/admin'
-import { STAGE_GROUPS, getModels, type ModelsView } from '../../api/adminModels'
-import { Notice } from '../../components/forms'
+import { STAGE_GROUPS, getModels } from '../../api/adminModels'
 import { Chip } from '../../components/ui/chip'
 import { ModelRouteCard } from './ModelRouteCard'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
 import { SectionTitle } from './Table'
+import { useAdminRead } from './useAdminRead'
 
 /**
  * The model routes (ADR 0012 section 5, ADR 0031 section 8): for each plan its route key, the
@@ -14,32 +12,9 @@ import { SectionTitle } from './Table'
  * says so. Model names appear in this admin area only.
  */
 export function Models() {
-  const onMfaRequired = useMfaRequired()
-  const [view, setView] = useState<ModelsView | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getModels(controller.signal).then(
-      (found) => {
-        setError(null)
-        setView(found)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [round, onMfaRequired])
-
-  const reload = useCallback(() => {
-    setRound((n) => n + 1)
-  }, [])
+  const read = useAdminRead(getModels)
+  const view = read.data
+  const reload = read.reload
 
   return (
     <section aria-labelledby="admin-models-title">
@@ -48,9 +23,8 @@ export function Models() {
         A plan&apos;s jobs use the routes of its route key. A plan with no route uses the bootstrap model. A model must
         have passed the eval suite before it can be set.
       </p>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {view === null && error === null ? <p>Loading</p> : null}
-      {view !== null ? (
+      <ReadState read={read} />
+      {view !== undefined ? (
         <div className="flex flex-col gap-4">
           {view.plans.map((plan) => (
             <section key={plan.id} className="panel" aria-labelledby={`model-plan-${plan.id}`}>

@@ -1,44 +1,29 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { adminError, dollars, listUsers, PAGE_SIZE, type UserPage } from '../../api/admin'
-import { Field, Notice } from '../../components/forms'
+import { useState, type FormEvent } from 'react'
+import { dollars, listUsers, PAGE_SIZE } from '../../api/admin'
+import { Field } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
 import { Link } from '../../router/Router'
 import { dayOf, sourceLabel } from './format'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
+import { useAdminRead } from './useAdminRead'
 
 /**
  * The Users list: search by email prefix and page through. The prefix is kept in this page's
  * state and sent only in the API request, never put in the page's address or stored.
  */
 export function Users() {
-  const onMfaRequired = useMfaRequired()
   const [typed, setTyped] = useState('')
   const [query, setQuery] = useState({ prefix: '', offset: 0 })
-  const [page, setPage] = useState<UserPage | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listUsers(query.prefix, query.offset, controller.signal).then(
-      (found) => {
-        setError(null)
-        setPage(found)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [query, onMfaRequired])
+  // The rows stay while another page or search is read.
+  const read = useAdminRead((signal) => listUsers(query.prefix, query.offset, signal), `${String(query.offset)}\n${query.prefix}`, 'users')
+  const page = read.data
 
   const search = (event: FormEvent) => {
     event.preventDefault()
-    setQuery({ prefix: typed.trim(), offset: 0 })
+    const prefix = typed.trim()
+    setQuery({ prefix, offset: 0 })
+    if (prefix === query.prefix && query.offset === 0) read.reload()
   }
 
   return (
@@ -60,10 +45,9 @@ export function Users() {
         />
         <Button type="submit">Search</Button>
       </form>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
-      {page === null && error === null ? <p>Loading</p> : null}
-      {page !== null && page.users.length === 0 ? <p className="text-muted">No users found.</p> : null}
-      {page !== null && page.users.length > 0 ? (
+      <ReadState read={read} />
+      {page !== undefined && page.users.length === 0 ? <p className="text-muted">No users found.</p> : null}
+      {page !== undefined && page.users.length > 0 ? (
         <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Users">
           <table className="w-full border-collapse text-left text-[0.9375rem]">
             <thead className="text-muted">
@@ -99,7 +83,7 @@ export function Users() {
           </table>
         </div>
       ) : null}
-      {page !== null ? (
+      {page !== undefined || query.offset > 0 ? (
         <div className="mt-4 flex gap-2">
           {query.offset > 0 ? (
             <Button
@@ -111,7 +95,7 @@ export function Users() {
               Previous
             </Button>
           ) : null}
-          {page.nextOffset !== null ? (
+          {page !== undefined && page.nextOffset !== null ? (
             <Button
               variant="secondary"
               onClick={() => {

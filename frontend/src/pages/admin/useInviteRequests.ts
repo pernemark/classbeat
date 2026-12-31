@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { adminError } from '../../api/admin'
 import { listInviteRequests, type InviteRequest, type RequestState } from '../../api/adminInviteRequests'
 import { getSettings, type Plan } from '../../api/adminSettings'
 import { isReason, useMfaRequired } from './StepUp'
+import type { Shown } from './ReadState'
+import { useAdminRead } from './useAdminRead'
 
 // The reads of the Invite requests screen (ADR 0033, #989): one page of requests at a time with
 // the server's count of the whole pending queue, and the Settings facts the screen needs (the
@@ -11,46 +13,27 @@ import { isReason, useMfaRequired } from './StepUp'
 export const PAGE = 50
 
 export interface Requests {
+  read: Shown
   items: InviteRequest[] | null
   next: number | null
   /** The whole pending queue (the server's count); null until the first page has loaded. */
   pending: number | null
-  error: string | null
   reload: () => void
 }
 
 export function useRequests(state: RequestState, offset: number): Requests {
-  const onMfaRequired = useMfaRequired()
-  const [items, setItems] = useState<InviteRequest[] | null>(null)
-  const [next, setNext] = useState<number | null>(null)
-  const [pending, setPending] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    listInviteRequests(state, offset, PAGE, controller.signal).then(
-      (found) => {
-        setError(null)
-        setItems(found.requests)
-        setNext(found.nextOffset)
-        setPending(found.pending)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [state, offset, round, onMfaRequired])
-
-  const reload = useCallback(() => {
-    setRound((n) => n + 1)
-  }, [])
-  return { items, next, pending, error, reload }
+  const read = useAdminRead(
+    (signal) => listInviteRequests(state, offset, PAGE, signal),
+    `${state}\n${String(offset)}`,
+    state,
+  )
+  return {
+    read,
+    items: read.data?.requests ?? null,
+    next: read.data?.nextOffset ?? null,
+    pending: read.data?.pending ?? null,
+    reload: read.reload,
+  }
 }
 
 export interface Facts {

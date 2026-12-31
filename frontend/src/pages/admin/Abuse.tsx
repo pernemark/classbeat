@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { adminError, getUser, type UserDetail } from '../../api/admin'
+import { useRef, type ReactNode } from 'react'
+import { getUser, type UserDetail } from '../../api/admin'
 import { disableUser } from '../../api/adminUserWrites'
-import { ABUSE_WINDOWS, getAbuse, type Abuse as AbuseData, type Subject } from '../../api/adminAbuse'
+import { ABUSE_WINDOWS, getAbuse, type Subject } from '../../api/adminAbuse'
 import { SelectField } from '../../components/classes/fields'
 import { Notice } from '../../components/forms'
 import { Button } from '../../components/ui/button'
 import { Chip } from '../../components/ui/chip'
 import { WriteUnknown } from '../../components/WriteUnknown'
 import { Link, useQuery, useRouter } from '../../router/Router'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
 import { DataTable, Figure, SectionTitle, SubTitle, when } from './Table'
 import { useAdminChange } from './useAdminChange'
+import { useAdminRead } from './useAdminRead'
 
 function windowOf(value: string | null): number {
   const minutes = Number(value)
@@ -28,42 +29,15 @@ const MORE = 'More rows matched than are listed; the busiest are shown.'
  * server does not send any.
  */
 export function Abuse() {
-  const onMfaRequired = useMfaRequired()
   // The account the last "Disable" was for: what is read when its answer does not come.
   const target = useRef('')
   const action = useAdminChange<UserDetail>({ read: () => getUser(target.current) })
   const { path: pathname, navigate } = useRouter()
   const minutes = windowOf(useQuery().get('minutes'))
-  const [round, setRound] = useState(0)
-  // What was loaded, for the window it belongs to: another window shows "Loading" until its answer.
-  const [loaded, setLoaded] = useState<{ minutes: number; data: AbuseData | null; error: string | null }>({
-    minutes: 0,
-    data: null,
-    error: null,
-  })
-  const data = loaded.minutes === minutes ? loaded.data : null
-  const error = loaded.minutes === minutes ? loaded.error : null
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getAbuse(minutes, controller.signal).then(
-      (found) => {
-        setLoaded({ minutes, data: found, error: null })
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else setLoaded({ minutes, data: null, error: adminError(caught) })
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [minutes, round, onMfaRequired])
-
-  const reload = () => {
-    setRound((n) => n + 1)
-  }
+  // Another window shows "Loading" until its answer.
+  const read = useAdminRead((signal) => getAbuse(minutes, signal), String(minutes))
+  const data = read.data
+  const reload = read.reload
   const disable = (id: string) => {
     if (action.busy) return
     target.current = id
@@ -124,11 +98,10 @@ export function Abuse() {
         From the security log: a network is a keyed hash of the client address (the IPv6 /64), only counted, never shown. A rate-limit hit is a
         minute in which the user got a 429.
       </p>
-      {error !== null ? <Notice kind="error">{error}</Notice> : null}
       {action.error !== null ? <Notice kind="error">{action.error}</Notice> : null}
       <WriteUnknown write={action} />
-      {data === null && error === null ? <p>Loading</p> : null}
-      {data !== null ? (
+      <ReadState read={read} />
+      {data !== undefined ? (
         <>
           <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Figure label="Requests" value={data.requests} />

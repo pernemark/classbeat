@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
-import { adminError, dollars, getUser, type UserDetail as Detail } from '../../api/admin'
+import { dollars, getUser, type UserDetail as Detail } from '../../api/admin'
 import { disableUser, enableUser, revokeEntitlement } from '../../api/adminUserWrites'
 import type { Listener } from '../../api/deadline'
 import { Notice, Section } from '../../components/forms'
@@ -11,8 +10,10 @@ import { dayOf, sourceLabel } from './format'
 import { Credits } from './Credits'
 import { DeleteUser } from './DeleteUser'
 import { Grant } from './Grant'
-import { isReason, useMfaRequired } from './StepUp'
+import { ReadState } from './ReadState'
+import { isReason } from './StepUp'
 import { useAdminChange } from './useAdminChange'
+import { useAdminRead } from './useAdminRead'
 
 /**
  * One user (ADR 0011 section 6): plan and usage, entitlements with grant and revoke, the credit
@@ -21,37 +22,13 @@ import { useAdminChange } from './useAdminChange'
  * refuses them with 409 `target_is_admin` anyway). The credits and their refund are `Credits`.
  */
 export function UserDetail({ userId }: { userId: string }) {
-  const onMfaRequired = useMfaRequired()
-  const [user, setUser] = useState<Detail | null>(null)
-  const [missing, setMissing] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [round, setRound] = useState(0)
+  const read = useAdminRead((signal) => getUser(userId, signal), userId)
+  const user = read.data
+  const setUser = read.replace
+  const reload = read.reload
   const readUser = () => getUser(userId)
   const status = useAdminChange({ read: readUser, show: setUser })
   const revoke = useAdminChange({ read: readUser, show: setUser })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    getUser(userId, controller.signal).then(
-      (found) => {
-        setLoadError(null)
-        setUser(found)
-      },
-      (caught: unknown) => {
-        if (controller.signal.aborted) return
-        if (isReason(caught, 403, 'mfa_required')) onMfaRequired()
-        else if (isReason(caught, 404, 'not_found')) setMissing(true)
-        else setLoadError(adminError(caught))
-      },
-    )
-    return () => {
-      controller.abort()
-    }
-  }, [userId, round, onMfaRequired])
-
-  const reload = useCallback(() => {
-    setRound((n) => n + 1)
-  }, [])
 
   const change = (
     action: typeof status,
@@ -65,14 +42,14 @@ export function UserDetail({ userId }: { userId: string }) {
     })
   }
 
-  if (missing) {
+  if (read.failure !== null && isReason(read.error, 404, 'not_found')) {
     return (
       <p>
         There is no such user. <Link to="/admin/users">Back to users</Link>
       </p>
     )
   }
-  if (user === null) return loadError !== null ? <Notice kind="error">{loadError}</Notice> : <p>Loading</p>
+  if (user === undefined) return <ReadState read={read} />
 
   const isAdmin = user.role === 'admin'
   return (
@@ -80,6 +57,7 @@ export function UserDetail({ userId }: { userId: string }) {
       <p className="m-0">
         <Link to="/admin/users">All users</Link>
       </p>
+      <ReadState read={read} />
       <Section title={user.email}>
         <p>
           {isAdmin ? <Chip>admin</Chip> : null}{' '}

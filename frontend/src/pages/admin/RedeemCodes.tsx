@@ -9,6 +9,7 @@ import { CELL, findRow, newestIds, stateTone, useList } from './codesList'
 import { dayOf, endOfDay, FEATURES, PLANS } from './format'
 import { OneTimeUnknown, type TraceTexts } from './OneTimeUnknown'
 import { Pager } from './Pager'
+import { ReadState } from './ReadState'
 import { isReason } from './StepUp'
 import { useAdminChange } from './useAdminChange'
 import { useOneTimeWrite } from './useOneTimeWrite'
@@ -164,8 +165,7 @@ export function RedeemCodes({ onCreated }: { onCreated: (code: string) => void }
           </Button>
         </div>
       </form>
-      {list.error !== null ? <Notice kind="error">{list.error}</Notice> : null}
-      {list.items === null && list.error === null ? <p>Loading</p> : null}
+      <ReadState read={list.read} />
       {list.items !== null && list.items.length === 0 ? <p className="text-muted">No redeem codes yet.</p> : null}
       {list.items !== null && list.items.length > 0 ? (
         <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label="Redeem codes">
