@@ -113,6 +113,7 @@ export function InviteRequests() {
           request={approving}
           plans={facts.plans}
           plansError={facts.error}
+          onRetryPlans={facts.retry}
           mailConfigured={facts.mailConfigured}
           onCancel={() => {
             setApproving(null)

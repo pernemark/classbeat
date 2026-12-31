@@ -3,7 +3,7 @@ import { Loading } from '../../components/Loading'
 import { ReadFailed } from '../../components/ReadFailed'
 import type { AdminRead } from './useAdminRead'
 
-export type Shown = Pick<AdminRead<unknown>, 'data' | 'failure' | 'error' | 'reading' | 'retry'>
+export type Shown = Pick<AdminRead<unknown>, 'data' | 'failure' | 'error' | 'reading' | 'other' | 'retry'>
 
 /**
  * What an admin page says about its read: "Loading", or why it brought nothing and "Try again". The text
@@ -15,5 +15,5 @@ export function ReadState({ read }: { read: Shown }) {
       <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={adminError(read.error)} />
     )
   }
-  return read.data === undefined ? <Loading /> : null
+  return read.data === undefined || read.other ? <Loading /> : null
 }

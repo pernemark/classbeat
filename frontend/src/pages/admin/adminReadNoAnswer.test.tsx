@@ -105,6 +105,31 @@ describe('an admin read with no answer', () => {
     expect(screen.getByText('rider@example.test')).toBeTruthy()
   })
 
+  it('says "Loading" over the rows of the page before while the next one comes', async () => {
+    const next = later()
+    await open('/admin/users', { ...BASE, [`GET ${USERS}`]: users(50, 'rider@example.test'), 'GET /api/admin/users?offset=50&limit=50': next.handler })
+    await press('Next')
+    expect(screen.getByText('rider@example.test')).toBeTruthy()
+    expect(screen.getByText('Loading')).toBeTruthy()
+    await next.give(json(users(null, 'late@example.test')))
+    expect(screen.queryByText('Loading')).toBeNull()
+  })
+
+  it('offers to read the plans again on the invite form', async () => {
+    const requested = {
+      id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'ann.rider@example.test', heard_from: null, instructor: true, locale: 'en',
+      has_account: false, state: 'pending', plan_id: null, grant_days: null, invite: null, decided_by: null, decided_at: null,
+      created_at: '2026-10-28T09:00:00Z',
+    }
+    const api = await open('/admin/invite-requests', {
+      ...BASE, [`GET ${PENDING_PAGE}`]: queue(requested), 'GET /api/admin/settings': firstThen(() => json({}, 500), settings()),
+    })
+    await press('Approve')
+    await retry()
+    expect(screen.queryByTestId('read-failed')).toBeNull()
+    expect(api.to('GET', '/api/admin/settings')).toHaveLength(2)
+  })
+
   it('reads the same search again when it is sent again', async () => {
     const api = await open('/admin/users', { ...BASE, [`GET ${USERS}`]: firstThen(users(null), users(null, 'new@example.test')) })
     await press('Search')
