@@ -7,7 +7,7 @@ import { SIGNED_IN, fakeApi, json, reason, type Handler } from '../test/fakeApi'
 // The first session read (#1649): no answer and a failure say so with a retry, and neither counts as
 // "signed out" or shows anything that needs a session.
 
-const NO_ANSWER = 'The server did not answer in time. Try again.'
+const NO_ANSWER = 'We stopped waiting for the server. It is safe to try again.'
 const UNREACHABLE = 'This could not be loaded.'
 const never: Handler = () => new Promise(() => undefined)
 

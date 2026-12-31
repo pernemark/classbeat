@@ -19,7 +19,7 @@ import { MfaPrompt, TwoFactor } from './TwoFactor'
 vi.mock('../../lib/reloadPage', () => ({ reloadPage: vi.fn() }))
 
 const NEVER: Handler = () => new Promise<never>(() => undefined)
-const NO_ANSWER = 'The server did not answer in time. Try again.'
+const NO_ANSWER = 'We stopped waiting for the server. It is safe to try again.'
 const STARTED = { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/x', qr_svg: '<svg/>', pending: 'sealed' }
 const OFF = { totp_enabled: false, recovery_codes_left: 0 }
 const ON = { totp_enabled: true, recovery_codes_left: 10 }

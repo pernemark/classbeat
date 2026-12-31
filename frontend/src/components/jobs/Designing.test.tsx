@@ -87,10 +87,9 @@ describe('the timing line', () => {
     expect(timing()).toHaveTextContent('Less than a minute left')
   })
 
-  it('says it takes longer than usual, with no figure, when the last step runs past its typical length', () => {
+  it('gives no figure when the last step runs past its typical length', () => {
     show(52 + 200)
-    expect(timing()).toHaveTextContent('Almost done, taking a little longer than usual')
-    expect(timing()).not.toHaveTextContent('min left')
+    expect(timing()).not.toHaveTextContent('left')
   })
 
   it('keeps the elapsed time at zero when the browser clock is behind the server', () => {
@@ -161,9 +160,9 @@ describe('what the step is doing', () => {
 })
 
 describe('a slow step', () => {
-  it('says so once the step runs past its typical length, and that nothing is stuck', () => {
+  it('says no more than that once the step runs past its typical length', () => {
     show(52 + 151)
-    expect(screen.getByText(/This step is taking longer than usual/)).toBeInTheDocument()
+    expect(screen.getByText('This step is taking longer than usual.')).toBeInTheDocument()
   })
 
   it('says nothing while the step is within its typical length', () => {

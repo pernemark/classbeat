@@ -272,7 +272,7 @@ export const en = {
   'error.network': 'The server could not be reached. Check your connection.',
   'read.failed': 'This could not be loaded.',
   'read.stale': 'Your request went through, but the page could not be updated.',
-  'error.noAnswer': 'The server did not answer in time. Try again.',
+  'error.noAnswer': 'We stopped waiting for the server. It is safe to try again.',
   'error.generic': 'That did not work. Try again.',
 
   // Outcome codes the OAuth callback puts in ?oauth= of /signin, /signup and /account.
@@ -1497,8 +1497,7 @@ export const en = {
   'job.elapsed': 'Running for {time}',
   'job.left.about': { one: 'About 1 min left', other: 'About {count} min left' },
   'job.left.underMinute': 'Less than a minute left',
-  'job.left.longer': 'Almost done, taking a little longer than usual',
-  'job.slowStep': 'This step is taking longer than usual. It is still working: nothing is stuck.',
+  'job.slowStep': 'This step is taking longer than usual.',
   'job.activity.search_tracks': { one: 'Searched Spotify once', other: 'Searched Spotify {count} times' },
   'job.activity.check_pool': { one: 'Checked the candidate songs once', other: 'Checked the candidate songs {count} times' },
   'job.activity.get_pool': { one: 'Read the analysed songs', other: 'Read the analysed songs {count} times' },

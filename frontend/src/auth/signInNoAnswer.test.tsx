@@ -19,7 +19,7 @@ const LOGIN = 'POST /api/auth/login'
 const FINISH = 'POST /api/auth/passkeys/signin/finish'
 const ANN = { id: 'u1', email: 'ann@example.test', role: 'user' }
 const BO = { ...SIGNED_IN, user: { id: 'u2', email: 'bo@example.test', role: 'user' }, session: { ...SIGNED_IN.session, id: 's2' } }
-const READ = "The server did not answer in time. Try again."
+const READ = "We stopped waiting for the server. It is safe to try again."
 
 /** What the session read answers: the test changes it. */
 let session: Handler | object

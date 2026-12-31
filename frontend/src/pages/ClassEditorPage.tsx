@@ -2,8 +2,8 @@ import { ChevronLeft } from 'lucide-react'
 import { ClassEditor } from '../components/editor/ClassEditor'
 import { EditorReadOnly } from '../components/editor/EditorReadOnly'
 import { Notice } from '../components/forms'
+import { ReadFailed } from '../components/ReadFailed'
 import { RequireAuth } from '../components/RequireAuth'
-import { Button } from '../components/ui/button'
 import { useClassEditor } from '../hooks/editor/useClassEditor'
 import { useT } from '../i18n/I18n'
 import { Link } from '../router/Router'
@@ -37,12 +37,7 @@ function EditorView({ classId }: { classId: string }) {
       <h1 className="m-0 font-display text-2xl font-bold">{title === null ? t('editor.title') : t('editor.titleFor', { title })}</h1>
       {state.status === 'loading' ? <p className="m-0">{t('common.loading')}</p> : null}
       {state.status === 'failed' ? (
-        <div className="flex flex-col gap-3">
-          <Notice kind="error">{t('editor.loadFailed')}</Notice>
-          <div>
-            <Button onClick={editor.reload}>{t('editor.retry')}</Button>
-          </div>
-        </div>
+        <ReadFailed failure={state.failure} reading={state.reading} onRetry={editor.reload} message={t('editor.loadFailed')} />
       ) : null}
       {state.status === 'done' && state.kind === 'not_found' ? <Notice kind="error">{t('editor.notFound')}</Notice> : null}
       {state.status === 'done' && state.kind === 'readonly' ? <EditorReadOnly reason={state.reason} summary={state.summary} onReload={editor.reload} /> : null}

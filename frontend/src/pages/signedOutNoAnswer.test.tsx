@@ -319,7 +319,7 @@ describe('the link of a password reset', () => {
     await open(url, { ...ANON, [INFO]: firstThen(never, { methods: [], passkeys: [] }) })
     expect(screen.getByText(say('reset.checking'))).toBeInTheDocument()
     await pass(ANSWER_TIMEOUT_MS)
-    expect(screen.getByRole('alert')).toHaveTextContent('The server did not answer in time.')
+    expect(screen.getByRole('alert')).toHaveTextContent('We stopped waiting for the server.')
     await press('Try again')
     expect(screen.getByLabelText('New password')).toBeInTheDocument()
   })

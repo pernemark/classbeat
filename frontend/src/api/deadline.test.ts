@@ -72,7 +72,7 @@ describe('a request with a deadline', () => {
     await vi.advanceTimersByTimeAsync(1000)
     const error = await failed
     expect(error).toBeInstanceOf(NoAnswerError)
-    expect(errorMessage(error)).toBe('The server did not answer in time. Try again.')
+    expect(errorMessage(error)).toBe('We stopped waiting for the server. It is safe to try again.')
   })
 
   it('has none unless asked for: a save whose outcome matters is not cut off', async () => {

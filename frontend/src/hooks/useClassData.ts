@@ -23,7 +23,7 @@ export type ClassState =
   | { status: 'not_found' }
   // ADR 0039: the class's first creation failed and the empty class was removed; the ended job says why.
   | { status: 'discarded'; jobId: string }
-  | { status: 'failed' }
+  | { status: 'failed'; failure: ReadFailure; reading: boolean }
   // `failure`: the last reload brought nothing, so `data` is what was read before it.
   // `asOf` numbers the read that brought `data`: a later read has a higher number, whatever order they answer in.
   | { status: 'ready'; data: ClassData; asOf: number; failure: ReadFailure | null; reading: boolean }
@@ -57,7 +57,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
   const reads = useRef(0)
   const [needed, setNeeded] = useState(0)
   const reload = useCallback(() => {
-    setState((was) => (was.status === 'ready' && was.failure !== null ? { ...was, reading: true } : was))
+    setState((was) => (was.status === 'failed' || (was.status === 'ready' && was.failure !== null) ? { ...was, reading: true } : was))
     setRound((n) => n + 1)
   }, [])
   const changed = useCallback(() => {
@@ -90,7 +90,7 @@ export function useClassData(classId: string): { state: ClassState; reload: () =
             : error instanceof ApiError && error.status === 404
             ? { status: 'not_found' }
             : // Keep what is shown on a failed reload; the first load has nothing to keep.
-              (previous) => (previous.status === 'ready' ? { ...previous, failure: failureOf(error), reading: false } : { status: 'failed' }),
+              (previous) => ({ ...(previous.status === 'ready' ? previous : { status: 'failed' }), failure: failureOf(error), reading: false }),
         )
       }
     })()
