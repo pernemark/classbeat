@@ -102,6 +102,8 @@ describe('the game on the cards', () => {
     wrap(<RevisionView revision={revision(GAME_SEGMENTS)} musicChanged={false} />)
     const card = screen.getByRole('region', { name: 'Work' })
     const badges = within(card).getAllByTestId('game-badge')
+    // #1688: at large text the name goes under the picture instead of past the edge of the page.
+    expect(badges[0]).toHaveClass('flex-wrap')
     expect(badges.map((b) => b.textContent)).toEqual(['Power Pull', 'Ghost Target (no longer offered)'])
     const picture = badges[0]?.querySelector('img')
     expect(picture).toHaveAttribute('src', '/img/game-power-pull-light-480.jpg')

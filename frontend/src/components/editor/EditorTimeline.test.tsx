@@ -78,6 +78,11 @@ it('turns the focused song over: ground text on a whole fill (rideContrast.test.
     unmount()
     return seen
   }
-  expect(drawn(0)).toMatchObject({ opacity: '1', box: expect.stringContaining('fill-ride-label'), number: expect.stringContaining('fill-ride-ground') })
-  expect(drawn(null)).toMatchObject({ box: expect.stringContaining('fill-ride-grid'), number: expect.stringContaining('fill-ride-ink') })
+  const focused = drawn(0)
+  expect(focused.opacity).toBe('1')
+  expect(focused.box).toContain('fill-ride-label')
+  expect(focused.number).toContain('fill-ride-ground')
+  const plain = drawn(null)
+  expect(plain.box).toContain('fill-ride-grid')
+  expect(plain.number).toContain('fill-ride-ink')
 })

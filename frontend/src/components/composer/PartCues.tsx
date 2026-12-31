@@ -10,12 +10,11 @@ import { clock } from '../../lib/workout'
 export function PartCues({ startSec, intervals }: { startSec: number; intervals: readonly DraftInterval[] }) {
   const t = useT()
   if (!intervals.some((interval) => interval.cue !== '')) return null
-  let at = startSec
-  const rows = intervals.map((interval) => {
-    const row = { at, zone: interval.zone, cue: interval.cue }
-    at += interval.sec
-    return row
-  })
+  const rows = intervals.map((interval, index) => ({
+    at: intervals.slice(0, index).reduce((sum, before) => sum + before.sec, startSec),
+    zone: interval.zone,
+    cue: interval.cue,
+  }))
   return (
     <details className="group pl-15">
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium hover:underline [&::-webkit-details-marker]:hidden">

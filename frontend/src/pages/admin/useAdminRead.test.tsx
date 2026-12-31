@@ -7,6 +7,13 @@ import { useAdminRead } from './useAdminRead'
 
 vi.mock('./StepUp', () => ({ useMfaRequired: () => () => undefined, isReason: () => false }))
 
+/** Runs `what` and whatever it lets happen at once. */
+const settled = (what: () => void) =>
+  act(() => {
+    what()
+    return Promise.resolve()
+  })
+
 /** Reads that answer only when told to, one per key asked for. */
 function reads() {
   const sent: { key: string; resolve: (value: string) => void; reject: (error: unknown) => void }[] = []
@@ -17,8 +24,8 @@ function reads() {
   const last = () => sent[sent.length - 1]!
   return {
     read,
-    answer: (value: string) => act(async () => last().resolve(value)),
-    fail: () => act(async () => last().reject(new Error('down'))),
+    answer: (value: string) => settled(() => last().resolve(value)),
+    fail: () => settled(() => last().reject(new Error('down'))),
   }
 }
 
@@ -62,7 +69,7 @@ describe('useAdminRead with a group', () => {
     const sent: ((value: { items: string[]; nextOffset: number | null }) => void)[] = []
     const load = () => new Promise<{ items: string[]; nextOffset: number | null }>((resolve) => sent.push(resolve))
     const { result } = renderHook(() => useList(load))
-    await act(async () => sent[0]!({ items: ['a'], nextOffset: 50 }))
+    await settled(() => sent[0]!({ items: ['a'], nextOffset: 50 }))
     act(() => result.current.setOffset(50))
     expect(result.current).toMatchObject({ items: ['a'], shown: 0, offset: 50 })
   })

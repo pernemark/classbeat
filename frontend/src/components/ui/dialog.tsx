@@ -9,6 +9,7 @@ import { keepTabInside, lockPageBehind } from '../../lib/modalLock'
 interface Openers {
   /** The dialog's own `DialogTrigger`. */
   trigger: React.RefObject<HTMLElement | null>
+  keepTrigger: (node: HTMLElement | null) => void
   /** What had the focus when the dialog opened: for one opened by state, which has no trigger. */
   opener: React.RefObject<Element | null>
 }
@@ -30,7 +31,13 @@ function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
   const trigger = useRef<HTMLElement | null>(null)
   const opener = useRef<Element | null>(null)
-  const [openers] = useState<Openers>(() => ({ trigger, opener }))
+  const [openers] = useState<Openers>(() => ({
+    trigger,
+    keepTrigger: (node) => {
+      trigger.current = node
+    },
+    opener,
+  }))
   // Before the content mounts, so before anything in it can take the focus.
   useLayoutEffect(() => {
     if (props.open === true) opener.current = document.activeElement
@@ -51,7 +58,7 @@ export const DialogTrigger = forwardRef<
     <DialogPrimitive.Trigger
       {...props}
       ref={(node) => {
-        if (openers) openers.trigger.current = node
+        openers?.keepTrigger(node)
         assignRef(forwardedRef, node)
       }}
     />

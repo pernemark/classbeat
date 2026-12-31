@@ -57,8 +57,8 @@ const SECOND = '99999999-9999-4999-8999-999999999999'
 const two = () => ({ classes: [classBody({ title: 'Hills' }), classBody({ id: SECOND, title: 'Sprints' })] })
 
 const LISTS = [
-  { name: 'Home', url: '/en', message: en['home.loadFailed'] },
-  { name: 'My classes', url: '/en/classes', message: en['class.list.failed'] },
+  { name: 'Home', url: '/en' },
+  { name: 'My classes', url: '/en/classes' },
 ]
 
 describe.each(LISTS)('$name, after a deletion', ({ url }) => {
@@ -99,7 +99,7 @@ describe.each(LISTS)('$name, after a deletion', ({ url }) => {
   })
 })
 
-describe.each(LISTS)('$name, after a deletion that did not go through or is not known', ({ url, message }) => {
+describe.each(LISTS)('$name, after a deletion that did not go through or is not known', ({ url }) => {
   const unread = () => firstThen(two, failed)
 
   async function asked(answer: Handler) {
@@ -110,7 +110,8 @@ describe.each(LISTS)('$name, after a deletion that did not go through or is not 
 
   function claimsNothing() {
     expect(screen.queryByText(en['read.stale'])).toBeNull()
-    expect(within(screen.getByTestId('read-failed')).getByText(message)).toBeInTheDocument()
+    // The rows stay, and are said to be old (#1688).
+    expect(within(screen.getByTestId('read-failed')).getByText(en['class.page.newestFailed'])).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sprints', hidden: true })).toBeInTheDocument()
   }
 

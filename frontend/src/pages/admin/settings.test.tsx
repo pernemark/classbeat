@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { SIGNED_IN, fakeApi, reason } from '../../test/fakeApi'
 import { renderAt } from '../../test/render'
 import { REASONS } from './Settings'
+import { Reason } from './settingsReasons'
 
 // The admin Settings page and the refund button (#226 part 2): the real response shapes of
 // backend/src/classbeat/admin/settings.py and usage.py, flags the environment forbids shown
@@ -668,5 +669,13 @@ describe('admin settings: the composer_flow switch', () => {
     await screen.findByRole('switch', { name: 'Composer flow' })
     expect(screen.queryByRole('switch', { name: 'Running classes' })).toBeNull()
     expect(screen.queryByText(/Running classes/)).toBeNull()
+  })
+})
+
+// #1688: at large text the variables' names made the page scroll sideways.
+describe('the reason a control is disabled', () => {
+  it('may break anywhere, also inside a long name', () => {
+    render(<Reason id="why">CLASSBEAT_SWEDEBEAT_ENABLED</Reason>)
+    expect(screen.getByText('CLASSBEAT_SWEDEBEAT_ENABLED')).toHaveClass('min-w-0', '[overflow-wrap:anywhere]')
   })
 })
