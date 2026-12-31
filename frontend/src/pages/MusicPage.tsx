@@ -11,6 +11,7 @@ import { PageHeading } from '../components/ui/page-heading'
 import { Link } from '../router/Router'
 import { useRead } from '../hooks/useRead'
 import { ReadFailed } from '../components/ReadFailed'
+import { Loading } from '../components/Loading'
 
 /** Whether to offer "Connect Spotify": only when song picking is on and Spotify is not connected. */
 function needsSpotifyConnect(status: SpotifyStatus | null, connections: readonly Connection[]): boolean {
@@ -73,7 +74,7 @@ function Music() {
       ) : null}
       <section aria-labelledby="made-title" className="flex flex-col gap-4">
         <PageHeading as="h2" size="section" titleId="made-title" title={t('music.page.madeTitle')} />
-        {made.data === undefined && made.failure === null ? <p className="m-0 text-muted">{t('music.page.madeLoading')}</p> : null}
+        {made.data === undefined && made.failure === null ? <Loading className="m-0 text-muted">{t('music.page.madeLoading')}</Loading> : null}
         {made.data === undefined && made.failure !== null ? (
           <ReadFailed failure={made.failure} reading={made.reading} onRetry={made.retry} message={t('music.page.madeFailed')} />
         ) : null}

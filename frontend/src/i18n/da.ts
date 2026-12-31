@@ -27,6 +27,7 @@ const da: Catalogue = {
 
   // Words the screens of this area share.
   'common.loading': 'Indlæser',
+  'common.slow': 'Det tager længere tid end normalt.',
   'common.cancel': 'Annuller',
   'common.continue': 'Fortsæt',
   'common.details': 'Detaljer',

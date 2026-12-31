@@ -7,6 +7,7 @@ import { RequireAuth } from '../components/RequireAuth'
 import { useClassEditor } from '../hooks/editor/useClassEditor'
 import { useT } from '../i18n/I18n'
 import { Link } from '../router/Router'
+import { Loading } from '../components/Loading'
 
 /**
  * The Class Preview and Editor (ADR 0042): a studio draft's blocks, songs and cut pins, edited with
@@ -35,7 +36,7 @@ function EditorView({ classId }: { classId: string }) {
         </Link>
       </p>
       <h1 className="m-0 font-display text-2xl font-bold">{title === null ? t('editor.title') : t('editor.titleFor', { title })}</h1>
-      {state.status === 'loading' ? <p className="m-0">{t('common.loading')}</p> : null}
+      {state.status === 'loading' ? <Loading className="m-0" /> : null}
       {state.status === 'failed' ? (
         <ReadFailed failure={state.failure} reading={state.reading} onRetry={editor.reload} message={t('editor.loadFailed')} />
       ) : null}

@@ -10,6 +10,7 @@ import { Notice, Section, useAction } from '../forms'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { WriteUnknown } from '../WriteUnknown'
+import { Loading } from '../Loading'
 
 /** Linked providers and the password: link, unlink (recent auth and step-up as needed). */
 export function SignInMethods() {
@@ -45,7 +46,7 @@ export function SignInMethods() {
   if (state === undefined) {
     return (
       <Section title={t('signin.title')}>
-        {failure === null ? <p>{t('common.loading')}</p> : <ReadFailed failure={failure} reading={reading} onRetry={retry} />}
+        {failure === null ? <Loading /> : <ReadFailed failure={failure} reading={reading} onRetry={retry} />}
       </Section>
     )
   }

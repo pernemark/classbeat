@@ -14,6 +14,7 @@ import { NextStep } from './NextStep'
 import { ReconnectPrompt } from './ReconnectPrompt'
 import { useRead } from '../../hooks/useRead'
 import { ReadFailed } from '../ReadFailed'
+import { Loading } from '../Loading'
 
 /**
  * The Swedebeat part of the class page (ADR 0016, B4). Nothing shows while the
@@ -130,7 +131,7 @@ function MatchSection({
   if (match === 'off') return null
   if (match === undefined) {
     return read.failure === null ? (
-      <p className="m-0 text-muted">{t('swstart.loading')}</p>
+      <Loading className="m-0 text-muted">{t('swstart.loading')}</Loading>
     ) : (
       <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('swstart.loadFailed')} />
     )

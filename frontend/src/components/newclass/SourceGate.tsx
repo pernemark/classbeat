@@ -5,6 +5,7 @@ import { Button } from '../ui/button'
 import { MusicWarning } from './MusicWarning'
 import { ReadFailed } from '../ReadFailed'
 import { loadSource, type Source, type WithoutMowl } from './source'
+import { Loading } from '../Loading'
 
 export type ReadySource = Extract<Source, { status: 'ready' }>
 
@@ -57,7 +58,7 @@ export function SourceGate({
 
   return (
     <>
-      {source.status === 'loading' ? <p className="m-0 text-muted">{t('newclass.loading')}</p> : null}
+      {source.status === 'loading' ? <Loading className="m-0 text-muted">{t('newclass.loading')}</Loading> : null}
       {source.status !== 'no_mowl' ? null : source.without !== undefined && withoutMowl !== undefined ? (
         withoutMowl(source.without)
       ) : (

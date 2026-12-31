@@ -9,6 +9,7 @@ import { PageHeading } from '../components/ui/page-heading'
 import { useClassList } from '../hooks/useClassList'
 import { DeleteClassFromList } from '../components/classes/DeleteClassFromList'
 import { Link } from '../router/Router'
+import { Loading } from '../components/Loading'
 
 const RECENT = 6
 
@@ -34,7 +35,7 @@ export function HomePage() {
             ) : undefined
           }
         />
-        {classes === undefined && list.failure === null ? <p className="m-0 text-muted">{t('home.loading')}</p> : null}
+        {classes === undefined && list.failure === null ? <Loading className="m-0 text-muted">{t('home.loading')}</Loading> : null}
         {list.failure !== null ? (
           <ReadFailed failure={list.failure} reading={list.reading} onRetry={list.retry} stale={list.went} message={t('home.loadFailed')} />
         ) : null}

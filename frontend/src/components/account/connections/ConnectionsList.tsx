@@ -27,6 +27,7 @@ import { SwedebeatDialog } from './SwedebeatDialog'
 import { ReadFailed } from '../../ReadFailed'
 import { WriteUnknown } from '../../WriteUnknown'
 import { useConnectionsView } from './useConnectionsView'
+import { Loading } from '../../Loading'
 
 type Open = { kind: 'connect' | 'disconnect'; which: Which } | null
 
@@ -99,7 +100,7 @@ export function ConnectionsList({ onLinked }: { onLinked?: (count: number) => vo
         </ul>
       </section>
     )
-  if (view === null) return <p>{t('common.loading')}</p>
+  if (view === null) return <Loading />
 
   const { mowl, swedebeat, access, held } = view
   const words = {

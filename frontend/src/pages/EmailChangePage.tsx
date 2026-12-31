@@ -11,6 +11,7 @@ import { useWrite } from '../hooks/useWrite'
 import { AuthCard as Card } from '../components/auth/AuthCard'
 import { Link, useMailToken } from '../router/Router'
 import { Button } from '../components/ui/button'
+import { Loading } from '../components/Loading'
 
 /**
  * `/email-change#token=...` from the mail to the new address. Needs a signed-in session of the
@@ -52,7 +53,7 @@ export function EmailChangePage() {
   if (status === 'loading') {
     return (
       <Card title={t('emailChange.title')}>
-        <p>{t('common.loading')}</p>
+        <Loading />
       </Card>
     )
   }

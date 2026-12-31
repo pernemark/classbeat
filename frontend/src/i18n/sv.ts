@@ -27,6 +27,7 @@ const sv: Catalogue = {
 
   // Words the screens of this area share.
   'common.loading': 'Laddar',
+  'common.slow': 'Det här tar längre tid än vanligt.',
   'common.cancel': 'Avbryt',
   'common.continue': 'Fortsätt',
   'common.details': 'Detaljer',

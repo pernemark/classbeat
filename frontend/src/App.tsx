@@ -34,6 +34,7 @@ import { EXAMPLES } from './publicSite/examples'
 import { hasUnknownLanguage, isAdminPath } from './router/paths'
 import { Link, RouterProvider, useRouter, type Location } from './router/Router'
 import { NoticeIcon } from './components/NoticeIcon'
+import { Loading } from './components/Loading'
 
 // Pages that are not prerendered load as their own chunks, so the first load stays small (#1072).
 // The prerendered public pages stay in the entry (the takeover replaces them in one render), and so
@@ -56,18 +57,16 @@ const AdminPage = lazy(() => import('./pages/AdminPage'))
 const AdvancedClassPage = lazy(() => import('./pages/AdvancedClassPage'))
 
 function Advanced() {
-  const t = useT()
   return (
-    <Suspense fallback={<p>{t('common.loading')}</p>}>
+    <Suspense fallback={<Loading />}>
       <AdvancedClassPage />
     </Suspense>
   )
 }
 
 function Account() {
-  const t = useT()
   return (
-    <Suspense fallback={<p>{t('common.loading')}</p>}>
+    <Suspense fallback={<Loading />}>
       <AccountPageChunk />
     </Suspense>
   )
@@ -82,7 +81,7 @@ function Admin() {
         <Suspense
           fallback={
             <Card title={t('shell.admin')}>
-              <p>{t('common.loading')}</p>
+              <Loading />
             </Card>
           }
         >
@@ -158,7 +157,7 @@ function Routes() {
   if (lang === null && !isAdminPath(path) && !hasUnknownLanguage(pathname)) {
     return (
       <Card title={t('shell.requireAuth.loadingTitle')}>
-        <p>{t('common.loading')}</p>
+        <Loading />
       </Card>
     )
   }
@@ -186,7 +185,7 @@ function LoadingCard() {
   const t = useT()
   return (
     <Card title={t('shell.requireAuth.loadingTitle')}>
-      <p>{t('common.loading')}</p>
+      <Loading />
     </Card>
   )
 }

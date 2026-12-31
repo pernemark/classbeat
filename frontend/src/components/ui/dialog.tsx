@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { createContext, forwardRef, useContext, useEffect, useRef, useState, type ComponentProps, type Ref } from 'react'
+import { SlowWrite } from '../Loading'
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
 import { keepTabInside, lockPageBehind } from '../../lib/modalLock'
@@ -108,6 +109,7 @@ export function DialogContent({
         {...props}
       >
         {children}
+        <SlowWrite className="mt-3" />
         <DialogPrimitive.Close
           aria-label={t('dialog.close')}
           className="absolute top-3 right-[min(0.75rem,8px)] inline-flex size-[min(2.75rem,48px)] cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-text hover:bg-raised"

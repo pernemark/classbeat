@@ -12,6 +12,7 @@ import { useT } from '../i18n/I18n'
 import { goToProvider } from '../lib/navigation'
 import { Link, useQuery } from '../router/Router'
 import { Button } from '../components/ui/button'
+import { Loading } from '../components/Loading'
 
 // `/player-consent?r=...`: the provider's consent page (ADR 0034 section 1). The server sends a
 // signed-in browser here the first time classbeat-player asks to sign it in, and when a
@@ -78,7 +79,7 @@ export function PlayerConsentPage() {
   if (requestId === null || !REQUEST_ID.test(requestId)) {
     body = <Notice kind="error">{t('playerConsent.expired')}</Notice>
   } else if (status === 'loading') {
-    body = <p>{t('common.loading')}</p>
+    body = <Loading />
   } else if (status === 'error') {
     // Not known whether anyone is signed in; the frame offers the retry (`SessionUnread`).
     body = <p>{t('shell.requireAuth.errorTryAgain')}</p>

@@ -12,6 +12,7 @@ import { Progress } from '../ui/progress'
 import { WriteUnknown } from '../WriteUnknown'
 import { classesLine } from './classesLine'
 import { UsageRing } from './UsageRing'
+import { Loading } from '../Loading'
 
 function planLineKey(source: string | null, end: string | null): CatalogueKey {
   if (source !== null) return end !== null ? 'plan.lineSourceEnd' : 'plan.lineSource'
@@ -98,7 +99,7 @@ export function Plan({ onChanged }: { onChanged?: () => void }) {
             </button>
           </>
         ) : (
-          <p>{t('common.loading')}</p>
+          <Loading />
         )}
       </Section>
     )

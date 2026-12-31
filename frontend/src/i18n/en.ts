@@ -33,6 +33,7 @@ export const en = {
 
   // Words the screens of this area share.
   'common.loading': 'Loading',
+  'common.slow': 'This is taking longer than usual.',
   'common.cancel': 'Cancel',
   'common.continue': 'Continue',
   'common.details': 'Details',

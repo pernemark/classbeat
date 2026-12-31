@@ -28,6 +28,7 @@ import { useRead } from '../../hooks/useRead'
 import { NoticeIcon } from '../NoticeIcon'
 import { Button } from '../ui/button'
 import { WriteUnknown } from '../WriteUnknown'
+import { Loading } from '../Loading'
 
 // ADR 0009 section 2 (the wizard), 7 (what Disconnect and a changed Client ID delete), 8 (the
 // sentences) and 9 (the consent). Nothing here prints a token, a Spotify id or a secret, and no
@@ -120,7 +121,7 @@ export function SpotifyConnection({ onStatus }: { onStatus?: (status: SpotifySta
 
   if (status === undefined) {
     return failure === null ? (
-      <p>{t('spot.loading')}</p>
+      <Loading>{t('spot.loading')}</Loading>
     ) : (
       <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('spot.loadFailed')} />
     )

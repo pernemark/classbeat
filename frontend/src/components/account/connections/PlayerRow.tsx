@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../ui/
 import { ConnectionTile } from './ConnectionTile'
 import { ConnectionUnread } from './ConnectionUnread'
 import { useRead } from '../../../hooks/useRead'
+import { Loading } from '../../Loading'
 
 // The dialog's body loads when the dialog opens.
 const PlayerConnection = lazy(() => import('./PlayerConnection').then((m) => ({ default: m.PlayerConnection })))
@@ -84,7 +85,7 @@ export function PlayerRow({ held = false }: { held?: boolean }) {
           <DialogTitle>{t('player.name')}</DialogTitle>
           <DialogDescription>{t('conn.player.purpose')}</DialogDescription>
           {status !== null ? (
-            <Suspense fallback={<p>{t('common.loading')}</p>}>
+            <Suspense fallback={<Loading />}>
               <PlayerConnection status={status} onStatus={read.replace} />
             </Suspense>
           ) : null}

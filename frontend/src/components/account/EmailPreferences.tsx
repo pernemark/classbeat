@@ -8,6 +8,7 @@ import { ReadFailed } from '../ReadFailed'
 import { useCheckedWrite } from '../../hooks/useCheckedWrite'
 import { useRead } from '../../hooks/useRead'
 import { WriteUnknown } from '../WriteUnknown'
+import { Loading } from '../Loading'
 
 const KINDS = [
   { id: 'welcome', label: 'mailprefs.kind.welcome' },
@@ -42,7 +43,7 @@ export function EmailPreferences() {
   }
 
   if (prefs === undefined) {
-    return failure === null ? <p>{t('common.loading')}</p> : <ReadFailed failure={failure} reading={reading} onRetry={retry} />
+    return failure === null ? <Loading /> : <ReadFailed failure={failure} reading={reading} onRetry={retry} />
   }
   const current = prefs
   const toggle = (id: string, on: boolean) => {

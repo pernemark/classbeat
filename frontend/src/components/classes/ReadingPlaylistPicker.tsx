@@ -6,6 +6,7 @@ import { togglePlaylist, type MusicTags, type PlaylistTag } from '../start/music
 import { useRead } from '../../hooks/useRead'
 import { ConnectMowl } from '../connect/ConnectMowl'
 import { ReadFailed } from '../ReadFailed'
+import { Loading } from '../Loading'
 
 /**
  * The playlist picker of the confirm screen (#1538), shown under the closed "Use one of my
@@ -25,9 +26,7 @@ export function ReadingPlaylistPicker({ tags, onChange }: { tags: MusicTags; onC
   if (data === null) return <ConnectMowl why="connect.mowl.playlists" onConnected={() => void reload()} />
   if (data === undefined) {
     return failure === null ? (
-      <p className="m-0 text-muted" role="status" aria-busy="true">
-        {t('common.loading')}
-      </p>
+      <Loading className="m-0 text-muted" role="status" aria-busy="true" />
     ) : (
       <ReadFailed failure={failure} reading={reading} onRetry={retry} />
     )

@@ -20,6 +20,7 @@ import { SongRows } from './SongRows'
 import { SpotifyAttribution } from './SpotifyAttribution'
 import { useNewPick } from './useNewPick'
 import { useSongList } from './useSongList'
+import { Loading } from '../Loading'
 
 /** In the class workspace the list is one column under the page's own heading, and a change request stays on the class. */
 export interface EmbeddedApproval {
@@ -42,7 +43,7 @@ export function SongsForApproval({
   if (load.status === 'loading') {
     return (
       <Card>
-        <p className="m-0">{t('songs.approval.loading')}</p>
+        <Loading className="m-0">{t('songs.approval.loading')}</Loading>
       </Card>
     )
   }

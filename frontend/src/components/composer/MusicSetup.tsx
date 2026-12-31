@@ -13,6 +13,7 @@ import { startWithoutMusic } from './startWithoutMusic'
 import { ReadFailed } from '../ReadFailed'
 import { Button } from '../ui/button'
 import { UnknownNotice } from '../UnknownNotice'
+import { Loading } from '../Loading'
 
 /**
  * What the composer workspace shows about the music while the song search waits (ADR 0038 amendment of
@@ -103,9 +104,7 @@ export function MusicSetup({
       if (setup.status === null) {
         if (unread !== null) return unread
         return (
-          <p className="m-0 text-muted" role="status" aria-busy="true" data-testid="music-consent-loading">
-            {t('common.loading')}
-          </p>
+          <Loading className="m-0 text-muted" role="status" aria-busy="true" data-testid="music-consent-loading" />
         )
       }
       return (

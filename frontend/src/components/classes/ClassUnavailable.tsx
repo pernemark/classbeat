@@ -4,6 +4,7 @@ import { Link } from '../../router/Router'
 import { Card } from '../forms'
 import { ReadFailed } from '../ReadFailed'
 import { DiscardedClass } from './DiscardedClass'
+import { Loading } from '../Loading'
 
 /** The class page while there is no class to show: loading, not found, discarded (ADR 0039) or not loaded. */
 export function ClassUnavailable({
@@ -19,7 +20,7 @@ export function ClassUnavailable({
   if (state.status === 'loading') {
     return (
       <Card title={t('class.page.loadingTitle')}>
-        <p>{t('class.page.loading')}</p>
+        <Loading>{t('class.page.loading')}</Loading>
       </Card>
     )
   }

@@ -9,6 +9,7 @@ import { useT } from '../../i18n/I18n'
 import { ReadFailed } from '../ReadFailed'
 import { ReadStale } from '../ReadStale'
 import { WriteUnknown } from '../WriteUnknown'
+import { Loading } from '../Loading'
 
 function when(iso: string): string {
   return dateTime(iso)
@@ -46,7 +47,7 @@ export function Devices({ busy, onSignOutEverywhere }: { busy: boolean; onSignOu
       {devices === undefined && failure !== null ? (
         <ReadFailed failure={failure} reading={reading} onRetry={retry} message={t('devices.loadFailed')} />
       ) : null}
-      {devices === undefined && failure === null ? <p>{t('common.loading')}</p> : null}
+      {devices === undefined && failure === null ? <Loading /> : null}
       {devices !== undefined ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="devices">
           {devices.map((device) => (

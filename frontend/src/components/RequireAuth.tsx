@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18n'
 import { returnToWithExample, rememberExample, validExample } from '../lib/exampleHandoff'
 import { Link, useQuery, useRouter } from '../router/Router'
 import { Card } from './forms'
+import { Loading } from './Loading'
 
 /** Renders its children only for a signed-in user; others are pointed to sign-in. */
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -19,7 +20,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (status === 'loading') {
     return (
       <Card title={t('shell.requireAuth.loadingTitle')}>
-        <p>{t('common.loading')}</p>
+        <Loading />
       </Card>
     )
   }

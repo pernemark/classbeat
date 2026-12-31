@@ -24,6 +24,7 @@ import { useRead } from '../../hooks/useRead'
 import { useStart } from '../../hooks/useStart'
 import { ReadFailed } from '../ReadFailed'
 import { WriteUnknown } from '../WriteUnknown'
+import { Loading } from '../Loading'
 
 // The list can be changed while it waits for approval, or after it ended without one (the server
 // cancels a waiting job in the same step as the action).
@@ -58,7 +59,7 @@ export function StudioSongs({ job }: { job: Job }) {
   if (revisionId === null) return <Notice kind="error">{t('studio.loadFailed')}</Notice>
   if (list === null) {
     return read.failure === null ? (
-      <p>{t('studio.loading')}</p>
+      <Loading>{t('studio.loading')}</Loading>
     ) : (
       <ReadFailed failure={read.failure} reading={read.reading} onRetry={read.retry} message={t('studio.loadFailed')} />
     )

@@ -13,6 +13,7 @@ import { useAccountChange } from './useAccountChange'
 import { NoticeIcon } from '../NoticeIcon'
 import { UnknownNotice } from '../UnknownNotice'
 import { Button } from '../ui/button'
+import { Loading } from '../Loading'
 
 /**
  * The admin second step after sign-in: a TOTP or recovery code. One code is sent, once. When its answer is
@@ -149,7 +150,7 @@ export function TwoFactor() {
     return (
       <Section title={t('mfa.title')}>
         {loadError === null ? (
-          <p>{t('common.loading')}</p>
+          <Loading />
         ) : (
           <>
             <Notice kind="error">{loadError}</Notice>
