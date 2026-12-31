@@ -5,7 +5,7 @@ import { beatsDue } from './beat_calc'
 import { COLOUR_HOLD_MS, holdColour, type Held } from './hold_policy'
 import { placeText } from './placeWords'
 import { clampAt, keyTarget, knownBpm, placeAt, rideOf } from './place_calc'
-import { MIN_RATE, REHEARSE_SEC, TICK_MS, advance, rehearseRate, startFrom, stepOn } from './rehearse_calc'
+import { MIN_RATE, REHEARSE_SEC, TICK_MS, advance, rehearseRate, startFrom, stepMs, stepOn } from './rehearse_calc'
 
 const interval = (sec: number, zone: number) => ({ sec, zone, rpm: [60, 70] as [number, number], standing: false, cue: '' })
 const SEGMENTS: DraftSegment[] = [
@@ -144,5 +144,18 @@ describe('the beat', () => {
     [0, 1, 0, [], 1],
   ])('from %s until %s at %s BPM', (next, until, bpm, times, after) => {
     expect(beatsDue(next, until, bpm)).toEqual({ times, next: after })
+  })
+})
+
+// #1688: with reduced motion 60 intervals took two minutes to rehearse, not about one.
+describe('a step of reduced motion', () => {
+  it.each([
+    [1, 2000],
+    [30, 2000],
+    [40, 1500],
+    [60, 1000],
+    [200, 1000],
+  ])('with %i intervals stands %i ms', (count, ms) => {
+    expect(stepMs(count)).toBe(ms)
   })
 })

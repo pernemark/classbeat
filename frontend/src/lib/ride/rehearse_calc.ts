@@ -8,13 +8,20 @@ export const REHEARSE_SEC = 60
 export const MIN_RATE = 2
 /** How often the place moves while it runs. */
 export const TICK_MS = 100
-/** With reduced motion the place steps from interval to interval, this long on each. */
+/** With reduced motion the place steps from interval to interval, this long on each at most. */
 export const STEP_MS = 2000
+/** And at least this long, however many intervals: a step is still read. */
+const SHORTEST_STEP_MS = 1000
 /** A tab that slept does not make the class jump. */
 const LONGEST_TICK_MS = 500
 
 export function rehearseRate(total: number): number {
   return Math.max(total / REHEARSE_SEC, MIN_RATE)
+}
+
+/** How long each of `count` steps stands: the whole class in about `REHEARSE_SEC`, within the bounds above. */
+export function stepMs(count: number): number {
+  return Math.min(STEP_MS, Math.max((REHEARSE_SEC * 1000) / Math.max(count, 1), SHORTEST_STEP_MS))
 }
 
 /** Where rehearsing starts: here, or from the start again at the end. */

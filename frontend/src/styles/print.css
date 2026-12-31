@@ -14,7 +14,12 @@
   [data-screen-only],
   [role='tablist'],
   [data-testid='class-header'] button,
-  [data-testid='cw-class'] button[aria-haspopup] {
+  [data-testid='cw-class'] button[aria-haspopup],
+  /* The classic page's Change songs and Beat One panels: what they list is printed, not what changes it. */
+  #change-songs button,
+  #change-songs label,
+  #change-songs textarea,
+  [data-testid='beat-one'] button {
     display: none !important;
   }
 

@@ -7,9 +7,9 @@ import { SlotPicture } from '../imagery/SlotPicture'
 export function GameBadge({ game }: { game: DraftGame }) {
   const slot = gameSlot(game)
   return (
-    <div className="flex items-center gap-3" data-testid="game-badge" data-game={game}>
+    <div className="flex flex-wrap items-center gap-3" data-testid="game-badge" data-game={game}>
       {slot === null ? null : <SlotPicture slot={slot} sizes="7rem" className="slot--game" />}
-      <strong className="text-[0.9375rem]">{gameLabel(game)}</strong>
+      <strong className="min-w-0 text-[0.9375rem] break-words">{gameLabel(game)}</strong>
     </div>
   )
 }

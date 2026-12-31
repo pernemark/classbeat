@@ -28,4 +28,12 @@ describe('the forced colours and print sheets', () => {
     }
     expect(sheet).toContain('display: none !important')
   })
+
+  // #1688: the classic page printed the buttons and the text box of these two panels.
+  it('prints nothing to press in the panels that change songs', () => {
+    const sheet = read('styles/print.css')
+    for (const rule of ['#change-songs button', '#change-songs textarea', "[data-testid='beat-one'] button"]) expect(sheet).toContain(rule)
+    expect(read('components/songs/ChangeSongs.tsx')).toContain("CHANGE_SONGS_ID = 'change-songs'")
+    expect(read('components/classes/BeatOnePanel.tsx')).toContain('data-testid="beat-one"')
+  })
 })

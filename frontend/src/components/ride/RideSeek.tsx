@@ -96,7 +96,7 @@ export function RideSeek({ title }: { title: string }) {
       />
       {/* Drawn with attributes, not `style`: the ride's drawing carries none (ADR 0030 and the CSP). It ends on
           the time axis, above the minute labels. */}
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%-1.75rem)] w-full overflow-visible">
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100%-28px)] w-full overflow-visible">
         <rect data-testid="ride-head" x={percent} width="3" height="100%" transform="translate(-1.5 0)" className="ride-head fill-ride-ink" />
         <circle cx={percent} cy="100%" r="9" strokeWidth="2" className="fill-ride-ink stroke-ride-ground" />
       </svg>
