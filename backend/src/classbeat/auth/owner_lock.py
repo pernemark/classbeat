@@ -18,9 +18,10 @@ delete, would each wait for the other to let go of its share.
 A wait past the role's ``lock_timeout`` changed nothing in its transaction, so the web answers it
 503 ``busy`` instead of 500 (#1688; ``timed_out``, read by ``middleware.database_error_response``).
 The error keeps its class, so the worker and the purge see what they saw. A caller whose request has
-already changed something (a commit of its own, a player told of a disconnect) passes
-``retryable=False``: its failure stays the 500 of an unknown outcome. A connect signs in at the
-provider first but stores nothing before the lock, so it stays retryable.
+already changed, used up or ended something passes ``retryable=False``, and its failure stays the
+500 of an unknown outcome: a commit of its own, a player told of a disconnect, a one-time code or
+token (the Spotify and player callbacks, the MOWL QR status). A password connect (MOWL, SwedeBeat)
+stores nothing before the lock and the same request may be sent again, so it stays retryable.
 """
 
 from typing import Final

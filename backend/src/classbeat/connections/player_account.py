@@ -121,7 +121,10 @@ async def store_player_link(
     factory: Factory, ring: KeyRing, ctx: UserContext, token: str, link_id: str | None
 ) -> UUID:
     public = {} if link_id is None else {"link_id": link_id}
-    return await save(factory, ring, ctx, PROVIDER, {"token": token}, public=public)
+    # Not ``busy``: the callback's code is spent and the player has ended the old link (#1688).
+    return await save(
+        factory, ring, ctx, PROVIDER, {"token": token}, public=public, retryable=False
+    )
 
 
 async def remove_player_link(factory: Factory, ctx: UserContext, link: PlayerLink) -> bool:

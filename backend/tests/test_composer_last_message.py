@@ -7,8 +7,6 @@ Against Postgres as ``classbeat_app``; never the network, a real account or a mo
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from typing import Any
 from uuid import UUID
 
@@ -19,8 +17,7 @@ from sqlalchemy import text
 from classbeat.design import limits
 from classbeat.jobs import approval
 from composertools import ComposerEnv, change_script, composer_flag, swap, swap_script
-from jobapi import owner_lock_key
-from jobtools import engine_for
+from jobapi import owner_lock_held
 from songtools import Rider
 
 pytestmark = pytest.mark.usefixtures("jenv")
@@ -194,16 +191,6 @@ async def follows(cenv: ComposerEnv, rider: Rider, class_id: UUID, job_id: UUID,
     job = cenv.songenv.row(UUID(made.json()["job_id"]))
     assert (job.kind, job.input["request"]) == ("revise_draft", WORDS)
     assert job.input["base_revision_id"] == str(cenv.current(class_id))
-
-
-@asynccontextmanager
-async def owner_lock_held(database_url: str, owner: UUID) -> AsyncIterator[Any]:
-    with engine_for(database_url) as engine, engine.connect() as holder:
-        holder.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
-            {"k": owner_lock_key(owner)},
-        )
-        yield holder
 
 
 @pytest.mark.parametrize("first", ["message", "approval"])

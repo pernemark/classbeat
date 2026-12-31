@@ -5,8 +5,7 @@ Against Postgres as ``classbeat_app``; never the network or a real account."""
 
 import asyncio
 import uuid
-from collections.abc import AsyncIterator, Awaitable
-from contextlib import asynccontextmanager
+from collections.abc import Awaitable
 from typing import Any
 from uuid import UUID
 
@@ -18,19 +17,10 @@ from sqlalchemy.exc import OperationalError
 from classbeat.account import erase
 from classbeat.auth import owner_lock
 from classbeat.connections import player_account
+from classbeat.db import user_session
 from ctx import make_context
-from jobapi import Browser, owner_lock_key
+from jobapi import Browser, owner_lock_held
 from jobcore import JobsEnv
-from jobtools import engine_for
-
-
-@asynccontextmanager
-async def held(database_url: str, owner: UUID) -> AsyncIterator[None]:
-    """The owner's advisory lock, held as another write of the user's would."""
-    with engine_for(database_url) as engine, engine.connect() as holder:
-        lock = text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))")
-        holder.execute(lock, {"k": owner_lock_key(owner)})
-        yield
 
 
 async def delete(browser: Browser, path: str) -> httpx.Response:
@@ -50,7 +40,7 @@ async def test_every_write_that_waits_for_the_lock_too_long_is_busy_and_changes_
     browser: Browser = await browsers("busy@example.com")
     other = uuid.uuid4()
     calls: dict[str, Awaitable[httpx.Response]] = {}
-    async with held(database_url, browser.user_id):
+    async with owner_lock_held(database_url, browser.user_id):
         calls["create a job"] = browser.create()
         calls["approve a job"] = browser.approve(other, other, "0" * 64)
         calls["cancel a job"] = browser.post(f"/api/jobs/{other}/cancel")
@@ -78,7 +68,7 @@ async def test_an_account_delete_that_has_ended_the_jobs_already_is_not_busy(
         return None
 
     monkeypatch.setattr(erase, "end_jobs", ended)
-    async with held(database_url, browser.user_id):
+    async with owner_lock_held(database_url, browser.user_id):
         answer = await asyncio.wait_for(
             browser.post("/api/account/delete", {"confirm_email": "half@example.com"}), 30
         )
@@ -92,7 +82,25 @@ async def test_a_player_link_the_player_was_told_of_already_is_not_busy(
     browser: Browser = await browsers("player@example.com")
     link = player_account.PlayerLink(uuid.uuid4(), 1, None)
     ctx = make_context(browser.user_id)
-    async with held(database_url, browser.user_id):
+    async with owner_lock_held(database_url, browser.user_id):
         with pytest.raises(OperationalError) as failed:
             await player_account.remove_player_link(jenv.factory, ctx, link)
     assert not owner_lock.timed_out(failed.value)
+
+
+@pytest.mark.parametrize(
+    ("setting", "sqlstate", "busy"),
+    [("lock_timeout", "55P03", True), ("statement_timeout", "57014", False)],
+)
+async def test_only_a_lock_timeout_of_the_owner_lock_is_busy(
+    jenv: JobsEnv, browsers: Any, database_url: str, setting: str, sqlstate: str, busy: bool
+) -> None:
+    browser: Browser = await browsers("other-error@example.com")
+    ctx = make_context(browser.user_id)
+    async with owner_lock_held(database_url, browser.user_id):
+        with pytest.raises(OperationalError) as failed:  # noqa: PT012 - the session ends
+            async with user_session(jenv.factory, ctx) as db:
+                await db.execute(text(f"SET LOCAL {setting} = '100ms'"))
+                await owner_lock.lock_owner(db, ctx)
+    assert getattr(failed.value.orig, "sqlstate", None) == sqlstate
+    assert owner_lock.timed_out(failed.value) is busy

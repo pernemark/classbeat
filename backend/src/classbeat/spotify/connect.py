@@ -179,6 +179,7 @@ async def _connect(
             public={"client_id": taken.client_id, "spotify_user_id": spotify_user_id},
             confirm_account_change=taken.confirm_account_change,
             granted_scopes=stored_scopes(granted.scope),
+            retryable=False,  # the flow and the code are used up: the same callback cannot repeat
         )
     except ConnectionFailure as error:
         failure = error
