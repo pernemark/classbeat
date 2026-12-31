@@ -15,6 +15,12 @@ import { SKETCH } from '../../lib/composer/workspaceKind'
 import { nothingDone } from '../../lib/nothingDone'
 import { failureOf, type ReadFailure } from '../../lib/readState'
 
+/**
+ * How long a step refused as busy waits before the class is read and the step sent once more. The job that is in
+ * the way needs a moment, and a class that goes on by itself meanwhile costs no reads: they are limited per minute.
+ */
+export const BUSY_WAIT_MS = 2_000
+
 /** A read a step needed before it could ask for anything: nothing was sent, so running the step again is safe. */
 class StepUnread extends Error {}
 
@@ -43,8 +49,8 @@ export interface UnreadStep {
  * failed save shows its error with the ordinary Save button. One that stopped before it did anything
  * (`unread`) is run again when the user says so. So is one with no answer (`unanswered`), but first the class
  * is read: when that shows what the step did, there is another step, and nothing is said. One refused because
- * a job is at work waits for that job; when the class then shows none (it ended meanwhile), it is run once more
- * by itself, and after that when the user says so.
+ * a job is at work waits a moment, then the class is read: it shows that job, or (it ended meanwhile) the step is
+ * run once more by itself, and after that when the user says so.
  */
 export function useComposerDriver({
   summary,
@@ -79,6 +85,7 @@ export function useComposerDriver({
   const runs = useRef(0)
   /** The step that was last refused as busy. */
   const busy = useRef('')
+  const wait = useRef<number | undefined>(undefined)
   const last = useRef<string>('')
   const reloadRef = useRef(reload)
   const changedRef = useRef(changed)
@@ -88,6 +95,12 @@ export function useComposerDriver({
     changedRef.current = changed
     refreshRef.current = refreshMessages
   })
+  useEffect(
+    () => () => {
+      window.clearTimeout(wait.current)
+    },
+    [],
+  )
 
   const job = summary.openJob
   const running = job !== null && (job.state === 'queued' || job.state === 'running')
@@ -103,6 +116,7 @@ export function useComposerDriver({
   useEffect(() => {
     if (key === last.current) return
     last.current = key
+    window.clearTimeout(wait.current) // the class has gone on: what was refused is not sent again for it
     if (key !== busy.current) busy.current = ''
     if (step.kind === 'none') return
     // A submit replaces the waiting list, so what the page holds is old before any read says so.
@@ -135,8 +149,10 @@ export function useComposerDriver({
         }
         if (isClassBusy(failure) && busy.current !== key && last.current === key) {
           busy.current = key
-          last.current = '' // the next read of the class runs it again, or shows the job and waits for its end
-          settle()
+          wait.current = window.setTimeout(() => {
+            last.current = '' // the next read of the class runs it again, or shows the job and waits for its end
+            settle()
+          }, BUSY_WAIT_MS)
           return
         }
         const cause = failure instanceof StepUnread ? failure.cause : failure

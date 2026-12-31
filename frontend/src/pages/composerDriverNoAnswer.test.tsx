@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ANSWER_TIMEOUT_MS } from '../api/deadline'
+import { BUSY_WAIT_MS } from '../hooks/composer/useComposerDriver'
 import { COMPOSER_PAGE, FILL, FILLED, PENDING, composerRoutes, type Routes } from '../test/composerRoutes'
 import { REV1 } from '../test/classFixtures'
 import { reason } from '../test/fakeApi'
@@ -120,6 +121,9 @@ describe.each(steps)('$what refused because a job is at work', ({ cls, waiting, 
   it('is sent once more when the class shows no job any more', async () => {
     const api = await open(COMPOSER_PAGE, { ...setup().routes, [`POST ${path}`]: firstThen(busy, ok) })
     await settle()
+    expect(api.to('POST', path)).toHaveLength(1)
+    await pass(BUSY_WAIT_MS)
+    await settle()
     expect(api.to('POST', path)).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
@@ -145,6 +149,7 @@ describe.each(steps)('$what refused because a job is at work', ({ cls, waiting, 
         return busy()
       },
     })
+    await pass(BUSY_WAIT_MS)
     await settle()
     expect(api.to('POST', path)).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
