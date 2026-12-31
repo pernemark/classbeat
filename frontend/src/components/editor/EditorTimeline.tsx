@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useT } from '../../i18n/I18n'
 import type { EditorBlock } from '../../lib/editor/blocks'
 import { actionsFor, dragRange } from '../../lib/editor/blockActions'
-import { LEFT, PLOT_W, VIEW_W, pxToDeltaSec, songLane, widthOf, xOf } from '../../lib/editor/geometry'
+import { LEFT, PLOT_W, SONG_STEP, VIEW_W, pxToDeltaSec, songLane, widthOf, xOf } from '../../lib/editor/geometry'
 import { GRIP_PX, gripTargets } from '../../lib/editor/gripTargets'
 import type { BlockMarks } from '../../lib/editor/overlayMarks'
 import { useBoxWidth } from '../../hooks/useBoxWidth'
@@ -208,13 +208,14 @@ export function EditorTimeline(props: EditorTimelineProps) {
               role="button"
               aria-label={songLabel(clip)}
               x={xOf(totalMs, clip.startMs)}
-              y={LANE_Y + (clip.piece % 2 === 0 ? 0 : 3)}
+              y={LANE_Y + (clip.piece % 2 === 0 ? 0 : SONG_STEP)}
               width={Math.max(widthOf(totalMs, clip.endMs - clip.startMs), 1)}
-              height={lane.height - 3}
+              height={lane.height - SONG_STEP}
               rx={3}
+              // The hovered or focused song is turned over, filled whole, so that its number stays readable.
               className={`${focusPiece === clip.piece ? 'fill-ride-label' : 'fill-ride-grid'} stroke-ride-label`}
               strokeWidth={1}
-              fillOpacity={0.8}
+              fillOpacity={focusPiece === clip.piece ? 1 : 0.8}
               onMouseEnter={() => {
                 onFocusPiece(clip.piece)
               }}
@@ -237,7 +238,7 @@ export function EditorTimeline(props: EditorTimelineProps) {
                 }
               }}
             />
-            <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + (lane.height - 3) / 2 + lane.fontSize * 0.36 + (clip.piece % 2 === 0 ? 0 : 3)} fontSize={lane.fontSize} className="pointer-events-none fill-ride-ink">
+            <text x={xOf(totalMs, clip.startMs) + 4} y={LANE_Y + (lane.height - SONG_STEP) / 2 + lane.fontSize * 0.36 + (clip.piece % 2 === 0 ? 0 : SONG_STEP)} fontSize={lane.fontSize} className={`pointer-events-none ${focusPiece === clip.piece ? 'fill-ride-ground' : 'fill-ride-ink'}`}>
               {clip.piece + 1}
             </text>
           </g>

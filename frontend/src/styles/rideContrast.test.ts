@@ -89,3 +89,30 @@ describe('the text of the song strip', () => {
     for (const fill of fills) expect(contrast(resolve(theme, 'ride-ink'), resolve(theme, fill))).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+// The editor's song lane turns the hovered or focused song over (`EditorTimeline`): ground text on the
+// label's grey, filled whole.
+describe.each([['dark', dark], ['light', light], ['system, light device', system]])('a number on the song lane, %s', (_name, theme) => {
+  it('has 4.5:1 on the focused song', () => {
+    expect(contrast(resolve(theme, 'ride-ground'), resolve(theme, 'ride-label'))).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+
+// The Spotify draft's playback band lies over the song boxes and their hatched overlaps; the titles stand above it.
+describe.each([['dark', dark], ['light', light], ['system, light device', system]])('a song title under the playback band, %s', (_name, theme) => {
+  const timeline = readFileSync(join(import.meta.dirname, '../components/editor/spotify/SpotifyTimeline.tsx'), 'utf8')
+  const shares = [...timeline.matchAll(/bg-meter\/(\d+)/g)].map((m) => Number(m[1]) / 100)
+  const mix = (over: string, under: string, share: number) =>
+    `#${[1, 3, 5].map((i) => Math.round(parseInt(over.slice(i, i + 2), 16) * share + parseInt(under.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`
+
+  // The darkest thing behind a letter is the band on a line of the hatching.
+  it('has 4.5:1 on the band over the hatching', () => {
+    expect(shares).toHaveLength(2)
+    for (const share of shares) expect(contrast(resolve(theme, 'text'), mix(resolve(theme, 'meter'), resolve(theme, 'line'), share))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('has its titles above the band and lets a press through them', () => {
+    expect(timeline).toContain('<span className="pointer-events-none relative z-10">')
+  })
+})

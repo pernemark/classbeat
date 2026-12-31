@@ -4,7 +4,7 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 // ADR 0043 section 2: the button that confirms a loss is the outlined `danger` one, with its warning
-// icon (ui.test.tsx), never the filled primary. Every such confirmation in the app, admin apart.
+// icon (ui.test.tsx), never the filled primary. Every such confirmation in the app.
 const srcDir = join(import.meta.dirname, '..')
 
 /** File, then the catalogue keys on the buttons that confirm a loss there. */
@@ -24,6 +24,10 @@ const CONFIRMS: [string, string[]][] = [
   ['components/studio/StudioOutputStates.tsx', ['studio.os.createAnotherConfirm']],
   ['components/editor/EditorToolbar.tsx', ['editor.clear.yes']],
   ['components/editor/BlockStructure.tsx', ['editor.timing.mergeYes']],
+  // Admin is English only, so its buttons are named by their words.
+  ['pages/admin/InviteRequests.tsx', ['Yes, decline']],
+  ['pages/admin/DeleteUser.tsx', ['Delete for good']],
+  ['pages/admin/Credits.tsx', ['Confirm refund']],
 ]
 
 /** The `variant` of every `Button` that holds `text`; a plain element is reported by its tag. */

@@ -165,6 +165,7 @@ export function InviteRequests() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
+                variant="danger"
                 disabled={declining.busy}
                 onClick={() => {
                   decline(confirming)
