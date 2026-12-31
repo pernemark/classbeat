@@ -221,6 +221,7 @@ Section 6 said what the visitor's words may do. These were settled when it was b
   has no form memory of the browser's own; a page that the browser brings back, or that stayed open in another tab, is emptied when the words it kept have been used or removed; the start
   page says that they were written on the front page and clears them on one press; nothing starts by itself. Signing out and deleting the
   account remove them. After a deletion with no answer they go as soon as the browser is found signed out, however that is found.
+  A page that finds another account signed in (`api/pageOwner.ts`) forgets the kept example but not these words.
 - **Used** means that the start page has put them in its box and its button can be pressed. While MOWL or Spotify must be connected first,
   they stay for the way back.
 - **Order on the start page.** The instructor's own draft ("Try again"), then an example just asked for by its link, then the words, then
