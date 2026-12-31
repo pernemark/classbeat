@@ -31,6 +31,7 @@ from classbeat.auth.tables import (
 from classbeat.config import Settings
 from classbeat.context import UserContext
 from classbeat.db import system_session, user_session
+from classbeat.log import describe_database_error
 from classbeat.preview import purge as preview_purge
 from classbeat.preview import storage as preview_storage
 from classbeat.swedebeat_handoff.purge import purge_owner
@@ -143,16 +144,17 @@ async def purge_expired(
 @contextmanager
 def _busy_is_skipped(step: str) -> Iterator[None]:
     """One owner's step whose lock wait timed out, or that Postgres rolled back to end a deadlock,
-    is left for the next hour, so the owners after it are still purged (#1717). Logged by step and
-    SQLSTATE only. Any other error ends the purge as before."""
+    is left for the next hour, so the owners after it are still purged (#1717). Logged by step,
+    error class and SQLSTATE only. Any other error ends the purge as before."""
     try:
         yield
     except DBAPIError as exc:
-        state = getattr(exc.orig, "sqlstate", None)
-        if state not in _BUSY:
+        if getattr(exc.orig, "sqlstate", None) not in _BUSY:
             raise
-        extra = {"step": step, "sqlstate": state}
-        logger.warning("purge of an owner skipped: its rows are in use", extra=extra)
+        logger.warning(
+            "purge of an owner skipped: its rows are in use",
+            extra={"step": step, "error": describe_database_error(exc)},
+        )
 
 
 async def _per_owner(
