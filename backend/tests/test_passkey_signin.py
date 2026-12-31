@@ -248,32 +248,40 @@ async def test_a_register_flow_under_the_signin_cookie_is_refused(penv: Env) -> 
     assert await failures(penv, "challenge") == 1
 
 
-async def test_a_stored_key_of_another_algorithm_is_refused_at_sign_in(penv: Env) -> None:
+@pytest.mark.parametrize("alg", ["es384", "es512"])
+async def test_a_stored_key_of_another_algorithm_is_refused_at_sign_in(penv: Env, alg: str) -> None:
     """py_webauthn verifies with whatever algorithm the stored key names; ours checks it is one
-    of the three the options offer (ES512 here, planted as if stored by an older rule)."""
+    of the three the options offer (ES384 and ES512 here, planted as if stored by an older rule)."""
     holder = await with_passkey(penv)
-    es512 = SoftAuthenticator(alg="es512", credential_id=holder.device.credential_id)
-    await penv.run("UPDATE webauthn_credentials SET public_key = :k", k=es512.cose_key())
-    holder.device = es512
+    other = SoftAuthenticator(alg=alg, credential_id=holder.device.credential_id)
+    await penv.run("UPDATE webauthn_credentials SET public_key = :k", k=other.cose_key())
+    holder.device = other
     response = await sign_in_with_passkey(anonymous(penv), holder)
     assert (response.status_code, reason(response)) == (400, "passkey_failed")
     assert await failures(penv, "format") == 1
 
 
-async def test_the_es512_assertion_is_otherwise_valid(
-    penv: Env, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("alg", "extra"),
+    [
+        ("es384", COSEAlgorithmIdentifier.ECDSA_SHA_384),
+        ("es512", COSEAlgorithmIdentifier.ECDSA_SHA_512),
+    ],
+)
+async def test_the_other_algorithms_assertion_is_otherwise_valid(
+    penv: Env, monkeypatch: pytest.MonkeyPatch, alg: str, extra: COSEAlgorithmIdentifier
 ) -> None:
-    """The control of the test above: with ES512 added to our list the same sign-in passes, so
-    that refusal is our algorithm check (py_webauthn alone would accept it)."""
+    """The control of the test above: with the algorithm in our list the same sign-in passes,
+    so that refusal is our algorithm check (py_webauthn alone would accept it)."""
     monkeypatch.setattr(
         passkey_assertion,
         "ALGORITHMS",
-        [*passkey_assertion.ALGORITHMS, COSEAlgorithmIdentifier.ECDSA_SHA_512],
+        [*passkey_assertion.ALGORITHMS, extra],
     )
     holder = await with_passkey(penv)
-    es512 = SoftAuthenticator(alg="es512", credential_id=holder.device.credential_id)
-    await penv.run("UPDATE webauthn_credentials SET public_key = :k", k=es512.cose_key())
-    holder.device = es512
+    other = SoftAuthenticator(alg=alg, credential_id=holder.device.credential_id)
+    await penv.run("UPDATE webauthn_credentials SET public_key = :k", k=other.cose_key())
+    holder.device = other
     assert (await sign_in_with_passkey(anonymous(penv), holder)).status_code == 200
 
 

@@ -388,27 +388,36 @@ async def test_register_counts_every_request_ten_a_user_and_hour(penv: Env) -> N
     assert finished.status_code == 429  # start and finish share the buckets
 
 
-async def test_a_credential_with_another_algorithm_is_refused(penv: Env) -> None:
-    """#782 review N1: ES512 (-36) is not one of the three offered (ES256, EdDSA, RS256); the
-    verification is given the same list, never the library's longer default."""
+@pytest.mark.parametrize("alg", ["es384", "es512"])
+async def test_a_credential_with_another_algorithm_is_refused(penv: Env, alg: str) -> None:
+    """#782 review N1: neither ES384 (-35) nor ES512 (-36) is one of the three offered (ES256,
+    EdDSA, RS256); the verification is given the same list, never the library's longer default
+    (which starts with ES384 since py_webauthn 3.1.0)."""
     client = await signed_in(penv)
-    response = await register(client, SoftAuthenticator(alg="es512"))
+    response = await register(client, SoftAuthenticator(alg=alg))
     assert (response.status_code, reason(response)) == (400, "passkey_failed")
     assert await count(penv, CREDENTIALS) == 0
 
 
-async def test_the_es512_credential_is_otherwise_valid(
-    penv: Env, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("alg", "extra"),
+    [
+        ("es384", COSEAlgorithmIdentifier.ECDSA_SHA_384),
+        ("es512", COSEAlgorithmIdentifier.ECDSA_SHA_512),
+    ],
+)
+async def test_the_other_algorithms_credential_is_otherwise_valid(
+    penv: Env, monkeypatch: pytest.MonkeyPatch, alg: str, extra: COSEAlgorithmIdentifier
 ) -> None:
-    """The control of the test above: with ES512 added to the list the same credential is stored,
+    """The control of the test above: with the algorithm in the list the same credential is stored,
     so that refusal is the algorithm's and nothing else's."""
     monkeypatch.setattr(
         passkey_webauthn,
         "ALGORITHMS",
-        [*passkey_webauthn.ALGORITHMS, COSEAlgorithmIdentifier.ECDSA_SHA_512],
+        [*passkey_webauthn.ALGORITHMS, extra],
     )
     client = await signed_in(penv)
-    response = await register(client, SoftAuthenticator(alg="es512"))
+    response = await register(client, SoftAuthenticator(alg=alg))
     assert response.status_code == 201, response.text
 
 
