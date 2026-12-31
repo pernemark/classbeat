@@ -18,7 +18,8 @@ test('after a theme switch nothing is still transitioning, so axe reads the sett
   await signInThroughUi(page, email)
   await page.goto('/account')
   await expect(page.getByRole('tab', { name: 'Connections' })).toBeVisible()
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+  // With motion on: under reduced motion there is no transition at all (tailwind.css), and nothing to wait for.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   for (let round = 0; round < 3; round++) {
     for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })

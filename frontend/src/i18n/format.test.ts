@@ -17,20 +17,24 @@ import {
 // In English every formatter gives what the code it replaced gave.
 const ISO = '2026-10-31T12:34:56Z'
 const AT = new Date(ISO)
+/** `toLocale*` with the narrow no-break space of English times as a no-break space (#1688). */
+const latin = (value: string) => value.replaceAll('\u202f', '\u00a0')
 
 describe('format (English)', () => {
   it('dates and times match toLocale*', () => {
     // No seconds, and a named month so a date cannot be read two ways (UI review G8).
     expect(dateTime(ISO)).toBe(
-      AT.toLocaleString('en', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric' }),
+      latin(AT.toLocaleString('en', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: 'numeric' })),
     )
     expect(date(ISO)).toBe(AT.toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' }))
-    expect(time(ISO)).toBe(AT.toLocaleTimeString('en', { hour: 'numeric', minute: 'numeric' }))
+    expect(time(ISO)).toBe(latin(AT.toLocaleTimeString('en', { hour: 'numeric', minute: 'numeric' })))
     expect(dateTime(ISO)).not.toMatch(/:\d\d:\d\d/)
     expect(shortDate(ISO)).toBe(AT.toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' }))
     expect(shortDateTime(ISO)).toBe(
-      AT.toLocaleString('en', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      latin(AT.toLocaleString('en', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })),
     )
+    // Otherwise an English page fetches the whole `inter-extra` face for this one character.
+    for (const shown of [dateTime(ISO), time(ISO), shortDateTime(ISO)]) expect(shown).not.toContain('\u202f')
   })
 
   it('a value that does not parse is returned as before', () => {

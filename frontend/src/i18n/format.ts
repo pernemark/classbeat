@@ -27,6 +27,11 @@ function numberFormat(options: Intl.NumberFormatOptions): Intl.NumberFormat {
   return found as Intl.NumberFormat
 }
 
+/** English puts a narrow no-break space before AM and PM, which is in no preloaded font file (#1688). */
+function withTime(at: Date, options: Intl.DateTimeFormatOptions): string {
+  return dateFormat(options).format(at).replaceAll('\u202f', '\u00a0')
+}
+
 const DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
 const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: 'numeric' }
 
@@ -38,7 +43,7 @@ function parse(iso: string): Date | null {
 /** A date and time of an ISO instant; `fallback` (the text as given by default) if it does not parse. */
 export function dateTime(iso: string, fallback: string = iso): string {
   const at = parse(iso)
-  return at === null ? fallback : dateFormat({ ...DATE, ...TIME }).format(at)
+  return at === null ? fallback : withTime(at, { ...DATE, ...TIME })
 }
 
 export function date(iso: string, fallback: string = iso): string {
@@ -49,7 +54,7 @@ export function date(iso: string, fallback: string = iso): string {
 /** The time of day of an ISO instant; "a few minutes from now" if it does not parse. */
 export function time(iso: string): string {
   const at = parse(iso)
-  return at === null ? t('format.soonUnknown') : dateFormat(TIME).format(at)
+  return at === null ? t('format.soonUnknown') : withTime(at, TIME)
 }
 
 /** `2026-10-31T12:00:00Z` as "Oct 31, 2026" (the admin area). */
@@ -62,7 +67,7 @@ export function shortDate(iso: string): string {
 export function shortDateTime(iso: string): string {
   const at = parse(iso)
   if (at === null) return iso
-  return dateFormat({ year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(at)
+  return withTime(at, { ...DATE, hour: '2-digit', minute: '2-digit' })
 }
 
 /** `2026-10` as "October 2026" (calendar month in UTC, as the usage periods are); as given if not a month. */
