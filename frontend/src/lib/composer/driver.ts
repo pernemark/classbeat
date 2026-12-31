@@ -12,6 +12,9 @@ import type { MusicGate } from './musicGate'
 //   2. `save_pending` is set: save exactly that revision and hash;
 //   3. a pending message exists: submit it (the server's state table decides what it becomes).
 //
+// While the plan does not cover the composer (`messagesHeld`, #1683) a pending message counts for neither rule: it
+// stays as it is and is submitted once the coverage is back, so it never costs the class a list that waits.
+//
 // A job waiting for approval does not count as running: a submit replaces it. A failed save is
 // not retried (the server clears `save_pending` when the save ends, so rule 2 does not fire again),
 // and a stored fill refusal is not retried (the fill is "started"); only the user's Find songs
@@ -27,6 +30,8 @@ export interface DriverInput {
   savePending: SavePending | null
   /** The class's stored messages; only a `pending` one counts. */
   messages: readonly PendingMessage[]
+  /** Changes are paused for the user's plan: a pending message is kept, not submitted. */
+  messagesHeld?: boolean
   /** What the song search waits for (`musicGate`); only `ready` lets the fill start. */
   music: MusicGate
 }
@@ -45,7 +50,7 @@ export function pendingOf(messages: readonly PendingMessage[]): PendingMessage |
 
 export function nextStep(input: DriverInput): DriverStep {
   if (input.running) return IDLE
-  const message = pendingOf(input.messages)
+  const message = input.messagesHeld === true ? null : pendingOf(input.messages)
   if (input.sketchCurrent && !input.fillStarted) {
     if (message !== null) return { kind: 'submit', messageId: message.messageId }
     return input.music === 'ready' ? { kind: 'fill' } : IDLE

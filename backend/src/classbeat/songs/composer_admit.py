@@ -8,15 +8,19 @@ each refusal writing nothing:
 2. the class row is locked (``chat.create_state``); ``invalid_input`` for no such class;
    ``stale_base`` unless ``base_revision_id`` is the class's **current** revision and a sketch
    (``revision_ready.is_sketch``): songs go into the sketch the user sees, never an older one;
-3. ``revision_limit`` (``{limit, count}``) for a ``swap`` or ``change`` once the class's revise
+3. ``soundless_not_evaluated`` for a ``swap`` or ``change`` while the user's plan does not cover the
+   sketch (``sketch_gate.admit_sketch``; ADR 0038 amendment of 2026-11-24, decision 3, #1683): a
+   waiting list is not replaced then, since a change that no longer fits could not be designed
+   and the list would be gone. A ``fill`` replaces nothing and is not refused;
+4. ``revision_limit`` (``{limit, count}``) for a ``swap`` or ``change`` once the class's revise
    limit is used (``chat.create_state().chat_revisions`` counts their song lists too, section 9);
    a ``fill`` is **exempt**, so a user who used the limit on the sketch still gets songs; for a
    change ``chat_full`` once the chat holds its most requests;
-4. the cost cap (``quota.check_cost``: ``QuotaRefused`` ``cost``, the jobs API's 409 ``quota``),
+5. the cost cap (``quota.check_cost``: ``QuotaRefused`` ``cost``, the jobs API's 409 ``quota``),
    for every mode: none takes a credit, all count toward the cost cap and the per-user limit;
-5. ``not_connected``, ``consent_missing``, ``pool_busy`` (``pick_checks``): every mode writes
+6. ``not_connected``, ``consent_missing``, ``pool_busy`` (``pick_checks``): every mode writes
    the pool;
-6. for a ``swap`` or ``change``, ``invalid_input`` unless the seed is the class's **newest**
+7. for a ``swap`` or ``change``, ``invalid_input`` unless the seed is the class's **newest**
    ``song_list``, made by the job being replaced (``replaces_job_id``), a composer job of this kind
    that was never approved and is ``cancelled`` (the replace hold cancelled it a moment ago, in
    this transaction), the list still hashes to its stored hash and every ``replace`` slot is in
@@ -43,7 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from classbeat import quota
 from classbeat.context import UserContext
-from classbeat.design import chat, composer, limits
+from classbeat.design import chat, composer, limits, sketch_gate
 from classbeat.design.revision_ready import is_sketch
 from classbeat.jobs.kinds import Admitted, Refused
 from classbeat.songs import song_list
@@ -83,7 +87,7 @@ async def _seed_refused(db: AsyncSession, ctx: UserContext, given: DesignWithSon
 async def admit_composer(
     db: AsyncSession, ctx: UserContext, given: DesignWithSongsInput
 ) -> Admitted | Refused:
-    """Steps 1 to 6 of the module docstring."""
+    """Steps 1 to 7 of the module docstring."""
     class_id, base = given.class_id, given.base_revision_id
     if class_id is None or base is None or not given.composer:
         return Refused("invalid_input")
@@ -97,6 +101,9 @@ async def admit_composer(
         return Refused("stale_base")
     replacing = given.mode in REPLACING_MODES
     if replacing:
+        uncovered = await sketch_gate.admit_sketch(db, ctx)
+        if uncovered is not None:
+            return uncovered
         chat_limits = limits.current()
         allowed = await chat_limits.policy.limit_for(db, ctx, class_id)
         if state.chat_revisions >= allowed:

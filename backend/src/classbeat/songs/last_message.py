@@ -10,8 +10,10 @@ It holds only where one submit call ends the message, so that it never blocks fo
 - a **composer's** list (``fill``, ``swap``, ``change``). There a submit makes the message a change
   that replaces the waiting job, or marks it ``failed``. In any other class the message waits, by
   design, for the version that this very approval leads to, and nothing submits it before;
-- while ``composer_flow`` is on. With it off the submit answers ``feature_off`` and the message can
-  neither be sent nor taken back.
+- while the composer is available to **this user** (``composer.composer_available``). With
+  ``composer_flow`` off the submit answers ``feature_off``; with only the plan's coverage lost
+  (#1683) no message may change the list and the page keeps it for later. In neither can it be
+  sent or taken back, so it would hold the list until it expires.
 
 A ``submitted`` or ``failed`` message never holds. Read-only; nothing here opens a session.
 """
@@ -47,4 +49,4 @@ async def holds(
     ids = {"owner_id": ctx.user_id, "class_id": class_id}
     if (await db.execute(PENDING_SQL, ids)).first() is None:
         return False
-    return await composer.composer_on(db)
+    return await composer.composer_available(db, ctx)

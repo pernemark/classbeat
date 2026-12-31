@@ -15,7 +15,7 @@ export type StepWait =
   | 'unsure' // a message got no answer, and no read since has worked: it may be stored
   | 'checkFailed' // the newest read of the stored messages failed, so a pending one is not ruled out
   | 'checking' // they have not been read yet, or not since the last message was stored
-  | 'message' // one is pending: the user never approves something older than their last instruction
+  | 'message' // one is pending and will be sent by itself: the user never approves something older than their last instruction
   | 'notFound' // a read since did not find that message, which is no proof: the user sends it again or goes on without it
   | 'swapping' // a swap of this list is on its way
   | 'replaced' // it was made, and the new list is not on the page yet
@@ -52,7 +52,7 @@ export interface StepInput {
   listWaits: boolean
   /** The class has a waiting list that could not be read: the page cannot say what there is to save. */
   listUnread: boolean
-  /** The composer for this user. `uncovered` holds nothing here: the plan's coverage is for new sketches, not for this class. */
+  /** The composer for this user. With `uncovered` this class can still be finished: only changes wait, so a pending message does not hold it. */
   flag: Exclude<ComposerFlag, 'loading'>
   /** The stored messages, as `usePendingMessages` says: whether a message is on its way, */
   sending: boolean
@@ -79,13 +79,16 @@ export function savesByHand(chip: WorkspaceState, currentOrigin: string | null):
   return currentOrigin !== null && currentOrigin !== SKETCH && chip !== 'saving'
 }
 
+/** A pending message comes before the step. Not one that nobody can send now (#1683): it would hold the step for good. */
+const messageFirst = (p: StepInput) => p.messagePending === true && p.flag !== 'uncovered'
+
 function approveWait(p: StepInput): StepWait | null {
   if (p.flag === 'off') return 'paused'
   if (p.sending) return 'sending'
   if (p.lost === 'unsure' || (p.lost === 'notFound' && p.checkFailed)) return 'unsure'
   if (p.checkFailed || p.flag === 'unknown') return 'checkFailed'
   if (p.messagePending === null) return 'checking'
-  if (p.messagePending) return 'message'
+  if (messageFirst(p)) return 'message'
   if (p.lost !== null) return 'notFound'
   if (p.asked !== null) return p.asked
   if (p.behind) return 'rereading'
@@ -120,7 +123,7 @@ export function classStep(p: StepInput): ClassStep {
   if (p.chip === 'ready' && p.listWaits) return { kind: 'approve', wait: approveWait(p) }
   if (p.ask != null && !p.listUnread) {
     // A message comes first: it is sent by itself and may change the sketch. So does a job that runs.
-    const free = p.flag !== 'off' && p.flag !== 'unknown' && !p.running && !p.sending && p.messagePending === false
+    const free = p.flag !== 'off' && p.flag !== 'unknown' && !p.running && !p.sending && p.messagePending !== null && !messageFirst(p)
     return free ? { kind: 'ask', ask: p.ask, wait: null } : { kind: 'none' }
   }
   // While a confirmation is open its own buttons are the step.

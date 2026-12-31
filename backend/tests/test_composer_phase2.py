@@ -124,33 +124,28 @@ async def test_approve_and_save_keeps_the_preview_and_sets_save_pending(
 
 
 async def test_a_plan_that_lost_its_coverage_still_approves_and_saves(cenv: ComposerEnv) -> None:
-    """#1683 (ADR 0038 amendment of 2026-11-24, decision 3): the coverage goes while the list waits.
-    A message stored before still becomes a change of the list, the new list is approved, and the
-    finished version is what the driver may save. Only the web pauses new messages."""
-    music_kind.configure(music_kind.SoundlessGate(fake_covers=True))
-    try:
-        rider, class_id, _, _, _, _ = await waiting(cenv)
-        told = (await rider.browser.get("/api/connections")).json()
-        assert (told["composer_flow"], told["composer_on"]) == (True, True)
-    finally:
-        music_kind.configure(None)  # nothing covers the sketch from here on
+    """#1683 (ADR 0038 amendment of 2026-11-24, decision 3): the coverage goes while the list waits
+    and a message is pending. The message is kept and does not hold the approval; the finished
+    version is what the driver may save."""
+    rider, class_id, _, job_id, list_id, digest = await waiting(cenv)
     told = (await rider.browser.get("/api/connections")).json()
-    assert (told["composer_flow"], told["composer_on"]) == (False, True)
+    assert (told["composer_flow"], told["composer_on"]) == (True, True)
     path, message = f"/api/classes/{class_id}/pending-messages", str(uuid.uuid4())
     body = {"message_id": message, "body": "A longer warm-up."}
     assert (await rider.browser.post(path, body)).status_code == 201
-    made = await rider.browser.post(f"{path}/{message}/submit", None)
-    assert made.status_code == 201, made.text
-    cenv.songenv.script = change_script()
-    row = await cenv.songenv.run(UUID(made.json()["job_id"]))
-    assert (row.state, row.error_category) == ("waiting_for_approval", None)
-    digest = bytes(row.approval_hash).hex()
-    answer = await approve(rider, row.id, row.approval_revision_id, digest)
+    held = await approve(rider, job_id, list_id, digest)
+    assert held.json()["detail"]["reason"] == "message_pending"  # covered: the message goes first
+    music_kind.configure(None)  # nothing covers the sketch from here on
+    told = (await rider.browser.get("/api/connections")).json()
+    assert (told["composer_flow"], told["composer_on"]) == (False, True)
+    answer = await approve(rider, job_id, list_id, digest)
     assert answer.status_code == 200, answer.text
-    done = await cenv.songenv.run(row.id)
+    done = await cenv.songenv.run(job_id)
     assert (done.state, done.error_category) == ("completed", None)
     view = (await rider.browser.get(f"/api/classes/{class_id}")).json()
     assert view["save_pending"]["revision_id"] == str(cenv.current(class_id))
+    kept = (await rider.browser.get(path)).json()["messages"]
+    assert [(m["message_id"], m["status"]) for m in kept] == [(message, "pending")]
 
 
 async def test_an_approval_without_save_stores_the_draft_and_no_save_pending(

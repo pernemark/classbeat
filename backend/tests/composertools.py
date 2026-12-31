@@ -25,7 +25,7 @@ import httpx
 import pytest
 
 from classbeat.agent.brief import Brief
-from classbeat.design import composer
+from classbeat.design import composer, music_kind
 from classbeat.design.revision import canonical
 from pickfake import LIST_8, POOL_14, call, entries, turn
 from pickfake import songs as song_refs
@@ -248,11 +248,13 @@ def composer_flag(songenv: SongEnv, value: Any) -> None:
 @pytest.fixture
 async def cenv(songenv: SongEnv) -> AsyncIterator[ComposerEnv]:
     composer.configure(composer.ComposerGate(enabled=True))
+    music_kind.configure(music_kind.SoundlessGate(fake_covers=True))  # the plan covers the sketch
     composer_flag(songenv, "on")
     try:
         yield ComposerEnv(songenv)
     finally:
         composer.configure(None)
+        music_kind.configure(None)
         composer_flag(songenv, None)
 
 

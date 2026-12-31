@@ -10,7 +10,7 @@ from uuid import UUID
 
 import pytest
 
-from classbeat.design import limits
+from classbeat.design import limits, music_kind
 from composertools import SKETCH, ComposerEnv, swap, swap_script
 from songtools import failing_script
 
@@ -34,6 +34,24 @@ async def test_a_swap_refused_at_create_keeps_the_waiting_job_approvable(
     approved = await rider.approve(job_id, list_id, digest)
     assert approved.status_code == 200, approved.text  # still the user's list to approve
     assert cenv.current(class_id) == sketch
+
+
+async def test_a_swap_without_the_plans_coverage_keeps_the_waiting_job(cenv: ComposerEnv) -> None:
+    """#1683: nothing replaces a waiting list while the plan does not cover the sketch."""
+    rider = await cenv.songenv.rider()
+    class_id, _ = await cenv.sketched(rider)
+    job_id, list_id, digest = await cenv.waiting(rider, class_id)
+    before = (cenv.songenv.kinds(job_id), cenv.songenv.counts())
+    music_kind.configure(None)
+    refused = await swap(rider, class_id, list_id)
+    assert (refused.status_code, refused.json()["detail"]["reason"]) == (
+        409,
+        "soundless_not_evaluated",
+    )
+    assert cenv.songenv.row(job_id).state == "waiting_for_approval"
+    assert (cenv.songenv.kinds(job_id), cenv.songenv.counts()) == before
+    assert await cenv.songenv.claim() is None  # no job
+    assert (await rider.approve(job_id, list_id, digest)).status_code == 200
 
 
 async def test_a_swap_replaces_the_waiting_job_and_waits_on_a_new_list(cenv: ComposerEnv) -> None:

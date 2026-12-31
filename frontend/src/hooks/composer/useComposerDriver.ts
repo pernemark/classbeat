@@ -61,6 +61,7 @@ export function useComposerDriver({
   refreshMessages,
   changed = reload,
   paused = false,
+  messagesHeld = false,
   press = false,
 }: {
   summary: ClassSummary
@@ -75,6 +76,8 @@ export function useComposerDriver({
   changed?: () => void
   /** The operator has turned the composer off: no step is started (the server would answer `feature_off`). */
   paused?: boolean
+  /** The user's plan does not cover the composer now: a pending message is not submitted (`nextStep`). */
+  messagesHeld?: boolean
   /** The class was begun without MOWL: `music` is `ready` only after the user's press, and the server is told so. */
   press?: boolean
 }): { error: string | null; unread: UnreadStep | null; unanswered: UnansweredStep | null } {
@@ -110,7 +113,7 @@ export function useComposerDriver({
   const step: DriverStep =
     messages === null || paused
       ? { kind: 'none' }
-      : nextStep({ running, sketchCurrent, fillStarted, savePending: summary.composer.savePending, messages, music })
+      : nextStep({ running, sketchCurrent, fillStarted, savePending: summary.composer.savePending, messages, messagesHeld, music })
   const key = stepKey(summary.id, step, summary.currentRevisionId)
 
   useEffect(() => {

@@ -5,7 +5,7 @@ import { Toaster } from '../components/ui/toast'
 import { CLASS_PATH, CONTENT, MOWL_CONNECTION, REV1, revisionBody, summaryBody } from '../test/classFixtures'
 import { json, reason } from '../test/fakeApi'
 import { JOB_ID, jobBody } from '../test/jobFixtures'
-import { APPROVE, DRAFT_ID, HASH2, JOB2, LIST2, NAME, OK, PAGE, PENDING, approvals, bar, held, inSheet, opened, setup, sheet, waiting } from '../test/composerApproval'
+import { APPROVE, DRAFT_ID, HASH2, JOB2, LIST2, NAME, OK, PAGE, PENDING, approvals, bar, inSheet, opened, setup, sheet, waiting } from '../test/composerApproval'
 import { setWidth } from '../test/layout'
 import { renderAt } from '../test/render'
 import { HASH, LIST_ID, SPOTIFY_ID } from '../test/songFixtures'
@@ -285,7 +285,7 @@ describe('Save from the bar', () => {
 // 2026-11-24, decision 3): the class in progress goes on, and only new chat messages wait.
 describe('a class whose plan has lost the composer’s coverage', () => {
   const LOST = { 'GET /api/connections': { connections: [{ id: MOWL_CONNECTION, provider: 'mowl', ...OK }, { id: SPOTIFY_ID, provider: 'spotify', ...OK }], composer_flow: false, composer_on: true } }
-  const why = /New changes in the chat are paused for your plan right now/
+  const why = /New changes in the chat and song swaps are paused for your plan right now/
 
   it('approves the waiting list, and says why no message can be sent', async () => {
     const { api } = setup(LOST)
@@ -303,25 +303,46 @@ describe('a class whose plan has lost the composer’s coverage', () => {
     expect(screen.queryByText(/The composer is paused here right now/)).toBeNull()
   })
 
-  it('sends the message that was pending already, holds the approval until then, and opens it again', async () => {
-    const id = '12121212-1212-4212-8212-121212121212'
-    const answer = held()
-    const { api, messages } = setup({ ...LOST, [`POST ${PENDING}/${id}/submit`]: answer.route })
-    const one = { message_id: id, body: 'Shorter', status: 'pending', reason: null, job_id: null, created_at: '2026-11-18T10:00:00Z' }
+  const id = '12121212-1212-4212-8212-121212121212'
+  const one = { message_id: id, body: 'Make it 40 minutes', status: 'pending', reason: null, job_id: null, created_at: '2026-11-18T10:00:00Z' }
+
+  it('keeps the message that was pending already, says so, and approves the list without it', async () => {
+    const { api, messages } = setup(LOST)
+    messages.push(one)
+    renderAt(PAGE)
+    await opened()
+    expect(within(screen.getByTestId('pending-message')).getByText(/It waits, and is sent when changes work for your plan again/)).toBeInTheDocument()
+    expect(within(sheet()).getByTestId('unsent-wish')).toHaveTextContent('Your last message is not in this class yet')
+    expect(within(screen.getByTestId('message-box')).getByText(why)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/Open the class again to send it|as soon as classbeat has finished/)
+    fireEvent.click(inSheet())
+    await waitFor(() => {
+      expect(approvals(api)).toHaveLength(1)
+    })
+    expect(api.to('POST', `${PENDING}/${id}/submit`)).toHaveLength(0)
+  })
+
+  it('sends it once the coverage is back', async () => {
+    const { api, messages } = setup({ [`POST ${PENDING}/${id}/submit`]: () => reason(409, 'revision_limit') })
     messages.push(one)
     renderAt(PAGE)
     await waitFor(() => {
-      expect(answer.calls).toHaveLength(1)
+      expect(api.to('POST', `${PENDING}/${id}/submit`)).toHaveLength(1)
     })
-    expect(bar()).toBeDisabled()
-    expect(screen.getByTestId('step-wait')).toHaveAttribute('data-wait', 'message')
-    expect(within(screen.getByTestId('message-box')).getByText(why)).toBeInTheDocument()
-    messages[0] = { ...one, status: 'failed', reason: 'revision_limit' }
-    answer.calls[0]!(reason(409, 'revision_limit'))
-    await waitFor(() => {
-      expect(bar()).toBeEnabled()
-    })
-    expect(api.to('POST', `${PENDING}/${id}/submit`)).toHaveLength(1)
+  })
+
+  it('offers no swap: that would replace the list too', async () => {
+    setup(LOST)
+    renderAt(PAGE)
+    await opened()
+    expect(screen.queryAllByRole('button', { name: /^Swap /, hidden: true })).toHaveLength(0)
+  })
+
+  it('says why when the server refuses a swap for it', async () => {
+    setup({ [`POST ${CLASS_PATH}/swap-songs`]: () => reason(409, 'soundless_not_evaluated') })
+    renderAt(PAGE)
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Swap / }))[0]!)
+    expect(await screen.findByText(why)).toBeInTheDocument()
   })
 
   it('saves by itself what phase 2 stored for the approval', async () => {
@@ -339,14 +360,11 @@ describe('a class whose plan has lost the composer’s coverage', () => {
     expect(api.to('POST', '/api/jobs')[0]!.body).toMatchObject({ kind: 'save_workout', input: { revision_id: DRAFT_ID, content_hash: HASH, save_pending_job_id: JOB_ID } })
   })
 
-  it('says why when the change of a sketch was refused for the coverage', async () => {
-    const { now, messages } = setup(LOST)
-    now.cls = {}
-    messages.push({ message_id: JOB2, body: 'Longer climb', status: 'failed', reason: 'soundless_not_evaluated', job_id: null, created_at: '2026-11-18T10:00:00Z' })
+  it.each([['lost', LOST], ['back', {}]])('says in the past why an earlier message was refused, with the coverage %s', async (_, routes) => {
+    const { messages } = setup(routes)
+    messages.push({ ...one, status: 'failed', reason: 'soundless_not_evaluated' })
     renderAt(PAGE)
-    await waitFor(() => {
-      expect(screen.getAllByText(why)).toHaveLength(2) // the message's own reason and the message box's
-    })
+    expect(await screen.findByText(/This message was not sent\. Changes were paused for your plan at the time\./)).toBeInTheDocument()
   })
 })
 

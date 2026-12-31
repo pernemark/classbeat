@@ -35,6 +35,10 @@ describe('the driver order (ADR 0038 section 8)', () => {
     ['a sketch while Spotify is still being read: no fill', given({ sketchCurrent: true, music: 'checking' }), 'none'],
     ['a sketch with song picking unavailable: no fill', given({ sketchCurrent: true, music: 'unavailable' }), 'none'],
     ['a pending message still goes first while the music waits', given({ sketchCurrent: true, music: 'undecided', messages: [msg('pending')] }), 'submit'],
+    ['changes are paused for the plan: a pending message stays while a list waits', given({ sketchCurrent: true, fillStarted: true, messagesHeld: true, messages: [msg('pending')] }), 'none'],
+    ['the same on a draft', given({ messagesHeld: true, messages: [msg('pending')] }), 'none'],
+    ['and the save still runs', given({ savePending: TARGET, messagesHeld: true, messages: [msg('pending')] }), 'save'],
+    ['and the search starts, for the sketch as it is', given({ sketchCurrent: true, messagesHeld: true, messages: [msg('pending')] }), 'fill'],
     ['a draft saves whatever the music says', given({ savePending: TARGET, music: 'undecided' }), 'save'],
   ]
   it.each(rows)('%s', (_name, input, kind) => {

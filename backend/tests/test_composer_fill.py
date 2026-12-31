@@ -14,7 +14,7 @@ from uuid import UUID
 import pytest
 
 from classbeat.db import user_session
-from classbeat.design import sketch_gate
+from classbeat.design import music_kind, sketch_gate
 from classbeat.songs import composer_design, song_list
 from composertools import SKETCH, ComposerEnv, fill_script
 from ctx import make_context
@@ -47,6 +47,7 @@ async def test_a_fill_does_not_depend_on_the_plans_sketch_coverage(cenv: Compose
     behind the composer switch pair only, whatever the plan covers now (none here)."""
     rider = await cenv.songenv.rider()
     class_id, _ = await cenv.sketched(rider)
+    music_kind.configure(None)
     async with user_session(cenv.songenv.factory, make_context(rider.user_id)) as db:
         assert await sketch_gate.admit_sketch(db, make_context(rider.user_id)) is not None
     made = await cenv.fill(rider, class_id)

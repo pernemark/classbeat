@@ -33,7 +33,8 @@ describe('the class’s next step', () => {
     ['the composer is paused', { ...READY, flag: 'off', messagePending: null }, approve('paused')],
     ['paused after the messages were read', { ...READY, flag: 'off' }, approve('paused')],
     ['the plan lost the coverage: the list is approved as before', { ...READY, flag: 'uncovered' }, approve(null)],
-    ['the coverage is lost and a message is pending', { ...READY, flag: 'uncovered', messagePending: true }, approve('message')],
+    ['the coverage is lost and a message is pending: it is not sent now, so it holds nothing', { ...READY, flag: 'uncovered', messagePending: true }, approve(null)],
+    ['the coverage is lost and a message is on its way', { ...READY, flag: 'uncovered', sending: true }, approve('sending')],
     ['the coverage is lost and the messages are not read yet', { ...READY, flag: 'uncovered', messagePending: null }, approve('checking')],
     ['the coverage is lost, a draft: Save', { ...DRAFT, flag: 'uncovered' }, { kind: 'save', wait: null }],
     ['the coverage is lost, a saved class that changed: Update', { ...DRAFT, flag: 'uncovered', flow: CHANGED }, { kind: 'update', wait: null }],
@@ -101,6 +102,8 @@ describe('a class that waits for a connection or a press (ADR 0043 section 6)', 
   })
   it('is asked as before while the coverage is lost', () => {
     expect(classStep({ ...SKETCH, flag: 'uncovered' })).toEqual({ kind: 'ask', ask: 'mowl', wait: null })
+    expect(classStep({ ...SKETCH, flag: 'uncovered', messagePending: true })).toEqual({ kind: 'ask', ask: 'mowl', wait: null })
+    expect(classStep({ ...SKETCH, flag: 'uncovered', messagePending: null })).toEqual(NONE)
   })
   it('gives way to an approval, whatever else is missing', () => {
     expect(classStep({ ...READY, ask: 'mowl' })).toEqual(approve(null))
