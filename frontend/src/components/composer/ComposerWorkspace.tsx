@@ -49,7 +49,8 @@ type Props = {
   read: { failure: ReadFailure | null; reading: boolean; behind: boolean; changed: () => void }
   onDeleted: (deleted: Deleted) => void
   /**
-   * `composer_flow` for this user. `off`: a notice, no editing. `unknown` (the read failed): the
+   * `composer_flow` for this user. `off`: a notice, no editing. `uncovered`: only new
+   * messages are paused. `unknown` (the read failed): the
    * pending messages are not read, so nothing runs and nothing is sent until a retry says `on`.
    */
   flag: Exclude<ComposerFlag, 'loading'>
@@ -64,8 +65,6 @@ type Props = {
  */
 export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag, onRetryFlag }: Props) {
   const t = useT()
-  const paused = flag === 'off'
-  const unchecked = flag === 'unknown'
   const { summary, revisions } = data
   const [chosen, setChosen] = useState<string | null>(null)
   const [more, setMore] = useState<MoreSection | null>(null)
@@ -75,7 +74,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const canChange = summary.canChange ?? fromHistory
   const handoff = useHandoff(summary, reload)
   const reading = useReading(classId, summary.currentRevisionId)
-  const stored = usePendingMessages(classId, summary, flag === 'on')
+  const stored = usePendingMessages(classId, summary, flag === 'on' || flag === 'uncovered')
   const save = useSaveFlow(summary, reload)
   const player = useSendToPlayer(summary, reload)
   const { list, read: songList } = useSongsOfClass(classId, summary.songs)
@@ -90,7 +89,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     reload,
     changed: read.changed,
     refreshMessages: stored.refresh,
-    paused,
+    paused: flag === 'off',
   })
   const viewingId = chosen !== null && revisions.some((r) => r.id === chosen) ? chosen : summary.currentRevisionId
   // The current version is read whatever is shown: what it does not do as asked is told before it is approved.
@@ -108,7 +107,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const newest = stored.messages?.at(-1) ?? null
   const failed = newest?.status === 'failed' ? newest : null
   const running = summary.openJob !== null && (summary.openJob.state === 'queued' || summary.openJob.state === 'running')
-  const blocked = chatBlocked({ paused, unchecked, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
+  const blocked = chatBlocked({ flag, hasVersion: summary.currentRevisionId !== null, messagePending: pending !== null, canChange })
 
   const edits = usePartEdits({
     summary,
@@ -280,7 +279,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             stored={{ pending, failed }}
             sender={sender}
             blocked={blocked === null ? null : t(blocked)}
-            blockedSaid={saysBlocked(step)}
+            blockedSaid={saysBlocked(step) && blocked !== 'cw.uncovered'}
             step={wide ? null : action}
             box={box}
           />

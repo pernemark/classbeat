@@ -2,13 +2,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { Toaster } from '../components/ui/toast'
-import { CLASS_PATH, CONTENT, REV1, revisionBody, summaryBody } from '../test/classFixtures'
-import { reason } from '../test/fakeApi'
+import { CLASS_PATH, CONTENT, MOWL_CONNECTION, REV1, revisionBody, summaryBody } from '../test/classFixtures'
+import { json, reason } from '../test/fakeApi'
 import { JOB_ID, jobBody } from '../test/jobFixtures'
-import { APPROVE, DRAFT_ID, HASH2, JOB2, LIST2, NAME, PAGE, approvals, bar, inSheet, opened, setup, sheet, waiting } from '../test/composerApproval'
+import { APPROVE, DRAFT_ID, HASH2, JOB2, LIST2, NAME, OK, PAGE, PENDING, approvals, bar, held, inSheet, opened, setup, sheet, waiting } from '../test/composerApproval'
 import { setWidth } from '../test/layout'
 import { renderAt } from '../test/render'
-import { HASH, LIST_ID } from '../test/songFixtures'
+import { HASH, LIST_ID, SPOTIFY_ID } from '../test/songFixtures'
 
 // The next step of a composer class and the approval sheet (issue #1656, ADR 0043 section 3).
 
@@ -278,6 +278,75 @@ describe('Save from the bar', () => {
     renderAt(PAGE)
     expect(within(await screen.findByTestId('class-step')).getByRole('button')).toBeDisabled()
     expect(bar()).toHaveAccessibleDescription('Paused here for now.')
+  })
+})
+
+// The operator has the composer on, but the user's plan has lost the sketch's coverage (#1683, ADR 0038 amendment of
+// 2026-11-24, decision 3): the class in progress goes on, and only new chat messages wait.
+describe('a class whose plan has lost the composer’s coverage', () => {
+  const LOST = { 'GET /api/connections': { connections: [{ id: MOWL_CONNECTION, provider: 'mowl', ...OK }, { id: SPOTIFY_ID, provider: 'spotify', ...OK }], composer_flow: false, composer_on: true } }
+  const why = /New changes in the chat are paused for your plan right now/
+
+  it('approves the waiting list, and says why no message can be sent', async () => {
+    const { api } = setup(LOST)
+    renderAt(PAGE)
+    await opened()
+    fireEvent.click(inSheet())
+    await waitFor(() => {
+      expect(approvals(api).map((c) => c.body)).toEqual([{ revision_id: LIST_ID, content_hash: HASH, save: true }])
+    })
+    expect(within(screen.getByTestId('message-box')).getByText(why)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Tell classbeat what to change'), { target: { value: 'Shorter' } })
+    fireEvent.submit(screen.getByTestId('message-box'))
+    expect(api.to('POST', PENDING)).toHaveLength(0)
+    expect(screen.queryByText(/The composer is paused here right now/)).toBeNull()
+  })
+
+  it('sends the message that was pending already, holds the approval until then, and opens it again', async () => {
+    const id = '12121212-1212-4212-8212-121212121212'
+    const answer = held()
+    const { api, messages } = setup({ ...LOST, [`POST ${PENDING}/${id}/submit`]: answer.route })
+    const one = { message_id: id, body: 'Shorter', status: 'pending', reason: null, job_id: null, created_at: '2026-11-18T10:00:00Z' }
+    messages.push(one)
+    renderAt(PAGE)
+    await waitFor(() => {
+      expect(answer.calls).toHaveLength(1)
+    })
+    expect(bar()).toBeDisabled()
+    expect(screen.getByTestId('step-wait')).toHaveAttribute('data-wait', 'message')
+    expect(within(screen.getByTestId('message-box')).getByText(why)).toBeInTheDocument()
+    messages[0] = { ...one, status: 'failed', reason: 'revision_limit' }
+    answer.calls[0]!(reason(409, 'revision_limit'))
+    await waitFor(() => {
+      expect(bar()).toBeEnabled()
+    })
+    expect(api.to('POST', `${PENDING}/${id}/submit`)).toHaveLength(1)
+  })
+
+  it('saves by itself what phase 2 stored for the approval', async () => {
+    const { api, now } = setup({
+      ...LOST,
+      [`GET ${CLASS_PATH}/revisions`]: { revisions: [summaryBody(DRAFT_ID, 2, { origin: 'design_with_songs' }), summaryBody(REV1, 1, { origin: 'sketch', is_current: false })] },
+      [`GET ${CLASS_PATH}/revisions/${DRAFT_ID}`]: revisionBody(DRAFT_ID, 2, CONTENT, { origin: 'design_with_songs' }),
+      'POST /api/jobs': () => json(jobBody('queued', { kind: 'save_workout', id: JOB2 }), 201),
+    })
+    now.cls = { current_revision_id: DRAFT_ID, current_revision_number: 2, save_pending: { revision_id: DRAFT_ID, content_hash: HASH, job_id: JOB_ID } }
+    renderAt(PAGE)
+    await waitFor(() => {
+      expect(api.to('POST', '/api/jobs')).toHaveLength(1)
+    })
+    expect(api.to('POST', '/api/jobs')[0]!.body).toMatchObject({ kind: 'save_workout', input: { revision_id: DRAFT_ID, content_hash: HASH, save_pending_job_id: JOB_ID } })
+  })
+
+  it('says why when the change of a sketch was refused for the coverage', async () => {
+    const { now, messages } = setup(LOST)
+    now.cls = {}
+    messages.push({ message_id: JOB2, body: 'Longer climb', status: 'failed', reason: 'soundless_not_evaluated', job_id: null, created_at: '2026-11-18T10:00:00Z' })
+    renderAt(PAGE)
+    await waitFor(() => {
+      expect(screen.getAllByText(why)).toHaveLength(2) // the message's own reason and the message box's
+    })
   })
 })
 

@@ -5,6 +5,7 @@ import { t } from '../i18n/t'
 /** The sentence for the closed code a refused pending message was `failed` with (ADR 0038 section 8). */
 export function pendingReasonText(reason: string | null): string {
   if (reason === null) return t('class.reason.changedMeanwhile')
+  if (reason === 'soundless_not_evaluated') return t('cw.uncovered') // a change of a sketch, whose coverage the plan has lost
   return classReasonText(new ApiError(409, reason, null, { detail: { reason } }))
 }
 

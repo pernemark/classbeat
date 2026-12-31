@@ -1,3 +1,4 @@
+import type { ComposerFlag } from '../../hooks/composer/useComposerFlag'
 import type { SaveFlow } from '../../components/classes/useSaveFlow'
 import { SKETCH } from './workspaceKind'
 import type { WorkspaceState } from './chip'
@@ -51,9 +52,8 @@ export interface StepInput {
   listWaits: boolean
   /** The class has a waiting list that could not be read: the page cannot say what there is to save. */
   listUnread: boolean
-  paused: boolean
-  /** `composer_flow` could not be read. */
-  unchecked: boolean
+  /** The composer for this user. `uncovered` holds nothing here: the plan's coverage is for new sketches, not for this class. */
+  flag: Exclude<ComposerFlag, 'loading'>
   /** The stored messages, as `usePendingMessages` says: whether a message is on its way, */
   sending: boolean
   /** what is known of one that got no answer, */
@@ -80,10 +80,10 @@ export function savesByHand(chip: WorkspaceState, currentOrigin: string | null):
 }
 
 function approveWait(p: StepInput): StepWait | null {
-  if (p.paused) return 'paused'
+  if (p.flag === 'off') return 'paused'
   if (p.sending) return 'sending'
   if (p.lost === 'unsure' || (p.lost === 'notFound' && p.checkFailed)) return 'unsure'
-  if (p.checkFailed || p.unchecked) return 'checkFailed'
+  if (p.checkFailed || p.flag === 'unknown') return 'checkFailed'
   if (p.messagePending === null) return 'checking'
   if (p.messagePending) return 'message'
   if (p.lost !== null) return 'notFound'
@@ -120,7 +120,7 @@ export function classStep(p: StepInput): ClassStep {
   if (p.chip === 'ready' && p.listWaits) return { kind: 'approve', wait: approveWait(p) }
   if (p.ask != null && !p.listUnread) {
     // A message comes first: it is sent by itself and may change the sketch. So does a job that runs.
-    const free = !p.paused && !p.unchecked && !p.running && !p.sending && p.messagePending === false
+    const free = p.flag !== 'off' && p.flag !== 'unknown' && !p.running && !p.sending && p.messagePending === false
     return free ? { kind: 'ask', ask: p.ask, wait: null } : { kind: 'none' }
   }
   // While a confirmation is open its own buttons are the step.

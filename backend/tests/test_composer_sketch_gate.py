@@ -16,7 +16,7 @@ from classbeat.design.kind import DesignDraftInput
 from classbeat.jobs.kinds import Admitted, Refused
 from ctx import make_context
 from designtools import BRIEF
-from sketchtools import NO_MUSIC, SketchEnv
+from sketchtools import NO_MUSIC, SketchEnv, composer_flag
 from test_soundless_jobs import own_key, plan_keys, route
 
 pytestmark = pytest.mark.usefixtures("jenv")
@@ -71,7 +71,12 @@ async def test_a_plan_without_coverage_is_read_without_the_composer_and_takes_th
     skenv: SketchEnv,
 ) -> None:
     gate(fake=False)  # nothing covers soundless
-    assert (await connections(skenv))["composer_flow"] is False
+    told = await connections(skenv)
+    assert (told["composer_flow"], told["composer_on"]) == (False, True)  # the plan, not the switch
+    composer_flag(skenv.renv, None)
+    told = await connections(skenv)
+    assert (told["composer_flow"], told["composer_on"]) == (False, False)
+    composer_flag(skenv.renv, "on")
     class_id, interpret_job = await skenv.ienv.interpreted()
     assert skenv.ienv.stored_input(interpret_job).get("composer") is False
     made = await skenv.ienv.handoff(class_id)

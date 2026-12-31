@@ -31,6 +31,7 @@ export const workspaceEn = {
   'cw.chat.messagePending': 'Your last message is still waiting to be sent.',
   'cw.chat.pendingFull': 'This class holds as many messages as it can. Design a new class to keep going.',
   'cw.paused': 'The composer is paused here right now. You can still read and compare your class; changes are not available. Nothing is lost.',
+  'cw.uncovered': 'New changes in the chat are paused for your plan right now. You can still approve and save this class. Nothing is lost.',
   'cw.chat.noVersion': 'The class has no version to change yet.',
   'cw.chip.reading': 'No sketch yet',
   'cw.chip.rough': 'Rough: songs not in yet',

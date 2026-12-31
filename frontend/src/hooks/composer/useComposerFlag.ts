@@ -2,8 +2,12 @@ import { getConnectionsView } from '../../api/connections'
 import type { ReadFailure } from '../../lib/readState'
 import { useRead } from '../useRead'
 
-/** `unknown`: the read brought nothing. It is neither on nor off: the caller says so and offers `retry`. */
-export type ComposerFlag = 'loading' | 'on' | 'off' | 'unknown'
+/**
+ * `off`: the operator has turned the composer off, and its endpoints refuse. `uncovered`: it is on, but the user's plan
+ * has lost the sketch's coverage: a class in progress goes on, and only new chat messages wait (ADR 0038, amendment of
+ * 2026-11-24, decision 3). `unknown`: the read brought nothing. It is neither on nor off: the caller says so and offers `retry`.
+ */
+export type ComposerFlag = 'loading' | 'on' | 'uncovered' | 'off' | 'unknown'
 
 export interface ComposerFlagRead {
   flag: ComposerFlag
@@ -23,6 +27,6 @@ export interface ComposerFlagRead {
  */
 export function useComposerFlag(needed: boolean): ComposerFlagRead {
   const { data, failure, reading, retry } = useRead(getConnectionsView, '', needed)
-  if (data !== undefined) return { flag: data.composerFlow ? 'on' : 'off', failure: null, reading, retry }
+  if (data !== undefined) return { flag: data.composerFlow ? 'on' : data.composerOn ? 'uncovered' : 'off', failure: null, reading, retry }
   return { flag: failure === null ? 'loading' : 'unknown', failure, reading, retry }
 }

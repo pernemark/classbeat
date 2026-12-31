@@ -1,6 +1,6 @@
 # ADR 0038: The composer flow: describe, shape it together, approve and save
 
-Status: Accepted (owner decision and mockup approval, 2026-11-17; roadmap Amendment 29; issue #1184). Amended 2026-11-24 (roadmap Amendment 36; the sketch gate, a ride follows its class, the music decision). Amended 2026-12-25 (#1680; §8, the server refuses an approval while a message is pending).
+Status: Accepted (owner decision and mockup approval, 2026-11-17; roadmap Amendment 29; issue #1184). Amended 2026-11-24 (roadmap Amendment 36; the sketch gate, a ride follows its class, the music decision). Amended 2026-12-25 (#1680; §8, the server refuses an approval while a message is pending). Amended 2026-12-31 (#1683; decision 3 of 2026-11-24 on the page).
 Implementation: #1185, #1186, #1188, #1189, #1190, #1191. Behind the `composer_flow` flag until the owner's
 live check.
 
@@ -532,7 +532,11 @@ no Spotify connection could not start at all (Amendment 25).
    shape are refused `soundless_not_evaluated` and the waiting version is kept, while the song search,
    swap, change with songs, Approve and Save still work (none of them runs the no-songs prompt). If the
    operator switches the composer off, the composer's endpoints answer `feature_off` and the workspace
-   says the ride is paused; nothing is lost.
+   says the ride is paused; nothing is lost. *(As built since 2026-12-31, #1683: `GET /api/connections`
+   also answers `composer_on`, the operator's pair alone, so the page tells the two apart. With only the
+   coverage lost the driver, the approval and the saves go on, and a message stored before is still
+   submitted, so it never holds the approval for good. The page pauses new chat messages and says why; the
+   server does not refuse them.)*
 4. **`CLASSBEAT_COMPOSER_FLOW` is settable in production** (amends §2's "stays unset"): default off,
    the stored `on` still needed, so the owner can run the live check on a pre-production server
    (#1498).
