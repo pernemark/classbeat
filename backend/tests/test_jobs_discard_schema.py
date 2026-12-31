@@ -62,7 +62,7 @@ def test_the_listed_tables_and_columns_exist(admin: Connection) -> None:
 
 _CLASSLESS = text(
     "INSERT INTO jobs (owner_id, kind, state, class_id, input, idempotency_key, request_hash) "
-    "VALUES (:o, :k, 'queued', NULL, '{}'::jsonb, :key, :h)"
+    "VALUES (:o, :k, 'queued', NULL, jsonb_build_object('mowl_connection_id', 'x'), :key, :h)"
 )
 
 

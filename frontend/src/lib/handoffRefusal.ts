@@ -19,7 +19,7 @@ import type { CatalogueKey } from '../i18n/en'
  * `start.handoff.refused` (says nothing about the request) is the text of `other`.
  */
 export type RefusalKind = 'request' | 'account' | 'site' | 'transient' | 'state' | 'other'
-export type RefusalAction = 'interpretAgain' | 'retry' | 'account' | 'spotify' | 'startAgain' | 'changeRequest' | 'classes'
+export type RefusalAction = 'interpretAgain' | 'retry' | 'account' | 'spotify' | 'startAgain' | 'changeRequest' | 'classes' | 'connectMowl'
 
 export type RefusalCopy = { kind: RefusalKind; text: CatalogueKey; actions: readonly RefusalAction[] }
 
@@ -27,6 +27,8 @@ export const REFUSALS: Readonly<Record<string, RefusalCopy>> = {
   invalid_input: { kind: 'request', text: 'ws.refused.invalid_input', actions: ['startAgain'] },
   too_large: { kind: 'request', text: 'ws.refused.too_large', actions: ['startAgain'] },
   not_connected: { kind: 'account', text: 'ws.refused.notConnected', actions: ['interpretAgain', 'account'] },
+  // The design needs MOWL and the class waits for it (ADR 0043 section 6): `HandoffStatus` asks in place.
+  needs_mowl: { kind: 'account', text: 'connect.mowl.design', actions: ['connectMowl'] },
   needs_spotify: { kind: 'account', text: 'interp.reason.needs_spotify', actions: ['spotify', 'startAgain'] },
   // Nothing to connect: song picking is not available to the user; the start screen can drop the music.
   song_picking_unavailable: { kind: 'account', text: 'interp.reason.song_picking_unavailable', actions: ['startAgain'] },

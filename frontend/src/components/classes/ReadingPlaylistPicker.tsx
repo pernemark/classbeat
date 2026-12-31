@@ -1,8 +1,10 @@
+import { ApiError } from '../../api/client'
 import { getMowlPlaylists } from '../../api/jobs'
 import { useT } from '../../i18n/I18n'
 import { MusicTagRow } from '../start/MusicTagRow'
 import { togglePlaylist, type MusicTags, type PlaylistTag } from '../start/musicTags'
 import { useRead } from '../../hooks/useRead'
+import { ConnectMowl } from '../connect/ConnectMowl'
 import { ReadFailed } from '../ReadFailed'
 
 /**
@@ -13,7 +15,14 @@ import { ReadFailed } from '../ReadFailed'
  */
 export function ReadingPlaylistPicker({ tags, onChange }: { tags: MusicTags; onChange: (tags: MusicTags) => void }) {
   const t = useT()
-  const { data, failure, reading, retry } = useRead(getMowlPlaylists)
+  // The list is MOWL's: a user with no connection is asked for it here (ADR 0043 section 6).
+  const { data, failure, reading, retry, reload } = useRead((signal) =>
+    getMowlPlaylists(signal).catch((error: unknown) => {
+      if (error instanceof ApiError && error.reason === 'not_connected') return null
+      throw error
+    }),
+  )
+  if (data === null) return <ConnectMowl why="connect.mowl.playlists" onConnected={() => void reload()} />
   if (data === undefined) {
     return failure === null ? (
       <p className="m-0 text-muted" role="status" aria-busy="true">

@@ -7,7 +7,7 @@ import type { ComposerFlag } from '../../hooks/composer/useComposerFlag'
 import { useComposerDriver } from '../../hooks/composer/useComposerDriver'
 import { usePendingMessages } from '../../hooks/composer/usePendingMessages'
 import { useListActions } from '../../hooks/composer/useListActions'
-import { useMusicSetup } from '../../hooks/composer/useMusicSetup'
+import { useClassAsk } from '../../hooks/composer/useClassAsk'
 import { useClassStep } from '../../hooks/composer/useClassStep'
 import { useReading } from '../../hooks/composer/useReading'
 import { useSendMessage } from '../../hooks/composer/useSendMessage'
@@ -21,7 +21,6 @@ import { useUseRevision } from '../../hooks/useUseRevision'
 import { useT } from '../../i18n/I18n'
 import { chatBlocked } from '../../lib/composer/chatBlocked_policy'
 import { deriveChip } from '../../lib/composer/chip'
-import { musicGate } from '../../lib/composer/musicGate'
 import { SKETCH } from '../../lib/composer/workspaceKind'
 import { shownClass } from '../../lib/composer/shownClass'
 import { recallRequest } from '../../lib/startRequest'
@@ -34,6 +33,8 @@ import { useSaveFlow } from '../classes/useSaveFlow'
 import { useSendToPlayer } from '../classes/useSendToPlayer'
 import { ClassColumn } from './ClassColumn'
 import { MoreMenu, MorePanel, type MoreSection } from './MoreMenu'
+import { MowlSignIn } from '../connect/MowlSignIn'
+import { ReadFailed } from '../ReadFailed'
 import { ApproveSheet } from './ApproveSheet'
 import { SaveArea } from './SaveArea'
 import { StepAction } from './StepAction'
@@ -81,19 +82,13 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
   const player = useSendToPlayer(summary, reload)
   const { list, read: songList } = useSongsOfClass(classId, summary.songs)
   const currentOrigin = revisions.find((r) => r.id === summary.currentRevisionId)?.origin ?? null
-  // The music question and Spotify gate the song search while it has not started for the current sketch.
-  const decision = summary.composer.musicDecision
-  const searchOpen =
-    decision !== null &&
-    currentOrigin === SKETCH &&
-    (summary.composer.fill === null || summary.composer.fill.sketchRevisionId !== summary.currentRevisionId)
-  const music = useMusicSetup(searchOpen)
-  const gate = musicGate(decision, music.songs, searchOpen)
+  const { searchOpen, designWaits, setup: music, gate, ask, onAsk, begunWithout, signIn, answer } = useClassAsk(summary, currentOrigin, handoff)
   const driver = useComposerDriver({
     summary,
     currentOrigin,
     messages: stored.messages,
     music: gate,
+    press: begunWithout,
     reload,
     changed: read.changed,
     refreshMessages: stored.refresh,
@@ -144,6 +139,8 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
     flag,
     stored,
     running,
+    ask,
+    onAsk,
     read: { ...read, retry: reload },
     onRetryFlag,
     sendAgain: sender.sendAgain,
@@ -162,6 +159,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
       error={sheet.state === 'closed' ? actions.approveError : null}
       unsent={box.unsent}
       buttonRef={stepButton}
+      answer={answer}
     />
   )
 
@@ -181,7 +179,9 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         unreadList={unreadList}
         stored={stored}
         stepSaysCheck={stepSaysCheck}
+        stepAsks={designWaits}
       />
+      {designWaits && music.failure !== null ? <ReadFailed failure={music.failure} reading={music.reading} onRetry={music.refresh} /> : null}
       <MorePanel
         section={more}
         summary={summary}
@@ -217,6 +217,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
         onDeleted={onDeleted}
         onReload={reload}
       />
+      <MowlSignIn {...signIn} note={t('connect.mowl.waits')} back={stepButton} />
       <ApproveSheet sheet={sheet} step={step} ways={ways} notAsked={notAsked} version={current} error={actions.approveError} unsent={box.unsent} opener={stepButton} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section aria-label={t('cw.region.class')} className="order-1 min-w-0 lg:order-2" data-testid="cw-class">
@@ -283,7 +284,7 @@ export function ComposerWorkspace({ classId, data, reload, read, onDeleted, flag
             data={data}
             handoff={handoff}
             reading={reading}
-            music={searchOpen && decision !== null ? { gate, decision, setup: music, reload } : null}
+            music={searchOpen ? { gate, decision: summary.composer.musicDecision, setup: music, reload } : null}
             stored={{ pending, failed }}
             sender={sender}
             blocked={blocked === null ? null : t(blocked)}

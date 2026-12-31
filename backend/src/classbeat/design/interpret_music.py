@@ -43,10 +43,14 @@ def playlist_options(answer: object) -> list[MusicOption]:
 
 
 async def music_options(
-    run: JobRun, keyring: KeyRing, connection_id: UUID, *, mixes: bool
+    run: JobRun, keyring: KeyRing, connection_id: UUID | None, *, mixes: bool
 ) -> tuple[MusicOption, ...]:
     """The options, ``not_connected`` unless the job's connection is the context's (before any
-    call). A MOWL failure fails the attempt with its category (``classbeat.jobs.errors``)."""
+    call). None with no connection in the job (ADR 0043 section 6): nothing is opened or called,
+    also when the user connected MOWL meanwhile. A MOWL failure fails the attempt with its category
+    (``classbeat.jobs.errors``)."""
+    if connection_id is None:
+        return ()
     if run.ctx.connection("mowl") != connection_id:
         raise JobFailure("not_connected")
     opened = await open_connection(run.factory, keyring, run.ctx, "mowl")

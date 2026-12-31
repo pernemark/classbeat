@@ -54,7 +54,7 @@ from classbeat.connections.routes import router as connections_router
 from classbeat.connections.swedebeat_routes import router as swedebeat_router
 from classbeat.crypto.keks import load_keyring
 from classbeat.db import create_engine, create_session_factory, verify_database_role
-from classbeat.design import composer, configure_limits, mixadmit, music_kind
+from classbeat.design import composer, configure_limits, mixadmit, music_kind, without_mowl
 from classbeat.design.mixes import router as mixes_router
 from classbeat.design.routes import router as music_router  # registers design_draft (J3)
 from classbeat.emails.handoff import HandoffConsumer
@@ -227,6 +227,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     music_kind.configure(music_kind.SoundlessGate.from_settings(settings))
     # ... and the composer flow's switch (ADR 0038 section 2): interpret_request's admit.
     composer.configure(composer.ComposerGate.from_settings(settings))
+    # ADR 0043 section 6 (#1664): who may start a class with no MOWL connection.
+    without_mowl.configure(without_mowl.WithoutMowlGate.from_settings(settings))
     # swedebeat_match's admit reads the Swedebeat switch (ADR 0016 section 2); importing
     # classbeat.swedebeat_match registered the kind. The web never opens the token for it.
     swedebeat_match.configure(swedebeat_match.MatchConfig.from_settings(settings))

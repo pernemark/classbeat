@@ -115,6 +115,8 @@ services:
       # ADR 0024 (#647): "Scan with the MOWL app" on the account page, web only, on by default
       # (ADR 0028). Set MOWL_QR_ENABLED=false to turn it off. The password form works either way.
       CLASSBEAT_MOWL_QR_ENABLED: ${MOWL_QR_ENABLED:-true}
+      # ADR 0043 section 6: who may write and sketch a class before connecting MOWL.
+      CLASSBEAT_SKETCH_WITHOUT_MOWL: ${SKETCH_WITHOUT_MOWL:-invite_only}
       # OAuth sign-in (ADR 0003 section 5), web only, as in compose.prod.yaml: a provider is on only
       # when its client id here and its secret file secrets/oauth_<provider>_client_secret both hold
       # a value (init creates the files empty, so every provider is off until set).

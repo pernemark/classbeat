@@ -147,7 +147,7 @@ unset OAUTH_GOOGLE_CLIENT_ID OAUTH_GITHUB_CLIENT_ID OAUTH_MICROSOFT_CLIENT_ID OA
 # Likewise Turnstile (ADR 0025 Amendment 2): a stray TURNSTILE_ENABLED in the shell must not change the default the rules pin to "true".
 unset TURNSTILE_ENABLED TURNSTILE_SITE_KEY
 # And the MOWL QR switch (ADR 0028): the default the rules pin is "true", whatever the shell exports.
-unset MOWL_QR_ENABLED
+unset MOWL_QR_ENABLED SKETCH_WITHOUT_MOWL
 defaults="$(render -f "$dir/compose.prod.yaml")"
 # Dummy client ids (public values, not secret): web's settings must equal them, so they come from
 # the variables and from nothing written into the compose files.

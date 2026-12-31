@@ -5,7 +5,7 @@ import { json, type Handler } from '../test/fakeApi'
 import { CLASS_ID, JOB_ID } from '../test/jobFixtures'
 import { CURRENT, EDITS, draftServer, idOf } from '../test/draftServer'
 import { open, pass, settle } from '../test/openApp'
-import { HASH, LIST_ID, SPOTIFY_ID, listBody } from '../test/songFixtures'
+import { HASH, LIST_ID, SPOTIFY_ID, SPOTIFY_STATUS_OK, listBody } from '../test/songFixtures'
 
 // Before an approval there is nothing to edit (ADR 0042 section 4): the controls under the ride write a
 // wish in the message box, and only Send sends it (#1661, ADR 0043 section 4).
@@ -40,6 +40,8 @@ async function page(cls: Record<string, unknown> = WAITS, origin = 'sketch') {
       connections: [{ id: MOWL_CONNECTION, provider: 'mowl', ...OK }, { id: SPOTIFY_ID, provider: 'spotify', ...OK }],
       composer_flow: true,
     },
+    'GET /api/connections/spotify': SPOTIFY_STATUS_OK,
+    'GET /api/music/mowl-playlists': { playlists: [] },
     [`GET ${CLASS_PATH}/interpretation`]: { interpret_job_id: JOB_ID, items: [], questions: [] },
     [`GET ${CLASS_PATH}/revisions/${LIST_ID}`]: listBody(),
     [`GET ${PENDING}`]: () => json({ messages }),
@@ -131,6 +133,22 @@ describe('an unsent wish and the approval', () => {
     await press('Cancel')
     type('')
     expect(step().queryByTestId('unsent-wish')).toBeNull()
+  })
+
+  it('is said beside the press that finds songs, in a class begun without MOWL (#1664)', async () => {
+    const { api, writes } = await page({ fill_songs: null, music_decision: { state: 'decided', choice: 'request', playlists: 0 }, begun_without_mowl: true })
+    const step = () => within(screen.getByTestId('class-step'))
+    expect(step().getByRole('button', { name: 'Find songs' })).toBeEnabled()
+    expect(step().queryByTestId('unsent-wish')).toBeNull()
+    await press('Climb')
+    await press('Climb: one zone harder')
+    expect(step().getByTestId('unsent-wish')).toHaveTextContent('The wish in the message box is not sent. This would leave it out.')
+    expect(writes()).toEqual([])
+    await press('Send')
+    expect(api.to('POST', PENDING)).toHaveLength(1)
+    expect(screen.queryByTestId('unsent-wish')).toBeNull()
+    // The message comes first: it may change the sketch the songs are for.
+    expect(screen.queryByRole('button', { name: 'Find songs' })).toBeNull()
   })
 
   it('is not said of words that are no wish', async () => {

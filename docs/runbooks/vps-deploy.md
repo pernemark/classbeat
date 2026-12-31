@@ -478,6 +478,7 @@ shipped default to be off:
 |---|---|---|
 | `SONG_PICKING=true` | `false` | the environment's song-picking switch; the stored `song_picking` flag must be `on` (admin area) or the account's plan or grant must have the `song_picking` feature |
 | `COMPOSER_FLOW=true` | `false` | the composer flow's environment switch; the stored admin flag `composer_flow` must also be `on` |
+| `SKETCH_WITHOUT_MOWL` | `invite_only` | who may write and sketch a class before connecting MOWL (only with the composer flow on): `invite_only` while sign-up needs an invite, `always`, or `never`. See "Opening sign-up" in [paddle-live.md](paddle-live.md) section 5 before changing it |
 | `MOWL_LISTING_LAG_SECONDS`, `SPOTIFY_LISTING_LAG_SECONDS` | empty (unset) | the owner-measured listing lags, seconds, above 0 and at most 86400; unset, an absent playlist or workout proves nothing |
 | `WORKER_CONCURRENCY` | `2` | runs at once, 1 to 16; with `WORKER_MEMORY` it bounds the render children (section 5c) |
 

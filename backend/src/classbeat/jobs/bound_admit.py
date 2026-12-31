@@ -2,13 +2,16 @@
 ADR 0007 section 3). Split out of ``classbeat.jobs.routes``; nothing here opens a session.
 
 What ``admit`` accepts is validated by the kind's model again (with its server fields) and stored
-in place of the browser's input; a stored input over ``max_bytes`` is refused ``too_large``.
+in place of the browser's input; one with no MOWL connection is refused ``not_connected`` unless
+it is one of the three of ``jobs.without_mowl_policy``; a stored input over ``max_bytes`` is
+refused ``too_large``.
 """
 
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from classbeat.context import UserContext
+from classbeat.jobs import without_mowl_policy
 from classbeat.jobs.http import canonical_json
 from classbeat.jobs.inputs import jsonb_size
 from classbeat.jobs.kinds import JobKind, Refused
@@ -30,6 +33,11 @@ def bound_admit(
         if isinstance(result, Refused):
             return result
         stored = kind.admitted_input(parsed, result.fields).model_dump(mode="json")
+        # The last word for every create, whatever ``admit`` decided (ADR 0043 section 6).
+        if without_mowl_policy.lacks(stored) and not without_mowl_policy.may_lack(
+            kind.name, stored
+        ):
+            return Refused(without_mowl_policy.NOT_CONNECTED)
         if jsonb_size(stored) > max_bytes:
             return Refused("too_large")
         return Admission(canonical_json(stored).decode("utf-8"), result.after_insert)

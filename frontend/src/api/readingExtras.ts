@@ -51,6 +51,8 @@ const MAX_OPTIONS = 5
 export interface ReadingExtras {
   pinnedSongs: PinnedSong[]
   questions: ReadingQuestion[]
+  /** Read without MOWL, still not connected, and the words seem to name a playlist or a mix (`playlists_need_mowl`). */
+  playlistsLater?: true
 }
 
 export const NO_EXTRAS: ReadingExtras = { pinnedSongs: [], questions: [] }
@@ -121,5 +123,5 @@ export function decodeReadingExtras(body: Record<string, unknown>): ReadingExtra
     if (typeof assumedIndex !== 'number' || !Number.isInteger(assumedIndex) || assumedIndex < 0 || assumedIndex >= options.length) continue
     questions.push({ topic: topic as QuestionTopic, text, options, assumedIndex, noMusicIndex: topic === 'music' ? (noMusicIndex as number) : null })
   }
-  return { pinnedSongs, questions }
+  return { pinnedSongs, questions, ...(body.playlists_need_mowl === true ? { playlistsLater: true } : {}) }
 }

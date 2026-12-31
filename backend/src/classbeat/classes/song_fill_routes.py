@@ -79,6 +79,8 @@ class FillIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     retry: bool = False
+    # The user pressed "Find songs". A class begun without MOWL needs it (409 ``press_needed``).
+    press: bool = False
     base_revision_id: UUID | None = None
 
 
@@ -138,6 +140,7 @@ async def fill_songs(
         ctx,
         wanted,
         retry=body.retry,
+        press=body.press,
         base=body.base_revision_id,
         ledger=ledger,
         limit=limit,

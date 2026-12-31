@@ -107,6 +107,7 @@ const IMPORTS: Readonly<Record<string, string>> = {
   'components/classes/ClassHeader.tsx': PAGE,
   'components/composer/MoreMenu.tsx': PAGE,
   'components/composer/WorkspaceTop.tsx': PAGE,
+  'components/connect/MowlSignIn.tsx': PAGE,
   'components/landing/loadReader.ts': 'the example ride (ownChunk, useReader)',
   'i18n/catalogues.ts': 'English (loadCatalogue)',
 }

@@ -1,5 +1,6 @@
 import { Check, ChevronDown, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import type { CatalogueKey } from '../../i18n/en'
 import { useT } from '../../i18n/I18n'
 import { cn } from '../../lib/cn'
 import { MAX_MUSIC_TAGS, canAttach, isAttached, searchPlaylists, type MusicTags, type PlaylistTag } from './musicTags'
@@ -18,6 +19,7 @@ import { MAX_MUSIC_TAGS, canAttach, isAttached, searchPlaylists, type MusicTags,
  */
 export function AddMusicMenu({
   offered,
+  none = 'composer.music.none',
   tags,
   noMusicOffered,
   onTogglePlaylist,
@@ -25,6 +27,8 @@ export function AddMusicMenu({
   buttonRef,
 }: {
   offered: readonly PlaylistTag[]
+  /** Why there is no playlist to choose, when it is not that the list is empty. */
+  none?: CatalogueKey
   tags: MusicTags
   noMusicOffered: boolean
   onTogglePlaylist: (tag: PlaylistTag) => void
@@ -118,7 +122,7 @@ export function AddMusicMenu({
                   />
                 )
               })}
-              {shown.length === 0 ? <p className="m-0 px-2 py-2 text-muted">{t(offered.length === 0 ? 'composer.music.none' : 'start.music.noMatch')}</p> : null}
+              {shown.length === 0 ? <p className="m-0 px-2 py-2 text-muted">{t(offered.length === 0 ? none : 'start.music.noMatch')}</p> : null}
             </div>
             {full ? <p className="m-0 text-[0.8125rem] text-muted">{t('composer.music.limit', { max: MAX_MUSIC_TAGS })}</p> : null}
           </div>

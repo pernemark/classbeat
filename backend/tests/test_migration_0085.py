@@ -37,7 +37,7 @@ def _job(conn: Connection) -> tuple[uuid.UUID, uuid.UUID]:
     conn.execute(
         text(
             "INSERT INTO jobs (id, owner_id, kind, state, class_id, input, idempotency_key, "
-            "request_hash) VALUES (:j, :o, 'design_draft', 'queued', :c, '{}', :k, :h)"
+            "request_hash) VALUES (:j, :o, 'test_kind', 'queued', :c, '{}', :k, :h)"
         ),
         {"j": job_id, "o": owner, "c": class_id, "k": uuid.uuid4().hex, "h": b"\0" * 32},
     )
